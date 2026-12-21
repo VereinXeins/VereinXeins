@@ -1,0 +1,78 @@
+# Offene Fragen
+
+Fragen, die mit Devs und PMs zu klären sind. Antworten hier eintragen. Architekturentscheidungen stehen in den [ADRs](adr/README.md); ist eine Frage entschieden, wandert sie in die Tabelle „Entschieden“.
+
+## Betriebsmodell und Mandanten
+
+Vorschlag: [ADR-0013](adr/0013-mandantenfaehigkeit.md), eine Anwendung und eine Datenbank für alle Vereine, jeder Verein ein Mandant, Trennung durch Row-Level Security. Der Pilot hielt mehrere Vereine und den Bezirk in einer Instanz, weil seine Hauptnutzer Ämter in Verein und Bezirk zugleich haben.
+
+### F1: Tragen wir ADR-0013 mit?
+
+- Verlangen Verbände, Sportbund oder große Vereine eine eigene Datenbank oder einen bestimmten Serverstandort? Als Standard würde das die Entscheidung kippen; als Ausnahme deckt es die eigene Instanz ab.
+- Wer kauft: einzelne Vereine, Bezirke oder Verbände, die ihre Vereine mitbringen?
+- Ist der Bezirk ein eigener Mandant?
+
+**Antwort:**
+
+### F2: Brauchen Personen mit mehreren Ämtern eine gemeinsame Übersicht?
+
+Im Pilot war das eine Abnahmebedingung (ABN-8). Mit Mandanten gibt es zwei Stufen: Vereinswechsel nach der Anmeldung (einfach) oder eine Startseite über alle eigenen Vereine (mehr Aufwand, prägt die Datenbank-Policy).
+
+**Antwort:**
+
+### F3: Welche Rollen gibt es?
+
+Heute Admin und Zuarbeit, im Pilot ebenso. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je Modul?
+
+**Antwort:**
+
+### F4: Womit meldet man sich an?
+
+Mit einem Konto über mehrere Vereine muss der Anmeldename plattformweit eindeutig sein. Vorschlag: E-Mail-Adresse, das passt auch zur späteren Anmeldung über Microsoft 365 / Entra ID. Haben alle Ehrenamtlichen eine Adresse, die sie dafür nutzen wollen?
+
+**Antwort:**
+
+### F5: Was muss beim Ausscheiden eines Vereins möglich sein?
+
+Export aller Daten, vollständige Löschung, Fristen. Bestimmt, wie früh das Werkzeug für Export und Löschung je Mandant gebaut wird.
+
+**Antwort:**
+
+## Fachlicher Umfang und Module
+
+Vorschlag: [ADR-0014](adr/0014-modularer-monolith.md), ein Kern und zuschaltbare Module je Verein.
+
+### F6: Was ist Kern, was Modul?
+
+Im Pilot waren Aufgaben, Vorgangsvorlagen, Jahreskalender, Eingang, Ablage, Entwürfe, Automatisierungen, Auskunft, Kennzahlen und Sponsoren fest eingebaut. Zuschaltbar waren Vorstandsarbeit, Ehrenamt & Gemeinschaft, Öffentlichkeitsarbeit, Newsletter & Jahrbuch und Platzbuchung. Soll das so bleiben, oder werden auch bisherige Kernteile (z. B. Automatisierungen, Sponsoren, Spielbetrieb) zu Modulen, die man einzeln verkaufen kann?
+
+**Antwort:**
+
+### F7: In welcher Reihenfolge wird portiert?
+
+Vorschlag: Aufgaben mit Vorgangsvorlagen, Jahreskalender, Ablage und Entwürfe, Eingang und Automatisierungen mit Freigabe, danach die zuschaltbaren Module einzeln, zuletzt Microsoft 365 und Entra ID. Was braucht der erste echte Verein zuerst?
+
+**Antwort:**
+
+### F8: Was aus dem Pilot wird nicht übernommen?
+
+Kandidaten: Simulator, KI-Assistent, Asana-Import, Anbindung an den Jugendplaner, Sportart-Profile über Tischtennis hinaus.
+
+**Antwort:**
+
+## Kommerzialisierung
+
+### F9: Wie sieht das Preismodell aus?
+
+Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatzangebot? Abrechnung wird erst modelliert, wenn das feststeht. Mandanten und Modulfreischaltung sind die Grundlage dafür.
+
+**Antwort:**
+
+## Entschieden
+
+| Thema | Entscheidung | Datum |
+| --- | --- | --- |
+| Login | Vorerst eigene Konten; Microsoft 365 / Entra ID kommt später ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)) | 2026-12-17 |
+| Pilotdaten | Werden vorerst nicht importiert | 2026-12-17 |
+| Deployment | Kommt später | 2026-12-17 |
+| Abrechnung im Datenmodell | Noch nicht; erst mit feststehendem Preismodell | 2026-12-21 |

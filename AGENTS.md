@@ -4,7 +4,7 @@
 
 Ehrenamts-App: Aufgaben, Abläufe und Ablage für Ehrenamtliche in Vereinen und Bezirk. Monorepo mit `backend/` (Go), `frontend/` (React + MUI), `docs/`.
 
-Vor Änderungen lesen: [docs/README.md](docs/README.md) und die dort verlinkte Seite für den betroffenen Bereich, insbesondere [docs/architektur.md](docs/architektur.md) („Ein neues Fachpaket anlegen“) und [docs/berechtigungen.md](docs/berechtigungen.md). Technologieentscheidungen stehen in [docs/adr/](docs/adr/README.md) und sind verbindlich; Abweichungen nur über einen neuen ADR. Versionen kommen aus `backend/go.mod`, `frontend/package.json` und den Dockerfiles – nicht aus der Doku.
+Vor Änderungen lesen: [docs/README.md](docs/README.md) und die dort verlinkte Seite für den betroffenen Bereich, insbesondere [docs/architektur.md](docs/architektur.md) („Ein neues Fachpaket anlegen“) und [docs/berechtigungen.md](docs/berechtigungen.md). Technologieentscheidungen stehen in [docs/adr/](docs/adr/README.md) und sind verbindlich; Abweichungen nur über einen neuen ADR. ADRs mit Status `vorgeschlagen` beschreiben ein Ziel und sind noch nicht umgesetzt: nichts bauen, was ihnen widerspricht, aber auch nicht unaufgefordert umsetzen. Versionen kommen aus `backend/go.mod`, `frontend/package.json` und den Dockerfiles – nicht aus der Doku.
 
 Code, Tests und Spezifikation bestimmen das tatsächliche Verhalten. Widerspricht die Doku, Doku im selben Change korrigieren.
 

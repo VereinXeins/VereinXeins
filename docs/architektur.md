@@ -204,11 +204,14 @@ frontend/src/
 Regeln:
 
 - UI-Komponenten aus **MUI**, Anpassungen über `app/theme.ts` ([ADR-0004](adr/0004-react-mui-frontend.md)).
+- Gestaltung: nur dunkles Theme, schwarzer Hintergrund, neutrale Grautöne; Indigo als Akzent für Auswahl, Fokus und Links, Rosa nur für den Bereichstyp Bezirk. Gemeinsame Bausteine in `shared/` (`BrandMark`, `UserAvatar`, `AreaIcon`, `PageHeader`).
 - Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions()`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
 - Das eigene Konto liegt unter dem Query-Key `["me"]` und wird bei Anmeldung, Abmeldung und Konto-/Bereichsänderungen aktualisiert.
 
 ## Offene Architekturthemen
 
+- **Mandantenfähigkeit** ([ADR-0013](adr/0013-mandantenfaehigkeit.md), vorgeschlagen): Der Code kennt heute eine Organisation. Vor dem nächsten Fachmodul kommen Mandanten, Mitgliedschaften, `tenant_id` und Row-Level Security.
+- **Kern und Module** ([ADR-0014](adr/0014-modularer-monolith.md), vorgeschlagen): Die heutigen Pakete unter `internal/` sind alle Kern. Zuschaltbare Module entstehen unter `internal/modules/` und `frontend/src/modules/`, jeweils mit eigenem Datenbankschema.
 - Deployment auf einen Server: Reverse Proxy mit HTTPS, vertrauenswürdige Proxy-IP für die Anmeldesperre, getrennte Migrations- und App-Rolle, Backups.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).
 - Code-Splitting im Frontend, sobald mehr Seiten dazukommen (aktuell ein Bundle von ca. 700 kB, 220 kB gzip).

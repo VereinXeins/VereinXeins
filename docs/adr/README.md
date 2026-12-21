@@ -16,9 +16,12 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0010](0010-sqlc.md) | Datenbankzugriff mit sqlc | angenommen |
 | [0011](0011-tanstack-router.md) | Frontend-Routing mit TanStack Router | angenommen |
 | [0012](0012-protokoll.md) | Unveränderliches Protokoll in derselben Transaktion | angenommen |
+| [0013](0013-mandantenfaehigkeit.md) | Mandantenfähigkeit mit gemeinsamer Datenbank und Row-Level Security | vorgeschlagen |
+| [0014](0014-modularer-monolith.md) | Modularer Monolith mit Kern und zuschaltbaren Modulen | vorgeschlagen |
 
 ## Ablauf
 
 1. Nächste freie Nummer, Datei `NNNN-kurzer-titel.md` aus der Vorlage.
 2. Im selben PR wie die Änderung, die die Entscheidung umsetzt (oder vorher, wenn sie diskutiert werden soll).
-3. Angenommene ADRs werden nicht umgeschrieben. Eine geänderte Entscheidung ist ein neuer ADR; der alte bekommt den Status `ersetzt durch NNNN`.
+3. Ein ADR mit Status `vorgeschlagen` ist noch nicht umgesetzt und beschreibt das Ziel; der Code gilt bis zur Annahme. Offene Punkte dazu stehen in [offene-fragen.md](../offene-fragen.md).
+4. Angenommene ADRs werden nicht umgeschrieben. Eine geänderte Entscheidung ist ein neuer ADR; der alte bekommt den Status `ersetzt durch NNNN`.
