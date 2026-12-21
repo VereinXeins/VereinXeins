@@ -4,12 +4,16 @@ import type { ReactNode } from "react";
 
 export function PageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" }, mb: 3 }}>
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "flex-end" }, mb: 4 }}>
       <div>
         <Typography variant="h4" component="h1">
           {title}
         </Typography>
-        {description && <Typography color="text.secondary">{description}</Typography>}
+        {description && (
+          <Typography color="text.secondary" sx={{ mt: 0.5, maxWidth: 640 }}>
+            {description}
+          </Typography>
+        )}
       </div>
       {action}
     </Stack>

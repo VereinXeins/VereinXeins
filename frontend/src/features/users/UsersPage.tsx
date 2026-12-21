@@ -1,4 +1,10 @@
 import AddIcon from "@mui/icons-material/Add";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import LockResetIcon from "@mui/icons-material/LockReset";
+import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
@@ -18,6 +24,7 @@ import { listAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswor
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime, roleLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { UserAvatar } from "../../shared/UserAvatar";
 import { TemporaryPasswordDialog } from "./TemporaryPasswordDialog";
 import { UserDialog } from "./UserDialog";
 
@@ -58,13 +65,12 @@ export function UsersPage() {
         <ErrorAlert error={users.error ?? reset.error} />
         {users.isPending && <CircularProgress />}
         {users.data && (
-          <Card variant="outlined">
+          <Card>
             <TableContainer>
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableCell>Name</TableCell>
-                    <TableCell>Anmeldename</TableCell>
+                    <TableCell>Person</TableCell>
                     <TableCell>Rolle</TableCell>
                     <TableCell>Bereiche</TableCell>
                     <TableCell>Letzte Anmeldung</TableCell>
@@ -73,27 +79,63 @@ export function UsersPage() {
                 </TableHead>
                 <TableBody>
                   {users.data.map((user) => (
-                    <TableRow key={user.id} sx={{ opacity: user.active ? 1 : 0.6 }}>
-                      <TableCell>
-                        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                          <span>{user.displayName}</span>
-                          {!user.active && <Chip size="small" label="deaktiviert" />}
-                          {user.active && user.mustChangePassword && <Chip size="small" color="info" variant="outlined" label="vorläufiges Passwort" />}
+                    <TableRow key={user.id} hover sx={{ opacity: user.active ? 1 : 0.6 }}>
+                      <TableCell sx={{ py: 1.5 }}>
+                        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                          <UserAvatar name={user.displayName} size={36} />
+                          <Box sx={{ minWidth: 0 }}>
+                            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                                {user.displayName}
+                              </Typography>
+                              {!user.active && <Chip size="small" variant="outlined" label="deaktiviert" />}
+                              {user.active && user.mustChangePassword && <Chip size="small" color="info" variant="outlined" label="vorläufiges Passwort" />}
+                            </Stack>
+                            <Typography variant="caption" color="text.secondary">
+                              {user.username}
+                            </Typography>
+                          </Box>
                         </Stack>
                       </TableCell>
-                      <TableCell>{user.username}</TableCell>
-                      <TableCell>{roleLabel[user.role]}</TableCell>
                       <TableCell>
-                        {user.role === "admin" ? "alle" : user.areaIds.map(areaName).join(", ") || "–"}
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          color={user.role === "admin" ? "primary" : "default"}
+                          label={roleLabel[user.role]}
+                        />
                       </TableCell>
-                      <TableCell>{formatDateTime(user.lastLoginAt)}</TableCell>
+                      <TableCell>
+                        {user.role === "admin" ? (
+                          <Typography variant="body2" color="text.secondary">
+                            alle
+                          </Typography>
+                        ) : user.areaIds.length === 0 ? (
+                          <Typography variant="body2" color="text.disabled">
+                            –
+                          </Typography>
+                        ) : (
+                          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                            {user.areaIds.map((id) => (
+                              <Chip key={id} size="small" variant="outlined" label={areaName(id)} />
+                            ))}
+                          </Stack>
+                        )}
+                      </TableCell>
+                      <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{formatDateTime(user.lastLoginAt)}</TableCell>
                       <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                        <Button size="small" onClick={() => setEditing(user)}>
-                          Bearbeiten
-                        </Button>
-                        <Button size="small" onClick={() => confirmReset(user)} disabled={!user.active}>
-                          Passwort zurücksetzen
-                        </Button>
+                        <Tooltip title="Bearbeiten">
+                          <IconButton size="small" aria-label={`${user.displayName} bearbeiten`} onClick={() => setEditing(user)}>
+                            <EditOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Passwort zurücksetzen">
+                          <span>
+                            <IconButton size="small" aria-label={`Passwort von ${user.displayName} zurücksetzen`} onClick={() => confirmReset(user)} disabled={!user.active}>
+                              <LockResetIcon fontSize="small" />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
                       </TableCell>
                     </TableRow>
                   ))}

@@ -1,6 +1,5 @@
+import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Chip from "@mui/material/Chip";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
@@ -20,23 +19,34 @@ export function StatusCard() {
   }
 
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography variant="h6" component="h3" gutterBottom>
+    <Card sx={{ px: 2.5, py: 1.75 }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 3 }} sx={{ alignItems: { sm: "center" } }}>
+        <Typography variant="overline" component="h3" color="text.secondary">
           Systemstatus
         </Typography>
-        <Stack direction="row" spacing={1}>
-          <StatusChip label="Backend" state={backend} />
-          <StatusChip label="Datenbank" state={database} />
-        </Stack>
-      </CardContent>
+        <StatusItem label="Backend" state={backend} />
+        <StatusItem label="Datenbank" state={database} />
+      </Stack>
     </Card>
   );
 }
 
 const stateText: Record<State, string> = { pending: "prüfe …", ok: "erreichbar", error: "nicht erreichbar" };
-const stateColor = { pending: "default", ok: "success", error: "error" } as const;
+const stateColor: Record<State, string> = { pending: "text.disabled", ok: "success.main", error: "error.main" };
 
-function StatusChip({ label, state }: { label: string; state: State }) {
-  return <Chip label={`${label}: ${stateText[state]}`} color={stateColor[state]} variant="outlined" />;
+function StatusItem({ label, state }: { label: string; state: State }) {
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+      <Box
+        sx={{
+          width: 8,
+          height: 8,
+          borderRadius: "50%",
+          bgcolor: stateColor[state],
+          boxShadow: state === "ok" ? "0 0 0 4px rgba(74, 222, 128, 0.15)" : "none",
+        }}
+      />
+      <Typography variant="body2">{`${label}: ${stateText[state]}`}</Typography>
+    </Stack>
+  );
 }

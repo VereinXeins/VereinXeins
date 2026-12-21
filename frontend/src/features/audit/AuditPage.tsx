@@ -8,12 +8,14 @@ import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import Typography from "@mui/material/Typography";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { listAuditEntries } from "../../api/gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { UserAvatar } from "../../shared/UserAvatar";
 
 const PAGE_SIZE = 50;
 
@@ -37,7 +39,7 @@ export function AuditPage() {
         <ErrorAlert error={audit.error} />
         {audit.isPending && <CircularProgress />}
         {audit.data && (
-          <Card variant="outlined">
+          <Card>
             <TableContainer>
               <Table size="small">
                 <TableHead>
@@ -49,9 +51,16 @@ export function AuditPage() {
                 </TableHead>
                 <TableBody>
                   {entries.map((e) => (
-                    <TableRow key={e.id}>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDateTime(e.occurredAt)}</TableCell>
-                      <TableCell>{e.actorName || "System"}</TableCell>
+                    <TableRow key={e.id} hover>
+                      <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary", py: 1.5, fontVariantNumeric: "tabular-nums" }}>{formatDateTime(e.occurredAt)}</TableCell>
+                      <TableCell>
+                        <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                          <UserAvatar name={e.actorName || "System"} size={26} />
+                          <Typography variant="body2" sx={{ whiteSpace: "nowrap" }}>
+                            {e.actorName || "System"}
+                          </Typography>
+                        </Stack>
+                      </TableCell>
                       <TableCell>{e.summary}</TableCell>
                     </TableRow>
                   ))}

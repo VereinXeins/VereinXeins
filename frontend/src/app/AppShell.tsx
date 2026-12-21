@@ -1,12 +1,14 @@
-import AccountTreeIcon from "@mui/icons-material/AccountTree";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import HistoryIcon from "@mui/icons-material/History";
-import HomeIcon from "@mui/icons-material/Home";
+import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
+import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
-import PeopleIcon from "@mui/icons-material/People";
-import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
+import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
+import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
 import Container from "@mui/material/Container";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
@@ -14,8 +16,10 @@ import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
+import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import { alpha } from "@mui/material/styles";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -24,57 +28,63 @@ import { useState, type ReactNode } from "react";
 
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
 import { useMe } from "../features/auth/session";
+import { BrandMark } from "../shared/BrandMark";
 import { roleLabel } from "../shared/format";
+import { UserAvatar } from "../shared/UserAvatar";
 
-const drawerWidth = 240;
+const drawerWidth = 264;
 
 type NavItem = { to: string; label: string; icon: ReactNode; adminOnly?: boolean };
 
 const navItems: NavItem[] = [
-  { to: "/", label: "Start", icon: <HomeIcon /> },
-  { to: "/bereiche", label: "Bereiche & Ämter", icon: <AccountTreeIcon /> },
-  { to: "/konten", label: "Konten", icon: <PeopleIcon />, adminOnly: true },
+  { to: "/", label: "Start", icon: <DashboardOutlinedIcon /> },
+  { to: "/bereiche", label: "Bereiche & Ämter", icon: <AccountTreeOutlinedIcon /> },
+];
+
+const adminItems: NavItem[] = [
+  { to: "/konten", label: "Konten", icon: <PeopleOutlinedIcon />, adminOnly: true },
   { to: "/protokoll", label: "Protokoll", icon: <HistoryIcon />, adminOnly: true },
 ];
 
 export function AppShell() {
   const me = useMe();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const items = navItems.filter((i) => !i.adminOnly || me.user.role === "admin");
   const hideNav = me.user.mustChangePassword;
+  const isAdmin = me.user.role === "admin";
 
-  const nav = (
-    <List>
-      {items.map((item) => (
-        <ListItemButton
-          key={item.to}
-          component={Link}
-          to={item.to}
-          selected={pathname === item.to}
-          onClick={() => setMobileOpen(false)}
-        >
-          <ListItemIcon>{item.icon}</ListItemIcon>
-          <ListItemText primary={item.label} />
-        </ListItemButton>
-      ))}
-    </List>
+  const sidebar = (
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%", p: 2 }}>
+      <Box sx={{ px: 1, py: 1.5, mb: 2 }}>
+        <BrandMark />
+      </Box>
+      <NavList items={navItems} onNavigate={() => setMobileOpen(false)} />
+      {isAdmin && <NavList title="Verwaltung" items={adminItems} onNavigate={() => setMobileOpen(false)} />}
+      <Box sx={{ flexGrow: 1 }} />
+      <UserMenu />
+    </Box>
   );
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
-      <AppBar position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
-        <Toolbar>
+      <AppBar
+        position="fixed"
+        elevation={0}
+        sx={{
+          display: { md: hideNav ? "flex" : "none" },
+          bgcolor: "#000",
+          borderBottom: 1,
+          borderColor: "divider",
+        }}
+      >
+        <Toolbar sx={{ gap: 1 }}>
           {!hideNav && (
-            <IconButton color="inherit" edge="start" aria-label="Menü öffnen" onClick={() => setMobileOpen(true)} sx={{ mr: 1, display: { md: "none" } }}>
+            <IconButton color="inherit" edge="start" aria-label="Menü öffnen" onClick={() => setMobileOpen(true)}>
               <MenuIcon />
             </IconButton>
           )}
-          <VolunteerActivismIcon sx={{ mr: 1.5 }} />
-          <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            Ehrenamt
-          </Typography>
-          <UserMenu />
+          <BrandMark size={30} />
+          <Box sx={{ flexGrow: 1 }} />
+          {hideNav && <UserMenu compact />}
         </Toolbar>
       </AppBar>
 
@@ -86,22 +96,20 @@ export function AppShell() {
             onClose={() => setMobileOpen(false)}
             sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: drawerWidth } }}
           >
-            <Toolbar />
-            {nav}
+            {sidebar}
           </Drawer>
           <Drawer
             variant="permanent"
             sx={{ display: { xs: "none", md: "block" }, width: drawerWidth, flexShrink: 0, "& .MuiDrawer-paper": { width: drawerWidth } }}
           >
-            <Toolbar />
-            {nav}
+            {sidebar}
           </Drawer>
         </>
       )}
 
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
-        <Toolbar />
-        <Container maxWidth="lg" sx={{ py: 4 }}>
+        <Toolbar sx={{ display: { md: hideNav ? "flex" : "none" } }} />
+        <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 }, px: { xs: 2, md: 5 } }}>
           <Outlet />
         </Container>
       </Box>
@@ -109,7 +117,55 @@ export function AppShell() {
   );
 }
 
-function UserMenu() {
+function NavList({ title, items, onNavigate }: { title?: string; items: NavItem[]; onNavigate: () => void }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  return (
+    <List
+      dense
+      subheader={
+        title && (
+          <ListSubheader disableSticky sx={{ bgcolor: "transparent", lineHeight: "32px", mt: 2, typography: "overline", color: "text.secondary" }}>
+            {title}
+          </ListSubheader>
+        )
+      }
+      sx={{ display: "grid", gap: 0.5 }}
+    >
+      {items.map((item) => {
+        const selected = pathname === item.to;
+        return (
+          <ListItemButton
+            key={item.to}
+            component={Link}
+            to={item.to}
+            selected={selected}
+            onClick={onNavigate}
+            sx={(t) => ({
+              borderRadius: "10px",
+              py: 1,
+              color: "text.secondary",
+              "& .MuiListItemIcon-root": { color: "inherit", minWidth: 38 },
+              "&:hover": { bgcolor: alpha(t.palette.common.white, 0.04), color: "text.primary" },
+              "&.Mui-selected": {
+                color: "text.primary",
+                bgcolor: "#141414",
+                boxShadow: "inset 0 0 0 1px #262626",
+                "& .MuiListItemIcon-root": { color: "primary.main" },
+                "&:hover": { bgcolor: "#181818" },
+              },
+            })}
+          >
+            <ListItemIcon>{item.icon}</ListItemIcon>
+            <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontWeight: selected ? 600 : 500, fontSize: "0.9rem" } } }} />
+          </ListItemButton>
+        );
+      })}
+    </List>
+  );
+}
+
+function UserMenu({ compact = false }: { compact?: boolean }) {
   const me = useMe();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -124,17 +180,56 @@ function UserMenu() {
 
   return (
     <>
-      <Button color="inherit" onClick={(e) => setAnchor(e.currentTarget)} sx={{ textTransform: "none" }}>
-        {me.user.displayName}
-      </Button>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-        <MenuItem disabled>
-          {me.user.username} · {roleLabel[me.user.role]}
-        </MenuItem>
+      <ButtonBase
+        onClick={(e) => setAnchor(e.currentTarget)}
+        aria-label={`Konto ${me.user.displayName}`}
+        sx={{
+          gap: 1.5,
+          p: compact ? 0.5 : 1.25,
+          borderRadius: "14px",
+          justifyContent: "flex-start",
+          textAlign: "left",
+          border: compact ? 0 : 1,
+          borderColor: "divider",
+          bgcolor: compact ? "transparent" : "#0b0b0b",
+          "&:hover": { bgcolor: "rgba(255,255,255,0.05)" },
+        }}
+      >
+        <UserAvatar name={me.user.displayName} size={compact ? 32 : 36} />
+        {!compact && (
+          <>
+            <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+              <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                {me.user.displayName}
+              </Typography>
+              <Typography variant="caption" color="text.secondary" noWrap component="div">
+                {roleLabel[me.user.role]} · {me.user.username}
+              </Typography>
+            </Box>
+            <UnfoldMoreIcon fontSize="small" sx={{ color: "text.secondary" }} />
+          </>
+        )}
+      </ButtonBase>
+      <Menu
+        anchorEl={anchor}
+        open={anchor !== null}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "top", horizontal: "left" }}
+        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
+        slotProps={{ paper: { sx: { minWidth: 220, mt: -1 } } }}
+      >
         <MenuItem component={Link} to="/passwort" onClick={() => setAnchor(null)}>
+          <ListItemIcon>
+            <KeyOutlinedIcon fontSize="small" />
+          </ListItemIcon>
           Passwort ändern
         </MenuItem>
-        <MenuItem onClick={() => logout.mutate({})}>Abmelden</MenuItem>
+        <MenuItem onClick={() => logout.mutate({})}>
+          <ListItemIcon>
+            <LogoutIcon fontSize="small" />
+          </ListItemIcon>
+          Abmelden
+        </MenuItem>
       </Menu>
     </>
   );

@@ -49,7 +49,7 @@ export function ChangePasswordPage() {
   return (
     <>
       <PageHeader title="Passwort ändern" description="Andere Anmeldungen mit diesem Konto werden dabei beendet." />
-      <Card variant="outlined" sx={{ maxWidth: 480 }}>
+      <Card sx={{ maxWidth: 480 }}>
         <CardContent>
           <Stack component="form" spacing={2.5} onSubmit={submit} noValidate>
             {forced && <Alert severity="info">Du hast ein vorläufiges Passwort bekommen. Bitte lege jetzt ein eigenes fest.</Alert>}

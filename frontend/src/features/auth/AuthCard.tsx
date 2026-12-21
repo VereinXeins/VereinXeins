@@ -1,10 +1,18 @@
-import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import FactCheckOutlinedIcon from "@mui/icons-material/FactCheckOutlined";
+import ShieldOutlinedIcon from "@mui/icons-material/ShieldOutlined";
 import Box from "@mui/material/Box";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { FormEvent, ReactNode } from "react";
+
+import { BrandMark } from "../../shared/BrandMark";
+
+const highlights = [
+  { icon: <AccountTreeOutlinedIcon />, text: "Vereine, Bezirk und Ämter an einem Ort" },
+  { icon: <ShieldOutlinedIcon />, text: "Jede Person sieht nur ihre Bereiche" },
+  { icon: <FactCheckOutlinedIcon />, text: "Jede Änderung nachvollziehbar protokolliert" },
+];
 
 export function AuthCard({ title, intro, onSubmit, children }: { title: string; intro?: string; onSubmit: () => void; children: ReactNode }) {
   const submit = (e: FormEvent) => {
@@ -13,26 +21,66 @@ export function AuthCard({ title, intro, onSubmit, children }: { title: string; 
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2, bgcolor: "background.default" }}>
-      <Card variant="outlined" sx={{ width: "100%", maxWidth: 420 }}>
-        <CardContent sx={{ p: 4 }}>
-          <Stack component="form" spacing={2.5} onSubmit={submit} noValidate>
-            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", color: "primary.main" }}>
-              <VolunteerActivismIcon />
-              <Typography variant="h6" component="span">
-                Ehrenamt
-              </Typography>
-            </Stack>
-            <div>
-              <Typography variant="h5" component="h1">
-                {title}
-              </Typography>
-              {intro && <Typography color="text.secondary">{intro}</Typography>}
-            </div>
-            {children}
+    <Box sx={{ minHeight: "100vh", display: "grid", gridTemplateColumns: { xs: "1fr", md: "1.1fr 1fr" } }}>
+      <Box
+        sx={{
+          display: { xs: "none", md: "flex" },
+          flexDirection: "column",
+          justifyContent: "space-between",
+          p: 6,
+          borderRight: 1,
+          borderColor: "divider",
+          bgcolor: "#050505",
+        }}
+      >
+        <Box>
+          <BrandMark size={40} />
+        </Box>
+        <Box sx={{ maxWidth: 480 }}>
+          <Typography variant="h3" component="p" sx={{ fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.1, mb: 2 }}>
+            Ehrenamt,{" "}
+            <Box component="span" sx={{ color: "primary.main" }}>
+              gut organisiert.
+            </Box>
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 4, fontSize: "1.05rem" }}>
+            Aufgaben, Abläufe und Ablage für Ehrenamtliche in Vereinen und Bezirk.
+          </Typography>
+          <Stack spacing={1.5}>
+            {highlights.map((h) => (
+              <Stack key={h.text} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                <Box sx={{ color: "primary.main", display: "flex", p: 1, borderRadius: 2, bgcolor: "#111", border: 1, borderColor: "divider" }}>
+                  {h.icon}
+                </Box>
+                <Typography sx={{ color: "text.primary" }}>{h.text}</Typography>
+              </Stack>
+            ))}
           </Stack>
-        </CardContent>
-      </Card>
+        </Box>
+        <Typography variant="caption" color="text.secondary" >
+          Internes Werkzeug für Ehrenamtliche
+        </Typography>
+      </Box>
+
+      <Box sx={{ display: "grid", placeItems: "center", p: { xs: 2.5, sm: 4 } }}>
+        <Stack component="form" spacing={2.5} onSubmit={submit} noValidate sx={{ width: "100%", maxWidth: 400 }}>
+          <Box sx={{ display: { md: "none" }, mb: 2 }}>
+            <BrandMark />
+          </Box>
+          <div>
+            <Typography variant="h4" component="h1">
+              {title}
+            </Typography>
+            {intro && (
+              <Typography color="text.secondary" sx={{ mt: 1 }}>
+                {intro}
+              </Typography>
+            )}
+          </div>
+          {children}
+        </Stack>
+      </Box>
     </Box>
   );
 }
+

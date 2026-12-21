@@ -1,8 +1,8 @@
 import AddIcon from "@mui/icons-material/Add";
-import EditIcon from "@mui/icons-material/Edit";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
 import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
@@ -15,6 +15,7 @@ import { useState } from "react";
 import type { Area } from "../../api/gen";
 import { listAreasOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { AreaIcon } from "../../shared/AreaIcon";
 import { areaKindLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
 import { useMe } from "../auth/session";
@@ -46,24 +47,29 @@ export function AreasPage() {
 
       <Stack spacing={3}>
         {areas.data?.map((area) => (
-          <Card key={area.id} variant="outlined" sx={{ opacity: area.active ? 1 : 0.6 }}>
-            <CardContent>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 2 }}>
-                <Typography variant="h6" component="h2">
+          <Card key={area.id} sx={{ opacity: area.active ? 1 : 0.6 }}>
+            <Stack direction="row" spacing={2} sx={{ alignItems: "center", px: 3, pt: 2.5, pb: 2 }}>
+              <AreaIcon kind={area.kind} size={44} />
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography variant="h6" component="h2" noWrap>
                   {area.name}
                 </Typography>
-                <Chip size="small" label={areaKindLabel[area.kind]} />
-                {!area.active && <Chip size="small" color="warning" label="inaktiv" />}
-                {isAdmin && (
-                  <Tooltip title="Bereich bearbeiten">
-                    <IconButton size="small" onClick={() => setEditing(area)} aria-label={`${area.name} bearbeiten`}>
-                      <EditIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </Stack>
-              <OfficesTable area={area} editable={isAdmin} />
-            </CardContent>
+                <Stack direction="row" spacing={1} sx={{ mt: 0.25 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    {areaKindLabel[area.kind]}
+                  </Typography>
+                  {!area.active && <Chip size="small" color="warning" variant="outlined" label="inaktiv" />}
+                </Stack>
+              </Box>
+              {isAdmin && (
+                <Tooltip title="Bereich bearbeiten">
+                  <IconButton onClick={() => setEditing(area)} aria-label={`${area.name} bearbeiten`}>
+                    <EditOutlinedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Stack>
+            <OfficesTable area={area} editable={isAdmin} />
           </Card>
         ))}
       </Stack>

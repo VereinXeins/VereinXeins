@@ -68,7 +68,7 @@ describe("routing", () => {
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "Hallo Ada Admin" })).toBeInTheDocument();
     expect(screen.getAllByText("Konten").length).toBeGreaterThan(0);
-    expect(screen.getByText("TTV Musterhausen · Verein")).toBeInTheDocument();
+    expect(screen.getByText("TTV Musterhausen")).toBeInTheDocument();
   });
 
   it("hides admin pages from contributors", async () => {

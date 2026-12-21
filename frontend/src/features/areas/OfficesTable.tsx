@@ -1,21 +1,25 @@
 import AddIcon from "@mui/icons-material/Add";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
+import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
+import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { Area, Office } from "../../api/gen";
+import type { Area, Office, UserRef } from "../../api/gen";
 import { deleteOfficeMutation, listOfficesOptions, listOfficesQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { UserAvatar } from "../../shared/UserAvatar";
 import { OfficeDialog } from "./OfficeDialog";
 
 export function OfficesTable({ area, editable }: { area: Area; editable: boolean }) {
@@ -35,34 +39,46 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
 
   return (
     <>
-      <ErrorAlert error={offices.error ?? remove.error} />
+      <Box sx={{ px: 3 }}>
+        <ErrorAlert error={offices.error ?? remove.error} />
+      </Box>
       {offices.data?.length === 0 ? (
-        <Typography color="text.secondary">Noch keine Ämter.</Typography>
+        <Typography color="text.secondary" sx={{ px: 3, pb: 1 }}>
+          Noch keine Ämter.
+        </Typography>
       ) : (
-        <TableContainer>
-          <Table size="small">
+        <TableContainer sx={{ borderTop: 1, borderColor: "divider" }}>
+          <Table size="small" sx={{ tableLayout: "fixed", "& td, & th": { px: 3 } }}>
             <TableHead>
               <TableRow>
-                <TableCell>Amt</TableCell>
+                <TableCell sx={{ width: "30%" }}>Amt</TableCell>
                 <TableCell>Inhaber</TableCell>
                 <TableCell>Vertretung</TableCell>
-                {editable && <TableCell align="right" />}
+                {editable && <TableCell align="right" sx={{ width: 120 }} />}
               </TableRow>
             </TableHead>
             <TableBody>
               {offices.data?.map((office) => (
-                <TableRow key={office.id}>
-                  <TableCell>{office.name}</TableCell>
-                  <TableCell>{office.holder?.displayName ?? "unbesetzt"}</TableCell>
-                  <TableCell>{office.deputy?.displayName ?? "–"}</TableCell>
+                <TableRow key={office.id} hover>
+                  <TableCell sx={{ fontWeight: 600, py: 1.5 }}>{office.name}</TableCell>
+                  <TableCell>
+                    <PersonCell person={office.holder} empty="unbesetzt" />
+                  </TableCell>
+                  <TableCell>
+                    <PersonCell person={office.deputy} empty="–" />
+                  </TableCell>
                   {editable && (
                     <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                      <IconButton size="small" aria-label={`${office.name} bearbeiten`} onClick={() => setEditing(office)}>
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton size="small" aria-label={`${office.name} löschen`} onClick={() => confirmDelete(office)}>
-                        <DeleteIcon fontSize="small" />
-                      </IconButton>
+                      <Tooltip title="Bearbeiten">
+                        <IconButton size="small" aria-label={`${office.name} bearbeiten`} onClick={() => setEditing(office)}>
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Löschen">
+                        <IconButton size="small" aria-label={`${office.name} löschen`} onClick={() => confirmDelete(office)} sx={{ "&:hover": { color: "error.main" } }}>
+                          <DeleteOutlineOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </TableCell>
                   )}
                 </TableRow>
@@ -72,11 +88,26 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
         </TableContainer>
       )}
       {editable && (
-        <Button size="small" startIcon={<AddIcon />} onClick={() => setEditing("new")} sx={{ mt: 1 }}>
-          Amt hinzufügen
-        </Button>
+        <Box sx={{ px: 2, py: 1.5, borderTop: offices.data?.length ? 1 : 0, borderColor: "divider" }}>
+          <Button size="small" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
+            Amt hinzufügen
+          </Button>
+        </Box>
       )}
+      {!editable && <Box sx={{ pb: 1 }} />}
       {editing && <OfficeDialog areaId={area.id} office={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
+  );
+}
+
+function PersonCell({ person, empty }: { person?: UserRef; empty: string }) {
+  if (!person) {
+    return <Typography variant="body2" color="text.disabled">{empty}</Typography>;
+  }
+  return (
+    <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+      <UserAvatar name={person.displayName} size={26} />
+      <Typography variant="body2">{person.displayName}</Typography>
+    </Stack>
   );
 }
