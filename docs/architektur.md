@@ -257,6 +257,8 @@ flowchart TB
 - `handler.go` – implementiert die generierten Operationen, übersetzt zwischen API-Typen und Service.
 - SQL liegt in `internal/store/queries/<fachgebiet>.sql`.
 
+**Keine Namen im Protokoll:** `Summary` und `Details` enthalten für Personen nur die ID, nie Name oder Anmeldename ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)). Die Anzeige löst handelnde und betroffene Person auf. Einträge von vor dieser Regel enthalten noch Namen.
+
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert. Zwei nacheinander gespeicherte Formulare überschreiben sich weiterhin ohne Warnung.
 
 **Ein neues Fachpaket anlegen:**
@@ -340,10 +342,11 @@ erDiagram
         bigint id PK
         timestamptz occurred_at
         bigint actor_id FK "optional"
-        text actor_name
+        text actor_name "nur ältere Einträge"
         text action "z. B. area.updated"
         text entity_type
-        bigint entity_id "ohne Fremdschlüssel"
+        text entity_ref "ID, ohne Fremdschlüssel"
+        bigint entity_id "nur ältere Einträge"
         bigint area_id FK "optional"
         text summary
         jsonb details "z. B. vorher / nachher"
@@ -363,7 +366,7 @@ erDiagram
 | `areas` | Verein oder Bezirk. Wird deaktiviert statt gelöscht |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren eines Kontos wird die Besetzung frei |
-| `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_id` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
+| `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
 

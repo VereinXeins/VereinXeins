@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -11,10 +12,11 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
+// Entry must not contain names of persons, only their ids: entries can never be changed or deleted.
 type Entry struct {
 	Action     string
 	EntityType string
-	EntityID   *int64
+	EntityID   string
 	AreaID     *int64
 	Summary    string
 	Details    map[string]any
@@ -38,10 +40,9 @@ func Record(ctx context.Context, q *store.Queries, actor access.Principal, e Ent
 	}
 	err = q.InsertAuditEntry(ctx, store.InsertAuditEntryParams{
 		ActorID:    actorID,
-		ActorName:  actor.DisplayName,
 		Action:     e.Action,
 		EntityType: e.EntityType,
-		EntityID:   e.EntityID,
+		EntityRef:  &e.EntityID,
 		AreaID:     e.AreaID,
 		Summary:    e.Summary,
 		Details:    raw,
@@ -52,6 +53,8 @@ func Record(ctx context.Context, q *store.Queries, actor access.Principal, e Ent
 	return nil
 }
 
+func ID(id int64) string { return strconv.FormatInt(id, 10) }
+
 type Service struct {
 	pool *pgxpool.Pool
 }
@@ -59,7 +62,7 @@ type Service struct {
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
 type Page struct {
-	Entries    []store.AuditLog
+	Entries    []store.ListAuditEntriesRow
 	NextBefore *int64
 }
 

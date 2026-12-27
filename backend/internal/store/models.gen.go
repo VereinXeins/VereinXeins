@@ -27,6 +27,7 @@ type AuditLog struct {
 	AreaID     *int64
 	Summary    string
 	Details    []byte
+	EntityRef  *string
 }
 
 type LoginFailure struct {

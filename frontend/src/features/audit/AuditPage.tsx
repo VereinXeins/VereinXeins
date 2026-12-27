@@ -61,7 +61,7 @@ export function AuditPage() {
                           </Typography>
                         </Stack>
                       </TableCell>
-                      <TableCell>{e.summary}</TableCell>
+                      <TableCell>{e.subjectName ? `${e.summary}: ${e.subjectName}` : e.summary}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

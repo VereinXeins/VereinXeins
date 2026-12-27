@@ -112,8 +112,8 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.created",
 			EntityType: "user",
-			EntityID:   &row.ID,
-			Summary:    fmt.Sprintf("Konto %q (%s) angelegt", row.Username, row.DisplayName),
+			EntityID:   audit.ID(row.ID),
+			Summary:    "Konto angelegt",
 			Details:    map[string]any{"role": row.Role, "areaIds": areaIDs},
 		})
 	})
@@ -197,11 +197,12 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.updated",
 			EntityType: "user",
-			EntityID:   &id,
-			Summary:    fmt.Sprintf("Konto %q geändert", row.Username),
+			EntityID:   audit.ID(id),
+			Summary:    "Konto geändert",
 			Details: map[string]any{
-				"before": map[string]any{"displayName": before.DisplayName, "role": before.Role, "active": before.Active, "areaIds": nonNil(beforeAreas)},
-				"after":  map[string]any{"displayName": row.DisplayName, "role": row.Role, "active": row.Active, "areaIds": areaIDs},
+				"nameChanged": before.DisplayName != row.DisplayName,
+				"before":      map[string]any{"role": before.Role, "active": before.Active, "areaIds": nonNil(beforeAreas)},
+				"after":       map[string]any{"role": row.Role, "active": row.Active, "areaIds": areaIDs},
 			},
 		})
 	})
@@ -238,8 +239,8 @@ func (s *Service) ResetPassword(ctx context.Context, p access.Principal, id int6
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.password_reset",
 			EntityType: "user",
-			EntityID:   &id,
-			Summary:    fmt.Sprintf("Passwort von %q zurückgesetzt", row.Username),
+			EntityID:   audit.ID(id),
+			Summary:    "Passwort zurückgesetzt",
 		})
 	})
 	if err != nil {

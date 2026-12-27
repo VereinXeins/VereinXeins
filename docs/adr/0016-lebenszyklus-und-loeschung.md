@@ -58,7 +58,7 @@ Die Zeile in `users` bleibt, Anmeldename, Name und Passwort werden durch Platzha
 
 ## Umsetzung
 
-Umgesetzt ist das Deaktivieren von Konten samt Freigabe der Ämter. Papierkorb, Anonymisieren und das Löschen eines Mandanten entstehen mit den Funktionen, die sie brauchen.
+Umgesetzt sind das Deaktivieren von Konten samt Freigabe der Ämter und das Protokoll ohne Namen. Papierkorb, Anonymisieren und das Löschen eines Mandanten entstehen mit den Funktionen, die sie brauchen.
 
 ## Konsequenzen
 

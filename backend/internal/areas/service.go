@@ -68,7 +68,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in AreaInput) 
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "area.created",
 			EntityType: "area",
-			EntityID:   &area.ID,
+			EntityID:   audit.ID(area.ID),
 			AreaID:     &area.ID,
 			Summary:    fmt.Sprintf("Bereich %q angelegt", area.Name),
 			Details:    map[string]any{"kind": area.Kind},
@@ -110,7 +110,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in A
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "area.updated",
 			EntityType: "area",
-			EntityID:   &area.ID,
+			EntityID:   audit.ID(area.ID),
 			AreaID:     &area.ID,
 			Summary:    fmt.Sprintf("Bereich %q geändert", area.Name),
 			Details: map[string]any{
@@ -196,7 +196,7 @@ func (s *Service) CreateOffice(ctx context.Context, p access.Principal, areaID i
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "office.created",
 			EntityType: "office",
-			EntityID:   &id,
+			EntityID:   audit.ID(id),
 			AreaID:     &areaID,
 			Summary:    fmt.Sprintf("Amt %q in %q angelegt", name, area.Name),
 			Details:    officeDetails(office),
@@ -237,7 +237,7 @@ func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "office.updated",
 			EntityType: "office",
-			EntityID:   &id,
+			EntityID:   audit.ID(id),
 			AreaID:     &office.AreaID,
 			Summary:    fmt.Sprintf("Amt %q geändert", office.Name),
 			Details:    map[string]any{"before": officeDetails(before), "after": officeDetails(office)},
@@ -261,7 +261,7 @@ func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "office.deleted",
 			EntityType: "office",
-			EntityID:   &id,
+			EntityID:   audit.ID(id),
 			AreaID:     &office.AreaID,
 			Summary:    fmt.Sprintf("Amt %q gelöscht", office.Name),
 			Details:    officeDetails(office),
@@ -291,7 +291,7 @@ func RemoveFromOffices(ctx context.Context, q *store.Queries, p access.Principal
 		err = audit.Record(ctx, q, p, audit.Entry{
 			Action:     "office.updated",
 			EntityType: "office",
-			EntityID:   &id,
+			EntityID:   audit.ID(id),
 			AreaID:     &after.AreaID,
 			Summary:    fmt.Sprintf("Amt %q geändert, weil ein Konto deaktiviert wurde", after.Name),
 			Details:    map[string]any{"before": officeDetails(before), "after": officeDetails(after)},
@@ -373,10 +373,10 @@ func officeFromRow(r store.GetOfficeRow) Office {
 func officeDetails(o Office) map[string]any {
 	d := map[string]any{"name": o.Name}
 	if o.Holder != nil {
-		d["holder"] = o.Holder.DisplayName
+		d["holderId"] = o.Holder.ID
 	}
 	if o.Deputy != nil {
-		d["deputy"] = o.Deputy.DisplayName
+		d["deputyId"] = o.Deputy.ID
 	}
 	return d
 }

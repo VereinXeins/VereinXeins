@@ -7,19 +7,19 @@ package store
 
 import (
 	"context"
+	"time"
 )
 
 const insertAuditEntry = `-- name: InsertAuditEntry :exec
-INSERT INTO audit_log (actor_id, actor_name, action, entity_type, entity_id, area_id, summary, details)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO audit_log (actor_id, action, entity_type, entity_ref, area_id, summary, details)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertAuditEntryParams struct {
 	ActorID    *int64
-	ActorName  string
 	Action     string
 	EntityType string
-	EntityID   *int64
+	EntityRef  *string
 	AreaID     *int64
 	Summary    string
 	Details    []byte
@@ -28,10 +28,9 @@ type InsertAuditEntryParams struct {
 func (q *Queries) InsertAuditEntry(ctx context.Context, arg InsertAuditEntryParams) error {
 	_, err := q.db.Exec(ctx, insertAuditEntry,
 		arg.ActorID,
-		arg.ActorName,
 		arg.Action,
 		arg.EntityType,
-		arg.EntityID,
+		arg.EntityRef,
 		arg.AreaID,
 		arg.Summary,
 		arg.Details,
@@ -40,9 +39,15 @@ func (q *Queries) InsertAuditEntry(ctx context.Context, arg InsertAuditEntryPara
 }
 
 const listAuditEntries = `-- name: ListAuditEntries :many
-SELECT id, occurred_at, actor_id, actor_name, action, entity_type, entity_id, area_id, summary, details FROM audit_log
-WHERE $1::bigint IS NULL OR id < $1::bigint
-ORDER BY id DESC
+SELECT a.id, a.occurred_at, a.actor_id, a.action, a.entity_type, a.area_id, a.summary, a.details,
+       COALESCE(actor.display_name, a.actor_name)::text AS actor_name,
+       COALESCE(a.entity_ref, a.entity_id::text, '')::text AS entity_id,
+       subject.display_name AS subject_name
+FROM audit_log a
+LEFT JOIN users actor ON actor.id = a.actor_id
+LEFT JOIN users subject ON a.entity_type = 'user' AND subject.id::text = a.entity_ref
+WHERE $1::bigint IS NULL OR a.id < $1::bigint
+ORDER BY a.id DESC
 LIMIT $2
 `
 
@@ -51,26 +56,41 @@ type ListAuditEntriesParams struct {
 	MaxRows int32
 }
 
-func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]AuditLog, error) {
+type ListAuditEntriesRow struct {
+	ID          int64
+	OccurredAt  time.Time
+	ActorID     *int64
+	Action      string
+	EntityType  string
+	AreaID      *int64
+	Summary     string
+	Details     []byte
+	ActorName   string
+	EntityID    string
+	SubjectName *string
+}
+
+func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error) {
 	rows, err := q.db.Query(ctx, listAuditEntries, arg.Before, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AuditLog
+	var items []ListAuditEntriesRow
 	for rows.Next() {
-		var i AuditLog
+		var i ListAuditEntriesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.OccurredAt,
 			&i.ActorID,
-			&i.ActorName,
 			&i.Action,
 			&i.EntityType,
-			&i.EntityID,
 			&i.AreaID,
 			&i.Summary,
 			&i.Details,
+			&i.ActorName,
+			&i.EntityID,
+			&i.SubjectName,
 		); err != nil {
 			return nil, err
 		}
