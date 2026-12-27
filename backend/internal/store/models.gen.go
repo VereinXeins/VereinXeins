@@ -86,6 +86,46 @@ type Session struct {
 	Ip        string
 }
 
+type SurveysOption struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+	Position int32
+	Label    string
+}
+
+type SurveysParticipant struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	SurveyID     uuid.UUID
+	MemberID     uuid.UUID
+	TargetGroups []string
+	Token        []byte
+	RespondedAt  *time.Time
+}
+
+type SurveysSurvey struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ResponsibleID  int64
+	Department     string
+	Name           string
+	Description    string
+	MultipleChoice bool
+	Mandatory      bool
+	TargetGroups   []string
+	StartedAt      *time.Time
+	Deadline       *time.Time
+	Version        int64
+	CreatedAt      time.Time
+}
+
+type SurveysViewer struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+	UserID   int64
+}
+
 type Tenant struct {
 	ID        uuid.UUID
 	Name      string
@@ -93,6 +133,12 @@ type Tenant struct {
 	Active    bool
 	CreatedAt time.Time
 	Version   int64
+}
+
+type TenantModule struct {
+	TenantID uuid.UUID
+	Module   string
+	Enabled  bool
 }
 
 type User struct {

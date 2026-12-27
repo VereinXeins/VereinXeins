@@ -92,6 +92,10 @@ export type Tenant = {
     kind: TenantKind;
     role: Role;
     departments: Array<Department>;
+    /**
+     * Modules that are switched on.
+     */
+    modules: Array<ModuleKey>;
 };
 
 export type TenantOverview = {
@@ -275,6 +279,95 @@ export type UpdateMemberRequest = {
     active: boolean;
 };
 
+export type ModuleKey = 'surveys';
+
+export type Module = {
+    key: ModuleKey;
+    name: string;
+    description: string;
+    enabled: boolean;
+};
+
+export type UpdateModuleRequest = {
+    enabled: boolean;
+};
+
+export type SurveyName = string;
+
+/**
+ * closed as soon as the deadline has passed.
+ */
+export type SurveyStatus = 'draft' | 'running' | 'closed';
+
+export type SurveyOption = {
+    id: string;
+    label: string;
+};
+
+export type Survey = {
+    id: string;
+    version: Version;
+    name: string;
+    description: string;
+    department: Department;
+    options: Array<SurveyOption>;
+    multipleChoice: boolean;
+    mandatory: boolean;
+    targetGroups: Array<TargetGroup>;
+    status: SurveyStatus;
+    startedAt?: string;
+    /**
+     * Last day for answers.
+     */
+    deadline?: string;
+    responsible: UserRef;
+    viewers: Array<UserRef>;
+    /**
+     * Zero before the start.
+     */
+    participants: number;
+};
+
+export type SurveyInput = {
+    name: SurveyName;
+    /**
+     * Has to state the goal of the survey.
+     */
+    description: string;
+    department: Department;
+    options: Array<string>;
+    multipleChoice: boolean;
+    mandatory: boolean;
+    targetGroups: Array<TargetGroup>;
+};
+
+export type UpdateSurveyRequest = {
+    version: Version;
+    name: SurveyName;
+    /**
+     * Has to state the goal of the survey.
+     */
+    description: string;
+    department: Department;
+    options: Array<string>;
+    multipleChoice: boolean;
+    mandatory: boolean;
+    targetGroups: Array<TargetGroup>;
+};
+
+export type StartSurveyRequest = {
+    version: Version;
+    /**
+     * Last day for answers. Mandatory surveys need at least 8 days.
+     */
+    deadline: string;
+};
+
+export type UpdateSurveyViewersRequest = {
+    version: Version;
+    userIds: Array<number>;
+};
+
 export type AreaInput = {
     name: string;
 };
@@ -352,6 +445,10 @@ export type TenantId = string;
 export type UserId = number;
 
 export type MemberId = string;
+
+export type ModuleKey2 = ModuleKey;
+
+export type SurveyId = string;
 
 export type AreaId = number;
 
@@ -739,6 +836,254 @@ export type UpdateMemberResponses = {
 };
 
 export type UpdateMemberResponse = UpdateMemberResponses[keyof UpdateMemberResponses];
+
+export type ListColleaguesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/colleagues';
+};
+
+export type ListColleaguesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListColleaguesError = ListColleaguesErrors[keyof ListColleaguesErrors];
+
+export type ListColleaguesResponses = {
+    /**
+     * Active accounts.
+     */
+    200: Array<UserRef>;
+};
+
+export type ListColleaguesResponse = ListColleaguesResponses[keyof ListColleaguesResponses];
+
+export type ListModulesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/modules';
+};
+
+export type ListModulesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListModulesError = ListModulesErrors[keyof ListModulesErrors];
+
+export type ListModulesResponses = {
+    /**
+     * All modules, switched on or not.
+     */
+    200: Array<Module>;
+};
+
+export type ListModulesResponse = ListModulesResponses[keyof ListModulesResponses];
+
+export type UpdateModuleData = {
+    body: UpdateModuleRequest;
+    path: {
+        tenantId: string;
+        moduleKey: ModuleKey;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/modules/{moduleKey}';
+};
+
+export type UpdateModuleErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateModuleError = UpdateModuleErrors[keyof UpdateModuleErrors];
+
+export type UpdateModuleResponses = {
+    /**
+     * Updated module.
+     */
+    200: Module;
+};
+
+export type UpdateModuleResponse = UpdateModuleResponses[keyof UpdateModuleResponses];
+
+export type ListSurveysData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys';
+};
+
+export type ListSurveysErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListSurveysError = ListSurveysErrors[keyof ListSurveysErrors];
+
+export type ListSurveysResponses = {
+    /**
+     * Surveys, newest first.
+     */
+    200: Array<Survey>;
+};
+
+export type ListSurveysResponse = ListSurveysResponses[keyof ListSurveysResponses];
+
+export type CreateSurveyData = {
+    body: SurveyInput;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys';
+};
+
+export type CreateSurveyErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateSurveyError = CreateSurveyErrors[keyof CreateSurveyErrors];
+
+export type CreateSurveyResponses = {
+    /**
+     * Created survey.
+     */
+    201: Survey;
+};
+
+export type CreateSurveyResponse = CreateSurveyResponses[keyof CreateSurveyResponses];
+
+export type GetSurveyData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}';
+};
+
+export type GetSurveyErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetSurveyError = GetSurveyErrors[keyof GetSurveyErrors];
+
+export type GetSurveyResponses = {
+    /**
+     * Survey.
+     */
+    200: Survey;
+};
+
+export type GetSurveyResponse = GetSurveyResponses[keyof GetSurveyResponses];
+
+export type UpdateSurveyData = {
+    body: UpdateSurveyRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}';
+};
+
+export type UpdateSurveyErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateSurveyError = UpdateSurveyErrors[keyof UpdateSurveyErrors];
+
+export type UpdateSurveyResponses = {
+    /**
+     * Updated survey.
+     */
+    200: Survey;
+};
+
+export type UpdateSurveyResponse = UpdateSurveyResponses[keyof UpdateSurveyResponses];
+
+export type StartSurveyData = {
+    body: StartSurveyRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/start';
+};
+
+export type StartSurveyErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type StartSurveyError = StartSurveyErrors[keyof StartSurveyErrors];
+
+export type StartSurveyResponses = {
+    /**
+     * Started survey.
+     */
+    200: Survey;
+};
+
+export type StartSurveyResponse = StartSurveyResponses[keyof StartSurveyResponses];
+
+export type UpdateSurveyViewersData = {
+    body: UpdateSurveyViewersRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/viewers';
+};
+
+export type UpdateSurveyViewersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateSurveyViewersError = UpdateSurveyViewersErrors[keyof UpdateSurveyViewersErrors];
+
+export type UpdateSurveyViewersResponses = {
+    /**
+     * Updated survey.
+     */
+    200: Survey;
+};
+
+export type UpdateSurveyViewersResponse = UpdateSurveyViewersResponses[keyof UpdateSurveyViewersResponses];
 
 export type ListAreasData = {
     body?: never;

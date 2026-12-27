@@ -257,6 +257,168 @@ paths:
               schema: { $ref: "#/components/schemas/Member" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/colleagues:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listColleagues
+      tags: [users]
+      description: Everyone with access to the tenant, by name only. For admins and everyone with a department.
+      responses:
+        "200":
+          description: Active accounts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UserRef" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/modules:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listModules
+      tags: [modules]
+      description: For admins.
+      responses:
+        "200":
+          description: All modules, switched on or not.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Module" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/modules/{moduleKey}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/ModuleKey"
+    put:
+      operationId: updateModule
+      tags: [modules]
+      description: For admins. Endpoints of a module that is switched off answer 404; its data is kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateModuleRequest" }
+      responses:
+        "200":
+          description: Updated module.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Module" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listSurveys
+      tags: [surveys]
+      description: Surveys the caller is responsible for or was given access to. Being an admin is not enough.
+      responses:
+        "200":
+          description: Surveys, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createSurvey
+      tags: [surveys]
+      description: Creates a draft. Needs the department it is created for; the caller becomes responsible.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SurveyInput" }
+      responses:
+        "201":
+          description: Created survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys/{surveyId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    get:
+      operationId: getSurvey
+      tags: [surveys]
+      description: Surveys without access answer 404.
+      responses:
+        "200":
+          description: Survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateSurvey
+      tags: [surveys]
+      description: For the responsible person, only before the start.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSurveyRequest" }
+      responses:
+        "200":
+          description: Updated survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys/{surveyId}/start:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    post:
+      operationId: startSurvey
+      tags: [surveys]
+      description: For the responsible person. Fixes the participants and locks the survey.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartSurveyRequest" }
+      responses:
+        "200":
+          description: Started survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys/{surveyId}/viewers:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    put:
+      operationId: updateSurveyViewers
+      tags: [surveys]
+      description: For the responsible person, also after the start.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateSurveyViewersRequest" }
+      responses:
+        "200":
+          description: Updated survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/areas:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -502,6 +664,16 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ModuleKey:
+      name: moduleKey
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ModuleKey" }
+    SurveyId:
+      name: surveyId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     AreaId:
       name: areaId
       in: path
@@ -615,7 +787,7 @@ components:
     Tenant:
       type: object
       description: A tenant the signed-in account belongs to.
-      required: [id, name, kind, role, departments]
+      required: [id, name, kind, role, departments, modules]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/TenantName" }
@@ -624,6 +796,10 @@ components:
         departments:
           type: array
           items: { $ref: "#/components/schemas/Department" }
+        modules:
+          type: array
+          description: Modules that are switched on.
+          items: { $ref: "#/components/schemas/ModuleKey" }
 
     TenantOverview:
       type: object
@@ -854,6 +1030,114 @@ components:
           type: array
           items: { $ref: "#/components/schemas/TargetGroup" }
         active: { type: boolean }
+
+    ModuleKey:
+      type: string
+      enum: [surveys]
+    Module:
+      type: object
+      required: [key, name, description, enabled]
+      properties:
+        key: { $ref: "#/components/schemas/ModuleKey" }
+        name: { type: string }
+        description: { type: string }
+        enabled: { type: boolean }
+    UpdateModuleRequest:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
+    SurveyName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    SurveyStatus:
+      type: string
+      enum: [draft, running, closed]
+      description: closed as soon as the deadline has passed.
+    SurveyOption:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+    Survey:
+      type: object
+      required: [id, version, name, description, department, options, multipleChoice, mandatory, targetGroups, status, responsible, viewers, participants]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: "#/components/schemas/Version" }
+        name: { type: string }
+        description: { type: string }
+        department: { $ref: "#/components/schemas/Department" }
+        options:
+          type: array
+          items: { $ref: "#/components/schemas/SurveyOption" }
+        multipleChoice: { type: boolean }
+        mandatory: { type: boolean }
+        targetGroups:
+          type: array
+          items: { $ref: "#/components/schemas/TargetGroup" }
+        status: { $ref: "#/components/schemas/SurveyStatus" }
+        startedAt: { type: string, format: date-time }
+        deadline: { type: string, format: date, description: Last day for answers. }
+        responsible: { $ref: "#/components/schemas/UserRef" }
+        viewers:
+          type: array
+          items: { $ref: "#/components/schemas/UserRef" }
+        participants: { type: integer, format: int64, description: Zero before the start. }
+    SurveyInput:
+      type: object
+      required: [name, description, department, options, multipleChoice, mandatory, targetGroups]
+      properties:
+        name: { $ref: "#/components/schemas/SurveyName" }
+        description: { type: string, minLength: 1, maxLength: 4000, description: Has to state the goal of the survey. }
+        department: { $ref: "#/components/schemas/Department" }
+        options:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 200 }
+        multipleChoice: { type: boolean }
+        mandatory: { type: boolean }
+        targetGroups:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/TargetGroup" }
+    UpdateSurveyRequest:
+      type: object
+      required: [version, name, description, department, options, multipleChoice, mandatory, targetGroups]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        name: { $ref: "#/components/schemas/SurveyName" }
+        description: { type: string, minLength: 1, maxLength: 4000, description: Has to state the goal of the survey. }
+        department: { $ref: "#/components/schemas/Department" }
+        options:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 200 }
+        multipleChoice: { type: boolean }
+        mandatory: { type: boolean }
+        targetGroups:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/TargetGroup" }
+    StartSurveyRequest:
+      type: object
+      required: [version, deadline]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        deadline: { type: string, format: date, description: Last day for answers. Mandatory surveys need at least 8 days. }
+    UpdateSurveyViewersRequest:
+      type: object
+      required: [version, userIds]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        userIds:
+          type: array
+          items: { type: integer, format: int64 }
 
     AreaInput:
       type: object

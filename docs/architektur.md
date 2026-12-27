@@ -143,11 +143,13 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}` | `members` | `members` |
+| Module | `…/modules`, `…/modules/{key}` | `tenantmodules` | `tenant_modules` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/colleagues` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 
-`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
+`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
 ## Ablauf einer Anfrage
 
@@ -192,7 +194,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant oder ein geändertes eigenes Passwort. Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant oder ein geändertes eigenes Passwort. Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -217,6 +219,8 @@ backend/
     tenants/                Mandanten anlegen und sperren (Betreiber)
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
+    tenantmodules/          Module je Verein ein- und ausschalten
+    modules/surveys/        Modul Umfragen (Prozess S01)
     architecture/           Test für die Grenzen zwischen Kern und Modulen
     system/                 Health-Check
     devseed/                Demovereine und -konten über die regulären Services
@@ -240,8 +244,13 @@ flowchart TB
         auth["auth<br/>Anmeldung · Sessions"]
         areas["areas<br/>Bereiche · Ämter"]
         members["members<br/>Mitglieder"]
+        tenantmodules["tenantmodules<br/>Modulfreischaltung"]
         system["system<br/>Health-Check"]
         tenants --> users --> auth --> areas
+    end
+
+    subgraph modules["Module"]
+        surveys["modules/surveys<br/>Umfragen"]
     end
 
     subgraph core["Gemeinsamer Kern"]
@@ -259,8 +268,10 @@ flowchart TB
     pg[("PostgreSQL")]
 
     app --> domain
-    tenants & users & auth & areas & members --> core
-    tenants & users & auth & areas & members --> database
+    app --> modules
+    surveys --> members & users & tenantmodules
+    tenants & users & auth & areas & members & tenantmodules & surveys --> core
+    tenants & users & auth & areas & members & tenantmodules & surveys --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -269,7 +280,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,system navy
+    class tenants,users,auth,areas,members,tenantmodules,surveys,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -284,11 +295,18 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter und Mitglieder tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder und Umfragen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
 
 ### Kern und Module
 
-Alle heutigen Pakete sind Kern. Zuschaltbare Module entstehen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)); das erste gibt es noch nicht. Diese Regeln prüft `make check` schon jetzt:
+Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys`. Alles andere ist Kern.
+
+- **Steckbrief:** Jedes Modul hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
+- **Freischaltung:** Admins schalten Module je Verein unter „Module“ ein, Standard ist aus. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
+- **Prüfung:** Jeder Service-Aufruf eines Moduls beginnt mit `access.RequireModule`. Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
+- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
+
+Diese Regeln prüft `make check`:
 
 | Regel | Prüfung |
 | --- | --- |
@@ -330,6 +348,14 @@ erDiagram
     users ||--o{ memberships : "gehört zu"
     tenants ||--o{ areas : "hat"
     tenants ||--o{ members : "hat"
+    tenants ||--o{ tenant_modules : "nutzt"
+    tenants ||--o{ surveys : "hat"
+    memberships ||--o{ surveys : "verantwortet"
+    surveys ||--o{ options : "hat"
+    surveys ||--o{ viewers : "gibt Zugriff"
+    memberships ||--o{ viewers : "sieht"
+    surveys ||--o{ participants : "hat"
+    members ||--o{ participants : "nimmt teil"
     tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
     users ||--o{ user_areas : "ist zugeordnet"
@@ -399,6 +425,47 @@ erDiagram
         bigint version
         timestamptz created_at
     }
+    tenant_modules {
+        uuid tenant_id PK, FK
+        text module PK "z. B. surveys"
+        boolean enabled
+    }
+    surveys {
+        uuid id PK
+        uuid tenant_id FK
+        bigint responsible_id FK
+        text department "Ressort, nur Angabe"
+        text name "eindeutig je Mandant, ohne Groß/Klein"
+        text description "mit Ziel"
+        boolean multiple_choice
+        boolean mandatory
+        text[] target_groups
+        timestamptz started_at "leer: Entwurf"
+        date deadline "letzter Tag, leer: Entwurf"
+        bigint version
+        timestamptz created_at
+    }
+    options {
+        uuid id PK
+        uuid tenant_id FK
+        uuid survey_id FK
+        integer position
+        text label
+    }
+    viewers {
+        uuid tenant_id FK
+        uuid survey_id PK, FK
+        bigint user_id PK, FK
+    }
+    participants {
+        uuid id PK
+        uuid tenant_id FK
+        uuid survey_id FK
+        uuid member_id FK "eindeutig je Umfrage"
+        text[] target_groups "Stand beim Start"
+        bytea token UK "32 Zufallsbytes"
+        timestamptz responded_at "optional"
+    }
     user_areas {
         uuid tenant_id FK
         bigint user_id PK, FK
@@ -444,6 +511,11 @@ erDiagram
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
+| `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
+| `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`) |
+| `surveys.options` | Antwortoptionen in Reihenfolge |
+| `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
+| `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. Das Token steht im Klartext, damit derselbe Link für Erinnerungen wieder angezeigt werden kann |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
@@ -465,6 +537,7 @@ frontend/src/
     gen/                    generiert (hey-api): Typen, SDK, TanStack-Query-Optionen
     errors.ts               Fehlercodes und Meldungen
   features/<feature>/       Seiten, Dialoge, Hooks und Tests eines Fachbereichs
+  modules/<modul>/          dasselbe für zuschaltbare Module
   shared/                   wirklich geteilte UI-Bausteine und Formatierung
 ```
 
@@ -476,6 +549,8 @@ frontend/src/
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
+| `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
+| `/vereine/{id}/module` | Module ein- und ausschalten | Admin des Vereins |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
@@ -491,7 +566,7 @@ Regeln:
 
 ## Offene Architekturthemen
 
-- **Module zuschalten** ([ADR-0014](adr/0014-modularer-monolith.md)): Steckbrief, Freischaltung je Mandant (`tenant_modules`) und Ereignisse entstehen mit dem ersten Modul.
+- **Ereignisse zwischen Modulen** ([ADR-0014](adr/0014-modularer-monolith.md)) entstehen, wenn ein zweites Modul sie braucht.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).
 - Code-Splitting im Frontend, sobald mehr Seiten dazukommen (aktuell ein Bundle von ca. 700 kB, 220 kB gzip).

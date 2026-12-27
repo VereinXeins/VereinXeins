@@ -1,0 +1,322 @@
+package app_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+)
+
+func switchSurveys(admin *client, enabled bool) {
+	admin.env.t.Helper()
+	admin.mustDo(http.StatusOK, "PUT", "/t/modules/surveys", api.UpdateModuleRequest{Enabled: enabled}, nil)
+}
+
+func surveyInput(name string, department api.Department) api.SurveyInput {
+	return api.SurveyInput{
+		Name: name, Description: "Wir planen das Essen.", Department: department, Options: []string{"Ja", "Nein"},
+		TargetGroups: []api.TargetGroup{"active_adult", "passive"},
+	}
+}
+
+func createSurvey(c *client, in api.SurveyInput) api.Survey {
+	c.env.t.Helper()
+	var s api.Survey
+	c.mustDo(http.StatusCreated, "POST", "/t/surveys", in, &s)
+	return s
+}
+
+func surveyPath(s api.Survey, rest string) string { return "/t/surveys/" + s.Id.String() + rest }
+
+func updateOfSurvey(version int64, in api.SurveyInput) api.UpdateSurveyRequest {
+	return api.UpdateSurveyRequest{
+		Version: version, Name: in.Name, Description: in.Description, Department: in.Department, Options: in.Options,
+		MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, TargetGroups: in.TargetGroups,
+	}
+}
+
+func startIn(t *testing.T, version int64, days int) api.StartSurveyRequest {
+	t.Helper()
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, m, d := time.Now().In(berlin).Date()
+	return api.StartSurveyRequest{Version: version, Deadline: openapi_types.Date{Time: time.Date(y, m, d+days, 0, 0, 0, 0, time.UTC)}}
+}
+
+func listSurveys(c *client) []api.Survey {
+	c.env.t.Helper()
+	var list []api.Survey
+	c.mustDo(http.StatusOK, "GET", "/t/surveys", nil, &list)
+	return list
+}
+
+func TestModulesAreSwitchedByAdmins(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	sven := signInWith(admin, "sven", "sports")
+
+	sven.expectError(http.StatusForbidden, "forbidden", "GET", "/t/modules", nil)
+	sven.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/modules/surveys", api.UpdateModuleRequest{Enabled: true})
+	sven.expectError(http.StatusNotFound, "not_found", "GET", "/t/surveys", nil)
+	sven.expectError(http.StatusNotFound, "not_found", "POST", "/t/surveys", surveyInput("Feier", "sports"))
+
+	switchSurveys(admin, true)
+	switchSurveys(admin, true)
+	if n := auditCount(e, "module.enabled"); n != 1 {
+		t.Errorf("switching on was recorded %d times", n)
+	}
+	survey := createSurvey(sven, surveyInput("Feier", "sports"))
+	var me api.Me
+	sven.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
+	if !slices.Equal(me.Tenants[0].Modules, []api.ModuleKey{"surveys"}) {
+		t.Errorf("modules = %v", me.Tenants[0].Modules)
+	}
+
+	switchSurveys(admin, false)
+	switchSurveys(admin, false)
+	if n := auditCount(e, "module.disabled"); n != 1 {
+		t.Errorf("switching off was recorded %d times", n)
+	}
+	var modules []api.Module
+	admin.mustDo(http.StatusOK, "GET", "/t/modules", nil, &modules)
+	if len(modules) != 1 || modules[0].Enabled {
+		t.Errorf("modules = %+v", modules)
+	}
+	for method, path := range map[string]string{"GET": "", "PUT": "", "POST": "/start"} {
+		body := map[string]any{"GET": nil, "PUT": updateOfSurvey(1, surveyInput("Neu", "sports")), "POST": startIn(t, 1, 14)}[method]
+		sven.expectError(http.StatusNotFound, "not_found", method, surveyPath(survey, path), body)
+	}
+	sven.expectError(http.StatusNotFound, "not_found", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{}})
+
+	switchSurveys(admin, true)
+	if len(listSurveys(sven)) != 1 {
+		t.Error("the survey was lost while the module was off")
+	}
+}
+
+func TestModulesBelongToOneTenant(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
+	admin.expectError(http.StatusNotFound, "not_found", "GET", tenantPath(second, "surveys"), nil)
+}
+
+func TestSurveysNeedTheDepartment(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "sports")
+
+	admin.expectError(http.StatusForbidden, "forbidden", "POST", "/t/surveys", surveyInput("Feier", "sports"))
+	sven.expectError(http.StatusForbidden, "forbidden", "POST", "/t/surveys", surveyInput("Feier", "events"))
+	survey := createSurvey(sven, surveyInput("Feier", "sports"))
+	sven.expectError(http.StatusForbidden, "forbidden", "PUT", surveyPath(survey, ""), updateOfSurvey(1, surveyInput("Feier", "events")))
+
+	createMember(admin, "Mia", "passive")
+	user := getUser(admin, survey.Responsible.Id)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", user.Id), withDepartments(user, []api.Department{}...), nil)
+	sven.expectError(http.StatusForbidden, "forbidden", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))
+}
+
+func TestSurveysAreVisibleOnlyToChosenPeople(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	createMember(admin, "Mia", "passive")
+	sven := signInWith(admin, "sven", "sports")
+	sara := signInWith(admin, "sara", "sports")
+	zoe, zoeUser := signIn(admin, "zoe", api.Contributor)
+	survey := createSurvey(sven, surveyInput("Feier", "sports"))
+
+	for name, c := range map[string]*client{"admin": admin, "same department": sara, "contributor": zoe} {
+		if n := len(listSurveys(c)); n != 0 {
+			t.Errorf("%s sees %d surveys", name, n)
+		}
+		c.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, ""), nil)
+		c.expectError(http.StatusNotFound, "not_found", "PUT", surveyPath(survey, ""), updateOfSurvey(1, surveyInput("Neu", "sports")))
+		c.expectError(http.StatusNotFound, "not_found", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))
+		c.expectError(http.StatusNotFound, "not_found", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{}})
+	}
+
+	sven.mustDo(http.StatusOK, "POST", surveyPath(survey, "/start"), startIn(t, 1, 14), &survey)
+	viewers := api.UpdateSurveyViewersRequest{Version: survey.Version, UserIds: []int64{zoeUser.Id, zoeUser.Id, survey.Responsible.Id}}
+	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, "/viewers"), viewers, &survey)
+	if len(survey.Viewers) != 1 || survey.Viewers[0].DisplayName != zoeUser.DisplayName {
+		t.Fatalf("viewers = %+v", survey.Viewers)
+	}
+	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, "/viewers"), viewers, nil)
+	if n := auditCount(e, "survey.viewers_changed"); n != 1 {
+		t.Errorf("access was recorded %d times", n)
+	}
+	if n := len(listSurveys(zoe)); n != 1 {
+		t.Errorf("viewer sees %d surveys", n)
+	}
+	zoe.expectError(http.StatusForbidden, "forbidden", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: survey.Version, UserIds: []int64{}})
+
+	sven.expectError(http.StatusConflict, "outdated", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{}})
+	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: survey.Version, UserIds: []int64{}}, &survey)
+	zoe.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, ""), nil)
+}
+
+func TestSurveyAccessIsOnlyForTheTenant(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "sports")
+	survey := createSurvey(sven, surveyInput("Feier", "sports"))
+	first := e.tenant
+	e.tenant = addTenant(e, "Zweitverein", adminID(admin), api.Admin)
+	switchSurveys(admin, true)
+	_, stranger := signIn(admin, "olaf", api.Contributor)
+	addMember(e, e.tenant, survey.Responsible.Id, api.Admin)
+
+	sven.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, ""), nil)
+	sven.expectError(http.StatusNotFound, "not_found", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))
+	if n := len(listSurveys(sven)); n != 0 {
+		t.Errorf("%d surveys of another tenant are visible", n)
+	}
+
+	e.tenant = first
+	sven.expectError(http.StatusBadRequest, "invalid", "PUT", surveyPath(survey, "/viewers"),
+		api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{stranger.Id}})
+	var colleagues []api.UserRef
+	sven.mustDo(http.StatusOK, "GET", "/t/colleagues", nil, &colleagues)
+	if len(colleagues) != 2 {
+		t.Errorf("colleagues = %+v", colleagues)
+	}
+	zoe, _ := signIn(admin, "zoe", api.Contributor)
+	zoe.expectError(http.StatusForbidden, "forbidden", "GET", "/t/colleagues", nil)
+}
+
+func TestSurveyInputIsValidated(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "sports")
+	for name, change := range map[string]func(*api.SurveyInput){
+		"blank name":        func(in *api.SurveyInput) { in.Name = " " },
+		"blank description": func(in *api.SurveyInput) { in.Description = " " },
+		"one option":        func(in *api.SurveyInput) { in.Options = []string{"Ja"} },
+		"blank option":      func(in *api.SurveyInput) { in.Options = []string{"Ja", " "} },
+		"same option twice": func(in *api.SurveyInput) { in.Options = []string{"Ja", "ja "} },
+		"no target group":   func(in *api.SurveyInput) { in.TargetGroups = []api.TargetGroup{} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := surveyInput("Feier", "sports")
+			change(&in)
+			sven.expectError(http.StatusBadRequest, "invalid", "POST", "/t/surveys", in)
+		})
+	}
+	createSurvey(sven, surveyInput("Feier", "sports"))
+	sven.expectError(http.StatusConflict, "conflict", "POST", "/t/surveys", surveyInput("FEIER", "sports"))
+}
+
+func TestSurveyDraftIsEditedAndRecordedWithoutTexts(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "sports")
+	in := surveyInput("Geheimname", "sports")
+	survey := createSurvey(sven, in)
+
+	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, ""), updateOfSurvey(1, in), nil)
+	if n := auditCount(e, "survey.updated"); n != 0 {
+		t.Errorf("saving without a change was recorded %d times", n)
+	}
+	in.Options, in.MultipleChoice = []string{"Vielleicht", "Nein", "Ja"}, true
+	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, ""), updateOfSurvey(1, in), &survey)
+	if len(survey.Options) != 3 || survey.Options[0].Label != "Vielleicht" || !survey.MultipleChoice || survey.Version != 2 {
+		t.Errorf("unexpected survey: %+v", survey)
+	}
+	in.Name = "Andere"
+	sven.expectError(http.StatusConflict, "outdated", "PUT", surveyPath(survey, ""), updateOfSurvey(1, in))
+
+	var stored string
+	if err := e.owner.QueryRow(context.Background(),
+		"SELECT string_agg(summary || details::text, ' ') FROM audit_log WHERE entity_type = 'survey'").Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"Geheimname", "Essen", "Vielleicht"} {
+		if strings.Contains(stored, text) {
+			t.Errorf("audit log contains %q: %s", text, stored)
+		}
+	}
+	if !strings.Contains(stored, `["options", "multipleChoice"]`) {
+		t.Errorf("changed fields are missing: %s", stored)
+	}
+}
+
+func TestStartFixesParticipantsAndLocksTheSurvey(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "sports")
+	in := surveyInput("Feier", "sports")
+	in.Mandatory = true
+	survey := createSurvey(sven, in)
+
+	createMember(admin, "Hanna", "hobby_player")
+	ina := createMember(admin, "Ina", "passive")
+	inactive := updateOf(ina)
+	inactive.Active = false
+	admin.mustDo(http.StatusOK, "PUT", "/t/members/"+ina.Id.String(), inactive, nil)
+	sven.expectError(http.StatusBadRequest, "invalid", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))
+
+	both := createMember(admin, "Mia", "active_adult", "passive")
+	createMember(admin, "Paul", "passive")
+	sven.expectError(http.StatusBadRequest, "invalid", "POST", surveyPath(survey, "/start"), startIn(t, 1, 7))
+	sven.expectError(http.StatusConflict, "outdated", "POST", surveyPath(survey, "/start"), startIn(t, 9, 8))
+	start := startIn(t, 1, 8)
+	sven.mustDo(http.StatusOK, "POST", surveyPath(survey, "/start"), start, &survey)
+	if survey.Participants != 2 || survey.Status != "running" || survey.StartedAt == nil || !survey.Deadline.Equal(start.Deadline.Time) {
+		t.Errorf("unexpected survey: %+v", survey)
+	}
+
+	in.Name = "Anders"
+	sven.expectError(http.StatusConflict, "conflict", "PUT", surveyPath(survey, ""), updateOfSurvey(survey.Version, in))
+	sven.expectError(http.StatusConflict, "conflict", "POST", surveyPath(survey, "/start"), startIn(t, survey.Version, 20))
+
+	changed := updateOf(both)
+	changed.TargetGroups = []api.TargetGroup{"hobby_player"}
+	admin.mustDo(http.StatusOK, "PUT", "/t/members/"+both.Id.String(), changed, nil)
+	var groups []string
+	var tokenLength int
+	if err := e.owner.QueryRow(context.Background(),
+		"SELECT target_groups, length(token) FROM surveys.participants WHERE member_id = $1", both.Id).Scan(&groups, &tokenLength); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(groups, []string{"active_adult", "passive"}) || tokenLength != 32 {
+		t.Errorf("groups %v, token of %d bytes", groups, tokenLength)
+	}
+}
+
+func TestParallelStartsCreateOneSetOfParticipants(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "sports")
+	createMember(admin, "Mia", "passive")
+	survey := createSurvey(sven, surveyInput("Feier", "sports"))
+
+	start := func() int { return sven.do("POST", surveyPath(survey, "/start"), startIn(t, 1, 14), nil) }
+	got := inParallel(e, "SELECT 1 FROM surveys.surveys WHERE responsible_id = $1 FOR UPDATE", survey.Responsible.Id, start, start)
+	if !slices.Equal(got, []int{http.StatusOK, http.StatusConflict}) {
+		t.Errorf("statuses %v, want one 200 and one 409", got)
+	}
+	if n := auditCount(e, "survey.started"); n != 1 {
+		t.Errorf("start was recorded %d times", n)
+	}
+	if n := listSurveys(sven)[0].Participants; n != 1 {
+		t.Errorf("%d participants, want 1", n)
+	}
+}

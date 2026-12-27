@@ -16,6 +16,8 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenants"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
@@ -58,6 +60,12 @@ type demoTenant struct {
 	contributors      []demoContributor
 	offices           []demoOffice
 	members           []members.Input
+	surveys           []demoSurvey
+}
+
+type demoSurvey struct {
+	responsible string
+	input       surveys.Input
 }
 
 type demoContributor struct {
@@ -97,6 +105,11 @@ var demoTenants = []demoTenant{
 			{FirstName: "Emil", LastName: "Erwachsen", Phone: "0000 123456", TargetGroups: []members.TargetGroup{members.ActiveAdult}},
 			{FirstName: "Paula", LastName: "Passiv", Email: "paula@example.org", TargetGroups: []members.TargetGroup{members.Passive}},
 		},
+		surveys: []demoSurvey{{bezirk, surveys.Input{
+			Name: "Anmeldung Sommerfest", Description: "Ziel: Wir planen Essen und Sitzplätze nach der Zahl der Zusagen.",
+			Department: access.DepartmentEvents, Options: []string{"Ich komme", "Ich komme nicht"},
+			TargetGroups: []members.TargetGroup{members.HobbyPlayer, members.ActiveAdult, members.Passive},
+		}}},
 	},
 }
 
@@ -121,6 +134,8 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		areas:    areas.NewService(pool),
 		users:    users.NewService(pool),
 		members:  members.NewService(pool),
+		modules:  tenantmodules.NewService(pool, surveys.Manifest),
+		surveys:  surveys.NewService(pool),
 		accounts: map[string]Account{},
 		signedIn: map[string]access.Account{},
 	}
@@ -141,6 +156,8 @@ type seeder struct {
 	areas    *areas.Service
 	users    *users.Service
 	members  *members.Service
+	modules  *tenantmodules.Service
+	surveys  *surveys.Service
 	accounts map[string]Account
 	signedIn map[string]access.Account
 }
@@ -185,6 +202,25 @@ func (s *seeder) createTenant(ctx context.Context, t demoTenant, first bool) err
 	for _, m := range t.members {
 		if _, err := s.members.Create(ctx, principal, m); err != nil {
 			return fmt.Errorf("create member %q: %w", m.LastName, err)
+		}
+	}
+	return s.createSurveys(ctx, principal, t)
+}
+
+func (s *seeder) createSurveys(ctx context.Context, admin access.Principal, t demoTenant) error {
+	if len(t.surveys) == 0 {
+		return nil
+	}
+	if _, err := s.modules.SetEnabled(ctx, admin, surveys.Manifest.Key, true); err != nil {
+		return fmt.Errorf("switch on surveys: %w", err)
+	}
+	for _, d := range t.surveys {
+		responsible := access.Principal{
+			Account: s.signedIn[d.responsible], TenantID: admin.TenantID, Role: access.RoleContributor,
+			Departments: []access.Department{d.input.Department}, Modules: []string{surveys.Manifest.Key},
+		}
+		if _, err := s.surveys.Create(ctx, responsible, d.input); err != nil {
+			return fmt.Errorf("create survey %q: %w", d.input.Name, err)
 		}
 	}
 	return nil

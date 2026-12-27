@@ -21,7 +21,8 @@ SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, m.role, m.departments
+SELECT t.id, t.name, t.kind, m.role, m.departments,
+       ARRAY(SELECT tm.module FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.module)::text[] AS modules
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
 WHERE m.user_id = $1 AND m.active AND t.active
@@ -59,3 +60,10 @@ SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.versio
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.user_id = $2;
+
+-- name: ListMemberNames :many
+SELECT u.id, u.display_name, m.active
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+WHERE m.tenant_id = $1
+ORDER BY lower(u.display_name), u.id;

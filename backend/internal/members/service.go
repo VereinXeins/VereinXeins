@@ -65,6 +65,19 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Member,
 	return list, nil
 }
 
+// InTargetGroups returns the active members who are in at least one of the groups, each of them once.
+// It takes part in the transaction of the caller, so modules can fix who takes part in a process.
+func InTargetGroups(ctx context.Context, q *store.Queries, p access.Principal, groups []TargetGroup) ([]store.Member, error) {
+	if err := requireRead(p); err != nil {
+		return nil, err
+	}
+	list, err := q.ListActiveMembersInGroups(ctx, store.ListActiveMembersInGroupsParams{TenantID: p.TenantID, TargetGroups: toStrings(groups)})
+	if err != nil {
+		return nil, fmt.Errorf("list members in groups: %w", err)
+	}
+	return list, nil
+}
+
 // Input holds the details of a member. With a GuardianName, Email and Phone belong to that parent.
 type Input struct {
 	FirstName, LastName        string
@@ -158,22 +171,31 @@ func normalize(in Input) (Input, error) {
 	if in.FirstName == "" || in.LastName == "" {
 		return Input{}, apperr.Invalid("Bitte Vor- und Nachnamen angeben.")
 	}
-	groups := make([]TargetGroup, 0, len(in.TargetGroups))
-	for _, g := range targetGroups {
-		if slices.Contains(in.TargetGroups, g) {
-			groups = append(groups, g)
-		}
-	}
-	for _, g := range in.TargetGroups {
-		if !slices.Contains(targetGroups, g) {
-			return Input{}, apperr.Invalid("Unbekannte Zielgruppe.")
-		}
+	groups, err := NormalizeTargetGroups(in.TargetGroups)
+	if err != nil {
+		return Input{}, err
 	}
 	in.TargetGroups = groups
 	if slices.Contains(groups, ActiveYouth) && in.GuardianName == "" {
 		return Input{}, apperr.Invalid("Bitte bei aktiven Jugendlichen ein Elternteil angeben. E-Mail und Telefon gehören dann dieser Person.")
 	}
 	return in, nil
+}
+
+// NormalizeTargetGroups returns the groups once each in a fixed order.
+func NormalizeTargetGroups(in []TargetGroup) ([]TargetGroup, error) {
+	for _, g := range in {
+		if !slices.Contains(targetGroups, g) {
+			return nil, apperr.Invalid("Unbekannte Zielgruppe.")
+		}
+	}
+	out := make([]TargetGroup, 0, len(in))
+	for _, g := range targetGroups {
+		if slices.Contains(in, g) {
+			out = append(out, g)
+		}
+	}
+	return out, nil
 }
 
 func changedFields(before store.Member, in Input, active bool) []string {

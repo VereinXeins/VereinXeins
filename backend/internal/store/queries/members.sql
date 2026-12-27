@@ -14,3 +14,6 @@ UPDATE members
 SET first_name = $3, last_name = $4, email = $5, phone = $6, guardian_name = $7, target_groups = $8, active = $9, version = version + 1
 WHERE tenant_id = $1 AND id = $2
 RETURNING *;
+
+-- name: ListActiveMembersInGroups :many
+SELECT * FROM members WHERE tenant_id = @tenant_id AND active AND target_groups && @target_groups::text[] ORDER BY id;
