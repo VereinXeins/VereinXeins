@@ -11,11 +11,16 @@ import (
 )
 
 const clearLoginFailures = `-- name: ClearLoginFailures :exec
-DELETE FROM login_failures WHERE username = $1
+DELETE FROM login_failures WHERE username = $1 AND id <= $2
 `
 
-func (q *Queries) ClearLoginFailures(ctx context.Context, username string) error {
-	_, err := q.db.Exec(ctx, clearLoginFailures, username)
+type ClearLoginFailuresParams struct {
+	Username string
+	UpToID   int64
+}
+
+func (q *Queries) ClearLoginFailures(ctx context.Context, arg ClearLoginFailuresParams) error {
+	_, err := q.db.Exec(ctx, clearLoginFailures, arg.Username, arg.UpToID)
 	return err
 }
 
@@ -156,8 +161,8 @@ func (q *Queries) LockLoginFailures(ctx context.Context) error {
 	return err
 }
 
-const recordLoginFailure = `-- name: RecordLoginFailure :exec
-INSERT INTO login_failures (username, ip) VALUES ($1, $2)
+const recordLoginFailure = `-- name: RecordLoginFailure :one
+INSERT INTO login_failures (username, ip) VALUES ($1, $2) RETURNING id
 `
 
 type RecordLoginFailureParams struct {
@@ -165,7 +170,9 @@ type RecordLoginFailureParams struct {
 	Ip       string
 }
 
-func (q *Queries) RecordLoginFailure(ctx context.Context, arg RecordLoginFailureParams) error {
-	_, err := q.db.Exec(ctx, recordLoginFailure, arg.Username, arg.Ip)
-	return err
+func (q *Queries) RecordLoginFailure(ctx context.Context, arg RecordLoginFailureParams) (int64, error) {
+	row := q.db.QueryRow(ctx, recordLoginFailure, arg.Username, arg.Ip)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }

@@ -12,9 +12,11 @@ Internet ─HTTPS─> Caddy ─┬─ /api/* ─> backend ─> db (nur intern er
 `.github/workflows/deploy.yml` läuft nur auf `main`. Der Job `images` baut beide Images und legt sie mit dem Commit als Tag in der GitHub Container Registry ab. Der Job `deploy` kopiert `deploy/` per SSH auf die VM und startet dort:
 
 1. `setup.sh` – installiert bei Bedarf Docker, erzeugt einmalig die Datenbankpasswörter und den Einrichtungscode, bricht ab, wenn ein fremder Webserver Port 80/443 belegt.
-2. `deploy.sh` – Images laden (auch neuere Stände von Postgres und Caddy), Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
+2. `deploy.sh` – Images laden, Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
 
-Schlägt ein Schritt fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. Die Actions-Logs sind öffentlich; Einzelheiten zu Fehlern stehen deshalb nur auf der VM in `/opt/vereinxeins/deploy.log`. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
+Schlägt einer dieser Schritte fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. Die Actions-Logs sind öffentlich; Einzelheiten zu Fehlern stehen deshalb nur auf der VM in `/opt/vereinxeins/deploy.log`. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
+
+Danach prüft der Workflow die öffentliche Adresse. Schlägt nur das fehl (etwa wegen DNS oder Zertifikat), ist er rot, die neue Version bleibt aber aktiv.
 
 ## Einrichtung
 
@@ -53,6 +55,8 @@ Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment die Demo
 
 Alle drei Konten haben dasselbe Passwort: Wer es kennt, kann sich auch als Admin anmelden. Deshalb ein langes, zufälliges Passwort wählen und nur an Personen geben, die Admin sein dürfen.
 
+Vor dem Betrieb mit echten Daten: das GitHub-Secret `SEED_PASSWORD` löschen und die Testkonten deaktivieren oder die Datenbank neu anlegen.
+
 ### Ersteinrichtung
 
 Ohne `SEED_PASSWORD` zeigt die App die Ersteinrichtung. Das erste Admin-Konto kann nur anlegen, wer den Einrichtungscode kennt. Er steht auf der VM:
@@ -60,8 +64,6 @@ Ohne `SEED_PASSWORD` zeigt die App die Ersteinrichtung. Das erste Admin-Konto ka
 ```bash
 sudo grep SETUP_CODE /opt/vereinxeins/secrets.env
 ```
-
-Vor dem Betrieb mit echten Daten: Secret löschen und die Testkonten deaktivieren oder die Datenbank neu anlegen.
 
 ## Domain wechseln
 
@@ -98,7 +100,7 @@ sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins \
 
 - **Header:** CSP, HSTS und weitere Sicherheits-Header setzt `deploy/caddy/Caddyfile`. Skripte sind nur als eigene Dateien erlaubt, nicht inline im HTML.
 - **Container:** Das Backend läuft ohne Linux-Capabilities, mit schreibgeschütztem Dateisystem und höchstens 256 MB Speicher, damit Lastspitzen nicht die Datenbank treffen.
-- **Actions** sind auf Commits festgelegt. Dependabot (`.github/dependabot.yml`) schlägt monatlich neue Versionen von Actions, Paketen und Images als PR vor.
+- **Actions** sind auf Commits festgelegt. Postgres und Caddy stehen mit genauer Version in `deploy/compose.yml`, damit eine Rückkehr zur vorherigen Version auch deren Images zurückholt. Dependabot (`.github/dependabot.yml`) schlägt monatlich neue Versionen von Actions, Paketen und Images als PR vor.
 - **Rechte im Workflow:** Der SSH-Schlüssel ist nur im Job `deploy` verfügbar. Das Token, das auf die VM geht, darf Images nur lesen.
 
 ## Offen, vor echten Daten zu erledigen

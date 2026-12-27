@@ -23,8 +23,8 @@ DELETE FROM sessions WHERE expires_at <= now();
 -- name: LockLoginFailures :exec
 SELECT pg_advisory_xact_lock(727101);
 
--- name: RecordLoginFailure :exec
-INSERT INTO login_failures (username, ip) VALUES ($1, $2);
+-- name: RecordLoginFailure :one
+INSERT INTO login_failures (username, ip) VALUES ($1, $2) RETURNING id;
 
 -- name: CountRecentLoginFailures :one
 SELECT
@@ -34,7 +34,7 @@ FROM login_failures
 WHERE occurred_at > @since AND (username = @username OR ip = @ip);
 
 -- name: ClearLoginFailures :exec
-DELETE FROM login_failures WHERE username = $1;
+DELETE FROM login_failures WHERE username = $1 AND id <= @up_to_id;
 
 -- name: DeleteLoginFailuresBefore :exec
 DELETE FROM login_failures WHERE occurred_at < $1;

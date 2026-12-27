@@ -143,7 +143,8 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 	username = NormalizeUsername(username)
 	q := store.New(s.pool)
 
-	if err := s.reserveAttempt(ctx, username, client.IP); err != nil {
+	attempt, err := s.reserveAttempt(ctx, username, client.IP)
+	if err != nil {
 		return access.Principal{}, Session{}, err
 	}
 
@@ -174,7 +175,7 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 		if !unchanged {
 			return errWrongCredentials
 		}
-		if err := q.ClearLoginFailures(ctx, username); err != nil {
+		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: username, UpToID: attempt}); err != nil {
 			return fmt.Errorf("clear login failures: %w", err)
 		}
 		if err := q.DeleteExpiredSessions(ctx); err != nil {
@@ -193,11 +194,13 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 }
 
 // reserveAttempt counts an attempt as failed before the password is checked; a successful check clears it again.
-// Counting afterwards would let parallel requests all pass the limit.
-func (s *Service) reserveAttempt(ctx context.Context, username, ip string) error {
+// Counting afterwards would let parallel requests all pass the limit. A success clears attempts only up to
+// the returned id, so later ones that are still being checked keep counting.
+func (s *Service) reserveAttempt(ctx context.Context, username, ip string) (int64, error) {
+	var id int64
 	ip = rateLimitIP(ip)
 	since := time.Now().Add(-failureWindow)
-	return database.InTx(ctx, s.pool, func(q *store.Queries) error {
+	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
 		if err := q.LockLoginFailures(ctx); err != nil {
 			return fmt.Errorf("lock login failures: %w", err)
 		}
@@ -211,11 +214,12 @@ func (s *Service) reserveAttempt(ctx context.Context, username, ip string) error
 		if failures.ByUsername >= maxFailuresPerUsername || failures.ByIp >= maxFailuresPerIP {
 			return apperr.New(apperr.CodeRateLimited, "Zu viele fehlgeschlagene Anmeldungen. Bitte warte 15 Minuten.")
 		}
-		if err := q.RecordLoginFailure(ctx, store.RecordLoginFailureParams{Username: username, Ip: ip}); err != nil {
+		if id, err = q.RecordLoginFailure(ctx, store.RecordLoginFailureParams{Username: username, Ip: ip}); err != nil {
 			return fmt.Errorf("record login attempt: %w", err)
 		}
 		return nil
 	})
+	return id, err
 }
 
 // rateLimitIP groups IPv6 addresses by /64, the range a single connection usually controls.
@@ -267,7 +271,8 @@ func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
 	}
-	if err := s.reserveAttempt(ctx, user.Username, client.IP); err != nil {
+	attempt, err := s.reserveAttempt(ctx, user.Username, client.IP)
+	if err != nil {
 		return err
 	}
 	ok, err := VerifyPassword(ctx, user.PasswordHash, currentPassword)
@@ -290,7 +295,7 @@ func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client
 		if !unchanged {
 			return apperr.Unauthenticated()
 		}
-		if err := q.ClearLoginFailures(ctx, user.Username); err != nil {
+		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: user.Username, UpToID: attempt}); err != nil {
 			return fmt.Errorf("clear login failures: %w", err)
 		}
 		if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: p.ID, PasswordHash: hash, MustChangePassword: false}); err != nil {

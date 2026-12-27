@@ -25,7 +25,7 @@ activate() {
 }
 
 start() {
-  dc up -d --no-build --remove-orphans || return 1
+  dc up -d --no-build --remove-orphans >>"$details" 2>&1 || return 1
   local _
   for _ in $(seq 30); do
     if dc exec -T caddy wget -qO /dev/null -T 3 http://backend:8080/api/health 2>/dev/null &&
@@ -71,6 +71,8 @@ cp -R "$SOURCE" "$next/app"
 rollback() {
   if [[ -z $previous ]]; then
     echo "ERROR: $1 There is no previous release to return to." >&2
+    # Otherwise the next deployment would treat this one as a release worth returning to.
+    rm -f "$ROOT/release.env"
     exit 1
   fi
   echo "ERROR: $1 Returning to the previous release." >&2
@@ -79,13 +81,14 @@ rollback() {
   exit 1
 }
 
-activate "$next"
-dc pull -q db caddy >>"$details" 2>&1 || echo "WARNING: could not check for newer database and Caddy images." >&2
-dc up -d --wait db || rollback "The database did not start."
+# Before the new release is activated, because that may replace the database container.
 if [[ -n $previous ]]; then
-  backup=$("$ROOT/app/backup.sh" </dev/null) || rollback "The backup failed."
+  dc up -d --wait db >>"$details" 2>&1 || rollback "The database of the previous release did not start. Details on the VM: $details."
+  backup=$("$ROOT/app/backup.sh" </dev/null 2>>"$details") || rollback "The backup failed. Details on the VM: $details."
   echo "Backup: $backup"
 fi
+activate "$next"
+dc up -d --wait db >>"$details" 2>&1 || rollback "The database did not start. Details on the VM: $details."
 
 echo "Applying migrations"
 dc run --rm -T migrate >>"$details" 2>&1 || rollback "A migration failed. Details on the VM: $details."
@@ -103,5 +106,4 @@ fi
 keep=$(sed -n 's/^IMAGE_TAG=/:/p' "$ROOT/release.env" ${previous:+"$previous/release.env"})
 docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^$IMAGE_PREFIX-(backend|frontend):" |
   grep -vFf <(echo "$keep") | xargs -r docker rmi >/dev/null || true
-docker image prune -f >/dev/null || true
 echo "Deployed $IMAGE_TAG to https://$DOMAIN"

@@ -444,31 +444,7 @@ func TestLoginFailsIfPasswordChangesMeanwhile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	status := make(chan int, 1)
-	go func() {
-		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
-		if err != nil {
-			status <- 0
-			return
-		}
-		_ = res.Body.Close()
-		status <- res.StatusCode
-	}()
-
-	waiting := false
-	for range 200 {
-		if err := e.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-		if waiting {
-			break
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-	if !waiting {
-		t.Fatal("login should wait for the pending password change")
-	}
+	status := loginWaitingForLock(t, e)
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -499,4 +475,69 @@ func TestCrossOriginRequestsAreRejected(t *testing.T) {
 			t.Errorf("%s: Cache-Control %q, want no-store", site, got)
 		}
 	}
+}
+
+func TestLoginKeepsLaterAttempts(t *testing.T) {
+	e := newEnv(t)
+	setupAdmin(t, e)
+	ctx := context.Background()
+
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin' FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+	status := loginWaitingForLock(t, e)
+	if _, err := e.pool.Exec(ctx, "INSERT INTO login_failures (username, ip) VALUES ('admin', '203.0.113.7')"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-status; got != http.StatusOK {
+		t.Fatalf("login status %d, want 200", got)
+	}
+
+	var attempts int
+	if err := e.pool.QueryRow(ctx, "SELECT count(*) FROM login_failures WHERE username = 'admin'").Scan(&attempts); err != nil {
+		t.Fatal(err)
+	}
+	if attempts != 1 {
+		t.Fatalf("%d attempts counted, want only the later one", attempts)
+	}
+}
+
+// loginWaitingForLock signs in as admin in the background and returns once that login waits for a database lock.
+func loginWaitingForLock(t *testing.T, e *env) <-chan int {
+	t.Helper()
+	ctx := context.Background()
+	status := make(chan int, 1)
+	go func() {
+		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+		if err != nil {
+			status <- 0
+			return
+		}
+		_ = res.Body.Close()
+		status <- res.StatusCode
+	}()
+
+	waiting := false
+	for range 200 {
+		if err := e.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if !waiting {
+		t.Fatal("login should wait for the locked account")
+	}
+	return status
 }
