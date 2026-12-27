@@ -57,6 +57,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+      # For the Azure sign-in that opens port 22; it adds nothing to the token above.
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Image name
@@ -75,6 +77,41 @@ jobs:
           (umask 077; printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/deploy)
           printf '%s\n' "$VM_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+      # Plain az instead of a login action: no third-party code runs next to the SSH key.
+      - name: Open port 22 for this runner
+        if: vars.AZURE_CLIENT_ID != ''
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_NSG: ${{ vars.AZURE_NSG }}
+          VM_HOST: ${{ vars.VM_HOST }}
+        run: |
+          token=$(curl --fail --silent --show-error -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)
+          echo "::add-mask::$token"
+          az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+            --federated-token "$token" --output none
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+          address=$(curl --fail --silent --show-error https://api.ipify.org)
+          if [[ ! $address =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then
+            echo "::error::Could not determine the IPv4 address of this runner."
+            exit 1
+          fi
+          az network nsg rule create --resource-group "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
+            --name GitHub-Deploy --priority 200 --direction Inbound --access Allow --protocol Tcp \
+            --source-address-prefixes "$address/32" --destination-port-ranges 22 --no-wait --output none
+          # The identity may not read Azure's operation status, so the open port is the confirmation.
+          for _ in $(seq 24); do
+            if timeout 5 bash -c "exec 3<>/dev/tcp/$VM_HOST/22" 2>/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Port 22 of the VM did not open for this runner."
+          exit 1
+
       - name: Deploy
         env:
           TARGET: ${{ vars.VM_USER }}@${{ vars.VM_HOST }}
@@ -92,6 +129,15 @@ jobs:
           for name in IMAGE_PREFIX IMAGE_TAG DOMAIN REDIRECT_DOMAINS SEED_PASSWORD REGISTRY REGISTRY_USER REGISTRY_TOKEN; do
             printf '%s=%q\n' "$name" "${!name}"
           done | remote 'sudo -n bash ~/vereinxeins-release/deploy.sh'
+
+      - name: Close port 22
+        if: always() && vars.AZURE_CLIENT_ID != ''
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_NSG: ${{ vars.AZURE_NSG }}
+        run: |
+          az network nsg rule delete --resource-group "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
+            --name GitHub-Deploy --no-wait --output none
 
       - name: Check the public address
         env:

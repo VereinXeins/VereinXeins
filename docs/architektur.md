@@ -63,7 +63,7 @@ flowchart TB
     db -.->|"vor jedem Deployment"| backups
 
     dev -->|"Merge"| repo
-    deploy -->|"SSH 22: deploy.sh"| vm
+    deploy -->|"SSH 22, nur während des Laufs offen: deploy.sh"| vm
     ghcr -.->|"Images laden"| vm
 
     classDef navy fill:#14203a,stroke:#cbab6c,color:#ffffff
