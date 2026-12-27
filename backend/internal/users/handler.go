@@ -38,6 +38,7 @@ func (h *Handler) CreateUser(ctx context.Context, req api.CreateUserRequestObjec
 		Username:    req.Body.Username,
 		DisplayName: req.Body.DisplayName,
 		Role:        access.Role(req.Body.Role),
+		Departments: departmentsFromAPI(req.Body.Departments),
 		AreaIDs:     req.Body.AreaIds,
 	})
 	if err != nil {
@@ -55,6 +56,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req api.UpdateUserRequestObjec
 		Version:     req.Body.Version,
 		DisplayName: req.Body.DisplayName,
 		Role:        access.Role(req.Body.Role),
+		Departments: departmentsFromAPI(req.Body.Departments),
 		Active:      req.Body.Active,
 		AreaIDs:     req.Body.AreaIds,
 	})
@@ -99,6 +101,22 @@ func WithPasswordToAPI(u User, password string) api.UserWithTemporaryPassword {
 	return out
 }
 
+func departmentsFromAPI(in []api.Department) []access.Department {
+	out := make([]access.Department, 0, len(in))
+	for _, d := range in {
+		out = append(out, access.Department(d))
+	}
+	return out
+}
+
+func departmentsToAPI(in []access.Department) []api.Department {
+	out := make([]api.Department, 0, len(in))
+	for _, d := range in {
+		out = append(out, api.Department(d))
+	}
+	return out
+}
+
 func toAPI(u User) api.User {
 	return api.User{
 		Version:            u.Version,
@@ -106,6 +124,7 @@ func toAPI(u User) api.User {
 		Username:           u.Username,
 		DisplayName:        u.DisplayName,
 		Role:               api.Role(u.Role),
+		Departments:        departmentsToAPI(u.Departments),
 		Active:             u.Active,
 		Shared:             u.Shared,
 		MustChangePassword: u.MustChangePassword,

@@ -16,14 +16,14 @@ func TestAuditLogStoresNoPersonNames(t *testing.T) {
 	area := createArea(admin, "TTV")
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: "zoe-login@example.org", DisplayName: "Zoe Zuarbeit", Role: api.Contributor, AreaIds: []int64{area.Id},
+		Username: "zoe-login@example.org", DisplayName: "Zoe Zuarbeit", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{area.Id},
 	}, &created)
 	zoe := created.User
 	office := createOffice(admin, area.Id, api.OfficeInput{Name: "Kasse", HolderId: &zoe.Id})
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.UpdateOfficeRequest{Version: office.Version, Name: "Kasse", DeputyId: &zoe.Id}, nil)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", zoe.Id), api.UpdateUserRequest{
 		Version:     zoe.Version,
-		DisplayName: "Zoe Neuname", Role: api.Contributor, Active: true, AreaIds: []int64{area.Id},
+		DisplayName: "Zoe Neuname", Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{area.Id},
 	}, nil)
 	admin.mustDo(http.StatusOK, "POST", fmt.Sprintf("/t/users/%d/password-reset", zoe.Id), nil, nil)
 	setActive(admin, zoe, false)

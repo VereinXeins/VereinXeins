@@ -27,7 +27,7 @@ func TestOutdatedEditIsRejected(t *testing.T) {
 			return api.UpdateOfficeRequest{Version: v, Name: name}
 		}, office.Version},
 		{fmt.Sprintf("/t/users/%d", user.Id), func(v int64, name string) any {
-			return api.UpdateUserRequest{Version: v, DisplayName: name, Role: api.Contributor, Active: true, AreaIds: []int64{}}
+			return api.UpdateUserRequest{Version: v, DisplayName: name, Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{}}
 		}, user.Version},
 	} {
 		var changed struct{ Version int64 }
@@ -59,7 +59,7 @@ func TestRenamingAnAccountMakesEditsInOtherTenantsOutdated(t *testing.T) {
 	other := addTenant(e, "Zweitverein", adminID(operator), api.Admin)
 	addMember(e, other, user.Id, api.Contributor)
 	rename := func(name string) api.UpdateUserRequest {
-		return api.UpdateUserRequest{Version: 1, DisplayName: name, Role: api.Contributor, Active: true, AreaIds: []int64{}}
+		return api.UpdateUserRequest{Version: 1, DisplayName: name, Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{}}
 	}
 
 	operator.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", user.Id), rename("Berta Neu"), nil)

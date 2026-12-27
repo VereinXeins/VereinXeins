@@ -12,6 +12,7 @@ Einstieg für Menschen und Agents. Regeln für die Arbeit im Repository stehen i
 | [deployment.md](deployment.md) | Pipeline, Einrichtung von VM und GitHub, Domain wechseln, Sicherung |
 | [fachlicher-umfang.md](fachlicher-umfang.md) | Fachbereiche und Grundsätze aus dem Pilot |
 | [offene-fragen.md](offene-fragen.md) | Fragen, die mit Devs und PMs zu klären sind, und bereits getroffene Entscheidungen |
+| [superpowers/plans/](superpowers/plans/2026-12-27-s01-umfrage.md) | Umsetzungspläne für beschlossene, noch nicht fertige Prozesse, mit ihren Vorgaben in `specs/` |
 | [adr/](adr/README.md) | Architecture Decision Records: warum etwas so ist, wie es ist |
 
 ## Wann welches Dokument

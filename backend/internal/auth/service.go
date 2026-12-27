@@ -140,7 +140,7 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 		if err != nil {
 			return fmt.Errorf("create tenant: %w", err)
 		}
-		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin)}); err != nil {
+		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin), Departments: []string{}}); err != nil {
 			return fmt.Errorf("create membership: %w", err)
 		}
 		if account, err = access.LoadAccount(ctx, q, user); err != nil {

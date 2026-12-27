@@ -22,7 +22,7 @@ import { useState } from "react";
 import type { User, UserWithTemporaryPassword } from "../../api/gen";
 import { listAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswordMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { formatDateTime, roleLabel } from "../../shared/format";
+import { departmentLabel, formatDateTime, roleLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { useMe, useTenant } from "../auth/session";
@@ -76,6 +76,7 @@ export function UsersPage() {
                   <TableRow>
                     <TableCell>Person</TableCell>
                     <TableCell>Rolle</TableCell>
+                    <TableCell>Ressorts</TableCell>
                     <TableCell>Bereiche</TableCell>
                     <TableCell>Letzte Anmeldung</TableCell>
                     <TableCell align="right" />
@@ -108,6 +109,19 @@ export function UsersPage() {
                           color={user.role === "admin" ? "primary" : "default"}
                           label={roleLabel[user.role]}
                         />
+                      </TableCell>
+                      <TableCell>
+                        {user.departments.length === 0 ? (
+                          <Typography variant="body2" color="textDisabled">
+                            –
+                          </Typography>
+                        ) : (
+                          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+                            {user.departments.map((d) => (
+                              <Chip key={d} size="small" variant="outlined" label={departmentLabel[d]} />
+                            ))}
+                          </Stack>
+                        )}
                       </TableCell>
                       <TableCell>
                         {user.role === "admin" ? (

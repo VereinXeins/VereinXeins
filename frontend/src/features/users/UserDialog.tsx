@@ -13,14 +13,16 @@ import TextField from "@mui/material/TextField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import type { Area, Role, User, UserWithTemporaryPassword } from "../../api/gen";
+import type { Area, Department, Role, User, UserWithTemporaryPassword } from "../../api/gen";
 import { createUserMutation, listUsersOptions, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
-import { roleLabel } from "../../shared/format";
+import { departmentLabel, roleLabel } from "../../shared/format";
 import { useEditBase } from "../../shared/useEditBase";
 import { useMe, useTenant } from "../auth/session";
 import { canControl, sharedAccountHint } from "./control";
+
+const allDepartments = Object.keys(departmentLabel) as Department[];
 
 type Props = {
   user?: User;
@@ -36,6 +38,7 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
   const [username, setUsername] = useState(user?.username ?? "");
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [role, setRole] = useState<Role>(user?.role ?? "contributor");
+  const [departments, setDepartments] = useState<Department[]>(user?.departments ?? []);
   const [active, setActive] = useState(user?.active ?? true);
   const [areaIds, setAreaIds] = useState<number[]>(user?.areaIds ?? []);
 
@@ -66,9 +69,9 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (user) {
-      update.mutate({ path: { tenantId, userId: user.id }, body: { version, displayName, role, active, areaIds } });
+      update.mutate({ path: { tenantId, userId: user.id }, body: { version, displayName, role, active, departments, areaIds } });
     } else {
-      create.mutate({ path: { tenantId }, body: { username, displayName, role, areaIds } });
+      create.mutate({ path: { tenantId }, body: { username, displayName, role, departments, areaIds } });
     }
   };
 
@@ -86,6 +89,7 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
                 fields={{
                   Name: latest.displayName,
                   Rolle: roleLabel[latest.role],
+                  Ressorts: latest.departments.map((d) => departmentLabel[d]).join(", "),
                   Bereiche: areas.filter((a) => latest.areaIds.includes(a.id)).map((a) => a.name).join(", "),
                   "Zugang aktiv": latest.active ? "ja" : "nein",
                 }}
@@ -116,6 +120,14 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
                 </MenuItem>
               ))}
             </TextField>
+            <Autocomplete
+              multiple
+              options={allDepartments}
+              getOptionLabel={(d) => departmentLabel[d]}
+              value={departments}
+              onChange={(_, selected) => setDepartments(selected)}
+              renderInput={(params) => <TextField {...params} label="Ressorts" helperText="Wofür die Person im Verein zuständig ist. Unabhängig von der Rolle, auch bei Admins." />}
+            />
             <Autocomplete
               multiple
               options={areas}

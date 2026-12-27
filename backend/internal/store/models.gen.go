@@ -43,12 +43,13 @@ type LoginFailure struct {
 }
 
 type Membership struct {
-	TenantID  uuid.UUID
-	UserID    int64
-	Role      string
-	Active    bool
-	CreatedAt time.Time
-	Version   int64
+	TenantID    uuid.UUID
+	UserID      int64
+	Role        string
+	Active      bool
+	CreatedAt   time.Time
+	Version     int64
+	Departments []string
 }
 
 type Office struct {

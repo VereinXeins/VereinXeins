@@ -59,8 +59,9 @@ type demoTenant struct {
 }
 
 type demoContributor struct {
-	username string
-	areas    []string
+	username    string
+	departments []access.Department
+	areas       []string
 }
 
 type demoOffice struct {
@@ -72,7 +73,7 @@ var demoTenants = []demoTenant{
 	{
 		name: "Musikverein Beispielstadt", kind: "club", admin: admin,
 		areas:        []string{"Hauptorchester", "Jugendorchester"},
-		contributors: []demoContributor{{zuarbeit, []string{"Jugendorchester"}}},
+		contributors: []demoContributor{{zuarbeit, []access.Department{access.DepartmentYouth}, []string{"Jugendorchester"}}},
 		offices: []demoOffice{
 			{area: "Hauptorchester", name: "Kasse", holder: admin},
 			{area: "Jugendorchester", name: "Leitung", holder: zuarbeit, deputy: admin},
@@ -86,7 +87,7 @@ var demoTenants = []demoTenant{
 	{
 		name: "Sportverein Beispieldorf", kind: "club", admin: admin,
 		areas:        []string{"Tischtennis", "Turnen"},
-		contributors: []demoContributor{{bezirk, []string{"Tischtennis"}}},
+		contributors: []demoContributor{{bezirk, []access.Department{access.DepartmentSports, access.DepartmentEvents}, []string{"Tischtennis"}}},
 		offices:      []demoOffice{{area: "Tischtennis", name: "Abteilungsleitung", holder: admin, deputy: bezirk}},
 	},
 }
@@ -155,7 +156,8 @@ func (s *seeder) createTenant(ctx context.Context, t demoTenant, first bool) err
 			ids = append(ids, areaIDs[name])
 		}
 		_, password, err := s.users.Create(ctx, principal, users.CreateInput{
-			Username: c.username, DisplayName: s.accounts[c.username].DisplayName, Role: access.RoleContributor, AreaIDs: ids,
+			Username: c.username, DisplayName: s.accounts[c.username].DisplayName, Role: access.RoleContributor,
+			Departments: c.departments, AreaIDs: ids,
 		})
 		if err != nil {
 			return fmt.Errorf("add %q: %w", c.username, err)

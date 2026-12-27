@@ -28,13 +28,13 @@ WHERE m.user_id = $1 AND m.active AND t.active
 ORDER BY lower(t.name), t.id;
 
 -- name: CreateMembership :exec
-INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, $3);
+INSERT INTO memberships (tenant_id, user_id, role, departments) VALUES ($1, $2, $3, $4);
 
 -- name: LockMembership :one
 SELECT * FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE;
 
 -- name: UpdateMembership :exec
-UPDATE memberships SET role = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND user_id = $2;
+UPDATE memberships SET role = $3, active = $4, departments = $5, version = version + 1 WHERE tenant_id = $1 AND user_id = $2;
 
 -- name: TouchOtherMemberships :exec
 UPDATE memberships SET version = version + 1 WHERE user_id = @user_id AND tenant_id <> @tenant_id;
@@ -46,7 +46,7 @@ JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.role = 'admin' AND m.active AND u.active;
 
 -- name: ListMembers :many
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
+SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -54,7 +54,7 @@ WHERE m.tenant_id = $1
 ORDER BY lower(u.display_name), u.id;
 
 -- name: GetMember :one
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
+SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id

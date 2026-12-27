@@ -74,6 +74,11 @@ export type ChangePasswordRequest = {
  */
 export type Role = 'admin' | 'contributor';
 
+/**
+ * What an account is responsible for in one tenant. Independent of Role.
+ */
+export type Department = 'board' | 'finance' | 'sports' | 'youth' | 'events' | 'work_duties' | 'public_relations' | 'membership' | 'facilities' | 'sponsoring';
+
 export type TenantName = string;
 
 export type TenantKind = 'club' | 'district';
@@ -188,6 +193,7 @@ export type User = {
      */
     shared: boolean;
     mustChangePassword: boolean;
+    departments: Array<Department>;
     areaIds: Array<number>;
     createdAt: string;
     lastLoginAt?: string;
@@ -197,6 +203,7 @@ export type CreateUserRequest = {
     username: LoginName;
     displayName: DisplayName;
     role: Role;
+    departments: Array<Department>;
     areaIds: Array<number>;
 };
 
@@ -205,6 +212,7 @@ export type UpdateUserRequest = {
     displayName: DisplayName;
     role: Role;
     active: boolean;
+    departments: Array<Department>;
     areaIds: Array<number>;
 };
 

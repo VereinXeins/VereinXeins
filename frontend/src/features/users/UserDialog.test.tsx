@@ -17,6 +17,7 @@ const user: User = {
   active: true,
   shared: false,
   mustChangePassword: false,
+  departments: ["youth"],
   areaIds: [],
   createdAt: "2026-12-27T10:00:00Z",
 };
@@ -62,6 +63,22 @@ describe("UserDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(queryClient.getQueryState(officesKey)?.isInvalidated).toBe(true);
+  });
+
+  it("shows departments and sends changed ones", async () => {
+    await openDialog(user);
+    expect(screen.getAllByText("Jugend")).toHaveLength(2);
+
+    const field = screen.getByRole("combobox", { name: "Ressorts" });
+    fireEvent.mouseDown(field);
+    expect(screen.getAllByRole("option")).toHaveLength(10);
+    fireEvent.click(screen.getByRole("option", { name: "Vorstand" }));
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const requests = vi.mocked(fetch).mock.calls.map(([input]) => input as Request);
+    const put = requests.find((r) => r.method === "PUT");
+    expect(await put?.clone().json()).toMatchObject({ departments: ["youth", "board"] });
   });
 
   it("does not let tenant admins rename accounts used elsewhere", async () => {

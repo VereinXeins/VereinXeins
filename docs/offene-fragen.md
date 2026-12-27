@@ -24,7 +24,7 @@ Im Pilot war das eine Abnahmebedingung (ABN-8). Mit Mandanten gibt es zwei Stufe
 
 Heute Admin und Zuarbeit, im Pilot ebenso. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je Modul?
 
-**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone.
+**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone. Die zehn Ressorts aus der Prozess-Schablone gibt es schon als feste Liste neben der Rolle ([berechtigungen.md](berechtigungen.md#ressorts)).
 
 ### F4: Womit meldet man sich an?
 
@@ -54,7 +54,7 @@ Im Pilot waren Aufgaben, Vorgangsvorlagen, Jahreskalender, Eingang, Ablage, Entw
 
 Vorschlag: Aufgaben mit Vorgangsvorlagen, Jahreskalender, Ablage und Entwürfe, Eingang und Automatisierungen mit Freigabe, danach die zuschaltbaren Module einzeln, zuletzt Microsoft 365 und Entra ID. Was braucht der erste echte Verein zuerst?
 
-**Antwort:** Aufgaben zuerst; Beginn noch offen.
+**Antwort:** Zuerst Umfragen (Prozess S01, [Plan](superpowers/plans/2026-12-27-s01-umfrage.md)), danach Aufgaben.
 
 ### F8: Was aus dem Pilot wird nicht übernommen?
 
@@ -77,4 +77,6 @@ Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatza
 | Login | Vorerst eigene Konten; Microsoft 365 / Entra ID kommt später ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)) | 2026-12-17 |
 | Pilotdaten | Werden vorerst nicht importiert | 2026-12-17 |
 | Deployment | Eine Azure-VM mit Docker Compose, jeder Merge geht live; ersetzt den Pilot ([ADR-0015](adr/0015-deployment-auf-eine-vm.md)) | 2026-12-27 |
+| Umfragen | Zuschaltbares Modul je Verein | 2026-12-27 |
+| Mails bei Umfragen | Die App soll Einladungen und Erinnerungen selbst verschicken; Umsetzung später, bis dahin von Hand | 2026-12-27 |
 | Abrechnung im Datenmodell | Noch nicht; erst mit feststehendem Preismodell | 2026-12-21 |

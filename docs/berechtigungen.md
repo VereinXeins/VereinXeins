@@ -11,6 +11,14 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 | Admin | `admin` | alle Bereiche des Vereins, auch inaktive | im Verein alles: Konten, Bereiche, Ämter, Protokoll |
 | Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; Fachfunktionen folgen |
 
+### Ressorts
+
+Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Die Liste ist fest (`access.Department`), Admins ordnen sie unter „Konten“ zu.
+
+Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie geben noch keine Rechte; künftig bestimmen sie, wer welchen Prozess anstoßen darf, zuerst bei [Umfragen](superpowers/plans/2026-12-27-s01-umfrage.md). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
+
+### Betreiber
+
 Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen.
 
 | Aktion | Betreiber | Alle anderen |
@@ -34,7 +42,7 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |
 | Ämter anlegen, ändern, löschen | ✓ | – | – | – |
-| Konten auflisten, anlegen, aufnehmen, Rolle und Zugang ändern | ✓ | – | – | – |
+| Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
 | Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |
 
