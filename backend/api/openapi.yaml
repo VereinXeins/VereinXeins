@@ -204,6 +204,59 @@ paths:
               schema: { $ref: "#/components/schemas/UserWithTemporaryPassword" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/members:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listMembers
+      tags: [members]
+      responses:
+        "200":
+          description: All members including inactive ones. For admins and everyone with a department.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Member" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createMember
+      tags: [members]
+      description: For admins and the department membership.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateMemberRequest" }
+      responses:
+        "201":
+          description: Created member.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/members/{memberId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/MemberId"
+    put:
+      operationId: updateMember
+      tags: [members]
+      description: For admins and the department membership.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMemberRequest" }
+      responses:
+        "200":
+          description: Updated member.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/areas:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -444,6 +497,11 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int64 }
+    MemberId:
+      name: memberId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     AreaId:
       name: areaId
       in: path
@@ -557,12 +615,15 @@ components:
     Tenant:
       type: object
       description: A tenant the signed-in account belongs to.
-      required: [id, name, kind, role]
+      required: [id, name, kind, role, departments]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/TenantName" }
         kind: { $ref: "#/components/schemas/TenantKind" }
         role: { $ref: "#/components/schemas/Role" }
+        departments:
+          type: array
+          items: { $ref: "#/components/schemas/Department" }
 
     TenantOverview:
       type: object
@@ -731,6 +792,67 @@ components:
         version: { $ref: "#/components/schemas/Version" }
         id: { type: integer, format: int64 }
         name: { type: string }
+        active: { type: boolean }
+
+    TargetGroup:
+      type: string
+      enum: [hobby_player, active_youth, active_adult, passive]
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    ContactEmail:
+      type: string
+      pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+      maxLength: 254
+    Phone:
+      type: string
+      minLength: 1
+      maxLength: 40
+
+    Member:
+      type: object
+      description: A person of the club who needs no account. With guardianName, email and phone belong to that parent.
+      required: [id, version, firstName, lastName, targetGroups, active]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: "#/components/schemas/Version" }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        guardianName: { type: string }
+        targetGroups:
+          type: array
+          items: { $ref: "#/components/schemas/TargetGroup" }
+        active: { type: boolean }
+
+    CreateMemberRequest:
+      type: object
+      required: [firstName, lastName, targetGroups]
+      properties:
+        firstName: { $ref: "#/components/schemas/PersonName" }
+        lastName: { $ref: "#/components/schemas/PersonName" }
+        email: { $ref: "#/components/schemas/ContactEmail" }
+        phone: { $ref: "#/components/schemas/Phone" }
+        guardianName: { $ref: "#/components/schemas/PersonName" }
+        targetGroups:
+          type: array
+          items: { $ref: "#/components/schemas/TargetGroup" }
+
+    UpdateMemberRequest:
+      type: object
+      required: [version, firstName, lastName, targetGroups, active]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        firstName: { $ref: "#/components/schemas/PersonName" }
+        lastName: { $ref: "#/components/schemas/PersonName" }
+        email: { $ref: "#/components/schemas/ContactEmail" }
+        phone: { $ref: "#/components/schemas/Phone" }
+        guardianName: { $ref: "#/components/schemas/PersonName" }
+        targetGroups:
+          type: array
+          items: { $ref: "#/components/schemas/TargetGroup" }
         active: { type: boolean }
 
     AreaInput:

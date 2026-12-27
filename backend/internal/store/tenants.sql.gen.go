@@ -142,7 +142,7 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 }
 
 const listAccessibleTenants = `-- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, m.role
+SELECT t.id, t.name, t.kind, m.role, m.departments
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
 WHERE m.user_id = $1 AND m.active AND t.active
@@ -150,10 +150,11 @@ ORDER BY lower(t.name), t.id
 `
 
 type ListAccessibleTenantsRow struct {
-	ID   uuid.UUID
-	Name string
-	Kind string
-	Role string
+	ID          uuid.UUID
+	Name        string
+	Kind        string
+	Role        string
+	Departments []string
 }
 
 func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]ListAccessibleTenantsRow, error) {
@@ -170,6 +171,7 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 			&i.Name,
 			&i.Kind,
 			&i.Role,
+			&i.Departments,
 		); err != nil {
 			return nil, err
 		}

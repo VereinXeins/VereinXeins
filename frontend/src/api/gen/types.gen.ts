@@ -91,6 +91,7 @@ export type Tenant = {
     name: TenantName;
     kind: TenantKind;
     role: Role;
+    departments: Array<Department>;
 };
 
 export type TenantOverview = {
@@ -231,6 +232,49 @@ export type Area = {
     active: boolean;
 };
 
+export type TargetGroup = 'hobby_player' | 'active_youth' | 'active_adult' | 'passive';
+
+export type PersonName = string;
+
+export type ContactEmail = string;
+
+export type Phone = string;
+
+/**
+ * A person of the club who needs no account. With guardianName, email and phone belong to that parent.
+ */
+export type Member = {
+    id: string;
+    version: Version;
+    firstName: string;
+    lastName: string;
+    email?: string;
+    phone?: string;
+    guardianName?: string;
+    targetGroups: Array<TargetGroup>;
+    active: boolean;
+};
+
+export type CreateMemberRequest = {
+    firstName: PersonName;
+    lastName: PersonName;
+    email?: ContactEmail;
+    phone?: Phone;
+    guardianName?: PersonName;
+    targetGroups: Array<TargetGroup>;
+};
+
+export type UpdateMemberRequest = {
+    version: Version;
+    firstName: PersonName;
+    lastName: PersonName;
+    email?: ContactEmail;
+    phone?: Phone;
+    guardianName?: PersonName;
+    targetGroups: Array<TargetGroup>;
+    active: boolean;
+};
+
 export type AreaInput = {
     name: string;
 };
@@ -306,6 +350,8 @@ export type AuditBefore = number;
 export type TenantId = string;
 
 export type UserId = number;
+
+export type MemberId = string;
 
 export type AreaId = number;
 
@@ -611,6 +657,88 @@ export type ResetUserPasswordResponses = {
 };
 
 export type ResetUserPasswordResponse = ResetUserPasswordResponses[keyof ResetUserPasswordResponses];
+
+export type ListMembersData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/members';
+};
+
+export type ListMembersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListMembersError = ListMembersErrors[keyof ListMembersErrors];
+
+export type ListMembersResponses = {
+    /**
+     * All members including inactive ones. For admins and everyone with a department.
+     */
+    200: Array<Member>;
+};
+
+export type ListMembersResponse = ListMembersResponses[keyof ListMembersResponses];
+
+export type CreateMemberData = {
+    body: CreateMemberRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/members';
+};
+
+export type CreateMemberErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateMemberError = CreateMemberErrors[keyof CreateMemberErrors];
+
+export type CreateMemberResponses = {
+    /**
+     * Created member.
+     */
+    201: Member;
+};
+
+export type CreateMemberResponse = CreateMemberResponses[keyof CreateMemberResponses];
+
+export type UpdateMemberData = {
+    body: UpdateMemberRequest;
+    path: {
+        tenantId: string;
+        memberId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/members/{memberId}';
+};
+
+export type UpdateMemberErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateMemberError = UpdateMemberErrors[keyof UpdateMemberErrors];
+
+export type UpdateMemberResponses = {
+    /**
+     * Updated member.
+     */
+    200: Member;
+};
+
+export type UpdateMemberResponse = UpdateMemberResponses[keyof UpdateMemberResponses];
 
 export type ListAreasData = {
     body?: never;

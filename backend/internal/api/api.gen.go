@@ -117,6 +117,30 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for TargetGroup.
+const (
+	ActiveAdult TargetGroup = "active_adult"
+	ActiveYouth TargetGroup = "active_youth"
+	HobbyPlayer TargetGroup = "hobby_player"
+	Passive     TargetGroup = "passive"
+)
+
+// Valid indicates whether the value is a known member of the TargetGroup enum.
+func (e TargetGroup) Valid() bool {
+	switch e {
+	case ActiveAdult:
+		return true
+	case ActiveYouth:
+		return true
+	case HobbyPlayer:
+		return true
+	case Passive:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TenantKind.
 const (
 	Club     TenantKind = "club"
@@ -193,6 +217,19 @@ type AuditPage struct {
 type ChangePasswordRequest struct {
 	CurrentPassword string   `json:"currentPassword"`
 	NewPassword     Password `json:"newPassword"`
+}
+
+// ContactEmail defines model for ContactEmail.
+type ContactEmail = string
+
+// CreateMemberRequest defines model for CreateMemberRequest.
+type CreateMemberRequest struct {
+	Email        *ContactEmail `json:"email,omitempty"`
+	FirstName    PersonName    `json:"firstName"`
+	GuardianName *PersonName   `json:"guardianName,omitempty"`
+	LastName     PersonName    `json:"lastName"`
+	Phone        *Phone        `json:"phone,omitempty"`
+	TargetGroups []TargetGroup `json:"targetGroups"`
 }
 
 // CreateTenantRequest defines model for CreateTenantRequest.
@@ -295,6 +332,21 @@ type Me struct {
 	User    CurrentUser `json:"user"`
 }
 
+// Member A person of the club who needs no account. With guardianName, email and phone belong to that parent.
+type Member struct {
+	Active       bool               `json:"active"`
+	Email        *string            `json:"email,omitempty"`
+	FirstName    string             `json:"firstName"`
+	GuardianName *string            `json:"guardianName,omitempty"`
+	Id           openapi_types.UUID `json:"id"`
+	LastName     string             `json:"lastName"`
+	Phone        *string            `json:"phone,omitempty"`
+	TargetGroups []TargetGroup      `json:"targetGroups"`
+
+	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+	Version Version `json:"version"`
+}
+
 // Office defines model for Office.
 type Office struct {
 	AreaId int64    `json:"areaId"`
@@ -327,6 +379,12 @@ type OwnOffice struct {
 // Password defines model for Password.
 type Password = string
 
+// PersonName defines model for PersonName.
+type PersonName = string
+
+// Phone defines model for Phone.
+type Phone = string
+
 // ResetAccountPasswordRequest defines model for ResetAccountPasswordRequest.
 type ResetAccountPasswordRequest struct {
 	// Username E-mail address; accounts created before that rule keep their old name.
@@ -357,11 +415,15 @@ type SetupStatus struct {
 	Required     bool `json:"required"`
 }
 
+// TargetGroup defines model for TargetGroup.
+type TargetGroup string
+
 // Tenant A tenant the signed-in account belongs to.
 type Tenant struct {
-	Id   openapi_types.UUID `json:"id"`
-	Kind TenantKind         `json:"kind"`
-	Name TenantName         `json:"name"`
+	Departments []Department       `json:"departments"`
+	Id          openapi_types.UUID `json:"id"`
+	Kind        TenantKind         `json:"kind"`
+	Name        TenantName         `json:"name"`
 
 	// Role Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
 	Role Role `json:"role"`
@@ -388,6 +450,20 @@ type TenantOverview struct {
 type UpdateAreaRequest struct {
 	Active bool   `json:"active"`
 	Name   string `json:"name"`
+
+	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+	Version Version `json:"version"`
+}
+
+// UpdateMemberRequest defines model for UpdateMemberRequest.
+type UpdateMemberRequest struct {
+	Active       bool          `json:"active"`
+	Email        *ContactEmail `json:"email,omitempty"`
+	FirstName    PersonName    `json:"firstName"`
+	GuardianName *PersonName   `json:"guardianName,omitempty"`
+	LastName     PersonName    `json:"lastName"`
+	Phone        *Phone        `json:"phone,omitempty"`
+	TargetGroups []TargetGroup `json:"targetGroups"`
 
 	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
 	Version Version `json:"version"`
@@ -479,6 +555,9 @@ type AuditBefore = int64
 // AuditLimit defines model for AuditLimit.
 type AuditLimit = int
 
+// MemberId defines model for MemberId.
+type MemberId = openapi_types.UUID
+
 // OfficeId defines model for OfficeId.
 type OfficeId = int64
 
@@ -530,6 +609,12 @@ type UpdateAreaJSONRequestBody = UpdateAreaRequest
 
 // CreateOfficeJSONRequestBody defines body for CreateOffice for application/json ContentType.
 type CreateOfficeJSONRequestBody = OfficeInput
+
+// CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
+type CreateMemberJSONRequestBody = CreateMemberRequest
+
+// UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
+type UpdateMemberJSONRequestBody = UpdateMemberRequest
 
 // UpdateOfficeJSONRequestBody defines body for UpdateOffice for application/json ContentType.
 type UpdateOfficeJSONRequestBody = UpdateOfficeRequest
@@ -599,6 +684,15 @@ type ServerInterface interface {
 
 	// (GET /api/tenants/{tenantId}/audit)
 	ListAuditEntries(ctx echo.Context, tenantId TenantId, params ListAuditEntriesParams) error
+
+	// (GET /api/tenants/{tenantId}/members)
+	ListMembers(ctx echo.Context, tenantId TenantId) error
+
+	// (POST /api/tenants/{tenantId}/members)
+	CreateMember(ctx echo.Context, tenantId TenantId) error
+
+	// (PUT /api/tenants/{tenantId}/members/{memberId})
+	UpdateMember(ctx echo.Context, tenantId TenantId, memberId MemberId) error
 
 	// (DELETE /api/tenants/{tenantId}/offices/{officeId})
 	DeleteOffice(ctx echo.Context, tenantId TenantId, officeId OfficeId) error
@@ -900,6 +994,62 @@ func (w *ServerInterfaceWrapper) ListAuditEntries(ctx echo.Context) error {
 	return err
 }
 
+// ListMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) ListMembers(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListMembers(ctx, tenantId)
+	return err
+}
+
+// CreateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) CreateMember(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CreateMember(ctx, tenantId)
+	return err
+}
+
+// UpdateMember converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateMember(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId MemberId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", ctx.Param("memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter memberId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateMember(ctx, tenantId, memberId)
+	return err
+}
+
 // DeleteOffice converts echo context to params.
 func (w *ServerInterfaceWrapper) DeleteOffice(ctx echo.Context) error {
 	var err error
@@ -1087,6 +1237,9 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/users", wrapper.CreateUser, options.OperationMiddlewares["createUser"]...)
 	router.PUT(options.BaseURL+"/api/tenants/:tenantId/users/:userId", wrapper.UpdateUser, options.OperationMiddlewares["updateUser"]...)
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/users/:userId/password-reset", wrapper.ResetUserPassword, options.OperationMiddlewares["resetUserPassword"]...)
+	router.GET(options.BaseURL+"/api/tenants/:tenantId/members", wrapper.ListMembers, options.OperationMiddlewares["listMembers"]...)
+	router.POST(options.BaseURL+"/api/tenants/:tenantId/members", wrapper.CreateMember, options.OperationMiddlewares["createMember"]...)
+	router.PUT(options.BaseURL+"/api/tenants/:tenantId/members/:memberId", wrapper.UpdateMember, options.OperationMiddlewares["updateMember"]...)
 	router.GET(options.BaseURL+"/api/tenants/:tenantId/areas", wrapper.ListAreas, options.OperationMiddlewares["listAreas"]...)
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/areas", wrapper.CreateArea, options.OperationMiddlewares["createArea"]...)
 	router.PUT(options.BaseURL+"/api/tenants/:tenantId/areas/:areaId", wrapper.UpdateArea, options.OperationMiddlewares["updateArea"]...)
@@ -1862,6 +2015,126 @@ func (response ListAuditEntriesdefaultJSONResponse) VisitListAuditEntriesRespons
 	return err
 }
 
+type ListMembersRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+}
+
+type ListMembersResponseObject interface {
+	VisitListMembersResponse(w http.ResponseWriter) error
+}
+
+type ListMembers200JSONResponse []Member
+
+func (response ListMembers200JSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMembersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListMembersdefaultJSONResponse) VisitListMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	Body     *CreateMemberJSONRequestBody
+}
+
+type CreateMemberResponseObject interface {
+	VisitCreateMemberResponse(w http.ResponseWriter) error
+}
+
+type CreateMember201JSONResponse Member
+
+func (response CreateMember201JSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMemberdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateMemberdefaultJSONResponse) VisitCreateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	MemberId MemberId `json:"memberId"`
+	Body     *UpdateMemberJSONRequestBody
+}
+
+type UpdateMemberResponseObject interface {
+	VisitUpdateMemberResponse(w http.ResponseWriter) error
+}
+
+type UpdateMember200JSONResponse Member
+
+func (response UpdateMember200JSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMemberdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateMemberdefaultJSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteOfficeRequestObject struct {
 	TenantId TenantId `json:"tenantId"`
 	OfficeId OfficeId `json:"officeId"`
@@ -2156,6 +2429,15 @@ type StrictServerInterface interface {
 
 	// (GET /api/tenants/{tenantId}/audit)
 	ListAuditEntries(ctx context.Context, request ListAuditEntriesRequestObject) (ListAuditEntriesResponseObject, error)
+
+	// (GET /api/tenants/{tenantId}/members)
+	ListMembers(ctx context.Context, request ListMembersRequestObject) (ListMembersResponseObject, error)
+
+	// (POST /api/tenants/{tenantId}/members)
+	CreateMember(ctx context.Context, request CreateMemberRequestObject) (CreateMemberResponseObject, error)
+
+	// (PUT /api/tenants/{tenantId}/members/{memberId})
+	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
 
 	// (DELETE /api/tenants/{tenantId}/offices/{officeId})
 	DeleteOffice(ctx context.Context, request DeleteOfficeRequestObject) (DeleteOfficeResponseObject, error)
@@ -2855,6 +3137,128 @@ func (sh *strictHandler) ListAuditEntries(ctx echo.Context, tenantId TenantId, p
 	return nil
 }
 
+// ListMembers operation middleware
+func (sh *strictHandler) ListMembers(ctx echo.Context, tenantId TenantId) error {
+	var request ListMembersRequestObject
+
+	request.TenantId = tenantId
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ListMembers(ctx.Request().Context(), request.(ListMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMembers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListMembersResponseObject); ok {
+		return validResponse.VisitListMembersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// CreateMember operation middleware
+func (sh *strictHandler) CreateMember(ctx echo.Context, tenantId TenantId) error {
+	var request CreateMemberRequestObject
+
+	request.TenantId = tenantId
+
+	var body CreateMemberJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.CreateMember(ctx.Request().Context(), request.(CreateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(CreateMemberResponseObject); ok {
+		return validResponse.VisitCreateMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// UpdateMember operation middleware
+func (sh *strictHandler) UpdateMember(ctx echo.Context, tenantId TenantId, memberId MemberId) error {
+	var request UpdateMemberRequestObject
+
+	request.TenantId = tenantId
+	request.MemberId = memberId
+
+	var body UpdateMemberJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.UpdateMember(ctx.Request().Context(), request.(UpdateMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UpdateMemberResponseObject); ok {
+		return validResponse.VisitUpdateMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // DeleteOffice operation middleware
 func (sh *strictHandler) DeleteOffice(ctx echo.Context, tenantId TenantId, officeId OfficeId) error {
 	var request DeleteOfficeRequestObject
@@ -3083,70 +3487,77 @@ func (sh *strictHandler) ResetUserPassword(ctx echo.Context, tenantId TenantId, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"Z+P+oSnn3n+7/98AAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

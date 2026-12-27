@@ -9,7 +9,7 @@ import { createAppRouter } from "../../app/router";
 
 const me: Me = {
   user: { id: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin" }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [] }],
 };
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));

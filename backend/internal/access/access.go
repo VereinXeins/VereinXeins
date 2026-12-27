@@ -38,13 +38,16 @@ type Membership struct {
 	Name     string
 	Kind     string
 	Role     Role
+	// Departments of the account in this tenant.
+	Departments []Department
 }
 
 // Principal is an account acting in one tenant. Without a tenant it stands for a platform action.
 type Principal struct {
 	Account
-	TenantID uuid.UUID
-	Role     Role
+	TenantID    uuid.UUID
+	Role        Role
+	Departments []Department
 }
 
 func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, error) {
@@ -61,7 +64,7 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 		Memberships:        make([]Membership, 0, len(rows)),
 	}
 	for _, r := range rows {
-		a.Memberships = append(a.Memberships, Membership{TenantID: r.ID, Name: r.Name, Kind: r.Kind, Role: Role(r.Role)})
+		a.Memberships = append(a.Memberships, Membership{TenantID: r.ID, Name: r.Name, Kind: r.Kind, Role: Role(r.Role), Departments: DepartmentsFromStrings(r.Departments)})
 	}
 	return a, nil
 }
@@ -73,7 +76,7 @@ func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 
 func (a Account) In(tenantID uuid.UUID) (Principal, error) {
 	for _, m := range a.Memberships {
 		if m.TenantID == tenantID {
-			return Principal{Account: a, TenantID: tenantID, Role: m.Role}, nil
+			return Principal{Account: a, TenantID: tenantID, Role: m.Role, Departments: m.Departments}, nil
 		}
 	}
 	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")

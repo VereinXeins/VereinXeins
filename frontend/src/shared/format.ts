@@ -1,4 +1,4 @@
-import type { Department, TenantKind, Role } from "../api/gen";
+import type { Department, Role, TargetGroup, TenantKind } from "../api/gen";
 
 export const roleLabel: Record<Role, string> = {
   admin: "Admin",
@@ -16,6 +16,13 @@ export const departmentLabel: Record<Department, string> = {
   membership: "Mitgliederverwaltung",
   facilities: "Infrastruktur & Material",
   sponsoring: "Sponsoring",
+};
+
+export const targetGroupLabel: Record<TargetGroup, string> = {
+  hobby_player: "Hobbyspieler",
+  active_youth: "Aktive Jugendliche",
+  active_adult: "Aktive Erwachsene",
+  passive: "Passive Mitglieder",
 };
 
 export const tenantKindLabel: Record<TenantKind, string> = {

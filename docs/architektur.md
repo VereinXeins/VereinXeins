@@ -142,7 +142,8 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Start | `/api/overview`, `/api/health` | `areas`, `system` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
-| Protokoll | `…/audit` | `audit` | `audit_log` |
+| Mitglieder | `…/members`, `…/members/{id}` | `members` | `members` |
+| Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 
@@ -215,6 +216,7 @@ backend/
     users/                  Kontoverwaltung (Admins)
     tenants/                Mandanten anlegen und sperren (Betreiber)
     areas/                  Bereiche und Ämter
+    members/                Mitglieder und ihre Zielgruppen
     architecture/           Test für die Grenzen zwischen Kern und Modulen
     system/                 Health-Check
     devseed/                Demovereine und -konten über die regulären Services
@@ -237,6 +239,7 @@ flowchart TB
         users["users<br/>Konten"]
         auth["auth<br/>Anmeldung · Sessions"]
         areas["areas<br/>Bereiche · Ämter"]
+        members["members<br/>Mitglieder"]
         system["system<br/>Health-Check"]
         tenants --> users --> auth --> areas
     end
@@ -256,8 +259,8 @@ flowchart TB
     pg[("PostgreSQL")]
 
     app --> domain
-    tenants & users & auth & areas --> core
-    tenants & users & auth & areas --> database
+    tenants & users & auth & areas & members --> core
+    tenants & users & auth & areas & members --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -266,7 +269,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,system navy
+    class tenants,users,auth,areas,members,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -281,7 +284,7 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche und Ämter tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter und Mitglieder tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
 
 ### Kern und Module
 
@@ -326,6 +329,7 @@ erDiagram
     tenants ||--o{ memberships : "hat"
     users ||--o{ memberships : "gehört zu"
     tenants ||--o{ areas : "hat"
+    tenants ||--o{ members : "hat"
     tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
     users ||--o{ user_areas : "ist zugeordnet"
@@ -382,6 +386,19 @@ erDiagram
         bigint version
         timestamptz created_at
     }
+    members {
+        uuid id PK
+        uuid tenant_id FK
+        text first_name
+        text last_name
+        text email "optional"
+        text phone "optional"
+        text guardian_name "optional, dann gehören E-Mail und Telefon dem Elternteil"
+        text[] target_groups "Zielgruppen"
+        boolean active
+        bigint version
+        timestamptz created_at
+    }
     user_areas {
         uuid tenant_id FK
         bigint user_id PK, FK
@@ -426,6 +443,7 @@ erDiagram
 | `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle und Ressorts. Wird deaktiviert statt gelöscht |
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
+| `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
@@ -457,6 +475,7 @@ frontend/src/
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen, Systemstatus | angemeldet |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
+| `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |

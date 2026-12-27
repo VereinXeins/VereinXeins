@@ -15,6 +15,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenants"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
@@ -56,6 +57,7 @@ type demoTenant struct {
 	areas             []string
 	contributors      []demoContributor
 	offices           []demoOffice
+	members           []members.Input
 }
 
 type demoContributor struct {
@@ -89,6 +91,12 @@ var demoTenants = []demoTenant{
 		areas:        []string{"Tischtennis", "Turnen"},
 		contributors: []demoContributor{{bezirk, []access.Department{access.DepartmentSports, access.DepartmentEvents}, []string{"Tischtennis"}}},
 		offices:      []demoOffice{{area: "Tischtennis", name: "Abteilungsleitung", holder: admin, deputy: bezirk}},
+		members: []members.Input{
+			{FirstName: "Hanna", LastName: "Hobby", Email: "hanna@example.org", TargetGroups: []members.TargetGroup{members.HobbyPlayer}},
+			{FirstName: "Jonas", LastName: "Jung", GuardianName: "Julia Jung", Email: "julia@example.org", TargetGroups: []members.TargetGroup{members.ActiveYouth}},
+			{FirstName: "Emil", LastName: "Erwachsen", Phone: "0000 123456", TargetGroups: []members.TargetGroup{members.ActiveAdult}},
+			{FirstName: "Paula", LastName: "Passiv", Email: "paula@example.org", TargetGroups: []members.TargetGroup{members.Passive}},
+		},
 	},
 }
 
@@ -112,6 +120,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		tenants:  tenants.NewService(pool),
 		areas:    areas.NewService(pool),
 		users:    users.NewService(pool),
+		members:  members.NewService(pool),
 		accounts: map[string]Account{},
 		signedIn: map[string]access.Account{},
 	}
@@ -131,6 +140,7 @@ type seeder struct {
 	tenants  *tenants.Service
 	areas    *areas.Service
 	users    *users.Service
+	members  *members.Service
 	accounts map[string]Account
 	signedIn map[string]access.Account
 }
@@ -170,6 +180,11 @@ func (s *seeder) createTenant(ctx context.Context, t demoTenant, first bool) err
 		in := areas.OfficeInput{Name: o.name, HolderID: s.idOf(o.holder), DeputyID: s.idOf(o.deputy)}
 		if _, err := s.areas.CreateOffice(ctx, principal, areaIDs[o.area], in); err != nil {
 			return fmt.Errorf("create office %q: %w", o.name, err)
+		}
+	}
+	for _, m := range t.members {
+		if _, err := s.members.Create(ctx, principal, m); err != nil {
+			return fmt.Errorf("create member %q: %w", m.LastName, err)
 		}
 	}
 	return nil

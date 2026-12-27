@@ -61,6 +61,10 @@ func pageToAPI(page Page) (api.AuditPage, error) {
 		if e.EntityID != "" {
 			entityID = &e.EntityID
 		}
+		var subjectName *string
+		if e.SubjectName != "" {
+			subjectName = &e.SubjectName
+		}
 		entries = append(entries, api.AuditEntry{
 			Id:          e.ID,
 			OccurredAt:  e.OccurredAt,
@@ -69,7 +73,7 @@ func pageToAPI(page Page) (api.AuditPage, error) {
 			Action:      e.Action,
 			EntityType:  e.EntityType,
 			EntityId:    entityID,
-			SubjectName: e.SubjectName,
+			SubjectName: subjectName,
 			AreaId:      e.AreaID,
 			Summary:     e.Summary,
 			Details:     details,

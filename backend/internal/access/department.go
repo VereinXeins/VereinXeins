@@ -36,3 +36,13 @@ func SortDepartments(in []Department) []Department {
 	}
 	return out
 }
+
+func DepartmentsFromStrings(in []string) []Department {
+	out := make([]Department, 0, len(in))
+	for _, d := range in {
+		out = append(out, Department(d))
+	}
+	return out
+}
+
+func (p Principal) HasDepartment(d Department) bool { return slices.Contains(p.Departments, d) }

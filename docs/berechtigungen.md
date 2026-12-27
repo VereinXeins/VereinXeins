@@ -15,7 +15,7 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 
 Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Die Liste ist fest (`access.Department`), Admins ordnen sie unter „Konten“ zu.
 
-Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie geben noch keine Rechte; künftig bestimmen sie, wer welchen Prozess anstoßen darf, zuerst bei [Umfragen](superpowers/plans/2026-12-27-s01-umfrage.md). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
+Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Heute regeln sie den Zugriff auf Mitglieder; künftig auch, wer welchen Prozess anstoßen darf, zuerst bei [Umfragen](superpowers/plans/2026-12-27-s01-umfrage.md). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
 
 ### Betreiber
 
@@ -44,6 +44,8 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Ämter anlegen, ändern, löschen | ✓ | – | – | – |
 | Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
 | Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
+| Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
+| Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |
 
 ## Regeln
