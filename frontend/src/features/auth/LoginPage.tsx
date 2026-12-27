@@ -7,14 +7,15 @@ import { useState } from "react";
 import { loginMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { AuthCard } from "./AuthCard";
+import { devLoginDefaults } from "./devLogin";
 import { meQueryKey } from "./session";
 
 export function LoginPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const search = useSearch({ from: "/anmelden" });
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername] = useState(() => devLoginDefaults().username);
+  const [password, setPassword] = useState(() => devLoginDefaults().password);
 
   const login = useMutation({
     ...loginMutation(),

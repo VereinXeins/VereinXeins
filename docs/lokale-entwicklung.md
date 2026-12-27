@@ -23,6 +23,8 @@ Die Ports sind nur auf `127.0.0.1` gebunden, also nicht aus dem Netzwerk erreich
 
 **Demodaten:** `make seed` legt in einer leeren Datenbank drei Konten (`admin`, `zuarbeit`, `bezirk`, Passwort jeweils `<name>-passwort`), drei Bereiche und einige Ämter an. Der Seed läuft über die regulären Services, die Einträge erscheinen also auch im Protokoll. Ist die Datenbank nicht leer, bricht er ab; vorher `make reset` und `make up`. Die Konten und Daten stehen in `backend/internal/devseed/devseed.go`. Das Produktions-Image enthält den Seed nicht.
 
+**Vorausgefüllte Anmeldung:** Wer sich lokal nicht jedes Mal neu eintippen möchte, setzt in `.env` die Werte `DEV_LOGIN_USERNAME` und `DEV_LOGIN_PASSWORD` (Beispiel in `.env.example`) und startet das Frontend neu (`docker compose up -d frontend`). Das Anmeldeformular ist dann vorausgefüllt, die Anmeldung selbst bleibt ein Klick. Das greift nur im Vite-Entwicklungsserver und nur unter `localhost` bzw. `127.0.0.1`; Produktions-Builds enthalten die Werte nicht. Ohne Docker heißen die Variablen `VITE_DEV_LOGIN_USERNAME` und `VITE_DEV_LOGIN_PASSWORD` (z. B. in `frontend/.env.local`).
+
 Beide Anwendungen laden Codeänderungen automatisch neu:
 
 - **Backend:** `air` baut und startet neu, sobald sich eine `.go`- oder `.sql`-Datei ändert. Neue Migrationen werden dabei direkt angewendet.
