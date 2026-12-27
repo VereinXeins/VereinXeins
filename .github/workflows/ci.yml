@@ -73,3 +73,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker build --target prod backend
       - run: docker build --target prod frontend
+
+  deploy:
+    needs: [backend, frontend, docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      packages: write
+    secrets: inherit

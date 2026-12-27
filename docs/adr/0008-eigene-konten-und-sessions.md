@@ -21,7 +21,7 @@ Die App braucht eine Anmeldung. Mittelfristig sollen sich Ehrenamtliche mit ihre
 - Funktioniert ohne externe Abhängigkeiten, auch für Vereine ohne Microsoft 365.
 - **Entra ID später:** wird als zusätzlicher Anmeldeweg (OIDC) ergänzt. Dafür kommt eine Tabelle für externe Identitäten dazu, die auf `users` verweist. Rollen, Bereiche und Sessions bleiben unverändert.
 - Die Ersteinrichtung ist ohne Anmeldung erreichbar, solange keine Konten existieren. Beim Deployment muss das erste Konto deshalb sofort angelegt werden.
-- Der IP-basierte Schutz nutzt die direkte Verbindungs-IP. Hinter einem Reverse Proxy muss der Proxy als vertrauenswürdig konfiguriert werden (Teil des Deployments).
+- Der IP-basierte Schutz nutzt die direkte Verbindungs-IP. Hinter einem Reverse Proxy muss der Proxy als über `TRUSTED_PROXIES` als vertrauenswürdig konfiguriert werden.
 
 ## Verworfene Alternativen
 

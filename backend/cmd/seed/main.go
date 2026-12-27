@@ -31,7 +31,7 @@ func run() error {
 	}
 	defer pool.Close()
 
-	if err := devseed.Run(ctx, pool); err != nil {
+	if err := devseed.Run(ctx, pool, devseed.Accounts); err != nil {
 		return err
 	}
 	fmt.Println("Demo data created. Accounts (username / password):")
