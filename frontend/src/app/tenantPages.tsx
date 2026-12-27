@@ -4,6 +4,7 @@ import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import PollOutlinedIcon from "@mui/icons-material/PollOutlined";
+import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import type { ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
@@ -12,6 +13,7 @@ import { canSeeSurveys } from "../modules/surveys/access";
 
 type TenantPage = { path: string; label: string; icon: ReactNode };
 
+const dashboard: TenantPage = { path: "uebersicht", label: "Übersicht", icon: <SpaceDashboardOutlinedIcon /> };
 const areas: TenantPage = { path: "bereiche", label: "Bereiche & Ämter", icon: <AccountTreeOutlinedIcon /> };
 const members: TenantPage = { path: "mitglieder", label: "Mitglieder", icon: <GroupsOutlinedIcon /> };
 const surveys: TenantPage = { path: "umfragen", label: "Umfragen", icon: <PollOutlinedIcon /> };
@@ -23,6 +25,7 @@ const adminPages: TenantPage[] = [
 
 export function tenantPages(tenant: Tenant): [TenantPage, ...TenantPage[]] {
   return [
+    dashboard,
     areas,
     ...(canSeeMembers(tenant) ? [members] : []),
     ...(canSeeSurveys(tenant) ? [surveys] : []),

@@ -1,12 +1,23 @@
 import { alpha, createTheme, darken, lighten } from "@mui/material/styles";
 
+declare module "@mui/material/styles" {
+  interface Palette {
+    highlight: string;
+    meter: string;
+  }
+  interface PaletteOptions {
+    highlight?: string;
+    meter?: string;
+  }
+}
+
 const navy = "#14203a";
 const white = "#ffffff";
 const goldOnLight = "#b8934f";
 const goldOnDark = "#cbab6c";
 
 // `ink` is the brand colour that contrasts with the canvas: navy on white, white on navy.
-function brandPalette(ink: string, canvas: string, gold: string, paper: string, raised: string) {
+function brandPalette(ink: string, canvas: string, gold: string, page: string, paper: string, raised: string, meter: string) {
   const inkColor = { main: ink, light: alpha(ink, 0.7), dark: alpha(ink, 0.85), contrastText: canvas };
   const goldColor = { main: gold, light: lighten(gold, 0.2), dark: darken(gold, 0.15), contrastText: navy };
   return {
@@ -16,7 +27,9 @@ function brandPalette(ink: string, canvas: string, gold: string, paper: string, 
     info: inkColor,
     error: inkColor,
     warning: goldColor,
-    background: { default: canvas, paper },
+    highlight: alpha(gold, 0.18),
+    meter,
+    background: { default: page, paper },
     divider: alpha(ink, 0.16),
     text: { primary: ink, secondary: alpha(ink, 0.72), disabled: alpha(ink, 0.5) },
     action: {
@@ -45,8 +58,8 @@ function brandPalette(ink: string, canvas: string, gold: string, paper: string, 
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "data-color-scheme" },
   colorSchemes: {
-    light: { palette: brandPalette(navy, white, goldOnLight, white, white) },
-    dark: { palette: brandPalette(white, navy, goldOnDark, lighten(navy, 0.04), lighten(navy, 0.08)) },
+    light: { palette: brandPalette(navy, white, goldOnLight, lighten(navy, 0.95), white, white, darken(goldOnLight, 0.2)) },
+    dark: { palette: brandPalette(white, navy, goldOnDark, lighten(navy, 0.07), lighten(navy, 0.13), lighten(navy, 0.17), goldOnDark) },
   },
   shape: { borderRadius: 10 },
   typography: {
@@ -63,12 +76,32 @@ export const theme = createTheme({
       styleOverrides: { root: { backgroundImage: "none" } },
     },
     MuiCard: {
-      defaultProps: { variant: "outlined" },
-      styleOverrides: { root: { borderRadius: 14 } },
+      defaultProps: { elevation: 0 },
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          borderRadius: 14,
+          boxShadow: `0 1px 2px ${alpha(navy, 0.06)}, 0 6px 20px ${alpha(navy, 0.06)}`,
+          ...t.applyStyles("dark", { boxShadow: "none" }),
+        }),
+      },
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
-      styleOverrides: { root: { borderRadius: 8 } },
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          borderRadius: 8,
+          variants: [
+            {
+              props: { variant: "contained", color: "primary" },
+              style: {
+                "--variant-containedColor": t.vars.palette.secondary.contrastText,
+                backgroundColor: t.vars.palette.secondary.main,
+                "&:hover": { backgroundColor: t.vars.palette.secondary.light },
+              },
+            },
+          ],
+        }),
+      },
     },
     MuiChip: {
       styleOverrides: {
@@ -80,6 +113,10 @@ export const theme = createTheme({
               props: { variant: "outlined", color: "warning" },
               style: { color: t.vars.palette.text.primary, borderColor: t.vars.palette.warning.main },
             },
+            {
+              props: { variant: "outlined", color: "secondary" },
+              style: { color: t.vars.palette.text.primary, borderColor: "transparent", backgroundColor: t.vars.palette.highlight },
+            },
           ],
         }),
       },
@@ -88,6 +125,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme: t }) => ({ borderColor: t.vars.palette.divider }),
         head: ({ theme: t }) => ({
+          backgroundColor: t.vars.palette.action.hover,
           color: t.vars.palette.text.secondary,
           fontWeight: 600,
           fontSize: "0.72rem",
@@ -100,7 +138,29 @@ export const theme = createTheme({
       styleOverrides: { root: { "&:last-child td": { borderBottom: 0 } } },
     },
     MuiDialog: {
-      styleOverrides: { paper: ({ theme: t }) => ({ border: `1px solid ${t.vars.palette.divider}`, borderRadius: 16 }) },
+      styleOverrides: {
+        paper: ({ theme: t }) => ({
+          border: `1px solid ${t.vars.palette.divider}`,
+          borderRadius: 16,
+          [t.breakpoints.down("sm")]: { margin: 12, width: "calc(100% - 24px)", maxHeight: "calc(100% - 24px)" },
+          // Only the content scrolls; header and actions stay visible.
+          "& > form": { display: "flex", flexDirection: "column", minHeight: 0 },
+        }),
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: { root: ({ theme: t }) => ({ padding: t.spacing(2, 3), borderTop: `1px solid ${t.vars.palette.divider}` }) },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          textTransform: "none",
+          "&.Mui-selected, &.Mui-selected:hover": { color: t.vars.palette.text.primary, backgroundColor: t.vars.palette.highlight },
+        }),
+      },
+    },
+    MuiSwitch: {
+      defaultProps: { color: "secondary" },
     },
     MuiMenu: {
       styleOverrides: {
@@ -109,7 +169,7 @@ export const theme = createTheme({
     },
     MuiDrawer: {
       styleOverrides: {
-        paper: ({ theme: t }) => ({ backgroundColor: t.vars.palette.background.default, borderColor: t.vars.palette.divider }),
+        paper: ({ theme: t }) => ({ backgroundColor: t.vars.palette.AppBar.defaultBg, borderColor: t.vars.palette.divider }),
       },
     },
     MuiOutlinedInput: {

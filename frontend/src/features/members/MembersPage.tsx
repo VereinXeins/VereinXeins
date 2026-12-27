@@ -1,3 +1,4 @@
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import Button from "@mui/material/Button";
@@ -19,9 +20,11 @@ import { useState } from "react";
 
 import type { Member } from "../../api/gen";
 import { listMembersOptions } from "../../api/gen/@tanstack/react-query.gen";
+import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { targetGroupLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { UserAvatar } from "../../shared/UserAvatar";
 import { useTenant } from "../auth/session";
 import { canEditMembers } from "./access";
 import { MemberDialog } from "./MemberDialog";
@@ -35,6 +38,7 @@ export function MembersPage() {
   return (
     <>
       <PageHeader
+        icon={<GroupsOutlinedIcon />}
         title="Mitglieder"
         description={`Die Mitglieder von ${tenant.name}. Sie brauchen kein Konto.`}
         action={
@@ -48,7 +52,9 @@ export function MembersPage() {
       <Stack spacing={2}>
         <ErrorAlert error={members.error} />
         {members.isPending && <CircularProgress />}
-        {members.data?.length === 0 && <Typography color="textSecondary">Noch keine Mitglieder angelegt.</Typography>}
+        {members.data?.length === 0 && (
+          <EmptyState icon={<GroupsOutlinedIcon />} title="Noch keine Mitglieder angelegt" text="Mitglieder und ihre Zielgruppen bestimmen, wer zum Beispiel zu Umfragen eingeladen wird." />
+        )}
         {members.data && members.data.length > 0 && (
           <Card>
             <TableContainer>
@@ -65,7 +71,8 @@ export function MembersPage() {
                   {members.data.map((m) => (
                     <TableRow key={m.id} hover sx={{ opacity: m.active ? 1 : 0.6 }}>
                       <TableCell>
-                        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                          <UserAvatar name={`${m.firstName} ${m.lastName}`} size={36} />
                           <Typography variant="body2" sx={{ fontWeight: 600 }}>
                             {m.firstName} {m.lastName}
                           </Typography>
@@ -76,7 +83,7 @@ export function MembersPage() {
                         <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
                           {m.targetGroups.length === 0
                             ? "–"
-                            : m.targetGroups.map((g) => <Chip key={g} size="small" variant="outlined" label={targetGroupLabel[g]} />)}
+                            : m.targetGroups.map((g) => <Chip key={g} size="small" variant="outlined" color="secondary" label={targetGroupLabel[g]} />)}
                         </Stack>
                       </TableCell>
                       <TableCell sx={{ color: "text.secondary" }}>

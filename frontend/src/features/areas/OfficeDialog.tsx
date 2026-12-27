@@ -1,8 +1,8 @@
+import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
@@ -17,6 +17,7 @@ import {
   listUsersOptions,
   updateOfficeMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
@@ -75,7 +76,7 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{office ? "Amt bearbeiten" : "Amt hinzufügen"}</DialogTitle>
+        <DialogHeader icon={<BadgeOutlinedIcon />} title={office ? "Amt bearbeiten" : "Amt hinzufügen"} subtitle="Wer ist zuständig, wer vertritt?" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error ?? users.error} />

@@ -1,3 +1,4 @@
+import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import LockResetIcon from "@mui/icons-material/LockReset";
@@ -57,6 +58,7 @@ export function UsersPage() {
   return (
     <>
       <PageHeader
+        icon={<PeopleOutlinedIcon />}
         title="Konten"
         description={`Wer auf ${tenantName} zugreifen darf. Admins sehen alle Bereiche, Zuarbeitende nur die zugeordneten.`}
         action={
@@ -118,7 +120,7 @@ export function UsersPage() {
                         ) : (
                           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
                             {user.departments.map((d) => (
-                              <Chip key={d} size="small" variant="outlined" label={departmentLabel[d]} />
+                              <Chip key={d} size="small" variant="outlined" color="secondary" label={departmentLabel[d]} />
                             ))}
                           </Stack>
                         )}

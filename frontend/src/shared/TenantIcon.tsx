@@ -18,9 +18,7 @@ export function TenantIcon({ kind, size = 40 }: { kind: TenantKind; size?: numbe
         display: "grid",
         placeItems: "center",
         color: tone[kind],
-        bgcolor: "action.hover",
-        border: 1,
-        borderColor: "divider",
+        bgcolor: "highlight",
       }}
     >
       <Icon sx={{ fontSize: size * 0.55 }} />

@@ -25,6 +25,8 @@ export const targetGroupLabel: Record<TargetGroup, string> = {
   passive: "Passive Mitglieder",
 };
 
+export const allTargetGroups = Object.keys(targetGroupLabel) as TargetGroup[];
+
 export const tenantKindLabel: Record<TenantKind, string> = {
   club: "Verein",
   district: "Bezirk",

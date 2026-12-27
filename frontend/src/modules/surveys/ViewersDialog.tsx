@@ -1,9 +1,9 @@
+import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import {
   updateSurveyViewersMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
@@ -46,7 +47,7 @@ export function ViewersDialog({ survey, onClose }: { survey: Survey; onClose: ()
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>Zugriff auf „{survey.name}“</DialogTitle>
+        <DialogHeader icon={<VisibilityOutlinedIcon />} title={`Zugriff auf „${survey.name}“`} subtitle="Wer mitlesen darf" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={update.error ?? candidates.error} />

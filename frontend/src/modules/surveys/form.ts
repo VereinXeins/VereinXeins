@@ -18,7 +18,7 @@ export const itemTypeLabel: Record<SurveyItemType, string> = {
 
 export const formatLabel: Record<SurveyTextFormat, string> = { short: "Kurzer Text", long: "Langer Text", number: "Zahl" };
 
-const newLabels = (...labels: string[]) => labels.map((label) => ({ id: crypto.randomUUID(), label }));
+export const newLabels = (...labels: string[]) => labels.map((label) => ({ id: crypto.randomUUID(), label }));
 
 export function newItem(type: SurveyItemType): SurveyItem {
   const item: SurveyItem = { id: crypto.randomUUID(), type, title: "", required: false };

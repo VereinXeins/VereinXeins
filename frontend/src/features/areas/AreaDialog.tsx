@@ -1,8 +1,8 @@
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
@@ -12,6 +12,7 @@ import { useState, type FormEvent } from "react";
 
 import type { Area } from "../../api/gen";
 import { createAreaMutation, getOverviewQueryKey, listAreasOptions, listAreasQueryKey, updateAreaMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
@@ -50,7 +51,7 @@ export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{area ? "Bereich bearbeiten" : "Bereich anlegen"}</DialogTitle>
+        <DialogHeader icon={<AccountTreeOutlinedIcon />} title={area ? "Bereich bearbeiten" : "Bereich anlegen"} subtitle="Eine Abteilung, Sparte oder ein Team" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />

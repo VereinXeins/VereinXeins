@@ -1,6 +1,6 @@
-import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import DomainOutlinedIcon from "@mui/icons-material/DomainOutlined";
 import HistoryIcon from "@mui/icons-material/History";
+import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
@@ -18,6 +18,7 @@ import ListItemText from "@mui/material/ListItemText";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import type { PaperProps } from "@mui/material/Paper";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -36,9 +37,11 @@ import { TenantSwitcher } from "./TenantSwitcher";
 
 const drawerWidth = 264;
 
+const sidebarSlotProps = { paper: { "data-color-scheme": "dark" } as PaperProps };
+
 type NavItem = { to: string; label: string; icon: ReactNode };
 
-const homeItems: NavItem[] = [{ to: "/", label: "Start", icon: <DashboardOutlinedIcon /> }];
+const homeItems: NavItem[] = [{ to: "/", label: "Start", icon: <HomeOutlinedIcon /> }];
 
 const platformItems: NavItem[] = [
   { to: "/betrieb/vereine", label: "Vereine", icon: <DomainOutlinedIcon /> },
@@ -76,6 +79,7 @@ export function AppShell() {
   return (
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       <AppBar
+        data-color-scheme="dark"
         position="fixed"
         color="default"
         elevation={0}
@@ -108,12 +112,14 @@ export function AppShell() {
             variant="temporary"
             open={mobileOpen}
             onClose={() => setMobileOpen(false)}
+            slotProps={sidebarSlotProps}
             sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: drawerWidth } }}
           >
             {sidebar}
           </Drawer>
           <Drawer
             variant="permanent"
+            slotProps={sidebarSlotProps}
             sx={{ display: { xs: "none", md: "block" }, width: drawerWidth, flexShrink: 0, "& .MuiDrawer-paper": { width: drawerWidth } }}
           >
             {sidebar}
@@ -165,6 +171,15 @@ function NavList({ title, items, onNavigate }: { title?: string; items: NavItem[
                 color: "text.primary",
                 bgcolor: "action.selected",
                 "& .MuiListItemIcon-root": { color: "secondary.main" },
+                "&::before": {
+                  content: '""',
+                  position: "absolute",
+                  insetBlock: 0,
+                  left: (t) => t.spacing(-2),
+                  width: 4,
+                  borderRadius: "0 4px 4px 0",
+                  bgcolor: "secondary.main",
+                },
                 "&:hover": { bgcolor: "action.selected" },
               },
             }}

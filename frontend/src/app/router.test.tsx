@@ -167,7 +167,7 @@ describe("routing", () => {
       mockApi(routes);
       const { router } = renderAt("/vereine/t1/konten");
       await switchTo(/Bezirk Nord/);
-      await waitFor(() => expect(router.state.location.pathname).toBe("/vereine/t2/bereiche"));
+      await waitFor(() => expect(router.state.location.pathname).toBe("/vereine/t2/uebersicht"));
     });
 
     it("remembers the last tenant on pages without one", async () => {

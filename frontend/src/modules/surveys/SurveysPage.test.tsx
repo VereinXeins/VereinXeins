@@ -58,8 +58,7 @@ describe("SurveysPage", () => {
     fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Sommerfest" } });
     fireEvent.change(screen.getByLabelText(/Beschreibung/), { target: { value: "Wer kommt?" } });
     fireEvent.change(screen.getByLabelText(/^Antwortoption 1 \*|^Antwortoption 1$/), { target: { value: "Ja" } });
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Zielgruppen" }));
-    fireEvent.click(screen.getByRole("option", { name: "Passive Mitglieder" }));
+    fireEvent.click(screen.getByRole("button", { name: "Passive Mitglieder" }));
     const save = screen.getByRole("button", { name: "Speichern" });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/^Antwortoption 2 \*|^Antwortoption 2$/), { target: { value: "Nein" } });
@@ -153,7 +152,7 @@ describe("SurveysPage", () => {
 
   it("only lets the access of a started survey be changed", async () => {
     open([{ ...draft, status: "running", deadline: "2027-01-20", participants: 12, responded: 5 }]);
-    expect(await screen.findByText(/Antworten: 5 · Eingeladen: 12/)).toBeInTheDocument();
+    expect(await screen.findByText("Antworten: 5")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Starten" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Bearbeiten" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zugriff" }));
@@ -162,6 +161,26 @@ describe("SurveysPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await dialogClosed();
     expect(await sent("PUT")).toEqual({ version: 3, userIds: [2] });
+  });
+
+  it("offers only what the departments of the responsible person allow", async () => {
+    open([draft], { departments: ["youth"] });
+    expect(await screen.findByRole("link", { name: "Bearbeiten" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Starten" })).not.toBeInTheDocument();
+  });
+
+  it("keeps access management without any department", async () => {
+    open([draft], { departments: [] });
+    expect(await screen.findByRole("button", { name: "Zugriff" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Bearbeiten" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Starten" })).not.toBeInTheDocument();
+  });
+
+  it("does not open the editor or request members without any department", async () => {
+    open([draft], { departments: [] }, "/vereine/t1/umfragen/s1/bearbeiten");
+    await waitFor(() => expect(screen.queryByLabelText(/^Name/)).not.toBeInTheDocument());
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => input instanceof Request && input.url.endsWith("/members"))).toBe(false);
   });
 
   it("is read-only for people with access", async () => {

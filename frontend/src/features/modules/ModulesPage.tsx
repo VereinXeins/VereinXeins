@@ -1,3 +1,4 @@
+import ExtensionOutlinedIcon from "@mui/icons-material/ExtensionOutlined";
 import Card from "@mui/material/Card";
 import CircularProgress from "@mui/material/CircularProgress";
 import List from "@mui/material/List";
@@ -27,7 +28,7 @@ export function ModulesPage() {
 
   return (
     <>
-      <PageHeader title="Module" description={`Was ${name} zusätzlich nutzt. Beim Ausschalten bleiben die Daten erhalten.`} />
+      <PageHeader icon={<ExtensionOutlinedIcon />} title="Module" description={`Was ${name} zusätzlich nutzt. Beim Ausschalten bleiben die Daten erhalten.`} />
       <Stack spacing={2}>
         <ErrorAlert error={modules.error ?? update.error} />
         {modules.isPending && <CircularProgress />}

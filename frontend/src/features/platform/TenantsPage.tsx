@@ -1,3 +1,4 @@
+import DomainOutlinedIcon from "@mui/icons-material/DomainOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import LockResetIcon from "@mui/icons-material/LockReset";
@@ -38,6 +39,7 @@ export function TenantsPage() {
   return (
     <>
       <PageHeader
+        icon={<DomainOutlinedIcon />}
         title="Vereine"
         description="Alle Vereine und Bezirke dieser App. Ihre Inhalte sieht nur, wer dort Mitglied ist."
         action={

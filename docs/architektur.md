@@ -558,6 +558,7 @@ frontend/src/
   app/
     router.tsx              Routen, Auth-Gating in beforeLoad
     AppShell.tsx            AppBar, Navigation (Drawer), Benutzermenü
+    DashboardPage.tsx       Übersicht eines Vereins; liegt hier, weil sie Kern und Module zusammensetzt
     Providers.tsx, theme.ts
   api/
     gen/                    generiert (hey-api): Typen, SDK, TanStack-Query-Optionen
@@ -572,6 +573,7 @@ frontend/src/
 | `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen, Systemstatus | angemeldet |
+| `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
@@ -588,7 +590,7 @@ frontend/src/
 Regeln:
 
 - UI-Komponenten aus **MUI**, Anpassungen über `app/theme.ts` ([ADR-0004](adr/0004-react-mui-frontend.md)).
-- Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `TenantIcon`, `PageHeader`).
+- Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `TenantIcon` und die [wiederkehrenden Bausteine](gestaltung.md#wiederkehrende-bausteine)).
 - Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions({ path: { tenantId } })`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
 - Das eigene Konto liegt unter dem Query-Key `["me"]` und wird bei Anmeldung, Abmeldung und Kontoänderungen aktualisiert. Den Verein der aktuellen Seite liefert `useTenant()`.
 - Wer in mehreren Vereinen ist, wechselt in der Seitenleiste und bleibt dabei auf derselben Seite, sofern die Rolle sie dort erlaubt. Seiten ohne Verein in der URL zeigen den zuletzt geöffneten; gemerkt wird er je Browser-Tab (`sessionStorage`).

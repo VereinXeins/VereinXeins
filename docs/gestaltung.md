@@ -8,9 +8,9 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 
 | Farbe | Auf hellem Grund | Auf dunklem Grund | Verwendung |
 | --- | --- | --- | --- |
-| Navy | `#14203a` | `#14203a` | hell: Text und Hauptaktionen; dunkel: Hintergrund |
-| Weiß | `#ffffff` | `#ffffff` | hell: Hintergrund; dunkel: Text und Hauptaktionen |
-| Gold | `#b8934f` | `#cbab6c` | Akzent: aktive Navigation, Bereichstyp Bezirk, Warnungen, Statuspunkte |
+| Navy | `#14203a` | `#14203a` | hell: Text, Navigation, Dialogköpfe; dunkel: Navigation, aufgehellt Hintergrund und Karten |
+| Weiß | `#ffffff` | `#ffffff` | hell: Hintergrund; dunkel: Text |
+| Gold | `#b8934f` | `#cbab6c` | Hauptaktionen (goldene Fläche, Navy als Schrift), Balken, Schalter, Icon-Flächen, aktive Navigation, Bereichstyp Bezirk, Warnungen, Statuspunkte |
 
 - Graustufen, Rahmen und Flächen sind Mischungen oder Transparenzen dieser Farben, keine eigenen Töne.
 - Fehler, Erfolg und Hinweise haben keine eigene Farbe. Sie müssen über Icon und Text erkennbar sein.
@@ -21,8 +21,11 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 | --- | --- |
 | `primary.main` | Navy auf hell, Weiß auf dunkel |
 | `secondary.main` | Gold |
+| `meter` | Füllung von Balken: Gold, auf hell abgedunkelt, damit der Kontrast reicht |
+| `highlight` | Gold mit 18 % Deckkraft: Flächen für Icons, Auswahl, Chips |
 | `text.primary`, `text.secondary` | Text, zurückgenommener Text |
-| `background.default`, `background.paper` | Seite, Karten und Dialoge |
+| `background.default`, `background.paper` | Seite (Weiß mit etwas Navy bzw. Navy mit etwas Weiß), Karten und Dialoge |
+| `AppBar.defaultBg` | Navigation, Kopfleiste, Dialogköpfe, Banner und linke Fläche der Anmeldeseite: reines Navy |
 | `divider`, `action.hover`, `action.selected` | Rahmen, Hover, Auswahl |
 
 Die `color`-Prop von `Typography` heißt dagegen `textSecondary`; `text.secondary` wird dort stillschweigend ignoriert.
@@ -33,7 +36,29 @@ Ausnahme: `index.html`, `site.webmanifest` und die Logodateien können keine The
 
 Standard ist die Geräteeinstellung. Die Auswahl über `ColorModeToggle` liegt je Browser in `localStorage` (`mui-mode`); `index.html` liest sie vor dem Start von React, damit die Seite nicht im falschen Modus aufblitzt. Neue Oberflächen in beiden Modi prüfen.
 
-Die linke Fläche der Anmeldeseite ist in beiden Modi dunkel (`data-color-scheme="dark"` am Element).
+Die Navigation, die mobile Kopfleiste, Dialogköpfe, Banner und die linke Fläche der Anmeldeseite sind in beiden Modi dunkel (`data-color-scheme="dark"` am Element). Sie sind reines Navy und setzen sich damit in beiden Modi von der Seite ab. Menüs, die sich daraus öffnen, folgen dem gewählten Modus.
+
+## Navigation und Karten
+
+- Der aktive Navigationspunkt hat einen goldenen Balken am linken Rand und ein goldenes Icon.
+- Inhalte liegen auf `Card`: ohne Rahmen, auf hell mit weichem Schatten, auf dunkel nur durch die hellere Fläche abgesetzt. Beides kommt aus dem Theme.
+- Ein gestrichelter Rahmen ohne Schatten steht für noch nicht Verfügbares.
+
+## Wiederkehrende Bausteine
+
+Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt eigene Varianten zu bauen.
+
+| Baustein | Verwendung |
+| --- | --- |
+| `HeroBanner` | Kopf von Start, Übersicht eines Vereins und öffentlicher Umfrage: Navy mit goldenen Ringen |
+| `PageHeader` | Kopf aller übrigen Seiten, mit demselben Icon wie in der Navigation |
+| `DialogHeader` | Kopf von Dialogen mit Formular: Navy mit goldenem Icon |
+| `Panel`, `StatTile` | Karte mit Titel, Karte mit Kennzahl |
+| `Meter` | Anteil als goldener Balken, Zahl immer als Text daneben. Nicht für die Beteiligung an Umfragen: Mehrfache und nicht zugeordnete Antworten zählen mit |
+| `IconBadge`, `EmptyState` | Icon auf goldener Fläche, leere Liste mit nächstem Schritt |
+| `TargetGroupPicker` | Auswahl von Zielgruppen als Chips |
+
+Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder reiner Text.
 
 ## Logo
 

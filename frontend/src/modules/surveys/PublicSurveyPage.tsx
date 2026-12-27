@@ -15,7 +15,9 @@ import { BrandMark } from "../../shared/BrandMark";
 import { ColorModeToggle } from "../../shared/ColorModeToggle";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
+import { HeroBanner } from "../../shared/HeroBanner";
 import { FormFiller } from "./FormFiller";
+import { QuestionBox } from "./QuestionBox";
 
 type Link = { tenantId: string; token: string };
 
@@ -49,15 +51,11 @@ function Survey({ link }: { link: Link }) {
   const { name, description, deadline, mandatory, anonymous, closed } = survey;
   return (
     <Stack spacing={3}>
-      <div>
-        <Typography variant="h4" component="h1">
-          {name}
-        </Typography>
-        <Typography color="textSecondary" sx={{ mt: 1 }}>
-          Antworten bis {formatDate(deadline)}. {mandatory ? "Die Teilnahme ist Pflicht." : "Die Teilnahme ist freiwillig."}
-          {anonymous && " Die Umfrage ist anonym."}
-        </Typography>
-      </div>
+      <HeroBanner
+        overline="Umfrage"
+        title={name}
+        text={`Antworten bis ${formatDate(deadline)}. ${mandatory ? "Die Teilnahme ist Pflicht." : "Die Teilnahme ist freiwillig."}${anonymous ? " Die Umfrage ist anonym." : ""}`}
+      />
       <Typography sx={{ whiteSpace: "pre-line" }}>{description}</Typography>
       {sent ? (
         <Alert severity="success">Danke, deine Antwort ist angekommen.</Alert>
@@ -92,27 +90,29 @@ function AnswerForm({ survey, link, onSent }: { survey: PublicSurvey; link: Link
       onSubmit={submit}
       intro={
         !survey.anonymous && (
-          <>
-            <TextField
-              label="Name des Mitglieds"
-              required
-              fullWidth
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              helperText="Vor- und Nachname. Wenn du für dein Kind antwortest: der Name des Kindes."
-              slotProps={{ htmlInput: { maxLength: 200 } }}
-            />
-            <TextField
-              label="E-Mail-Adresse"
-              type="email"
-              required
-              fullWidth
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              helperText="Die Adresse, die der Verein kennt. Bei Kindern die eines Elternteils."
-              slotProps={{ htmlInput: { maxLength: 254 } }}
-            />
-          </>
+          <QuestionBox>
+            <Stack spacing={2.5}>
+              <TextField
+                label="Name des Mitglieds"
+                required
+                fullWidth
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                helperText="Vor- und Nachname. Wenn du für dein Kind antwortest: der Name des Kindes."
+                slotProps={{ htmlInput: { maxLength: 200 } }}
+              />
+              <TextField
+                label="E-Mail-Adresse"
+                type="email"
+                required
+                fullWidth
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                helperText="Die Adresse, die der Verein kennt. Bei Kindern die eines Elternteils."
+                slotProps={{ htmlInput: { maxLength: 254 } }}
+              />
+            </Stack>
+          </QuestionBox>
         )
       }
       outro={

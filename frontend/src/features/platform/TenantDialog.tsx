@@ -1,8 +1,8 @@
+import DomainOutlinedIcon from "@mui/icons-material/DomainOutlined";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormHelperText from "@mui/material/FormHelperText";
 import MenuItem from "@mui/material/MenuItem";
@@ -14,6 +14,7 @@ import { useState, type FormEvent } from "react";
 
 import type { CreatedTenant, ManagedTenant, TenantKind } from "../../api/gen";
 import { createTenantMutation, listTenantsOptions, updateTenantMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { tenantKindLabel } from "../../shared/format";
@@ -67,7 +68,7 @@ export function TenantDialog({ tenant, onClose, onCreated }: Props) {
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{tenant ? `${tenant.name} bearbeiten` : "Verein anlegen"}</DialogTitle>
+        <DialogHeader icon={<DomainOutlinedIcon />} title={tenant ? `${tenant.name} bearbeiten` : "Verein anlegen"} />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />

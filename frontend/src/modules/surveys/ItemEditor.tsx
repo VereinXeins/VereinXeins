@@ -6,6 +6,7 @@ import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardContent from "@mui/material/CardContent";
+import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
@@ -13,10 +14,18 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 
 import type { SurveyItem, SurveyOption, SurveyTextFormat } from "../../api/gen";
-import { formatLabel, isBranching, itemName, itemTypeLabel, maxItems, possibleTargets, toEnd, withoutBranching } from "./form";
+import { IconBadge } from "../../shared/IconBadge";
+import { formatLabel, isBranching, itemName, itemTypeLabel, maxItems, newLabels, possibleTargets, toEnd, withoutBranching } from "./form";
+import { itemTypeIcon } from "./itemTypeIcon";
+
+const optionPresets = [
+  ["Ja", "Nein"],
+  ["Ja", "Nein", "Vielleicht"],
+  ["Bin dabei", "Kann nicht"],
+];
 
 type Props = {
   items: SurveyItem[];
@@ -40,13 +49,25 @@ export function ItemEditor({ items, index, onChange, onMove, onDuplicate, onDele
   const targets = possibleTargets(items, index).map((t) => ({ id: t.id, label: `${itemName(items, items.indexOf(t))}: ${t.title || "ohne Titel"}` }));
 
   return (
-    <Card component="section" aria-label={name} sx={isSection ? { borderColor: "secondary.main" } : undefined}>
-      <CardContent>
+    <Card component="section" aria-label={name} sx={isSection ? { borderLeft: 4, borderColor: "secondary.main" } : undefined}>
+      <CardContent sx={{ p: 3 }}>
         <Stack spacing={2}>
           <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <Typography variant="subtitle1" component="h3" sx={{ flexGrow: 1 }}>
-              {isSection ? name : `${name} · ${itemTypeLabel[item.type]}`}
-            </Typography>
+            <Stack direction="row" spacing={1.5} sx={{ flexGrow: 1, alignItems: "center" }}>
+              <IconBadge size={36} solid={isSection}>
+                {itemTypeIcon[item.type]}
+              </IconBadge>
+              <div>
+                <Typography sx={{ fontWeight: 600 }} component="h3">
+                  {name}
+                </Typography>
+                {!isSection && (
+                  <Typography variant="caption" color="textSecondary">
+                    {itemTypeLabel[item.type]}
+                  </Typography>
+                )}
+              </div>
+            </Stack>
             <IconButton aria-label={`${name} nach oben`} disabled={index === 0} onClick={() => onMove(-1)}>
               <ArrowUpwardIcon />
             </IconButton>
@@ -100,6 +121,24 @@ export function ItemEditor({ items, index, onChange, onMove, onDuplicate, onDele
           {item.statements && (
             <Labels kind="Aussage" min={1} list={item.statements} onChange={(statements) => onChange({ ...item, statements })} />
           )}
+          {item.type === "choice" && item.options?.every((o) => o.label.trim() === "") && (
+            <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+              <Typography variant="body2" color="textSecondary">
+                Schnell ausfüllen:
+              </Typography>
+              {optionPresets.map((preset) => (
+                <Chip
+                  key={preset.join()}
+                  size="small"
+                  variant="outlined"
+                  color="secondary"
+                  clickable
+                  label={preset.join(" / ")}
+                  onClick={() => onChange({ ...item, options: newLabels(...preset) })}
+                />
+              ))}
+            </Stack>
+          )}
           {item.options && (
             <Labels
               kind="Antwortoption"
@@ -117,7 +156,7 @@ export function ItemEditor({ items, index, onChange, onMove, onDuplicate, onDele
               onChange={(goTo) => onChange({ ...item, goTo })}
             />
           )}
-          <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 2 }}>
+          <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 2, pt: 1, borderTop: 1, borderColor: "divider" }}>
             {!isSection && (
               <FormControlLabel
                 control={<Switch checked={item.required} onChange={(e) => onChange({ ...item, required: e.target.checked })} />}
@@ -173,7 +212,19 @@ export function ItemEditor({ items, index, onChange, onMove, onDuplicate, onDele
 type Target = { id: string; label: string };
 type LabelsProps = { kind: string; min: number; list: SurveyOption[]; onChange: (list: SurveyOption[]) => void; targets?: Target[] };
 
+const maxLabels = 50;
+
 function Labels({ kind, min, list, onChange, targets }: LabelsProps) {
+  const add = () => onChange([...list, ...newLabels("")]);
+  const addOnEnter = (e: KeyboardEvent, i: number) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) {
+      return;
+    }
+    e.preventDefault();
+    if (i === list.length - 1 && list[i]?.label.trim() && list.length < maxLabels) {
+      add();
+    }
+  };
   return (
     <>
       {list.map((entry, i) => (
@@ -184,8 +235,10 @@ function Labels({ kind, min, list, onChange, targets }: LabelsProps) {
               required
               size="small"
               fullWidth
+              autoFocus={i >= min && entry.label === ""}
               value={entry.label}
               onChange={(e) => onChange(list.with(i, { ...entry, label: e.target.value }))}
+              onKeyDown={(e) => addOnEnter(e, i)}
               slotProps={{ htmlInput: { maxLength: 200 } }}
             />
             {targets && (
@@ -204,8 +257,8 @@ function Labels({ kind, min, list, onChange, targets }: LabelsProps) {
       ))}
       <Button
         startIcon={<AddIcon />}
-        disabled={list.length >= 50}
-        onClick={() => onChange([...list, { id: crypto.randomUUID(), label: "" }])}
+        disabled={list.length >= maxLabels}
+        onClick={add}
         sx={{ alignSelf: "flex-start" }}
       >
         {kind} hinzufügen
