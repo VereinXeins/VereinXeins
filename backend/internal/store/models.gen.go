@@ -42,6 +42,20 @@ type LoginFailure struct {
 	OccurredAt time.Time
 }
 
+type Member struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	FirstName    string
+	LastName     string
+	Email        *string
+	Phone        *string
+	GuardianName *string
+	TargetGroups []string
+	Active       bool
+	Version      int64
+	CreatedAt    time.Time
+}
+
 type Membership struct {
 	TenantID    uuid.UUID
 	UserID      int64

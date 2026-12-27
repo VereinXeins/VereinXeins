@@ -109,14 +109,6 @@ func departmentsFromAPI(in []api.Department) []access.Department {
 	return out
 }
 
-func departmentsToAPI(in []access.Department) []api.Department {
-	out := make([]api.Department, 0, len(in))
-	for _, d := range in {
-		out = append(out, api.Department(d))
-	}
-	return out
-}
-
 func toAPI(u User) api.User {
 	return api.User{
 		Version:            u.Version,
@@ -124,7 +116,7 @@ func toAPI(u User) api.User {
 		Username:           u.Username,
 		DisplayName:        u.DisplayName,
 		Role:               api.Role(u.Role),
-		Departments:        departmentsToAPI(u.Departments),
+		Departments:        access.DepartmentsToAPI(u.Departments),
 		Active:             u.Active,
 		Shared:             u.Shared,
 		MustChangePassword: u.MustChangePassword,

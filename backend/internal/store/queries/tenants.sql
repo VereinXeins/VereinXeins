@@ -21,7 +21,7 @@ SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, m.role
+SELECT t.id, t.name, t.kind, m.role, m.departments
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
 WHERE m.user_id = $1 AND m.active AND t.active

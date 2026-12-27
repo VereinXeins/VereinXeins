@@ -442,14 +442,6 @@ func toStrings(departments []access.Department) []string {
 	return out
 }
 
-func fromStrings(departments []string) []access.Department {
-	out := make([]access.Department, 0, len(departments))
-	for _, d := range departments {
-		out = append(out, access.Department(d))
-	}
-	return out
-}
-
 func validAreaIDs(ctx context.Context, q *store.Queries, p access.Principal, ids []int64) ([]int64, error) {
 	ids = slices.Clone(ids)
 	slices.Sort(ids)
@@ -487,7 +479,7 @@ func fromRow(m store.GetMemberRow, areaIDs []int64) User {
 		Username:           m.User.Username,
 		DisplayName:        m.User.DisplayName,
 		Role:               access.Role(m.MemberRole),
-		Departments:        fromStrings(m.Departments),
+		Departments:        access.DepartmentsFromStrings(m.Departments),
 		Active:             m.MemberActive,
 		Shared:             shared(m),
 		MustChangePassword: m.User.MustChangePassword,

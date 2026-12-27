@@ -9,6 +9,8 @@ import { ChangePasswordPage } from "../features/auth/ChangePasswordPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
+import { canSeeMembers } from "../features/members/access";
+import { MembersPage } from "../features/members/MembersPage";
 import { HomePage } from "../features/home/HomePage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
@@ -94,6 +96,12 @@ const adminOnly = ({ context }: { context: { tenant: Tenant } }) => {
   }
 };
 
+const memberReaders = ({ context }: { context: { tenant: Tenant } }) => {
+  if (!canSeeMembers(context.tenant)) {
+    throw redirect({ to: "/" });
+  }
+};
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
@@ -102,6 +110,7 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
     tenantRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/mitglieder", component: MembersPage, beforeLoad: memberReaders }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),
