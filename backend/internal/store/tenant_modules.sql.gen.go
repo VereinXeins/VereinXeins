@@ -45,3 +45,22 @@ func (q *Queries) EnableModule(ctx context.Context, arg EnableModuleParams) (int
 	}
 	return result.RowsAffected(), nil
 }
+
+const isModuleAvailable = `-- name: IsModuleAvailable :one
+SELECT EXISTS (
+    SELECT 1 FROM tenant_modules tm JOIN tenants t ON t.id = tm.tenant_id
+    WHERE tm.tenant_id = $1 AND tm.module = $2 AND tm.enabled AND t.active
+)
+`
+
+type IsModuleAvailableParams struct {
+	TenantID uuid.UUID
+	Module   string
+}
+
+func (q *Queries) IsModuleAvailable(ctx context.Context, arg IsModuleAvailableParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isModuleAvailable, arg.TenantID, arg.Module)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}

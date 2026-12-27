@@ -50,6 +50,10 @@ type Survey struct {
 	Responsible  Person
 	Viewers      []Person
 	Participants int64
+	Responded    int64
+	Reminders    []store.SurveysReminder
+	// DueReminder is 1 or 2, or 0 if none is due.
+	DueReminder int
 }
 
 func (s Survey) visibleTo(p access.Principal) bool {
@@ -335,6 +339,10 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 	if err != nil {
 		return nil, fmt.Errorf("count participants: %w", err)
 	}
+	reminders, err := q.ListSurveyReminders(ctx, store.ListSurveyRemindersParams{TenantID: p.TenantID, SurveyIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list reminders: %w", err)
+	}
 	viewers, err := q.ListSurveyViewers(ctx, store.ListSurveyViewersParams{TenantID: p.TenantID, SurveyIds: ids})
 	if err != nil {
 		return nil, fmt.Errorf("list viewers: %w", err)
@@ -364,8 +372,16 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 		}
 		for _, c := range counts {
 			if c.SurveyID == r.ID {
-				survey.Participants = c.Participants
+				survey.Participants, survey.Responded = c.Participants, c.Responded
 			}
+		}
+		for _, sent := range reminders {
+			if sent.SurveyID == r.ID {
+				survey.Reminders = append(survey.Reminders, sent)
+			}
+		}
+		if survey.Status == Running && survey.Responded < survey.Participants {
+			survey.DueReminder = dueReminder(*r.StartedAt, sentDays(survey.Reminders), now)
 		}
 		out = append(out, survey)
 	}

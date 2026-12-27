@@ -144,7 +144,8 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}` | `members` | `members` |
 | Module | `…/modules`, `…/modules/{key}` | `tenantmodules` | `tenant_modules` |
-| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/invitations`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
@@ -356,6 +357,10 @@ erDiagram
     memberships ||--o{ viewers : "sieht"
     surveys ||--o{ participants : "hat"
     members ||--o{ participants : "nimmt teil"
+    participants ||--o{ response_options : "antwortet"
+    options ||--o{ response_options : "gewählt"
+    surveys ||--o{ reminders : "erinnert"
+    memberships ||--o{ reminders : "verschickt"
     tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
     users ||--o{ user_areas : "ist zugeordnet"
@@ -466,6 +471,19 @@ erDiagram
         bytea token UK "32 Zufallsbytes"
         timestamptz responded_at "optional"
     }
+    response_options {
+        uuid tenant_id FK
+        uuid survey_id FK
+        uuid participant_id PK, FK
+        uuid option_id PK, FK
+    }
+    reminders {
+        uuid tenant_id FK
+        uuid survey_id PK, FK
+        integer number PK "1 oder 2"
+        timestamptz sent_at
+        bigint sent_by FK
+    }
     user_areas {
         uuid tenant_id FK
         bigint user_id PK, FK
@@ -516,6 +534,8 @@ erDiagram
 | `surveys.options` | Antwortoptionen in Reihenfolge |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
 | `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. Das Token steht im Klartext, damit derselbe Link für Erinnerungen wieder angezeigt werden kann |
+| `surveys.response_options` | Gewählte Optionen einer Person, endgültig. Die Fremdschlüssel verhindern Optionen einer anderen Umfrage |
+| `surveys.reminders` | Von Hand verschickte Erinnerungen, höchstens zwei je Umfrage |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
@@ -550,6 +570,8 @@ frontend/src/
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
 | `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
+| `/vereine/{id}/umfragen/{surveyId}` | Links verteilen, Erinnerungen, Ergebnis | verantwortliche Person; mit Zugriff nur das Ergebnis |
+| `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit persönlichem Link |
 | `/vereine/{id}/module` | Module ein- und ausschalten | Admin des Vereins |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
@@ -33,6 +34,15 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool, manifests ...Manifest) *Service {
 	return &Service{pool: pool, manifests: manifests}
+}
+
+// Available is for requests without an account. It is false for suspended and unknown tenants as well.
+func Available(ctx context.Context, q *store.Queries, tenantID uuid.UUID, key string) (bool, error) {
+	ok, err := q.IsModuleAvailable(ctx, store.IsModuleAvailableParams{TenantID: tenantID, Module: key})
+	if err != nil {
+		return false, fmt.Errorf("check module: %w", err)
+	}
+	return ok, nil
 }
 
 func (s *Service) List(p access.Principal) ([]Module, error) {

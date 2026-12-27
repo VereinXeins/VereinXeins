@@ -202,6 +202,14 @@ type AccountPassword struct {
 	Username          string  `json:"username"`
 }
 
+// AnswerSurveyRequest defines model for AnswerSurveyRequest.
+type AnswerSurveyRequest struct {
+	OptionIds []openapi_types.UUID `json:"optionIds"`
+
+	// Token Secret part of a personal link.
+	Token SurveyToken `json:"token"`
+}
+
 // Area defines model for Area.
 type Area struct {
 	Active bool   `json:"active"`
@@ -432,6 +440,31 @@ type PersonName = string
 // Phone defines model for Phone.
 type Phone = string
 
+// PublicSurvey defines model for PublicSurvey.
+type PublicSurvey struct {
+	// Closed The deadline has passed.
+	Closed bool `json:"closed"`
+
+	// Deadline Last day for answers.
+	Deadline       openapi_types.Date `json:"deadline"`
+	Description    string             `json:"description"`
+	Mandatory      bool               `json:"mandatory"`
+	MultipleChoice bool               `json:"multipleChoice"`
+	Name           string             `json:"name"`
+	Options        []SurveyOption     `json:"options"`
+
+	// OwnOptionIds Own answer, missing until it was sent.
+	OwnOptionIds *[]openapi_types.UUID `json:"ownOptionIds,omitempty"`
+}
+
+// RecordSurveyReminderRequest defines model for RecordSurveyReminderRequest.
+type RecordSurveyReminderRequest struct {
+	Number ReminderNumber `json:"number"`
+}
+
+// ReminderNumber defines model for ReminderNumber.
+type ReminderNumber = int
+
 // ResetAccountPasswordRequest defines model for ResetAccountPasswordRequest.
 type ResetAccountPasswordRequest struct {
 	// Username E-mail address; accounts created before that rule keep their old name.
@@ -479,6 +512,7 @@ type Survey struct {
 	// Department What an account is responsible for in one tenant. Independent of Role.
 	Department     Department         `json:"department"`
 	Description    string             `json:"description"`
+	DueReminder    *ReminderNumber    `json:"dueReminder,omitempty"`
 	Id             openapi_types.UUID `json:"id"`
 	Mandatory      bool               `json:"mandatory"`
 	MultipleChoice bool               `json:"multipleChoice"`
@@ -486,9 +520,12 @@ type Survey struct {
 	Options        []SurveyOption     `json:"options"`
 
 	// Participants Zero before the start.
-	Participants int64      `json:"participants"`
-	Responsible  UserRef    `json:"responsible"`
-	StartedAt    *time.Time `json:"startedAt,omitempty"`
+	Participants int64 `json:"participants"`
+
+	// Responded Participants who have answered.
+	Responded   int64      `json:"responded"`
+	Responsible UserRef    `json:"responsible"`
+	StartedAt   *time.Time `json:"startedAt,omitempty"`
 
 	// Status closed as soon as the deadline has passed.
 	Status       SurveyStatus  `json:"status"`
@@ -497,6 +534,13 @@ type Survey struct {
 	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
 	Version Version   `json:"version"`
 	Viewers []UserRef `json:"viewers"`
+}
+
+// SurveyAnswer defines model for SurveyAnswer.
+type SurveyAnswer struct {
+	Name        string               `json:"name"`
+	OptionIds   []openapi_types.UUID `json:"optionIds"`
+	RespondedAt time.Time            `json:"respondedAt"`
 }
 
 // SurveyInput defines model for SurveyInput.
@@ -513,6 +557,26 @@ type SurveyInput struct {
 	TargetGroups   []TargetGroup `json:"targetGroups"`
 }
 
+// SurveyInvitation defines model for SurveyInvitation.
+type SurveyInvitation struct {
+	Email *string `json:"email,omitempty"`
+
+	// GuardianName Parent who gets the message instead.
+	GuardianName *string `json:"guardianName,omitempty"`
+
+	// Name Member who is asked.
+	Name  string  `json:"name"`
+	Phone *string `json:"phone,omitempty"`
+
+	// Token Secret part of a personal link.
+	Token SurveyToken `json:"token"`
+}
+
+// SurveyInvitations defines model for SurveyInvitations.
+type SurveyInvitations struct {
+	Open []SurveyInvitation `json:"open"`
+}
+
 // SurveyName defines model for SurveyName.
 type SurveyName = string
 
@@ -522,8 +586,34 @@ type SurveyOption struct {
 	Label string             `json:"label"`
 }
 
+// SurveyOptionResult defines model for SurveyOptionResult.
+type SurveyOptionResult struct {
+	Count int                `json:"count"`
+	Id    openapi_types.UUID `json:"id"`
+	Label string             `json:"label"`
+}
+
+// SurveyResults defines model for SurveyResults.
+type SurveyResults struct {
+	// Answers Only people who have answered.
+	Answers []SurveyAnswer `json:"answers"`
+
+	// Missing Names of people without an answer. Only for mandatory surveys, from the day before the deadline.
+	Missing *[]string            `json:"missing,omitempty"`
+	Options []SurveyOptionResult `json:"options"`
+}
+
 // SurveyStatus closed as soon as the deadline has passed.
 type SurveyStatus string
+
+// SurveyToken Secret part of a personal link.
+type SurveyToken = string
+
+// SurveyTokenRequest defines model for SurveyTokenRequest.
+type SurveyTokenRequest struct {
+	// Token Secret part of a personal link.
+	Token SurveyToken `json:"token"`
+}
 
 // TargetGroup defines model for TargetGroup.
 type TargetGroup string
@@ -744,6 +834,12 @@ type CreateTenantJSONRequestBody = CreateTenantRequest
 // UpdateTenantJSONRequestBody defines body for UpdateTenant for application/json ContentType.
 type UpdateTenantJSONRequestBody = UpdateTenantRequest
 
+// OpenPublicSurveyJSONRequestBody defines body for OpenPublicSurvey for application/json ContentType.
+type OpenPublicSurveyJSONRequestBody = SurveyTokenRequest
+
+// AnswerPublicSurveyJSONRequestBody defines body for AnswerPublicSurvey for application/json ContentType.
+type AnswerPublicSurveyJSONRequestBody = AnswerSurveyRequest
+
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
 
@@ -773,6 +869,9 @@ type CreateSurveyJSONRequestBody = SurveyInput
 
 // UpdateSurveyJSONRequestBody defines body for UpdateSurvey for application/json ContentType.
 type UpdateSurveyJSONRequestBody = UpdateSurveyRequest
+
+// RecordSurveyReminderJSONRequestBody defines body for RecordSurveyReminder for application/json ContentType.
+type RecordSurveyReminderJSONRequestBody = RecordSurveyReminderRequest
 
 // StartSurveyJSONRequestBody defines body for StartSurvey for application/json ContentType.
 type StartSurveyJSONRequestBody = StartSurveyRequest
@@ -821,6 +920,12 @@ type ServerInterface interface {
 
 	// (PUT /api/platform/tenants/{tenantId})
 	UpdateTenant(ctx echo.Context, tenantId TenantId) error
+
+	// (POST /api/public/tenants/{tenantId}/survey)
+	OpenPublicSurvey(ctx echo.Context, tenantId TenantId) error
+
+	// (POST /api/public/tenants/{tenantId}/survey/response)
+	AnswerPublicSurvey(ctx echo.Context, tenantId TenantId) error
 
 	// (GET /api/setup)
 	GetSetupStatus(ctx echo.Context) error
@@ -878,6 +983,15 @@ type ServerInterface interface {
 
 	// (PUT /api/tenants/{tenantId}/surveys/{surveyId})
 	UpdateSurvey(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error
+
+	// (GET /api/tenants/{tenantId}/surveys/{surveyId}/invitations)
+	ListSurveyInvitations(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error
+
+	// (POST /api/tenants/{tenantId}/surveys/{surveyId}/reminders)
+	RecordSurveyReminder(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error
+
+	// (GET /api/tenants/{tenantId}/surveys/{surveyId}/results)
+	GetSurveyResults(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error
 
 	// (POST /api/tenants/{tenantId}/surveys/{surveyId}/start)
 	StartSurvey(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error
@@ -1025,6 +1139,38 @@ func (w *ServerInterfaceWrapper) UpdateTenant(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateTenant(ctx, tenantId)
+	return err
+}
+
+// OpenPublicSurvey converts echo context to params.
+func (w *ServerInterfaceWrapper) OpenPublicSurvey(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.OpenPublicSurvey(ctx, tenantId)
+	return err
+}
+
+// AnswerPublicSurvey converts echo context to params.
+func (w *ServerInterfaceWrapper) AnswerPublicSurvey(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.AnswerPublicSurvey(ctx, tenantId)
 	return err
 }
 
@@ -1406,6 +1552,78 @@ func (w *ServerInterfaceWrapper) UpdateSurvey(ctx echo.Context) error {
 	return err
 }
 
+// ListSurveyInvitations converts echo context to params.
+func (w *ServerInterfaceWrapper) ListSurveyInvitations(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "surveyId" -------------
+	var surveyId SurveyId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "surveyId", ctx.Param("surveyId"), &surveyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter surveyId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListSurveyInvitations(ctx, tenantId, surveyId)
+	return err
+}
+
+// RecordSurveyReminder converts echo context to params.
+func (w *ServerInterfaceWrapper) RecordSurveyReminder(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "surveyId" -------------
+	var surveyId SurveyId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "surveyId", ctx.Param("surveyId"), &surveyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter surveyId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RecordSurveyReminder(ctx, tenantId, surveyId)
+	return err
+}
+
+// GetSurveyResults converts echo context to params.
+func (w *ServerInterfaceWrapper) GetSurveyResults(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "surveyId" -------------
+	var surveyId SurveyId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "surveyId", ctx.Param("surveyId"), &surveyId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter surveyId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetSurveyResults(ctx, tenantId, surveyId)
+	return err
+}
+
 // StartSurvey converts echo context to params.
 func (w *ServerInterfaceWrapper) StartSurvey(ctx echo.Context) error {
 	var err error
@@ -1629,6 +1847,11 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId/start", wrapper.StartSurvey, options.OperationMiddlewares["startSurvey"]...)
 	router.GET(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId/viewer-candidates", wrapper.ListSurveyViewerCandidates, options.OperationMiddlewares["listSurveyViewerCandidates"]...)
 	router.PUT(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId/viewers", wrapper.UpdateSurveyViewers, options.OperationMiddlewares["updateSurveyViewers"]...)
+	router.GET(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId/invitations", wrapper.ListSurveyInvitations, options.OperationMiddlewares["listSurveyInvitations"]...)
+	router.POST(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId/reminders", wrapper.RecordSurveyReminder, options.OperationMiddlewares["recordSurveyReminder"]...)
+	router.GET(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId/results", wrapper.GetSurveyResults, options.OperationMiddlewares["getSurveyResults"]...)
+	router.POST(options.BaseURL+"/api/public/tenants/:tenantId/survey", wrapper.OpenPublicSurvey, options.OperationMiddlewares["openPublicSurvey"]...)
+	router.POST(options.BaseURL+"/api/public/tenants/:tenantId/survey/response", wrapper.AnswerPublicSurvey, options.OperationMiddlewares["answerPublicSurvey"]...)
 	router.GET(options.BaseURL+"/api/tenants/:tenantId/areas", wrapper.ListAreas, options.OperationMiddlewares["listAreas"]...)
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/areas", wrapper.CreateArea, options.OperationMiddlewares["createArea"]...)
 	router.PUT(options.BaseURL+"/api/tenants/:tenantId/areas/:areaId", wrapper.UpdateArea, options.OperationMiddlewares["updateArea"]...)
@@ -2076,6 +2299,86 @@ type UpdateTenantdefaultJSONResponse struct {
 }
 
 func (response UpdateTenantdefaultJSONResponse) VisitUpdateTenantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenPublicSurveyRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	Body     *OpenPublicSurveyJSONRequestBody
+}
+
+type OpenPublicSurveyResponseObject interface {
+	VisitOpenPublicSurveyResponse(w http.ResponseWriter) error
+}
+
+type OpenPublicSurvey200JSONResponse PublicSurvey
+
+func (response OpenPublicSurvey200JSONResponse) VisitOpenPublicSurveyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenPublicSurveydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response OpenPublicSurveydefaultJSONResponse) VisitOpenPublicSurveyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerPublicSurveyRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	Body     *AnswerPublicSurveyJSONRequestBody
+}
+
+type AnswerPublicSurveyResponseObject interface {
+	VisitAnswerPublicSurveyResponse(w http.ResponseWriter) error
+}
+
+type AnswerPublicSurvey200JSONResponse PublicSurvey
+
+func (response AnswerPublicSurvey200JSONResponse) VisitAnswerPublicSurveyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AnswerPublicSurveydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AnswerPublicSurveydefaultJSONResponse) VisitAnswerPublicSurveyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -2839,6 +3142,127 @@ func (response UpdateSurveydefaultJSONResponse) VisitUpdateSurveyResponse(w http
 	return err
 }
 
+type ListSurveyInvitationsRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	SurveyId SurveyId `json:"surveyId"`
+}
+
+type ListSurveyInvitationsResponseObject interface {
+	VisitListSurveyInvitationsResponse(w http.ResponseWriter) error
+}
+
+type ListSurveyInvitations200JSONResponse SurveyInvitations
+
+func (response ListSurveyInvitations200JSONResponse) VisitListSurveyInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSurveyInvitationsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListSurveyInvitationsdefaultJSONResponse) VisitListSurveyInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordSurveyReminderRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	SurveyId SurveyId `json:"surveyId"`
+	Body     *RecordSurveyReminderJSONRequestBody
+}
+
+type RecordSurveyReminderResponseObject interface {
+	VisitRecordSurveyReminderResponse(w http.ResponseWriter) error
+}
+
+type RecordSurveyReminder200JSONResponse Survey
+
+func (response RecordSurveyReminder200JSONResponse) VisitRecordSurveyReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordSurveyReminderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RecordSurveyReminderdefaultJSONResponse) VisitRecordSurveyReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSurveyResultsRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	SurveyId SurveyId `json:"surveyId"`
+}
+
+type GetSurveyResultsResponseObject interface {
+	VisitGetSurveyResultsResponse(w http.ResponseWriter) error
+}
+
+type GetSurveyResults200JSONResponse SurveyResults
+
+func (response GetSurveyResults200JSONResponse) VisitGetSurveyResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSurveyResultsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSurveyResultsdefaultJSONResponse) VisitGetSurveyResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StartSurveyRequestObject struct {
 	TenantId TenantId `json:"tenantId"`
 	SurveyId SurveyId `json:"surveyId"`
@@ -3157,6 +3581,12 @@ type StrictServerInterface interface {
 	// (PUT /api/platform/tenants/{tenantId})
 	UpdateTenant(ctx context.Context, request UpdateTenantRequestObject) (UpdateTenantResponseObject, error)
 
+	// (POST /api/public/tenants/{tenantId}/survey)
+	OpenPublicSurvey(ctx context.Context, request OpenPublicSurveyRequestObject) (OpenPublicSurveyResponseObject, error)
+
+	// (POST /api/public/tenants/{tenantId}/survey/response)
+	AnswerPublicSurvey(ctx context.Context, request AnswerPublicSurveyRequestObject) (AnswerPublicSurveyResponseObject, error)
+
 	// (GET /api/setup)
 	GetSetupStatus(ctx context.Context, request GetSetupStatusRequestObject) (GetSetupStatusResponseObject, error)
 
@@ -3213,6 +3643,15 @@ type StrictServerInterface interface {
 
 	// (PUT /api/tenants/{tenantId}/surveys/{surveyId})
 	UpdateSurvey(ctx context.Context, request UpdateSurveyRequestObject) (UpdateSurveyResponseObject, error)
+
+	// (GET /api/tenants/{tenantId}/surveys/{surveyId}/invitations)
+	ListSurveyInvitations(ctx context.Context, request ListSurveyInvitationsRequestObject) (ListSurveyInvitationsResponseObject, error)
+
+	// (POST /api/tenants/{tenantId}/surveys/{surveyId}/reminders)
+	RecordSurveyReminder(ctx context.Context, request RecordSurveyReminderRequestObject) (RecordSurveyReminderResponseObject, error)
+
+	// (GET /api/tenants/{tenantId}/surveys/{surveyId}/results)
+	GetSurveyResults(ctx context.Context, request GetSurveyResultsRequestObject) (GetSurveyResultsResponseObject, error)
 
 	// (POST /api/tenants/{tenantId}/surveys/{surveyId}/start)
 	StartSurvey(ctx context.Context, request StartSurveyRequestObject) (StartSurveyResponseObject, error)
@@ -3617,6 +4056,102 @@ func (sh *strictHandler) UpdateTenant(ctx echo.Context, tenantId TenantId) error
 		return err
 	} else if validResponse, ok := response.(UpdateTenantResponseObject); ok {
 		return validResponse.VisitUpdateTenantResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// OpenPublicSurvey operation middleware
+func (sh *strictHandler) OpenPublicSurvey(ctx echo.Context, tenantId TenantId) error {
+	var request OpenPublicSurveyRequestObject
+
+	request.TenantId = tenantId
+
+	var body OpenPublicSurveyJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.OpenPublicSurvey(ctx.Request().Context(), request.(OpenPublicSurveyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenPublicSurvey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(OpenPublicSurveyResponseObject); ok {
+		return validResponse.VisitOpenPublicSurveyResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// AnswerPublicSurvey operation middleware
+func (sh *strictHandler) AnswerPublicSurvey(ctx echo.Context, tenantId TenantId) error {
+	var request AnswerPublicSurveyRequestObject
+
+	request.TenantId = tenantId
+
+	var body AnswerPublicSurveyJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.AnswerPublicSurvey(ctx.Request().Context(), request.(AnswerPublicSurveyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AnswerPublicSurvey")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(AnswerPublicSurveyResponseObject); ok {
+		return validResponse.VisitAnswerPublicSurveyResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -4334,6 +4869,107 @@ func (sh *strictHandler) UpdateSurvey(ctx echo.Context, tenantId TenantId, surve
 	return nil
 }
 
+// ListSurveyInvitations operation middleware
+func (sh *strictHandler) ListSurveyInvitations(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error {
+	var request ListSurveyInvitationsRequestObject
+
+	request.TenantId = tenantId
+	request.SurveyId = surveyId
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ListSurveyInvitations(ctx.Request().Context(), request.(ListSurveyInvitationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSurveyInvitations")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListSurveyInvitationsResponseObject); ok {
+		return validResponse.VisitListSurveyInvitationsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// RecordSurveyReminder operation middleware
+func (sh *strictHandler) RecordSurveyReminder(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error {
+	var request RecordSurveyReminderRequestObject
+
+	request.TenantId = tenantId
+	request.SurveyId = surveyId
+
+	var body RecordSurveyReminderJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.RecordSurveyReminder(ctx.Request().Context(), request.(RecordSurveyReminderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordSurveyReminder")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(RecordSurveyReminderResponseObject); ok {
+		return validResponse.VisitRecordSurveyReminderResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetSurveyResults operation middleware
+func (sh *strictHandler) GetSurveyResults(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error {
+	var request GetSurveyResultsRequestObject
+
+	request.TenantId = tenantId
+	request.SurveyId = surveyId
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.GetSurveyResults(ctx.Request().Context(), request.(GetSurveyResultsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSurveyResults")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetSurveyResultsResponseObject); ok {
+		return validResponse.VisitGetSurveyResultsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // StartSurvey operation middleware
 func (sh *strictHandler) StartSurvey(ctx echo.Context, tenantId TenantId, surveyId SurveyId) error {
 	var request StartSurveyRequestObject
@@ -4611,93 +5247,106 @@ func (sh *strictHandler) ResetUserPassword(ctx echo.Context, tenantId TenantId, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"cer+0LTS3n+4/78AAAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

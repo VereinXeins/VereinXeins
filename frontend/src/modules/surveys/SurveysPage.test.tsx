@@ -11,7 +11,7 @@ import { dayFromToday } from "./deadline";
 const draft: Survey = {
   id: "s1", version: 3, name: "Weihnachtsfeier", description: "Wir planen das Essen.", department: "sports",
   options: [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }], multipleChoice: false, mandatory: true, targetGroups: ["passive"],
-  status: "draft", responsible: { id: 1, displayName: "Sven" }, viewers: [], participants: 0,
+  status: "draft", responsible: { id: 1, displayName: "Sven" }, viewers: [], participants: 0, responded: 0,
 };
 
 function open(surveys: Survey[], access: Partial<Tenant> = {}) {
@@ -84,8 +84,8 @@ describe("SurveysPage", () => {
   });
 
   it("only lets the access of a started survey be changed", async () => {
-    open([{ ...draft, status: "running", deadline: "2027-01-20", participants: 12 }]);
-    expect(await screen.findByText(/12 Teilnehmende/)).toBeInTheDocument();
+    open([{ ...draft, status: "running", deadline: "2027-01-20", participants: 12, responded: 5 }]);
+    expect(await screen.findByText(/5 von 12 haben geantwortet/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Starten" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bearbeiten" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zugriff" }));

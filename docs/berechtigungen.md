@@ -27,6 +27,9 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen und Zugriff vergeben.
 - Namen sind je Verein eindeutig. Wer einen vergebenen Namen wählt, erfährt dadurch, dass es eine solche Umfrage gibt, sonst nichts.
 - Nach dem Start ist nur noch der Zugriff änderbar.
+- Persönliche Links, Kontaktdaten und das Vermerken von Erinnerungen gibt es nur für die verantwortliche Person, denn mit einem Link kann man für jemanden antworten. Das Ergebnis mit Namen sehen auch alle mit Zugriff.
+- Mitglieder antworten ohne Konto über ihren persönlichen Link, einmal und bis zum Ende der Frist. Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
+- Das Protokoll hält fest, dass eine Antwort eingegangen ist, nicht von wem und nicht welche.
 
 ### Betreiber
 
@@ -59,6 +62,7 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
 | Module ein- und ausschalten | ✓ | – | – | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
+| Umfrage beantworten | – | – | – | mit persönlichem Link |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |
 

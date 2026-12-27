@@ -60,6 +60,51 @@ func (q *Queries) AddSurveyParticipant(ctx context.Context, arg AddSurveyPartici
 	return err
 }
 
+const addSurveyReminder = `-- name: AddSurveyReminder :exec
+INSERT INTO surveys.reminders (tenant_id, survey_id, number, sent_at, sent_by) VALUES ($1, $2, $3, $4, $5)
+`
+
+type AddSurveyReminderParams struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+	Number   int32
+	SentAt   time.Time
+	SentBy   int64
+}
+
+func (q *Queries) AddSurveyReminder(ctx context.Context, arg AddSurveyReminderParams) error {
+	_, err := q.db.Exec(ctx, addSurveyReminder,
+		arg.TenantID,
+		arg.SurveyID,
+		arg.Number,
+		arg.SentAt,
+		arg.SentBy,
+	)
+	return err
+}
+
+const addSurveyResponseOptions = `-- name: AddSurveyResponseOptions :exec
+INSERT INTO surveys.response_options (tenant_id, survey_id, participant_id, option_id)
+SELECT $1, $2, $3, unnest($4::uuid[])
+`
+
+type AddSurveyResponseOptionsParams struct {
+	TenantID      uuid.UUID
+	SurveyID      uuid.UUID
+	ParticipantID uuid.UUID
+	OptionIds     []uuid.UUID
+}
+
+func (q *Queries) AddSurveyResponseOptions(ctx context.Context, arg AddSurveyResponseOptionsParams) error {
+	_, err := q.db.Exec(ctx, addSurveyResponseOptions,
+		arg.TenantID,
+		arg.SurveyID,
+		arg.ParticipantID,
+		arg.OptionIds,
+	)
+	return err
+}
+
 const addSurveyViewers = `-- name: AddSurveyViewers :exec
 INSERT INTO surveys.viewers (tenant_id, survey_id, user_id)
 SELECT $1, $2, unnest($3::bigint[])
@@ -77,7 +122,7 @@ func (q *Queries) AddSurveyViewers(ctx context.Context, arg AddSurveyViewersPara
 }
 
 const countSurveyParticipants = `-- name: CountSurveyParticipants :many
-SELECT survey_id, count(*) AS participants
+SELECT survey_id, count(*) AS participants, count(responded_at) AS responded
 FROM surveys.participants
 WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[])
 GROUP BY survey_id
@@ -91,6 +136,7 @@ type CountSurveyParticipantsParams struct {
 type CountSurveyParticipantsRow struct {
 	SurveyID     uuid.UUID
 	Participants int64
+	Responded    int64
 }
 
 func (q *Queries) CountSurveyParticipants(ctx context.Context, arg CountSurveyParticipantsParams) ([]CountSurveyParticipantsRow, error) {
@@ -102,7 +148,7 @@ func (q *Queries) CountSurveyParticipants(ctx context.Context, arg CountSurveyPa
 	var items []CountSurveyParticipantsRow
 	for rows.Next() {
 		var i CountSurveyParticipantsRow
-		if err := rows.Scan(&i.SurveyID, &i.Participants); err != nil {
+		if err := rows.Scan(&i.SurveyID, &i.Participants, &i.Responded); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -220,6 +266,59 @@ func (q *Queries) GetSurvey(ctx context.Context, arg GetSurveyParams) (SurveysSu
 	return i, err
 }
 
+const getSurveyParticipantByToken = `-- name: GetSurveyParticipantByToken :one
+SELECT id, tenant_id, survey_id, member_id, target_groups, token, responded_at FROM surveys.participants WHERE tenant_id = $1 AND token = $2
+`
+
+type GetSurveyParticipantByTokenParams struct {
+	TenantID uuid.UUID
+	Token    []byte
+}
+
+func (q *Queries) GetSurveyParticipantByToken(ctx context.Context, arg GetSurveyParticipantByTokenParams) (SurveysParticipant, error) {
+	row := q.db.QueryRow(ctx, getSurveyParticipantByToken, arg.TenantID, arg.Token)
+	var i SurveysParticipant
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SurveyID,
+		&i.MemberID,
+		&i.TargetGroups,
+		&i.Token,
+		&i.RespondedAt,
+	)
+	return i, err
+}
+
+const listOwnSurveyResponseOptions = `-- name: ListOwnSurveyResponseOptions :many
+SELECT option_id FROM surveys.response_options WHERE tenant_id = $1 AND participant_id = $2
+`
+
+type ListOwnSurveyResponseOptionsParams struct {
+	TenantID      uuid.UUID
+	ParticipantID uuid.UUID
+}
+
+func (q *Queries) ListOwnSurveyResponseOptions(ctx context.Context, arg ListOwnSurveyResponseOptionsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listOwnSurveyResponseOptions, arg.TenantID, arg.ParticipantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var option_id uuid.UUID
+		if err := rows.Scan(&option_id); err != nil {
+			return nil, err
+		}
+		items = append(items, option_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSurveyOptions = `-- name: ListSurveyOptions :many
 SELECT id, tenant_id, survey_id, position, label FROM surveys.options WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY survey_id, position
 `
@@ -245,6 +344,112 @@ func (q *Queries) ListSurveyOptions(ctx context.Context, arg ListSurveyOptionsPa
 			&i.Position,
 			&i.Label,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSurveyParticipants = `-- name: ListSurveyParticipants :many
+SELECT id, tenant_id, survey_id, member_id, target_groups, token, responded_at FROM surveys.participants WHERE tenant_id = $1 AND survey_id = $2 ORDER BY id
+`
+
+type ListSurveyParticipantsParams struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+}
+
+func (q *Queries) ListSurveyParticipants(ctx context.Context, arg ListSurveyParticipantsParams) ([]SurveysParticipant, error) {
+	rows, err := q.db.Query(ctx, listSurveyParticipants, arg.TenantID, arg.SurveyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SurveysParticipant
+	for rows.Next() {
+		var i SurveysParticipant
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.SurveyID,
+			&i.MemberID,
+			&i.TargetGroups,
+			&i.Token,
+			&i.RespondedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSurveyReminders = `-- name: ListSurveyReminders :many
+SELECT tenant_id, survey_id, number, sent_at, sent_by FROM surveys.reminders WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY survey_id, number
+`
+
+type ListSurveyRemindersParams struct {
+	TenantID  uuid.UUID
+	SurveyIds []uuid.UUID
+}
+
+func (q *Queries) ListSurveyReminders(ctx context.Context, arg ListSurveyRemindersParams) ([]SurveysReminder, error) {
+	rows, err := q.db.Query(ctx, listSurveyReminders, arg.TenantID, arg.SurveyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SurveysReminder
+	for rows.Next() {
+		var i SurveysReminder
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.SurveyID,
+			&i.Number,
+			&i.SentAt,
+			&i.SentBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSurveyResponseOptions = `-- name: ListSurveyResponseOptions :many
+SELECT participant_id, option_id FROM surveys.response_options WHERE tenant_id = $1 AND survey_id = $2
+`
+
+type ListSurveyResponseOptionsParams struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+}
+
+type ListSurveyResponseOptionsRow struct {
+	ParticipantID uuid.UUID
+	OptionID      uuid.UUID
+}
+
+func (q *Queries) ListSurveyResponseOptions(ctx context.Context, arg ListSurveyResponseOptionsParams) ([]ListSurveyResponseOptionsRow, error) {
+	rows, err := q.db.Query(ctx, listSurveyResponseOptions, arg.TenantID, arg.SurveyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSurveyResponseOptionsRow
+	for rows.Next() {
+		var i ListSurveyResponseOptionsRow
+		if err := rows.Scan(&i.ParticipantID, &i.OptionID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -348,6 +553,75 @@ type LockSurveyParams struct {
 
 func (q *Queries) LockSurvey(ctx context.Context, arg LockSurveyParams) (SurveysSurvey, error) {
 	row := q.db.QueryRow(ctx, lockSurvey, arg.TenantID, arg.ID)
+	var i SurveysSurvey
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ResponsibleID,
+		&i.Department,
+		&i.Name,
+		&i.Description,
+		&i.MultipleChoice,
+		&i.Mandatory,
+		&i.TargetGroups,
+		&i.StartedAt,
+		&i.Deadline,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockSurveyParticipantByToken = `-- name: LockSurveyParticipantByToken :one
+SELECT id, tenant_id, survey_id, member_id, target_groups, token, responded_at FROM surveys.participants WHERE tenant_id = $1 AND token = $2 FOR NO KEY UPDATE
+`
+
+type LockSurveyParticipantByTokenParams struct {
+	TenantID uuid.UUID
+	Token    []byte
+}
+
+func (q *Queries) LockSurveyParticipantByToken(ctx context.Context, arg LockSurveyParticipantByTokenParams) (SurveysParticipant, error) {
+	row := q.db.QueryRow(ctx, lockSurveyParticipantByToken, arg.TenantID, arg.Token)
+	var i SurveysParticipant
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.SurveyID,
+		&i.MemberID,
+		&i.TargetGroups,
+		&i.Token,
+		&i.RespondedAt,
+	)
+	return i, err
+}
+
+const markSurveyParticipantResponded = `-- name: MarkSurveyParticipantResponded :exec
+UPDATE surveys.participants SET responded_at = $1::timestamptz WHERE tenant_id = $2 AND id = $3
+`
+
+type MarkSurveyParticipantRespondedParams struct {
+	RespondedAt time.Time
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+}
+
+func (q *Queries) MarkSurveyParticipantResponded(ctx context.Context, arg MarkSurveyParticipantRespondedParams) error {
+	_, err := q.db.Exec(ctx, markSurveyParticipantResponded, arg.RespondedAt, arg.TenantID, arg.ID)
+	return err
+}
+
+const shareSurvey = `-- name: ShareSurvey :one
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE
+`
+
+type ShareSurveyParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) ShareSurvey(ctx context.Context, arg ShareSurveyParams) (SurveysSurvey, error) {
+	row := q.db.QueryRow(ctx, shareSurvey, arg.TenantID, arg.ID)
 	var i SurveysSurvey
 	err := row.Scan(
 		&i.ID,

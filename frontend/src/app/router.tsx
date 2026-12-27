@@ -17,6 +17,8 @@ import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
 import { UsersPage } from "../features/users/UsersPage";
 import { canSeeSurveys } from "../modules/surveys/access";
+import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
+import { SurveyPage } from "../modules/surveys/SurveyPage";
 import { SurveysPage } from "../modules/surveys/SurveysPage";
 import { AppShell } from "./AppShell";
 import { TenantOutlet } from "./TenantOutlet";
@@ -106,6 +108,7 @@ const adminOnly = onlyIf((tenant) => tenant.role === "admin");
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
+  createRoute({ getParentRoute: () => rootRoute, path: "/umfrage/$tenantId", component: PublicSurveyPage }),
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
@@ -113,6 +116,7 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/mitglieder", component: MembersPage, beforeLoad: onlyIf(canSeeMembers) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen", component: SurveysPage, beforeLoad: onlyIf(canSeeSurveys) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/module", component: ModulesPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),

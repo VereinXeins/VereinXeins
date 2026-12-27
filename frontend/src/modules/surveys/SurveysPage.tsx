@@ -8,6 +8,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Survey, SurveyStatus } from "../../api/gen";
@@ -51,7 +52,7 @@ export function SurveysPage() {
         {surveys.isPending && <CircularProgress />}
         {surveys.data?.length === 0 && <Typography color="textSecondary">Noch keine Umfragen.</Typography>}
         {surveys.data?.map((s) => (
-          <SurveyCard key={s.id} survey={s} responsible={s.responsible.id === me.user.id} onAction={(action) => setDialog({ action, survey: s })} />
+          <SurveyCard key={s.id} survey={s} tenantId={tenant.id} responsible={s.responsible.id === me.user.id} onAction={(action) => setDialog({ action, survey: s })} />
         ))}
       </Stack>
       {dialog?.action === "create" && <SurveyDialog onClose={close} />}
@@ -62,12 +63,14 @@ export function SurveysPage() {
   );
 }
 
-function SurveyCard({ survey, responsible, onAction }: { survey: Survey; responsible: boolean; onAction: (action: Action) => void }) {
+type SurveyCardProps = { survey: Survey; tenantId: string; responsible: boolean; onAction: (action: Action) => void };
+
+function SurveyCard({ survey, tenantId, responsible, onAction }: SurveyCardProps) {
   const details = [
     `Ressort ${departmentLabel[survey.department]}`,
     `Verantwortlich: ${survey.responsible.displayName}`,
     survey.deadline && `Frist: ${formatDate(survey.deadline)}`,
-    survey.status !== "draft" && `${survey.participants} Teilnehmende`,
+    survey.status !== "draft" && `${survey.responded} von ${survey.participants} haben geantwortet`,
     survey.viewers.length > 0 && `Zugriff: ${survey.viewers.map((v) => v.displayName).join(", ")}`,
   ].filter(Boolean);
 
@@ -81,6 +84,7 @@ function SurveyCard({ survey, responsible, onAction }: { survey: Survey; respons
             </Typography>
             <Chip size="small" variant="outlined" color={survey.status === "running" ? "primary" : "default"} label={statusLabel[survey.status]} />
             {survey.mandatory && <Chip size="small" variant="outlined" label="Pflicht" />}
+            {responsible && survey.dueReminder && <Chip size="small" color="secondary" label={`${survey.dueReminder}. Erinnerung fällig`} />}
           </Stack>
           <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>
             {survey.description}
@@ -98,15 +102,20 @@ function SurveyCard({ survey, responsible, onAction }: { survey: Survey; respons
           </Typography>
         </Stack>
       </CardContent>
-      {responsible && (
+      {(responsible || survey.status !== "draft") && (
         <CardActions>
-          {survey.status === "draft" && (
+          {survey.status !== "draft" && (
+            <Button component={Link} to={`/vereine/${tenantId}/umfragen/${survey.id}`}>
+              {responsible && survey.status === "running" ? "Verteilen und Ergebnis" : "Ergebnis"}
+            </Button>
+          )}
+          {responsible && survey.status === "draft" && (
             <>
               <Button onClick={() => onAction("start")}>Starten</Button>
               <Button onClick={() => onAction("edit")}>Bearbeiten</Button>
             </>
           )}
-          <Button onClick={() => onAction("viewers")}>Zugriff</Button>
+          {responsible && <Button onClick={() => onAction("viewers")}>Zugriff</Button>}
         </CardActions>
       )}
     </Card>

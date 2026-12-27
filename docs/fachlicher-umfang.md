@@ -25,7 +25,7 @@ Der Umfang orientiert sich am Pilot [`albrecfa05/ehrenamt-app`](https://github.c
 | Wissensbasis & Auskunft | Satzung, Ordnungen; Antworten nur mit Fundstelle |
 | Spielbetrieb | Spielpläne (click-TT/nuLiga), Heimspieltage, Hallen-/Platzbuchung |
 | Module | Vorstandsarbeit, Gemeinschaft, Öffentlichkeit, Newsletter/Jahrbuch |
-| Umfragen | Nicht im Pilot. Prozess S01: Umfrage an Mitglieder über persönliche Links, mit Auswertung. Bisher anlegen, starten und Zugriff vergeben; Antworten und Auswertung fehlen noch |
+| Umfragen | Nicht im Pilot. Prozess S01: Umfrage an Mitglieder über persönliche Links, mit Auswertung. Von Hand vollständig nutzbar; Diagramm, CSV und automatische Mails fehlen noch |
 | Protokoll | Unveränderliches Änderungsprotokoll, Verlauf je Aufgabe |
 | Anbindungen | Microsoft 365 (Postfach, Kalender, Ablage), Jugendplaner, optional KI-Assistent |
 

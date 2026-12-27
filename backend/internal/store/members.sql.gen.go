@@ -133,6 +133,47 @@ func (q *Queries) ListClubMembers(ctx context.Context, tenantID uuid.UUID) ([]Me
 	return items, nil
 }
 
+const listClubMembersByID = `-- name: ListClubMembersByID :many
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(last_name), lower(first_name), id
+`
+
+type ListClubMembersByIDParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) ListClubMembersByID(ctx context.Context, arg ListClubMembersByIDParams) ([]Member, error) {
+	rows, err := q.db.Query(ctx, listClubMembersByID, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Member
+	for rows.Next() {
+		var i Member
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.Phone,
+			&i.GuardianName,
+			&i.TargetGroups,
+			&i.Active,
+			&i.Version,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockClubMember = `-- name: LockClubMember :one
 SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
