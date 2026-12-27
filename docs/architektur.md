@@ -143,7 +143,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Start | `/api/overview` | `areas` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
-| Mitglieder | `…/members`, `…/members/{id}` | `members` | `members` |
+| Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
@@ -344,6 +344,16 @@ Diese Regeln prüft `make check`:
 | `SEED_PASSWORD` | – | nur für `/server seed`: Passwort der Demokonten auf einem Testserver |
 
 Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
+
+### Mitglieder importieren
+
+- **Die Datei bleibt im Browser.** `frontend/src/features/members/import/` liest Excel (`.xlsx`) und CSV (Semikolon, Komma oder Tabulator; UTF-8, UTF-16 oder Windows-1252), ordnet die Spalten zu und schickt nur die Zeilen als JSON. Die Bibliotheken dafür lädt der Browser erst, wenn jemand eine Datei auswählt.
+- **Ein Endpunkt für Vorschau und Import:** `…/members/import` prüft mit `dryRun: true` alle Zeilen, ohne zu speichern. Mit `dryRun: false` prüft er erneut und legt die gültigen neuen in einer Transaktion an, mit einem Protokolleintrag je Mitglied. Nach der Bestätigung schickt die Seite nur die Zeilen, die in der Vorschau neu waren. Zwei Importe desselben Vereins laufen nacheinander.
+- **Regeln stehen nur einmal:** Jede Zeile muss `CreateMemberRequest` aus der OpenAPI-Spezifikation erfüllen (`formal.go`) und danach dieselbe Prüfung wie beim einzelnen Anlegen (`normalize`). Zeilen mit Fehlern werden mit Grund ausgelassen, die übrigen importiert.
+- **Schon vorhanden** ist, wer in Vorname, Nachname und E-Mail-Adresse mit einem Mitglied, auch einem inaktiven, oder einer früheren gültigen Zeile übereinstimmt. Groß- und Kleinschreibung sowie zusätzliche Leerzeichen zählen nicht, zwei fehlende E-Mail-Adressen gelten als gleich. Vorhandene Mitglieder ändert der Import nie.
+- **Grenzen:** 2000 Zeilen je Import (`maxItems`, gleich in `ColumnsStep.tsx`), 1 MB je Anfrage wie überall. Dateien über 5 MB liest der Browser nicht.
+- **Content-Security-Policy:** Von `read-excel-file` geht nur der Einstieg `universal-single-thread`. Die anderen starten Worker aus `blob:`-URLs, die das Caddyfile verbietet.
+- **Vorlage:** `frontend/public/vorlagen/mitglieder.xlsx`. Ihre Spalten sind als Text formatiert, sonst verliert Excel die erste Null von Telefonnummern.
 
 ### Formular einer Umfrage
 

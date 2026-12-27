@@ -278,6 +278,44 @@ export type CreateMemberRequest = {
     targetGroups: Array<TargetGroup>;
 };
 
+export type ImportMembersRequest = {
+    /**
+     * Checks the rows without saving anything.
+     */
+    dryRun: boolean;
+    rows: Array<MemberImportRow>;
+};
+
+/**
+ * Not limited here, so that a broken row gets its own reason. A row is valid if it is a valid CreateMemberRequest.
+ */
+export type MemberImportRow = {
+    /**
+     * Line in the file of the user.
+     */
+    line: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    guardianName: string;
+    targetGroups: Array<string>;
+};
+
+export type MemberImportResult = {
+    line: number;
+    status: MemberImportStatus;
+    /**
+     * German text that tells the user why the row is left out.
+     */
+    reason?: string;
+};
+
+/**
+ * new: is added. existing: a member or an earlier row has the same name and e-mail address, ignoring case and extra spaces. invalid: breaks a rule for members.
+ */
+export type MemberImportStatus = 'new' | 'existing' | 'invalid';
+
 export type UpdateMemberRequest = {
     version: Version;
     firstName: PersonName;
@@ -1173,6 +1211,33 @@ export type CreateMemberResponses = {
 };
 
 export type CreateMemberResponse = CreateMemberResponses[keyof CreateMemberResponses];
+
+export type ImportMembersData = {
+    body: ImportMembersRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/members/import';
+};
+
+export type ImportMembersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ImportMembersError = ImportMembersErrors[keyof ImportMembersErrors];
+
+export type ImportMembersResponses = {
+    /**
+     * What happened to each row, in the order of the request. In a dry run, what would happen.
+     */
+    200: Array<MemberImportResult>;
+};
+
+export type ImportMembersResponse = ImportMembersResponses[keyof ImportMembersResponses];
 
 export type UpdateMemberData = {
     body: UpdateMemberRequest;

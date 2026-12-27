@@ -284,6 +284,30 @@ paths:
               schema: { $ref: "#/components/schemas/Member" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/members/import:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    post:
+      operationId: importMembers
+      tags: [members]
+      description: >-
+        For admins and the department membership. Adds the valid new members in one transaction and leaves out all other rows.
+        Never changes an existing member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportMembersRequest" }
+      responses:
+        "200":
+          description: What happened to each row, in the order of the request. In a dry run, what would happen.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MemberImportResult" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/members/{memberId}:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1190,6 +1214,44 @@ components:
         targetGroups:
           type: array
           items: { $ref: "#/components/schemas/TargetGroup" }
+
+    ImportMembersRequest:
+      type: object
+      required: [dryRun, rows]
+      properties:
+        dryRun: { type: boolean, description: Checks the rows without saving anything. }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items: { $ref: "#/components/schemas/MemberImportRow" }
+    MemberImportRow:
+      type: object
+      description: Not limited here, so that a broken row gets its own reason. A row is valid if it is a valid CreateMemberRequest.
+      required: [line, firstName, lastName, email, phone, guardianName, targetGroups]
+      properties:
+        line: { type: integer, minimum: 1, description: Line in the file of the user. }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        guardianName: { type: string }
+        targetGroups:
+          type: array
+          items: { type: string }
+    MemberImportResult:
+      type: object
+      required: [line, status]
+      properties:
+        line: { type: integer }
+        status: { $ref: "#/components/schemas/MemberImportStatus" }
+        reason: { type: string, description: German text that tells the user why the row is left out. }
+    MemberImportStatus:
+      type: string
+      description: >-
+        new: is added. existing: a member or an earlier row has the same name and e-mail address, ignoring case and extra spaces.
+        invalid: breaks a rule for members.
+      enum: [new, existing, invalid]
 
     UpdateMemberRequest:
       type: object

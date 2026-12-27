@@ -1,6 +1,7 @@
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Chip from "@mui/material/Chip";
@@ -29,6 +30,7 @@ import { usePages } from "../../shared/usePages";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { useTenant } from "../auth/session";
 import { canEditMembers } from "./access";
+import { ImportDialog } from "./import/ImportDialog";
 import { MemberDialog } from "./MemberDialog";
 
 export function MembersPage() {
@@ -36,6 +38,7 @@ export function MembersPage() {
   const editable = canEditMembers(tenant);
   const members = useQuery(listMembersOptions({ path: { tenantId: tenant.id } }));
   const [editing, setEditing] = useState<Member | "new" | null>(null);
+  const [importing, setImporting] = useState(false);
   const pages = usePages(members.data);
 
   return (
@@ -46,9 +49,14 @@ export function MembersPage() {
         description={`Die Mitglieder von ${tenant.name}. Sie brauchen kein Konto.`}
         action={
           editable && (
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
-              Mitglied anlegen
-            </Button>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ flexShrink: 0 }}>
+              <Button variant="outlined" startIcon={<UploadFileOutlinedIcon />} onClick={() => setImporting(true)}>
+                Mitglieder importieren
+              </Button>
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
+                Mitglied anlegen
+              </Button>
+            </Stack>
           )
         }
       />
@@ -114,6 +122,7 @@ export function MembersPage() {
         )}
       </Stack>
       {editing && <MemberDialog member={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </>
   );
 }
