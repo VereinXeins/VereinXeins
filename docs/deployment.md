@@ -9,7 +9,7 @@ Internet ─HTTPS─> Caddy ─┬─ /api/* ─> backend ─> db (nur intern er
 
 ## Ablauf
 
-`.github/workflows/deploy.yml` läuft nur auf `main`. Der Job `images` baut beide Images und legt sie mit dem Commit als Tag in der GitHub Container Registry ab. Der Job `deploy` kopiert `deploy/` per SSH auf die VM und startet dort:
+`.github/workflows/deploy.yml` läuft nur auf `main`. Der Job `images` baut beide Images und legt sie mit dem Commit als Tag in der GitHub Container Registry ab. Der Job `deploy` öffnet Port 22 der VM für die eigene Adresse (siehe [Port 22 nur während des Deployments](#port-22-nur-während-des-deployments)), kopiert `deploy/` per SSH auf die VM und startet dort:
 
 1. `setup.sh` – installiert bei Bedarf Docker, erzeugt einmalig die Datenbankpasswörter und den Einrichtungscode, bricht ab, wenn ein fremder Webserver Port 80/443 belegt.
 2. `deploy.sh` – Images laden, Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
@@ -24,7 +24,7 @@ Danach prüft der Workflow die öffentliche Adresse. Schlägt nur das fehl (etwa
 
 - Ubuntu 22.04 oder 24.04, x86_64, mindestens 2 GB RAM.
 - Benutzer mit SSH-Schlüssel und `sudo` ohne Passwort (Standard bei Azure).
-- Eingehend offen: 80 und 443 (TCP) für alle, 22 für GitHub Actions. Die Runner haben wechselnde IP-Adressen.
+- Eingehend offen: 80 und 443 (TCP) für alle. Port 22 bleibt zu; das Deployment öffnet ihn selbst für die Dauer eines Laufs (siehe [Port 22 nur während des Deployments](#port-22-nur-während-des-deployments)).
 - Port 80/443 frei. Läuft dort noch der Pilot, zuerst seine Daten sichern, dann seine Dienste stoppen und deaktivieren.
 
 Schlüssel nur für das Deployment erzeugen und den öffentlichen Teil auf der VM in `~/.ssh/authorized_keys` eintragen:
@@ -44,10 +44,34 @@ Unter *Settings → Secrets and variables → Actions* eintragen. Wer Admin-Rech
 | Variable | `VM_KNOWN_HOSTS` | Ausgabe von `ssh-keyscan <IP>`, mit dem Fingerabdruck auf der VM verglichen; ohne sie bricht das Deployment ab |
 | Variable | `APP_DOMAIN` | `www.vereinmaleins.de` |
 | Variable | `APP_REDIRECT_DOMAINS` | `vereinmaleins.de` (optional, mehrere mit Komma und Leerzeichen trennen) |
+| Variable | `AZURE_CLIENT_ID` | Client-ID der Identität aus [Port 22 nur während des Deployments](#port-22-nur-während-des-deployments) |
+| Variable | `AZURE_TENANT_ID` | Verzeichnis-ID (Tenant) |
+| Variable | `AZURE_SUBSCRIPTION_ID` | ID des Azure-Abonnements |
+| Variable | `AZURE_RESOURCE_GROUP` | Ressourcengruppe der Netzwerksicherheitsgruppe |
+| Variable | `AZURE_NSG` | Name der Netzwerksicherheitsgruppe der VM |
 | Secret | `VM_SSH_KEY` | Inhalt der Datei `vereinxeins-deploy` |
 | Secret | `SEED_PASSWORD` | Passwort der Testkonten (optional, siehe unten) |
 
 Zum Einschalten unter *Settings → Secrets and variables → Actions* die **Repository**-Variable `DEPLOY_ENABLED` auf `true` setzen. Ohne sie läuft nur die CI. Von Hand starten: *Actions → Deploy → Run workflow*.
+
+### Port 22 nur während des Deployments
+
+Die Runner von GitHub haben wechselnde IP-Adressen. Damit Port 22 trotzdem nicht für alle offen sein muss, meldet sich der Job `deploy` per OIDC bei Azure an, legt in der Netzwerksicherheitsgruppe der VM die Regel `GitHub-Deploy` an (TCP 22, nur die Adresse des Runners) und löscht sie nach dem Deployment wieder, auch wenn es scheitert. Zugangsdaten für Azure sind nirgends gespeichert: Azure vertraut nur Läufen in der Umgebung `production` dieses Repositorys.
+
+Einmalig in Azure:
+
+```bash
+az identity create -g <Ressourcengruppe> -n id-github-deploy
+az identity federated-credential create -g <Ressourcengruppe> --identity-name id-github-deploy \
+  --name github-production --issuer https://token.actions.githubusercontent.com \
+  --audiences api://AzureADTokenExchange --subject '<Präfix>:environment:production'
+```
+
+Das Präfix liefert `gh api repos/<Owner>/<Repo>/actions/oidc/customization/sub` im Feld `sub_claim_prefix`. Die Identität bekommt eine eigene Rolle mit genau den Aktionen `Microsoft.Network/networkSecurityGroups/securityRules/read`, `…/write` und `…/delete`, zugewiesen nur auf die Regel selbst (`…/networkSecurityGroups/<NSG>/securityRules/GitHub-Deploy`). Andere Regeln kann sie damit weder lesen noch ändern.
+
+- Bricht ein Lauf hart ab, kann die Regel stehen bleiben. Sie gilt dann nur für die Adresse dieses einen Runners; der nächste Lauf überschreibt und löscht sie.
+- Wer selbst per SSH auf die VM will, gibt die eigene Adresse in einer eigenen Regel frei und entfernt sie danach wieder.
+- Fehlt `AZURE_CLIENT_ID`, entfallen beide Schritte. Port 22 muss dann dauerhaft für alle offen sein.
 
 ### Testkonten
 
@@ -101,12 +125,11 @@ sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins \
 - **Header:** CSP, HSTS und weitere Sicherheits-Header setzt `deploy/caddy/Caddyfile`. Skripte sind nur als eigene Dateien erlaubt, nicht inline im HTML.
 - **Container:** Das Backend läuft ohne Linux-Capabilities, mit schreibgeschütztem Dateisystem und höchstens 256 MB Speicher, damit Lastspitzen nicht die Datenbank treffen.
 - **Actions** sind auf Commits festgelegt. Postgres und Caddy stehen mit genauer Version in `deploy/compose.yml`, damit eine Rückkehr zur vorherigen Version auch deren Images zurückholt. Dependabot (`.github/dependabot.yml`) schlägt monatlich neue Versionen von Actions, Paketen und Images als PR vor.
-- **Rechte im Workflow:** Der SSH-Schlüssel ist nur im Job `deploy` verfügbar. Das Token, das auf die VM geht, darf Images nur lesen.
+- **Rechte im Workflow:** Der SSH-Schlüssel ist nur im Job `deploy` verfügbar. Das Token, das auf die VM geht, darf Images nur lesen. Die Anmeldung bei Azure erledigt das vorinstallierte `az`, keine fremde Action; die Identität darf nur die eine Regel für Port 22 anlegen und löschen.
 
 ## Offen, vor echten Daten zu erledigen
 
 - Sicherungen außerhalb der VM und nach Zeitplan, Wiederherstellung auf einer zweiten Maschine geprobt
-- SSH nicht mehr für das ganze Internet offen
 - Automatische Sicherheitsupdates der VM, Überwachung mit Benachrichtigung
 - Mindestens 2 GB RAM
 - Testkonten entfernen
