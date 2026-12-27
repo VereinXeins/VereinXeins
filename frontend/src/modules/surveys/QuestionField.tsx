@@ -18,6 +18,16 @@ import Typography from "@mui/material/Typography";
 import type { SurveyItem, SurveyValue } from "../../api/gen";
 import { npsLevels } from "./form";
 
+const optionSx = {
+  mx: 0,
+  mb: 1,
+  px: 1,
+  border: 1,
+  borderColor: "divider",
+  borderRadius: "10px",
+  "&:has(:checked)": { borderColor: "secondary.main", bgcolor: "highlight" },
+};
+
 type InputProps = { item: SurveyItem; value: SurveyValue; onChange: (value: SurveyValue) => void };
 type FieldProps = { item: SurveyItem; number: number; value?: SurveyValue; problem?: string; onChange: (value: SurveyValue) => void };
 
@@ -73,7 +83,7 @@ function QuestionInput(props: InputProps) {
           onChange={(_, stars) => onChange({ questionId, number: stars ?? undefined })}
           getLabelText={(stars) => `${stars} von ${item.levels}`}
           size="large"
-          sx={{ color: "secondary.main", flexWrap: "wrap", alignSelf: "flex-start" }}
+          sx={{ color: "meter", flexWrap: "wrap", alignSelf: "flex-start" }}
         />
       );
     case "nps":
@@ -139,8 +149,8 @@ function SingleChoice(props: InputProps) {
           onChange(e.target.value === otherOption ? { questionId: item.id, other: "" } : { questionId: item.id, optionIds: [e.target.value] })
         }
       >
-        {item.options?.map((o) => <FormControlLabel key={o.id} value={o.id} label={o.label} control={<Radio />} />)}
-        {item.allowOther && <FormControlLabel value={otherOption} label="Sonstiges" control={<Radio />} />}
+        {item.options?.map((o) => <FormControlLabel key={o.id} value={o.id} label={o.label} sx={optionSx} control={<Radio />} />)}
+        {item.allowOther && <FormControlLabel value={otherOption} label="Sonstiges" sx={optionSx} control={<Radio />} />}
       </RadioGroup>
       {isOther && <OtherText {...props} />}
     </>
@@ -161,6 +171,7 @@ function MultipleChoice(props: InputProps) {
           <FormControlLabel
             key={o.id}
             label={o.label}
+            sx={optionSx}
             control={
               <Checkbox
                 checked={chosen.includes(o.id)}
@@ -172,6 +183,7 @@ function MultipleChoice(props: InputProps) {
         {item.allowOther && (
           <FormControlLabel
             label="Sonstiges"
+            sx={optionSx}
             control={<Checkbox checked={isOther} onChange={(e) => onChange({ ...value, other: e.target.checked ? "" : undefined })} />}
           />
         )}
@@ -192,14 +204,14 @@ function RankingInput({ item, value, onChange }: InputProps) {
     }
   };
   return (
-    <Stack spacing={0.5}>
+    <Stack spacing={1}>
       <Typography variant="body2" color="textSecondary">
         Bringe die Möglichkeiten in deine Reihenfolge, das Wichtigste zuerst.
       </Typography>
       {order.map((id, i) => {
         const label = options.find((o) => o.id === id)?.label;
         return (
-          <Stack key={id} direction="row" sx={{ alignItems: "center" }}>
+          <Stack key={id} direction="row" sx={{ alignItems: "center", pl: 1.5, border: 1, borderColor: "divider", borderRadius: "10px" }}>
             <Typography sx={{ flexGrow: 1 }}>
               {i + 1}. {label}
             </Typography>

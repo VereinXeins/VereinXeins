@@ -1,9 +1,9 @@
+import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormHelperText from "@mui/material/FormHelperText";
 import MenuItem from "@mui/material/MenuItem";
@@ -15,6 +15,7 @@ import { useState, type FormEvent } from "react";
 
 import type { Area, Department, Role, User, UserWithTemporaryPassword } from "../../api/gen";
 import { createUserMutation, listUsersOptions, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { departmentLabel, roleLabel } from "../../shared/format";
@@ -80,7 +81,7 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{user ? `${user.displayName} bearbeiten` : "Konto anlegen"}</DialogTitle>
+        <DialogHeader icon={<PersonOutlinedIcon />} title={user ? `${user.displayName} bearbeiten` : "Konto anlegen"} subtitle="Zugang, Rolle und Ressorts" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />

@@ -1,9 +1,8 @@
-import Autocomplete from "@mui/material/Autocomplete";
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
@@ -13,13 +12,13 @@ import { useState, type FormEvent } from "react";
 
 import type { Member, TargetGroup } from "../../api/gen";
 import { createMemberMutation, listMembersOptions, listMembersQueryKey, updateMemberMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { targetGroupLabel } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
+import { TargetGroupPicker } from "../../shared/TargetGroupPicker";
 import { useEditBase } from "../../shared/useEditBase";
 import { useTenant } from "../auth/session";
-
-const allTargetGroups = Object.keys(targetGroupLabel) as TargetGroup[];
 
 export function MemberDialog({ member, onClose }: { member?: Member; onClose: () => void }) {
   const { id: tenantId } = useTenant();
@@ -68,7 +67,7 @@ export function MemberDialog({ member, onClose }: { member?: Member; onClose: ()
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>{member ? `${member.firstName} ${member.lastName} bearbeiten` : "Mitglied anlegen"}</DialogTitle>
+        <DialogHeader icon={<GroupsOutlinedIcon />} title={member ? `${member.firstName} ${member.lastName} bearbeiten` : "Mitglied anlegen"} subtitle="Mitglieder brauchen kein Konto" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />
@@ -89,14 +88,7 @@ export function MemberDialog({ member, onClose }: { member?: Member; onClose: ()
               <TextField label="Vorname" autoFocus required fullWidth value={firstName} onChange={(e) => setFirstName(e.target.value)} />
               <TextField label="Nachname" required fullWidth value={lastName} onChange={(e) => setLastName(e.target.value)} />
             </Stack>
-            <Autocomplete
-              multiple
-              options={allTargetGroups}
-              getOptionLabel={(g) => targetGroupLabel[g]}
-              value={targetGroups}
-              onChange={(_, selected) => setTargetGroups(selected)}
-              renderInput={(params) => <TextField {...params} label="Zielgruppen" />}
-            />
+            <TargetGroupPicker label="Zielgruppen" value={targetGroups} onChange={setTargetGroups} />
             <TextField
               label="Elternteil"
               required={youth}

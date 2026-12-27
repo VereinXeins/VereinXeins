@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import type { SurveyItem, SurveyValue } from "../../api/gen";
 import { answersToSend, itemNumber, pages, problemOf, type Values } from "./form";
+import { QuestionBox } from "./QuestionBox";
 import { QuestionField } from "./QuestionField";
 
 type Props = {
@@ -15,10 +16,12 @@ type Props = {
   outro?: ReactNode;
   submitLabel: string;
   pending?: boolean;
+  // Changing pages must not scroll the page around a preview.
+  embedded?: boolean;
   onSubmit: (values: SurveyValue[]) => void;
 };
 
-export function FormFiller({ items, intro, outro, submitLabel, pending, onSubmit }: Props) {
+export function FormFiller({ items, intro, outro, submitLabel, pending, embedded, onSubmit }: Props) {
   const [values, setValues] = useState<Values>({});
   const [index, setIndex] = useState(0);
   const [checked, setChecked] = useState(false);
@@ -33,7 +36,9 @@ export function FormFiller({ items, intro, outro, submitLabel, pending, onSubmit
   const show = (next: number) => {
     setIndex(next);
     setChecked(false);
-    top.current?.scrollIntoView();
+    if (!embedded) {
+      top.current?.scrollIntoView();
+    }
   };
 
   const submit = (e: FormEvent) => {
@@ -49,7 +54,7 @@ export function FormFiller({ items, intro, outro, submitLabel, pending, onSubmit
 
   return (
     <form ref={top} onSubmit={submit}>
-      <Stack spacing={3.5} sx={{ alignItems: "stretch" }}>
+      <Stack spacing={2.5} sx={{ alignItems: "stretch" }}>
         {current === 0 && intro}
         {page?.section && (
           <div>
@@ -64,14 +69,15 @@ export function FormFiller({ items, intro, outro, submitLabel, pending, onSubmit
           </div>
         )}
         {page?.questions.map((q) => (
-          <QuestionField
-            key={q.id}
-            item={q}
-            number={itemNumber(items, items.indexOf(q))}
-            value={values[q.id]}
-            problem={checked ? problemOf(q, values[q.id]) : undefined}
-            onChange={(value) => setValues({ ...values, [q.id]: value })}
-          />
+          <QuestionBox key={q.id}>
+            <QuestionField
+              item={q}
+              number={itemNumber(items, items.indexOf(q))}
+              value={values[q.id]}
+              problem={checked ? problemOf(q, values[q.id]) : undefined}
+              onChange={(value) => setValues({ ...values, [q.id]: value })}
+            />
+          </QuestionBox>
         ))}
         {isLast && outro}
         <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>

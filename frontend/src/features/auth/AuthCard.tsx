@@ -32,7 +32,7 @@ export function AuthCard({ title, intro, onSubmit, children }: { title: string; 
           p: 6,
           borderRight: 1,
           borderColor: "divider",
-          bgcolor: "background.default",
+          bgcolor: "AppBar.defaultBg",
           color: "text.primary",
         }}
       >

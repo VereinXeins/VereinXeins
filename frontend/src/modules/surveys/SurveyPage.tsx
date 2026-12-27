@@ -1,4 +1,5 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import PollOutlinedIcon from "@mui/icons-material/PollOutlined";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
@@ -32,7 +33,7 @@ export function SurveyPage() {
       {query.isPending && <CircularProgress />}
       {survey && (
         <>
-          <PageHeader title={survey.name} description={survey.deadline && `Frist: ${formatDate(survey.deadline)}`} />
+          <PageHeader icon={<PollOutlinedIcon />} title={survey.name} description={survey.deadline && `Frist: ${formatDate(survey.deadline)}`} />
           <Stack spacing={2}>
             <Typography sx={{ whiteSpace: "pre-line" }}>{survey.description}</Typography>
             {survey.status === "draft" && <Typography color="textSecondary">Die Umfrage ist noch nicht gestartet.</Typography>}

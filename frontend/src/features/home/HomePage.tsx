@@ -1,4 +1,5 @@
 import AssignmentOutlinedIcon from "@mui/icons-material/AssignmentOutlined";
+import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import FolderOutlinedIcon from "@mui/icons-material/FolderOutlined";
 import RouteOutlinedIcon from "@mui/icons-material/RouteOutlined";
 import Box from "@mui/material/Box";
@@ -15,6 +16,8 @@ import type { OwnOffice, Tenant, TenantOverview } from "../../api/gen";
 import { getOverviewOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { roleLabel, tenantKindLabel } from "../../shared/format";
+import { HeroBanner } from "../../shared/HeroBanner";
+import { IconBadge } from "../../shared/IconBadge";
 import { TenantIcon } from "../../shared/TenantIcon";
 import { useMe } from "../auth/session";
 import { StatusCard } from "../status/StatusCard";
@@ -34,17 +37,7 @@ export function HomePage() {
 
   return (
     <Stack spacing={4}>
-      <Box>
-          <Typography variant="overline" color="textSecondary">
-            {today.format(new Date())}
-          </Typography>
-          <Typography variant="h4" component="h1" sx={{ mt: 0.5 }}>
-            Hallo {me.user.displayName}
-          </Typography>
-          <Typography color="textSecondary" sx={{ mt: 1, maxWidth: 560 }}>
-            Schön, dass du da bist. Hier entsteht dein Überblick über Aufgaben, Abläufe und Ablage.
-          </Typography>
-      </Box>
+      <HeroBanner overline={today.format(new Date())} title={`Hallo ${me.user.displayName}`} text="Schön, dass du da bist. Hier siehst du deine Ämter und Vereine auf einen Blick." />
 
       {offices.length > 0 && (
         <section>
@@ -77,7 +70,7 @@ export function HomePage() {
         <SectionTitle title="Bald verfügbar" />
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" } }}>
           {upcoming.map((u) => (
-            <Card key={u.title} sx={{ p: 2.5, borderStyle: "dashed", bgcolor: "transparent" }}>
+            <Card key={u.title} sx={{ p: 2.5, border: "1px dashed", borderColor: "divider", boxShadow: "none", bgcolor: "transparent" }}>
               <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 1, color: "text.secondary" }}>
                 {u.icon}
                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{u.title}</Typography>
@@ -99,8 +92,11 @@ function OfficeCard({ office, tenant }: { office: OwnOffice; tenant: Tenant }) {
   return (
     <Card>
       <CardActionArea component={Link} to={`/vereine/${tenant.id}/bereiche`} sx={{ p: 2.5, height: "100%" }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-          <Typography sx={{ fontWeight: 600 }} noWrap>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 1.5 }}>
+          <IconBadge>
+            <BadgeOutlinedIcon />
+          </IconBadge>
+          <Typography sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>
             {office.name}
           </Typography>
           {office.deputy && <Chip size="small" variant="outlined" label="Vertretung" />}
@@ -119,7 +115,7 @@ function OfficeCard({ office, tenant }: { office: OwnOffice; tenant: Tenant }) {
 function TenantCard({ tenant, areas }: TenantOverview) {
   return (
     <Card>
-      <CardActionArea component={Link} to={`/vereine/${tenant.id}/bereiche`} sx={{ p: 2.5 }}>
+      <CardActionArea component={Link} to={`/vereine/${tenant.id}/uebersicht`} sx={{ p: 2.5 }}>
         <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
           <TenantIcon kind={tenant.kind} />
           <Box sx={{ minWidth: 0, flexGrow: 1 }}>
@@ -139,7 +135,7 @@ function TenantCard({ tenant, areas }: TenantOverview) {
         ) : (
           <Stack direction="row" sx={{ mt: 2, flexWrap: "wrap", gap: 0.75 }}>
             {areas.map((a) => (
-              <Chip key={a.id} size="small" variant="outlined" label={a.name} />
+              <Chip key={a.id} size="small" variant="outlined" color="secondary" label={a.name} />
             ))}
           </Stack>
         )}

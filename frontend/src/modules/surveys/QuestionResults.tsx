@@ -9,6 +9,7 @@ import Typography from "@mui/material/Typography";
 
 import type { SurveyCount, SurveyItem, SurveyQuestionResult } from "../../api/gen";
 import { formatDate } from "../../shared/format";
+import { Meter } from "../../shared/Meter";
 import { formatExact, formatRounded } from "./form";
 
 export function QuestionResults({ item, number, result }: { item: SurveyItem; number: number; result: SurveyQuestionResult }) {
@@ -21,13 +22,13 @@ export function QuestionResults({ item, number, result }: { item: SurveyItem; nu
 
   return (
     <section>
-      <Typography variant="subtitle1" component="h3">
+      <Typography component="h3" sx={{ fontWeight: 600 }}>
         {number}. {item.title}
       </Typography>
       <Typography variant="body2" color="textSecondary">
         {figures.join(" · ")}
       </Typography>
-      {result.counts.length > 0 && <Counts item={item} counts={result.counts} />}
+      {result.counts.length > 0 && <Counts item={item} counts={result.counts} answered={result.answered} />}
       {result.statements.length > 0 && (
         <TableContainer>
           <Table size="small">
@@ -69,7 +70,7 @@ export function QuestionResults({ item, number, result }: { item: SurveyItem; nu
   );
 }
 
-function Counts({ item, counts }: { item: SurveyItem; counts: SurveyCount[] }) {
+function Counts({ item, counts, answered }: { item: SurveyItem; counts: SurveyCount[]; answered: number }) {
   const isRanking = item.type === "ranking";
   const label = (c: SurveyCount) => (item.type === "date" ? formatDate(c.key) : item.type === "text" ? formatExact(Number(c.key)) : c.label);
   return (
@@ -84,8 +85,24 @@ function Counts({ item, counts }: { item: SurveyItem; counts: SurveyCount[] }) {
         <TableBody>
           {counts.map((c) => (
             <TableRow key={c.key}>
-              <TableCell>{label(c)}</TableCell>
-              <TableCell align="right">{isRanking ? (c.averageRank === undefined ? "–" : formatRounded(c.averageRank)) : c.count}</TableCell>
+              <TableCell sx={{ py: 1.25 }}>
+                {label(c)}
+                {!isRanking && (
+                  <Box sx={{ mt: 0.75 }}>
+                    <Meter value={c.count} max={answered} label={`Anteil ${label(c)}`} />
+                  </Box>
+                )}
+              </TableCell>
+              <TableCell align="right" sx={{ width: 130, whiteSpace: "nowrap" }}>
+                {isRanking ? (
+                  c.averageRank === undefined ? "–" : formatRounded(c.averageRank)
+                ) : (
+                  <>
+                    <strong>{c.count}</strong>
+                    {answered > 0 && ` · ${Math.round((c.count / answered) * 100)} %`}
+                  </>
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

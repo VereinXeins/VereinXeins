@@ -40,8 +40,7 @@ describe("MembersPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Mitglied anlegen" }));
     fireEvent.change(screen.getByLabelText(/Vorname/), { target: { value: "Jan" } });
     fireEvent.change(screen.getByLabelText(/Nachname/), { target: { value: "Fantasie" } });
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Zielgruppen" }));
-    fireEvent.click(screen.getByRole("option", { name: "Aktive Jugendliche" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aktive Jugendliche" }));
 
     const save = screen.getByRole("button", { name: "Speichern" });
     expect(save).toBeDisabled();

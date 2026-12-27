@@ -1,9 +1,9 @@
+import RocketLaunchOutlinedIcon from "@mui/icons-material/RocketLaunchOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import { useState, type FormEvent } from "react";
 import type { Survey } from "../../api/gen";
 import { listSurveysQueryKey, startSurveyMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { dayFromToday, defaultDays, minMandatoryDays } from "./deadline";
 
@@ -38,7 +39,7 @@ export function StartDialog({ survey, onClose }: { survey: Survey; onClose: () =
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>„{survey.name}“ starten</DialogTitle>
+        <DialogHeader icon={<RocketLaunchOutlinedIcon />} title={`„${survey.name}“ starten`} subtitle="Danach kannst du den Link verteilen" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={start.error} />

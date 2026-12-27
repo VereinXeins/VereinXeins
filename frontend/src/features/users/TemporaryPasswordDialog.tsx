@@ -1,14 +1,16 @@
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+
+import { DialogHeader } from "../../shared/DialogHeader";
 
 // Without a password the account existed before and keeps its own.
 export type IssuedPassword = { displayName: string; username: string; temporaryPassword?: string };
@@ -21,7 +23,7 @@ export function TemporaryPasswordDialog({ issued, onClose }: { issued: IssuedPas
   if (password === undefined) {
     return (
       <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-        <DialogTitle>Konto aufgenommen</DialogTitle>
+        <DialogHeader icon={<KeyOutlinedIcon />} title="Konto aufgenommen" />
         <DialogContent>
           <Typography>
             <strong>{issued.displayName}</strong> hatte schon ein Konto und meldet sich mit dem bisherigen Passwort an. Der Verein erscheint dort beim nächsten Laden der App.
@@ -43,7 +45,7 @@ export function TemporaryPasswordDialog({ issued, onClose }: { issued: IssuedPas
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Vorläufiges Passwort</DialogTitle>
+      <DialogHeader icon={<KeyOutlinedIcon />} title="Vorläufiges Passwort" />
       <DialogContent>
         <Stack spacing={2}>
           <Typography>

@@ -1,3 +1,4 @@
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import Box from "@mui/material/Box";
@@ -14,6 +15,7 @@ import { useState } from "react";
 
 import type { Area } from "../../api/gen";
 import { listAreasOptions } from "../../api/gen/@tanstack/react-query.gen";
+import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { PageHeader } from "../../shared/PageHeader";
 import { TenantIcon } from "../../shared/TenantIcon";
@@ -30,6 +32,7 @@ export function AreasPage() {
   return (
     <>
       <PageHeader
+        icon={<AccountTreeOutlinedIcon />}
         title="Bereiche & Ämter"
         description={`Abteilungen und Sparten von ${tenant.name} mit Ämtern, Inhabern und Vertretungen.`}
         action={
@@ -42,7 +45,7 @@ export function AreasPage() {
       />
       <ErrorAlert error={areas.error} />
       {areas.isPending && <CircularProgress />}
-      {areas.data?.length === 0 && <Typography color="textSecondary">Noch keine Bereiche vorhanden.</Typography>}
+      {areas.data?.length === 0 && <EmptyState icon={<AccountTreeOutlinedIcon />} title="Noch keine Bereiche vorhanden" text="Bereiche sind Abteilungen, Sparten oder Teams. Ämter gehören immer zu einem Bereich." />}
 
       <Stack spacing={3}>
         {areas.data?.map((area) => (

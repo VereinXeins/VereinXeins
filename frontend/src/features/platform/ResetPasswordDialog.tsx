@@ -1,8 +1,8 @@
+import LockResetIcon from "@mui/icons-material/LockReset";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
@@ -11,6 +11,7 @@ import { useState, type FormEvent } from "react";
 
 import type { AccountPassword } from "../../api/gen";
 import { resetAccountPasswordMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 
 export function ResetPasswordDialog({ onClose, onReset }: { onClose: () => void; onReset: (result: AccountPassword) => void }) {
@@ -33,7 +34,7 @@ export function ResetPasswordDialog({ onClose, onReset }: { onClose: () => void;
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit} noValidate>
-        <DialogTitle>Passwort zurücksetzen</DialogTitle>
+        <DialogHeader icon={<LockResetIcon />} title="Passwort zurücksetzen" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={reset.error} />
