@@ -31,11 +31,11 @@ Für feste Testkonten bei leerer Datenbank `make seed` ausführen (nur für die 
 
 | Benutzer | Passwort | Rolle |
 | --- | --- | --- |
-| `admin` | `admin-passwort` | Admin |
-| `zuarbeit` | `zuarbeit-passwort` | Zuarbeit (Musikverein Beispielstadt) |
-| `bezirk` | `bezirk-passwort` | Zuarbeit (Bezirk Beispielland, Sportverein Beispieldorf) |
+| `admin@example.org` | `admin-passwort` | Admin |
+| `zuarbeit@example.org` | `zuarbeit-passwort` | Zuarbeit (Musikverein Beispielstadt) |
+| `bezirk@example.org` | `bezirk-passwort` | Zuarbeit (Bezirk Beispielland, Sportverein Beispieldorf) |
 
-Ohne Seed führt die App beim ersten Aufruf durch die **Ersteinrichtung** (erstes Admin-Konto). Danach legst du unter „Bereiche & Ämter“ Vereine bzw. den Bezirk an und unter „Konten“ weitere Personen. Code in `backend/` und `frontend/` wird bei Änderungen automatisch neu geladen.
+Ohne Seed führt die App beim ersten Aufruf durch die **Ersteinrichtung** (erster Verein mit Admin-Konto). Danach legst du unter „Bereiche & Ämter“ Abteilungen an und unter „Konten“ weitere Personen. Code in `backend/` und `frontend/` wird bei Änderungen automatisch neu geladen.
 
 Stoppen mit `Strg+C` bzw. `make down`. Alle lokalen Daten löschen: `make reset`.
 

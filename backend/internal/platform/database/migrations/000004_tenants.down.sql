@@ -1,0 +1,11 @@
+ALTER TABLE areas ALTER COLUMN kind DROP DEFAULT;
+DROP INDEX areas_name_key;
+CREATE UNIQUE INDEX areas_name_key ON areas (lower(name));
+DROP INDEX audit_log_tenant_idx;
+ALTER TABLE audit_log DROP COLUMN tenant_id;
+ALTER TABLE offices DROP COLUMN tenant_id;
+ALTER TABLE user_areas DROP COLUMN tenant_id;
+ALTER TABLE areas DROP COLUMN tenant_id;
+ALTER TABLE users DROP COLUMN operator;
+DROP TABLE memberships;
+DROP TABLE tenants;

@@ -17,18 +17,20 @@ import {
   updateOfficeMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { useTenant } from "../auth/session";
 
 const NONE = "";
 
 export function OfficeDialog({ areaId, office, onClose }: { areaId: number; office?: Office; onClose: () => void }) {
+  const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
-  const users = useQuery(listUsersOptions());
+  const users = useQuery(listUsersOptions({ path: { tenantId } }));
   const [name, setName] = useState(office?.name ?? "");
   const [holderId, setHolderId] = useState(office?.holder?.id.toString() ?? NONE);
   const [deputyId, setDeputyId] = useState(office?.deputy?.id.toString() ?? NONE);
 
   const onSuccess = async () => {
-    await queryClient.invalidateQueries({ queryKey: listOfficesQueryKey({ path: { areaId } }) });
+    await queryClient.invalidateQueries({ queryKey: listOfficesQueryKey({ path: { tenantId, areaId } }) });
     onClose();
   };
   const create = useMutation({ ...createOfficeMutation(), onSuccess });
@@ -43,9 +45,9 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
       deputyId: deputyId === NONE ? undefined : Number(deputyId),
     };
     if (office) {
-      update.mutate({ path: { officeId: office.id }, body });
+      update.mutate({ path: { tenantId, officeId: office.id }, body });
     } else {
-      create.mutate({ path: { areaId }, body });
+      create.mutate({ path: { tenantId, areaId }, body });
     }
   };
 

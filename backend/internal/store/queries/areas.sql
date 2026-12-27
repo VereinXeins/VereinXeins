@@ -1,30 +1,30 @@
 -- name: ListAreas :many
-SELECT * FROM areas ORDER BY lower(name), id;
+SELECT * FROM areas WHERE tenant_id = $1 ORDER BY lower(name), id;
 
 -- name: ListActiveAreas :many
-SELECT * FROM areas WHERE active ORDER BY lower(name), id;
+SELECT * FROM areas WHERE tenant_id = $1 AND active ORDER BY lower(name), id;
 
 -- name: ListActiveAreasForUser :many
 SELECT a.*
 FROM areas a
 JOIN user_areas ua ON ua.area_id = a.id
-WHERE ua.user_id = $1 AND a.active
+WHERE a.tenant_id = $1 AND ua.user_id = $2 AND a.active
 ORDER BY lower(a.name), a.id;
 
 -- name: GetArea :one
-SELECT * FROM areas WHERE id = $1;
+SELECT * FROM areas WHERE tenant_id = $1 AND id = $2;
 
 -- name: LockArea :one
-SELECT * FROM areas WHERE id = $1 FOR NO KEY UPDATE;
+SELECT * FROM areas WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 
 -- name: CountAreasByIDs :one
-SELECT count(*) FROM areas WHERE id = ANY(@ids::bigint[]);
+SELECT count(*) FROM areas WHERE tenant_id = $1 AND id = ANY(@ids::bigint[]);
 
 -- name: CreateArea :one
-INSERT INTO areas (name, kind) VALUES ($1, $2) RETURNING *;
+INSERT INTO areas (tenant_id, name) VALUES ($1, $2) RETURNING *;
 
 -- name: UpdateArea :one
-UPDATE areas SET name = $2, kind = $3, active = $4 WHERE id = $1 RETURNING *;
+UPDATE areas SET name = $3, active = $4 WHERE tenant_id = $1 AND id = $2 RETURNING *;
 
 -- name: ListOffices :many
 SELECT o.id, o.area_id, o.name,
@@ -33,7 +33,7 @@ SELECT o.id, o.area_id, o.name,
 FROM offices o
 LEFT JOIN users h ON h.id = o.holder_id
 LEFT JOIN users d ON d.id = o.deputy_id
-WHERE o.area_id = $1
+WHERE o.tenant_id = $1 AND o.area_id = $2
 ORDER BY lower(o.name), o.id;
 
 -- name: GetOffice :one
@@ -43,14 +43,14 @@ SELECT o.id, o.area_id, o.name,
 FROM offices o
 LEFT JOIN users h ON h.id = o.holder_id
 LEFT JOIN users d ON d.id = o.deputy_id
-WHERE o.id = $1;
+WHERE o.tenant_id = $1 AND o.id = $2;
 
 -- name: LockOffice :one
-SELECT id FROM offices WHERE id = $1 FOR UPDATE;
+SELECT id FROM offices WHERE tenant_id = $1 AND id = $2 FOR UPDATE;
 
 -- name: LockOfficesOfUser :many
 SELECT id FROM offices
-WHERE holder_id = @user_id::bigint OR deputy_id = @user_id::bigint
+WHERE tenant_id = @tenant_id AND (holder_id = @user_id::bigint OR deputy_id = @user_id::bigint)
 ORDER BY id
 FOR UPDATE;
 
@@ -58,15 +58,15 @@ FOR UPDATE;
 UPDATE offices
 SET holder_id = NULLIF(holder_id, @user_id::bigint),
     deputy_id = NULLIF(deputy_id, @user_id::bigint)
-WHERE id = @id;
+WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: CreateOffice :one
-INSERT INTO offices (area_id, name, holder_id, deputy_id)
-VALUES ($1, $2, $3, $4)
+INSERT INTO offices (tenant_id, area_id, name, holder_id, deputy_id)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
 -- name: UpdateOffice :exec
-UPDATE offices SET name = $2, holder_id = $3, deputy_id = $4 WHERE id = $1;
+UPDATE offices SET name = $3, holder_id = $4, deputy_id = $5 WHERE tenant_id = $1 AND id = $2;
 
 -- name: DeleteOffice :exec
-DELETE FROM offices WHERE id = $1;
+DELETE FROM offices WHERE tenant_id = $1 AND id = $2;

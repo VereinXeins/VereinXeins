@@ -4,7 +4,7 @@ Fragen, die mit Devs und PMs zu klären sind. Antworten hier eintragen. Architek
 
 ## Betriebsmodell und Mandanten
 
-Vorschlag: [ADR-0013](adr/0013-mandantenfaehigkeit.md), eine Anwendung und eine Datenbank für alle Vereine, jeder Verein ein Mandant, Trennung durch Row-Level Security. Der Pilot hielt mehrere Vereine und den Bezirk in einer Instanz, weil seine Hauptnutzer Ämter in Verein und Bezirk zugleich haben.
+[ADR-0013](adr/0013-mandantenfaehigkeit.md), eine Anwendung und eine Datenbank für alle Vereine, jeder Verein ein Mandant, Trennung durch Row-Level Security. Der Pilot hielt mehrere Vereine und den Bezirk in einer Instanz, weil seine Hauptnutzer Ämter in Verein und Bezirk zugleich haben.
 
 ### F1: Tragen wir ADR-0013 mit?
 

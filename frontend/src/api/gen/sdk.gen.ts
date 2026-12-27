@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetSetupStatusData, GetSetupStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -23,7 +23,7 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
 export const getSetupStatus = <ThrowOnError extends boolean = false>(options?: Options<GetSetupStatusData, ThrowOnError>): RequestResult<GetSetupStatusResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetSetupStatusResponses, unknown, ThrowOnError>({ url: '/api/setup', ...options });
 
 /**
- * Creates the first admin account and signs it in. Only possible while no account exists.
+ * Creates the first tenant with its admin account, makes the account an operator and signs it in. Only possible while no account exists.
  */
 export const completeSetup = <ThrowOnError extends boolean = false>(options: Options<CompleteSetupData, ThrowOnError>): RequestResult<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError> => (options.client ?? client).post<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError>({
     url: '/api/setup',
@@ -80,13 +80,26 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
     }
 });
 
-export const listUsers = <ThrowOnError extends boolean = false>(options?: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options?.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
+/**
+ * Everything the signed-in account can access, across all its tenants.
+ */
+export const getOverview = <ThrowOnError extends boolean = false>(options?: Options<GetOverviewData, ThrowOnError>): RequestResult<GetOverviewResponses, GetOverviewErrors, ThrowOnError> => (options?.client ?? client).get<GetOverviewResponses, GetOverviewErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/users',
+    url: '/api/overview',
+    ...options
+});
+
+export const listUsers = <ThrowOnError extends boolean = false>(options: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/users',
     ...options
 });
 
@@ -96,7 +109,7 @@ export const createUser = <ThrowOnError extends boolean = false>(options: Option
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/users',
+    url: '/api/tenants/{tenantId}/users',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -105,7 +118,7 @@ export const createUser = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * Deactivating an account ends all its sessions and removes the person from all offices.
+ * Deactivating an account removes it from all offices of the tenant. Its sessions end unless it can still access another tenant.
  */
 export const updateUser = <ThrowOnError extends boolean = false>(options: Options<UpdateUserData, ThrowOnError>): RequestResult<UpdateUserResponses, UpdateUserErrors, ThrowOnError> => (options.client ?? client).put<UpdateUserResponses, UpdateUserErrors, ThrowOnError>({
     security: [{
@@ -113,7 +126,7 @@ export const updateUser = <ThrowOnError extends boolean = false>(options: Option
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/users/{userId}',
+    url: '/api/tenants/{tenantId}/users/{userId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -130,20 +143,20 @@ export const resetUserPassword = <ThrowOnError extends boolean = false>(options:
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/users/{userId}/password-reset',
+    url: '/api/tenants/{tenantId}/users/{userId}/password-reset',
     ...options
 });
 
 /**
  * Areas visible to the caller. Admins also see inactive areas.
  */
-export const listAreas = <ThrowOnError extends boolean = false>(options?: Options<ListAreasData, ThrowOnError>): RequestResult<ListAreasResponses, ListAreasErrors, ThrowOnError> => (options?.client ?? client).get<ListAreasResponses, ListAreasErrors, ThrowOnError>({
+export const listAreas = <ThrowOnError extends boolean = false>(options: Options<ListAreasData, ThrowOnError>): RequestResult<ListAreasResponses, ListAreasErrors, ThrowOnError> => (options.client ?? client).get<ListAreasResponses, ListAreasErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/areas',
+    url: '/api/tenants/{tenantId}/areas',
     ...options
 });
 
@@ -153,7 +166,7 @@ export const createArea = <ThrowOnError extends boolean = false>(options: Option
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/areas',
+    url: '/api/tenants/{tenantId}/areas',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -167,7 +180,7 @@ export const updateArea = <ThrowOnError extends boolean = false>(options: Option
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/areas/{areaId}',
+    url: '/api/tenants/{tenantId}/areas/{areaId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -181,7 +194,7 @@ export const listOffices = <ThrowOnError extends boolean = false>(options: Optio
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/areas/{areaId}/offices',
+    url: '/api/tenants/{tenantId}/areas/{areaId}/offices',
     ...options
 });
 
@@ -191,7 +204,7 @@ export const createOffice = <ThrowOnError extends boolean = false>(options: Opti
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/areas/{areaId}/offices',
+    url: '/api/tenants/{tenantId}/areas/{areaId}/offices',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -205,7 +218,7 @@ export const deleteOffice = <ThrowOnError extends boolean = false>(options: Opti
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/offices/{officeId}',
+    url: '/api/tenants/{tenantId}/offices/{officeId}',
     ...options
 });
 
@@ -215,7 +228,7 @@ export const updateOffice = <ThrowOnError extends boolean = false>(options: Opti
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/offices/{officeId}',
+    url: '/api/tenants/{tenantId}/offices/{officeId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -226,12 +239,12 @@ export const updateOffice = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Newest first. Admins only.
  */
-export const listAuditEntries = <ThrowOnError extends boolean = false>(options?: Options<ListAuditEntriesData, ThrowOnError>): RequestResult<ListAuditEntriesResponses, ListAuditEntriesErrors, ThrowOnError> => (options?.client ?? client).get<ListAuditEntriesResponses, ListAuditEntriesErrors, ThrowOnError>({
+export const listAuditEntries = <ThrowOnError extends boolean = false>(options: Options<ListAuditEntriesData, ThrowOnError>): RequestResult<ListAuditEntriesResponses, ListAuditEntriesErrors, ThrowOnError> => (options.client ?? client).get<ListAuditEntriesResponses, ListAuditEntriesErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'ehrenamt_session',
             type: 'apiKey'
         }],
-    url: '/api/audit',
+    url: '/api/tenants/{tenantId}/audit',
     ...options
 });

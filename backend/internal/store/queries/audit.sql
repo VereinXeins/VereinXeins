@@ -1,6 +1,6 @@
 -- name: InsertAuditEntry :exec
-INSERT INTO audit_log (actor_id, action, entity_type, entity_ref, area_id, summary, details)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_ref, area_id, summary, details)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: ListAuditEntries :many
 SELECT a.id, a.occurred_at, a.actor_id, a.action, a.entity_type, a.area_id, a.summary, a.details,
@@ -10,6 +10,7 @@ SELECT a.id, a.occurred_at, a.actor_id, a.action, a.entity_type, a.area_id, a.su
 FROM audit_log a
 LEFT JOIN users actor ON actor.id = a.actor_id
 LEFT JOIN users subject ON a.entity_type = 'user' AND subject.id::text = a.entity_ref
-WHERE sqlc.narg(before)::bigint IS NULL OR a.id < sqlc.narg(before)::bigint
+WHERE a.tenant_id = @tenant_id::uuid
+  AND (sqlc.narg(before)::bigint IS NULL OR a.id < sqlc.narg(before)::bigint)
 ORDER BY a.id DESC
 LIMIT @max_rows;

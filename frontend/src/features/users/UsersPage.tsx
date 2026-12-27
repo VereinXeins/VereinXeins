@@ -25,13 +25,17 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime, roleLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { useMe, useTenant } from "../auth/session";
+import { canControl, sharedAccountHint } from "./control";
 import { TemporaryPasswordDialog } from "./TemporaryPasswordDialog";
 import { UserDialog } from "./UserDialog";
 
 export function UsersPage() {
+  const me = useMe();
+  const { id: tenantId, name: tenantName } = useTenant();
   const queryClient = useQueryClient();
-  const users = useQuery(listUsersOptions());
-  const areas = useQuery(listAreasOptions());
+  const users = useQuery(listUsersOptions({ path: { tenantId } }));
+  const areas = useQuery(listAreasOptions({ path: { tenantId } }));
   const [editing, setEditing] = useState<User | "new" | null>(null);
   const [issued, setIssued] = useState<UserWithTemporaryPassword | null>(null);
 
@@ -39,14 +43,14 @@ export function UsersPage() {
     ...resetUserPasswordMutation(),
     onSuccess: async (result) => {
       setIssued(result);
-      await queryClient.invalidateQueries({ queryKey: listUsersQueryKey() });
+      await queryClient.invalidateQueries({ queryKey: listUsersQueryKey({ path: { tenantId } }) });
     },
   });
 
   const areaName = (id: number) => areas.data?.find((a) => a.id === id)?.name ?? `#${id}`;
   const confirmReset = (user: User) => {
     if (window.confirm(`Passwort von ${user.displayName} zurücksetzen? Alle Anmeldungen dieses Kontos werden beendet.`)) {
-      reset.mutate({ path: { userId: user.id } });
+      reset.mutate({ path: { tenantId, userId: user.id } });
     }
   };
 
@@ -54,7 +58,7 @@ export function UsersPage() {
     <>
       <PageHeader
         title="Konten"
-        description="Wer die App nutzen darf. Admins sehen alle Bereiche, Zuarbeitende nur die zugeordneten."
+        description={`Wer auf ${tenantName} zugreifen darf. Admins sehen alle Bereiche, Zuarbeitende nur die zugeordneten.`}
         action={
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
             Konto anlegen
@@ -129,9 +133,9 @@ export function UsersPage() {
                             <EditOutlinedIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Passwort zurücksetzen">
+                        <Tooltip title={canControl(me.user, user) ? "Passwort zurücksetzen" : sharedAccountHint}>
                           <span>
-                            <IconButton size="small" aria-label={`Passwort von ${user.displayName} zurücksetzen`} onClick={() => confirmReset(user)} disabled={!user.active}>
+                            <IconButton size="small" aria-label={`Passwort von ${user.displayName} zurücksetzen`} onClick={() => confirmReset(user)} disabled={!user.active || !canControl(me.user, user)}>
                               <LockResetIcon fontSize="small" />
                             </IconButton>
                           </span>

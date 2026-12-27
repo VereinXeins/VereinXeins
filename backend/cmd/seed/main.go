@@ -36,7 +36,7 @@ func run() error {
 	}
 	fmt.Println("Demo data created. Accounts (username / password):")
 	for _, a := range devseed.Accounts {
-		fmt.Printf("  %-10s %-18s %s\n", a.Username, a.Password, a.Role)
+		fmt.Printf("  %-22s %-18s %s\n", a.Username, a.Password, a.Role)
 	}
 	return nil
 }

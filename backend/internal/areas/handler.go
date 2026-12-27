@@ -14,8 +14,8 @@ type Handler struct {
 
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
-func (h *Handler) ListAreas(ctx context.Context, _ api.ListAreasRequestObject) (api.ListAreasResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+func (h *Handler) ListAreas(ctx context.Context, req api.ListAreasRequestObject) (api.ListAreasResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -26,12 +26,28 @@ func (h *Handler) ListAreas(ctx context.Context, _ api.ListAreasRequestObject) (
 	return api.ListAreas200JSONResponse(AreasToAPI(areas)), nil
 }
 
-func (h *Handler) CreateArea(ctx context.Context, req api.CreateAreaRequestObject) (api.CreateAreaResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+func (h *Handler) GetOverview(ctx context.Context, _ api.GetOverviewRequestObject) (api.GetOverviewResponseObject, error) {
+	a, err := access.MustAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	area, err := h.svc.Create(ctx, p, AreaInput{Name: req.Body.Name, Kind: Kind(req.Body.Kind), Active: true})
+	list, err := h.svc.Overview(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.GetOverview200JSONResponse, 0, len(list))
+	for _, o := range list {
+		out = append(out, api.TenantOverview{Tenant: access.MembershipToAPI(o.Membership), Areas: AreasToAPI(o.Areas)})
+	}
+	return out, nil
+}
+
+func (h *Handler) CreateArea(ctx context.Context, req api.CreateAreaRequestObject) (api.CreateAreaResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	area, err := h.svc.Create(ctx, p, AreaInput{Name: req.Body.Name, Active: true})
 	if err != nil {
 		return nil, err
 	}
@@ -39,11 +55,11 @@ func (h *Handler) CreateArea(ctx context.Context, req api.CreateAreaRequestObjec
 }
 
 func (h *Handler) UpdateArea(ctx context.Context, req api.UpdateAreaRequestObject) (api.UpdateAreaResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
-	area, err := h.svc.Update(ctx, p, req.AreaId, AreaInput{Name: req.Body.Name, Kind: Kind(req.Body.Kind), Active: req.Body.Active})
+	area, err := h.svc.Update(ctx, p, req.AreaId, AreaInput{Name: req.Body.Name, Active: req.Body.Active})
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +67,7 @@ func (h *Handler) UpdateArea(ctx context.Context, req api.UpdateAreaRequestObjec
 }
 
 func (h *Handler) ListOffices(ctx context.Context, req api.ListOfficesRequestObject) (api.ListOfficesResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +83,7 @@ func (h *Handler) ListOffices(ctx context.Context, req api.ListOfficesRequestObj
 }
 
 func (h *Handler) CreateOffice(ctx context.Context, req api.CreateOfficeRequestObject) (api.CreateOfficeResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +95,7 @@ func (h *Handler) CreateOffice(ctx context.Context, req api.CreateOfficeRequestO
 }
 
 func (h *Handler) UpdateOffice(ctx context.Context, req api.UpdateOfficeRequestObject) (api.UpdateOfficeResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +107,7 @@ func (h *Handler) UpdateOffice(ctx context.Context, req api.UpdateOfficeRequestO
 }
 
 func (h *Handler) DeleteOffice(ctx context.Context, req api.DeleteOfficeRequestObject) (api.DeleteOfficeResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +118,7 @@ func (h *Handler) DeleteOffice(ctx context.Context, req api.DeleteOfficeRequestO
 }
 
 func AreaToAPI(a store.Area) api.Area {
-	return api.Area{Id: a.ID, Name: a.Name, Kind: api.AreaKind(a.Kind), Active: a.Active}
+	return api.Area{Id: a.ID, Name: a.Name, Active: a.Active}
 }
 
 func AreasToAPI(areas []store.Area) []api.Area {

@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { changePassword, completeSetup, createArea, createOffice, createUser, deleteOffice, getHealth, getMe, getSetupStatus, listAreas, listAuditEntries, listOffices, listUsers, login, logout, type Options, resetUserPassword, updateArea, updateOffice, updateUser } from '../sdk.gen';
-import type { ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetSetupStatusData, GetSetupStatusResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { changePassword, completeSetup, createArea, createOffice, createUser, deleteOffice, getHealth, getMe, getOverview, getSetupStatus, listAreas, listAuditEntries, listOffices, listUsers, login, logout, type Options, resetUserPassword, updateArea, updateOffice, updateUser } from '../sdk.gen';
+import type { ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetSetupStatusData, GetSetupStatusResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -70,7 +70,7 @@ export const getSetupStatusOptions = (options?: Options<GetSetupStatusData>) => 
 });
 
 /**
- * Creates the first admin account and signs it in. Only possible while no account exists.
+ * Creates the first tenant with its admin account, makes the account an operator and signs it in. Only possible while no account exists.
  */
 export const completeSetupMutation = (options?: Partial<Options<CompleteSetupData>>): UseMutationOptions<CompleteSetupResponse, CompleteSetupError, Options<CompleteSetupData>> => {
     const mutationOptions: UseMutationOptions<CompleteSetupResponse, CompleteSetupError, Options<CompleteSetupData>> = {
@@ -146,9 +146,27 @@ export const changePasswordMutation = (options?: Partial<Options<ChangePasswordD
     return mutationOptions;
 };
 
-export const listUsersQueryKey = (options?: Options<ListUsersData>) => createQueryKey('listUsers', options);
+export const getOverviewQueryKey = (options?: Options<GetOverviewData>) => createQueryKey('getOverview', options);
 
-export const listUsersOptions = (options?: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
+/**
+ * Everything the signed-in account can access, across all its tenants.
+ */
+export const getOverviewOptions = (options?: Options<GetOverviewData>) => queryOptions<GetOverviewResponse, GetOverviewError, GetOverviewResponse, ReturnType<typeof getOverviewQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getOverview({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getOverviewQueryKey(options)
+});
+
+export const listUsersQueryKey = (options: Options<ListUsersData>) => createQueryKey('listUsers', options);
+
+export const listUsersOptions = (options: Options<ListUsersData>) => queryOptions<ListUsersResponse, ListUsersError, ListUsersResponse, ReturnType<typeof listUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
         const { data } = await listUsers({
             ...options,
@@ -176,7 +194,7 @@ export const createUserMutation = (options?: Partial<Options<CreateUserData>>): 
 };
 
 /**
- * Deactivating an account ends all its sessions and removes the person from all offices.
+ * Deactivating an account removes it from all offices of the tenant. Its sessions end unless it can still access another tenant.
  */
 export const updateUserMutation = (options?: Partial<Options<UpdateUserData>>): UseMutationOptions<UpdateUserResponse, UpdateUserError, Options<UpdateUserData>> => {
     const mutationOptions: UseMutationOptions<UpdateUserResponse, UpdateUserError, Options<UpdateUserData>> = {
@@ -209,12 +227,12 @@ export const resetUserPasswordMutation = (options?: Partial<Options<ResetUserPas
     return mutationOptions;
 };
 
-export const listAreasQueryKey = (options?: Options<ListAreasData>) => createQueryKey('listAreas', options);
+export const listAreasQueryKey = (options: Options<ListAreasData>) => createQueryKey('listAreas', options);
 
 /**
  * Areas visible to the caller. Admins also see inactive areas.
  */
-export const listAreasOptions = (options?: Options<ListAreasData>) => queryOptions<ListAreasResponse, ListAreasError, ListAreasResponse, ReturnType<typeof listAreasQueryKey>>({
+export const listAreasOptions = (options: Options<ListAreasData>) => queryOptions<ListAreasResponse, ListAreasError, ListAreasResponse, ReturnType<typeof listAreasQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
         const { data } = await listAreas({
             ...options,
@@ -312,12 +330,12 @@ export const updateOfficeMutation = (options?: Partial<Options<UpdateOfficeData>
     return mutationOptions;
 };
 
-export const listAuditEntriesQueryKey = (options?: Options<ListAuditEntriesData>) => createQueryKey('listAuditEntries', options);
+export const listAuditEntriesQueryKey = (options: Options<ListAuditEntriesData>) => createQueryKey('listAuditEntries', options);
 
 /**
  * Newest first. Admins only.
  */
-export const listAuditEntriesOptions = (options?: Options<ListAuditEntriesData>) => queryOptions<ListAuditEntriesResponse, ListAuditEntriesError, ListAuditEntriesResponse, ReturnType<typeof listAuditEntriesQueryKey>>({
+export const listAuditEntriesOptions = (options: Options<ListAuditEntriesData>) => queryOptions<ListAuditEntriesResponse, ListAuditEntriesError, ListAuditEntriesResponse, ReturnType<typeof listAuditEntriesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
         const { data } = await listAuditEntries({
             ...options,
@@ -359,12 +377,12 @@ const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'hea
     return params as unknown as typeof page;
 };
 
-export const listAuditEntriesInfiniteQueryKey = (options?: Options<ListAuditEntriesData>): QueryKey<Options<ListAuditEntriesData>> => createQueryKey('listAuditEntries', options, true);
+export const listAuditEntriesInfiniteQueryKey = (options: Options<ListAuditEntriesData>): QueryKey<Options<ListAuditEntriesData>> => createQueryKey('listAuditEntries', options, true);
 
 /**
  * Newest first. Admins only.
  */
-export const listAuditEntriesInfiniteOptions = (options?: Options<ListAuditEntriesData>) => {
+export const listAuditEntriesInfiniteOptions = (options: Options<ListAuditEntriesData>) => {
     const opts = infiniteQueryOptions<ListAuditEntriesResponse, ListAuditEntriesError, InfiniteData<ListAuditEntriesResponse>, QueryKey<Options<ListAuditEntriesData>>, number | Pick<QueryKey<Options<ListAuditEntriesData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
     // @ts-ignore
     {

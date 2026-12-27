@@ -47,7 +47,7 @@ paths:
       operationId: completeSetup
       tags: [auth]
       security: []
-      description: Creates the first admin account and signs it in. Only possible while no account exists.
+      description: Creates the first tenant with its admin account, makes the account an operator and signs it in. Only possible while no account exists.
       requestBody:
         required: true
         content:
@@ -100,7 +100,7 @@ paths:
       tags: [auth]
       responses:
         "200":
-          description: The signed-in account and the areas it can access.
+          description: The signed-in account and the tenants it can access.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
@@ -120,7 +120,24 @@ paths:
         "204": { description: Password changed. }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/users:
+  /api/overview:
+    get:
+      operationId: getOverview
+      tags: [areas]
+      description: Everything the signed-in account can access, across all its tenants.
+      responses:
+        "200":
+          description: One entry per tenant.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TenantOverview" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/users:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listUsers
       tags: [users]
@@ -149,13 +166,14 @@ paths:
               schema: { $ref: "#/components/schemas/UserWithTemporaryPassword" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/users/{userId}:
+  /api/tenants/{tenantId}/users/{userId}:
     parameters:
+      - $ref: "#/components/parameters/TenantId"
       - $ref: "#/components/parameters/UserId"
     put:
       operationId: updateUser
       tags: [users]
-      description: Deactivating an account ends all its sessions and removes the person from all offices.
+      description: Deactivating an account removes it from all offices of the tenant. Its sessions end unless it can still access another tenant.
       requestBody:
         required: true
         content:
@@ -169,8 +187,9 @@ paths:
               schema: { $ref: "#/components/schemas/User" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/users/{userId}/password-reset:
+  /api/tenants/{tenantId}/users/{userId}/password-reset:
     parameters:
+      - $ref: "#/components/parameters/TenantId"
       - $ref: "#/components/parameters/UserId"
     post:
       operationId: resetUserPassword
@@ -184,7 +203,9 @@ paths:
               schema: { $ref: "#/components/schemas/UserWithTemporaryPassword" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/areas:
+  /api/tenants/{tenantId}/areas:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listAreas
       tags: [areas]
@@ -214,8 +235,9 @@ paths:
               schema: { $ref: "#/components/schemas/Area" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/areas/{areaId}:
+  /api/tenants/{tenantId}/areas/{areaId}:
     parameters:
+      - $ref: "#/components/parameters/TenantId"
       - $ref: "#/components/parameters/AreaId"
     put:
       operationId: updateArea
@@ -233,8 +255,9 @@ paths:
               schema: { $ref: "#/components/schemas/Area" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/areas/{areaId}/offices:
+  /api/tenants/{tenantId}/areas/{areaId}/offices:
     parameters:
+      - $ref: "#/components/parameters/TenantId"
       - $ref: "#/components/parameters/AreaId"
     get:
       operationId: listOffices
@@ -264,8 +287,9 @@ paths:
               schema: { $ref: "#/components/schemas/Office" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/offices/{officeId}:
+  /api/tenants/{tenantId}/offices/{officeId}:
     parameters:
+      - $ref: "#/components/parameters/TenantId"
       - $ref: "#/components/parameters/OfficeId"
     put:
       operationId: updateOffice
@@ -289,7 +313,9 @@ paths:
         "204": { description: Office deleted. }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/audit:
+  /api/tenants/{tenantId}/audit:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listAuditEntries
       tags: [audit]
@@ -318,6 +344,11 @@ components:
       name: ehrenamt_session
 
   parameters:
+    TenantId:
+      name: tenantId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     UserId:
       name: userId
       in: path
@@ -369,8 +400,9 @@ components:
 
     Username:
       type: string
-      pattern: "^[A-Za-z0-9._-]{3,64}$"
-      description: Case-insensitive, stored in lower case.
+      pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+      maxLength: 254
+      description: E-mail address, unique across all tenants. Case-insensitive, stored in lower case.
     DisplayName:
       type: string
       minLength: 1
@@ -382,8 +414,10 @@ components:
 
     SetupRequest:
       type: object
-      required: [username, displayName, password]
+      required: [tenantName, tenantKind, username, displayName, password]
       properties:
+        tenantName: { $ref: "#/components/schemas/TenantName" }
+        tenantKind: { $ref: "#/components/schemas/TenantKind" }
         username: { $ref: "#/components/schemas/Username" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
         password: { $ref: "#/components/schemas/Password" }
@@ -393,7 +427,7 @@ components:
       type: object
       required: [username, password]
       properties:
-        username: { type: string, minLength: 1, maxLength: 64 }
+        username: { type: string, minLength: 1, maxLength: 254, description: E-mail address; accounts created before that rule keep their old name. }
         password: { type: string, minLength: 1, maxLength: 256 }
 
     ChangePasswordRequest:
@@ -406,26 +440,53 @@ components:
     Role:
       type: string
       enum: [admin, contributor]
-      description: admin sees and manages everything; contributor sees only assigned areas.
+      description: Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
+
+    TenantName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    TenantKind:
+      type: string
+      enum: [club, district]
+
+    Tenant:
+      type: object
+      description: A tenant the signed-in account belongs to.
+      required: [id, name, kind, role]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: "#/components/schemas/TenantName" }
+        kind: { $ref: "#/components/schemas/TenantKind" }
+        role: { $ref: "#/components/schemas/Role" }
+
+    TenantOverview:
+      type: object
+      required: [tenant, areas]
+      properties:
+        tenant: { $ref: "#/components/schemas/Tenant" }
+        areas:
+          type: array
+          items: { $ref: "#/components/schemas/Area" }
 
     CurrentUser:
       type: object
-      required: [id, username, displayName, role, mustChangePassword]
+      required: [id, username, displayName, operator, mustChangePassword]
       properties:
         id: { type: integer, format: int64 }
         username: { type: string }
         displayName: { type: string }
-        role: { $ref: "#/components/schemas/Role" }
+        operator: { type: boolean, description: May manage tenants. Grants no access to their data. }
         mustChangePassword: { type: boolean }
 
     Me:
       type: object
-      required: [user, areas]
+      required: [user, tenants]
       properties:
         user: { $ref: "#/components/schemas/CurrentUser" }
-        areas:
+        tenants:
           type: array
-          items: { $ref: "#/components/schemas/Area" }
+          items: { $ref: "#/components/schemas/Tenant" }
 
     UserRef:
       type: object
@@ -436,13 +497,16 @@ components:
 
     User:
       type: object
-      required: [id, username, displayName, role, active, mustChangePassword, areaIds, createdAt]
+      required: [id, username, displayName, role, active, shared, mustChangePassword, areaIds, createdAt]
       properties:
         id: { type: integer, format: int64 }
         username: { type: string }
         displayName: { type: string }
         role: { $ref: "#/components/schemas/Role" }
-        active: { type: boolean }
+        active: { type: boolean, description: Whether the account has access to this tenant. }
+        shared:
+          type: boolean
+          description: Also belongs to another tenant or is an operator. Name and password can then only be changed by an operator.
         mustChangePassword: { type: boolean }
         areaIds:
           type: array
@@ -474,37 +538,31 @@ components:
 
     UserWithTemporaryPassword:
       type: object
-      required: [user, temporaryPassword]
+      description: temporaryPassword is absent if the account already existed and was only added to the tenant.
+      required: [user]
       properties:
         user: { $ref: "#/components/schemas/User" }
         temporaryPassword: { type: string }
 
-    AreaKind:
-      type: string
-      enum: [club, district]
-
     Area:
       type: object
-      required: [id, name, kind, active]
+      required: [id, name, active]
       properties:
         id: { type: integer, format: int64 }
         name: { type: string }
-        kind: { $ref: "#/components/schemas/AreaKind" }
         active: { type: boolean }
 
     AreaInput:
       type: object
-      required: [name, kind]
+      required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        kind: { $ref: "#/components/schemas/AreaKind" }
 
     UpdateAreaRequest:
       type: object
-      required: [name, kind, active]
+      required: [name, active]
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        kind: { $ref: "#/components/schemas/AreaKind" }
         active: { type: boolean }
 
     Office:

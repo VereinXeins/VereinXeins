@@ -17,15 +17,6 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
-type Kind string
-
-const (
-	KindClub     Kind = "club"
-	KindDistrict Kind = "district"
-)
-
-func (k Kind) Valid() bool { return k == KindClub || k == KindDistrict }
-
 type Service struct {
 	pool *pgxpool.Pool
 }
@@ -34,16 +25,49 @@ func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
 // List returns the areas shown in the area overview. Admins also see inactive areas so they can reactivate them.
 func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Area, error) {
-	q := store.New(s.pool)
-	if p.IsAdmin() {
-		return q.ListAreas(ctx)
+	var list []store.Area
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
+		if p.IsAdmin() {
+			list, err = q.ListAreas(ctx, p.TenantID)
+		} else {
+			list, err = access.VisibleAreas(ctx, q, p)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list areas: %w", err)
 	}
-	return q.ListActiveAreasForUser(ctx, p.ID)
+	return list, nil
+}
+
+type TenantOverview struct {
+	Membership access.Membership
+	Areas      []store.Area
+}
+
+// Overview reads one tenant after the other, because a transaction can only see one.
+func (s *Service) Overview(ctx context.Context, a access.Account) ([]TenantOverview, error) {
+	out := make([]TenantOverview, 0, len(a.Memberships))
+	for _, m := range a.Memberships {
+		p, err := a.In(m.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		entry := TenantOverview{Membership: m}
+		err = database.InTenant(ctx, s.pool, m.TenantID, func(q *store.Queries) (err error) {
+			entry.Areas, err = access.VisibleAreas(ctx, q, p)
+			return err
+		})
+		if err != nil {
+			return nil, fmt.Errorf("overview of tenant: %w", err)
+		}
+		out = append(out, entry)
+	}
+	return out, nil
 }
 
 type AreaInput struct {
 	Name   string
-	Kind   Kind
 	Active bool
 }
 
@@ -57,8 +81,8 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in AreaInput) 
 	}
 
 	var area store.Area
-	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		area, err = q.CreateArea(ctx, store.CreateAreaParams{Name: name, Kind: string(in.Kind)})
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		area, err = q.CreateArea(ctx, store.CreateAreaParams{TenantID: p.TenantID, Name: name})
 		if database.IsUniqueViolation(err) {
 			return apperr.Conflict("Ein Bereich mit diesem Namen existiert bereits.")
 		}
@@ -71,7 +95,6 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in AreaInput) 
 			EntityID:   audit.ID(area.ID),
 			AreaID:     &area.ID,
 			Summary:    fmt.Sprintf("Bereich %q angelegt", area.Name),
-			Details:    map[string]any{"kind": area.Kind},
 		})
 	})
 	return area, err
@@ -87,20 +110,20 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in A
 	}
 
 	var area store.Area
-	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		before, err := q.LockArea(ctx, id)
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		before, err := q.LockArea(ctx, store.LockAreaParams{TenantID: p.TenantID, ID: id})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.NotFound("Bereich nicht gefunden.")
 		}
 		if err != nil {
 			return fmt.Errorf("lock area: %w", err)
 		}
-		if before.Name == name && before.Kind == string(in.Kind) && before.Active == in.Active {
+		if before.Name == name && before.Active == in.Active {
 			area = before
 			return nil
 		}
 
-		area, err = q.UpdateArea(ctx, store.UpdateAreaParams{ID: id, Name: name, Kind: string(in.Kind), Active: in.Active})
+		area, err = q.UpdateArea(ctx, store.UpdateAreaParams{TenantID: p.TenantID, ID: id, Name: name, Active: in.Active})
 		if database.IsUniqueViolation(err) {
 			return apperr.Conflict("Ein Bereich mit diesem Namen existiert bereits.")
 		}
@@ -114,8 +137,8 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in A
 			AreaID:     &area.ID,
 			Summary:    fmt.Sprintf("Bereich %q geändert", area.Name),
 			Details: map[string]any{
-				"before": map[string]any{"name": before.Name, "kind": before.Kind, "active": before.Active},
-				"after":  map[string]any{"name": area.Name, "kind": area.Kind, "active": area.Active},
+				"before": map[string]any{"name": before.Name, "active": before.Active},
+				"after":  map[string]any{"name": area.Name, "active": area.Active},
 			},
 		})
 	})
@@ -126,9 +149,6 @@ func validateArea(in AreaInput) (string, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return "", apperr.Invalid("Bitte einen Namen angeben.")
-	}
-	if !in.Kind.Valid() {
-		return "", apperr.Invalid("Unbekannte Art des Bereichs.")
 	}
 	return name, nil
 }
@@ -147,13 +167,19 @@ type Person struct {
 }
 
 func (s *Service) ListOffices(ctx context.Context, p access.Principal, areaID int64) ([]Office, error) {
-	q := store.New(s.pool)
-	if _, err := access.RequireArea(ctx, q, p, areaID); err != nil {
-		return nil, err
-	}
-	rows, err := q.ListOffices(ctx, areaID)
+	var rows []store.ListOfficesRow
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		_, err := access.RequireArea(ctx, q, p, areaID)
+		if err != nil {
+			return err
+		}
+		if rows, err = q.ListOffices(ctx, store.ListOfficesParams{TenantID: p.TenantID, AreaID: areaID}); err != nil {
+			return fmt.Errorf("list offices: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list offices: %w", err)
+		return nil, err
 	}
 	out := make([]Office, 0, len(rows))
 	for _, r := range rows {
@@ -175,22 +201,22 @@ func (s *Service) CreateOffice(ctx context.Context, p access.Principal, areaID i
 	name := strings.TrimSpace(in.Name)
 
 	var office Office
-	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		area, err := access.RequireArea(ctx, q, p, areaID)
 		if err != nil {
 			return err
 		}
-		if err := validateOffice(ctx, q, name, in); err != nil {
+		if err := validateOffice(ctx, q, p, name, in); err != nil {
 			return err
 		}
-		id, err := q.CreateOffice(ctx, store.CreateOfficeParams{AreaID: areaID, Name: name, HolderID: in.HolderID, DeputyID: in.DeputyID})
+		id, err := q.CreateOffice(ctx, store.CreateOfficeParams{TenantID: p.TenantID, AreaID: areaID, Name: name, HolderID: in.HolderID, DeputyID: in.DeputyID})
 		if database.IsUniqueViolation(err) {
 			return apperr.Conflict("Dieses Amt gibt es in dem Bereich bereits.")
 		}
 		if err != nil {
 			return fmt.Errorf("create office: %w", err)
 		}
-		if office, err = getOffice(ctx, q, id); err != nil {
+		if office, err = getOffice(ctx, q, p, id); err != nil {
 			return err
 		}
 		return audit.Record(ctx, q, p, audit.Entry{
@@ -212,11 +238,11 @@ func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64
 	name := strings.TrimSpace(in.Name)
 
 	var office Office
-	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		if err := validateOffice(ctx, q, name, in); err != nil {
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		if err := validateOffice(ctx, q, p, name, in); err != nil {
 			return err
 		}
-		before, err := lockOffice(ctx, q, id)
+		before, err := lockOffice(ctx, q, p, id)
 		if err != nil {
 			return err
 		}
@@ -224,14 +250,14 @@ func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64
 			office = before
 			return nil
 		}
-		err = q.UpdateOffice(ctx, store.UpdateOfficeParams{ID: id, Name: name, HolderID: in.HolderID, DeputyID: in.DeputyID})
+		err = q.UpdateOffice(ctx, store.UpdateOfficeParams{TenantID: p.TenantID, ID: id, Name: name, HolderID: in.HolderID, DeputyID: in.DeputyID})
 		if database.IsUniqueViolation(err) {
 			return apperr.Conflict("Dieses Amt gibt es in dem Bereich bereits.")
 		}
 		if err != nil {
 			return fmt.Errorf("update office: %w", err)
 		}
-		if office, err = getOffice(ctx, q, id); err != nil {
+		if office, err = getOffice(ctx, q, p, id); err != nil {
 			return err
 		}
 		return audit.Record(ctx, q, p, audit.Entry{
@@ -250,12 +276,12 @@ func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64
 	if err := access.RequireAdmin(p); err != nil {
 		return err
 	}
-	return database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		office, err := lockOffice(ctx, q, id)
+	return database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		office, err := lockOffice(ctx, q, p, id)
 		if err != nil {
 			return err
 		}
-		if err := q.DeleteOffice(ctx, id); err != nil {
+		if err := q.DeleteOffice(ctx, store.DeleteOfficeParams{TenantID: p.TenantID, ID: id}); err != nil {
 			return fmt.Errorf("delete office: %w", err)
 		}
 		return audit.Record(ctx, q, p, audit.Entry{
@@ -269,22 +295,22 @@ func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64
 	})
 }
 
-// RemoveFromOffices vacates every office the account holds or deputises. It runs in the caller's transaction,
-// which must already have locked the account; otherwise a parallel assignment could slip through.
+// RemoveFromOffices vacates every office the account holds or deputises in the tenant. It runs in the caller's
+// transaction, which must already have locked the membership; otherwise a parallel assignment could slip through.
 func RemoveFromOffices(ctx context.Context, q *store.Queries, p access.Principal, userID int64) error {
-	ids, err := q.LockOfficesOfUser(ctx, userID)
+	ids, err := q.LockOfficesOfUser(ctx, store.LockOfficesOfUserParams{TenantID: p.TenantID, UserID: userID})
 	if err != nil {
 		return fmt.Errorf("lock offices of user: %w", err)
 	}
 	for _, id := range ids {
-		before, err := getOffice(ctx, q, id)
+		before, err := getOffice(ctx, q, p, id)
 		if err != nil {
 			return err
 		}
-		if err := q.RemoveUserFromOffice(ctx, store.RemoveUserFromOfficeParams{ID: id, UserID: userID}); err != nil {
+		if err := q.RemoveUserFromOffice(ctx, store.RemoveUserFromOfficeParams{TenantID: p.TenantID, ID: id, UserID: userID}); err != nil {
 			return fmt.Errorf("remove user from office: %w", err)
 		}
-		after, err := getOffice(ctx, q, id)
+		after, err := getOffice(ctx, q, p, id)
 		if err != nil {
 			return err
 		}
@@ -303,9 +329,9 @@ func RemoveFromOffices(ctx context.Context, q *store.Queries, p access.Principal
 	return nil
 }
 
-// validateOffice locks the assigned accounts so that they cannot be deactivated before the assignment is committed.
-// Accounts are always locked before offices, and in ascending order, to avoid deadlocks.
-func validateOffice(ctx context.Context, q *store.Queries, name string, in OfficeInput) error {
+// validateOffice locks the memberships of the assigned persons so that they cannot be deactivated before the
+// assignment is committed. Memberships are always locked before offices, and in ascending order, to avoid deadlocks.
+func validateOffice(ctx context.Context, q *store.Queries, p access.Principal, name string, in OfficeInput) error {
 	if name == "" {
 		return apperr.Invalid("Bitte einen Namen für das Amt angeben.")
 	}
@@ -320,12 +346,12 @@ func validateOffice(ctx context.Context, q *store.Queries, name string, in Offic
 	}
 	slices.Sort(personIDs)
 	for _, id := range personIDs {
-		u, err := q.LockUser(ctx, id)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !u.Active) {
-			return apperr.Invalid("Inhaber oder Vertretung ist kein aktives Konto.")
+		m, err := q.LockMembership(ctx, store.LockMembershipParams{TenantID: p.TenantID, UserID: id})
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !m.Active) {
+			return apperr.Invalid("Inhaber oder Vertretung hat in diesem Verein kein aktives Konto.")
 		}
 		if err != nil {
-			return fmt.Errorf("lock user: %w", err)
+			return fmt.Errorf("lock membership: %w", err)
 		}
 	}
 	return nil
@@ -339,17 +365,17 @@ func samePerson(p *Person, id *int64) bool {
 }
 
 // lockOffice reads the office only after the lock is granted, so changes committed while waiting are included.
-func lockOffice(ctx context.Context, q *store.Queries, id int64) (Office, error) {
-	if _, err := q.LockOffice(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+func lockOffice(ctx context.Context, q *store.Queries, p access.Principal, id int64) (Office, error) {
+	if _, err := q.LockOffice(ctx, store.LockOfficeParams{TenantID: p.TenantID, ID: id}); errors.Is(err, pgx.ErrNoRows) {
 		return Office{}, apperr.NotFound("Amt nicht gefunden.")
 	} else if err != nil {
 		return Office{}, fmt.Errorf("lock office: %w", err)
 	}
-	return getOffice(ctx, q, id)
+	return getOffice(ctx, q, p, id)
 }
 
-func getOffice(ctx context.Context, q *store.Queries, id int64) (Office, error) {
-	row, err := q.GetOffice(ctx, id)
+func getOffice(ctx context.Context, q *store.Queries, p access.Principal, id int64) (Office, error) {
+	row, err := q.GetOffice(ctx, store.GetOfficeParams{TenantID: p.TenantID, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Office{}, apperr.NotFound("Amt nicht gefunden.")
 	}

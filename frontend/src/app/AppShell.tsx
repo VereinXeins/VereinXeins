@@ -22,43 +22,48 @@ import MenuItem from "@mui/material/MenuItem";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
+import type { Tenant } from "../api/gen";
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
 import { useMe } from "../features/auth/session";
 import { BrandMark } from "../shared/BrandMark";
 import { ColorModeToggle } from "../shared/ColorModeToggle";
-import { roleLabel } from "../shared/format";
 import { UserAvatar } from "../shared/UserAvatar";
 
 const drawerWidth = 264;
 
-type NavItem = { to: string; label: string; icon: ReactNode; adminOnly?: boolean };
+type NavItem = { to: string; label: string; icon: ReactNode };
 
-const navItems: NavItem[] = [
-  { to: "/", label: "Start", icon: <DashboardOutlinedIcon /> },
-  { to: "/bereiche", label: "Bereiche & Ämter", icon: <AccountTreeOutlinedIcon /> },
-];
+const homeItems: NavItem[] = [{ to: "/", label: "Start", icon: <DashboardOutlinedIcon /> }];
 
-const adminItems: NavItem[] = [
-  { to: "/konten", label: "Konten", icon: <PeopleOutlinedIcon />, adminOnly: true },
-  { to: "/protokoll", label: "Protokoll", icon: <HistoryIcon />, adminOnly: true },
-];
+function tenantItems({ id, role }: Tenant): NavItem[] {
+  const base = `/vereine/${id}`;
+  const items: NavItem[] = [{ to: `${base}/bereiche`, label: "Bereiche & Ämter", icon: <AccountTreeOutlinedIcon /> }];
+  if (role === "admin") {
+    items.push(
+      { to: `${base}/konten`, label: "Konten", icon: <PeopleOutlinedIcon /> },
+      { to: `${base}/protokoll`, label: "Protokoll", icon: <HistoryIcon /> },
+    );
+  }
+  return items;
+}
 
 export function AppShell() {
   const me = useMe();
   const [mobileOpen, setMobileOpen] = useState(false);
   const hideNav = me.user.mustChangePassword;
-  const isAdmin = me.user.role === "admin";
+  const { tenantId } = useParams({ strict: false });
+  const tenant = me.tenants.find((t) => t.id === tenantId) ?? me.tenants[0];
 
   const sidebar = (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", p: 2 }}>
       <Box sx={{ px: 1, py: 1.5, mb: 2 }}>
         <BrandMark />
       </Box>
-      <NavList items={navItems} onNavigate={() => setMobileOpen(false)} />
-      {isAdmin && <NavList title="Verwaltung" items={adminItems} onNavigate={() => setMobileOpen(false)} />}
+      <NavList items={homeItems} onNavigate={() => setMobileOpen(false)} />
+      {tenant && <NavList title={tenant.name} items={tenantItems(tenant)} onNavigate={() => setMobileOpen(false)} />}
       <Box sx={{ flexGrow: 1 }} />
       <Box sx={{ mb: 1.5 }}>
         <ColorModeToggle fullWidth />
@@ -210,7 +215,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
                 {me.user.displayName}
               </Typography>
               <Typography variant="caption" color="textSecondary" noWrap component="div">
-                {roleLabel[me.user.role]} · {me.user.username}
+                {me.user.username}
               </Typography>
             </Box>
             <UnfoldMoreIcon fontSize="small" sx={{ color: "text.secondary" }} />

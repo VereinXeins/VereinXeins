@@ -16,7 +16,9 @@ import { useState, type FormEvent } from "react";
 import type { Area, Role, User, UserWithTemporaryPassword } from "../../api/gen";
 import { createUserMutation, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { roleLabel } from "../../shared/format";
+import { isEmail, roleLabel } from "../../shared/format";
+import { useMe, useTenant } from "../auth/session";
+import { canControl, sharedAccountHint } from "./control";
 
 type Props = {
   user?: User;
@@ -26,6 +28,8 @@ type Props = {
 };
 
 export function UserDialog({ user, areas, onClose, onCreated }: Props) {
+  const me = useMe();
+  const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState(user?.username ?? "");
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
@@ -55,13 +59,13 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (user) {
-      update.mutate({ path: { userId: user.id }, body: { displayName, role, active, areaIds } });
+      update.mutate({ path: { tenantId, userId: user.id }, body: { displayName, role, active, areaIds } });
     } else {
-      create.mutate({ body: { username, displayName, role, areaIds } });
+      create.mutate({ path: { tenantId }, body: { username, displayName, role, areaIds } });
     }
   };
 
-  const valid = displayName.trim() !== "" && (user !== undefined || /^[A-Za-z0-9._-]{3,64}$/.test(username));
+  const valid = displayName.trim() !== "" && (user !== undefined || isEmail(username));
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -70,14 +74,23 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />
-            <TextField label="Name" autoFocus required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
             <TextField
-              label="Anmeldename"
+              label="Name"
+              autoFocus
+              required
+              value={displayName}
+              disabled={user && !canControl(me.user, user)}
+              helperText={user && !canControl(me.user, user) ? sharedAccountHint : undefined}
+              onChange={(e) => setDisplayName(e.target.value)}
+            />
+            <TextField
+              label={user ? "Anmeldename" : "E-Mail-Adresse"}
+              type={user ? "text" : "email"}
               required
               value={username}
               disabled={user !== undefined}
               onChange={(e) => setUsername(e.target.value)}
-              helperText={user ? "Der Anmeldename lässt sich nicht ändern." : "3–64 Zeichen: Buchstaben, Ziffern, Punkt, Binde- oder Unterstrich"}
+              helperText={user ? "Der Anmeldename lässt sich nicht ändern." : "Damit meldet sich die Person an. Gibt es dazu schon ein Konto, wird es in diesen Verein aufgenommen."}
             />
             <TextField select label="Rolle" value={role} onChange={(e) => setRole(e.target.value as Role)}>
               {Object.entries(roleLabel).map(([value, label]) => (
@@ -99,9 +112,9 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
             />
             {user && (
               <div>
-                <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Konto aktiv" />
+                <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Zugang aktiv" />
                 {user.active && !active && (
-                  <FormHelperText>Alle Anmeldungen enden, und die Person verliert ihre Ämter. Beim Reaktivieren kommen die Ämter nicht zurück.</FormHelperText>
+                  <FormHelperText>Die Person verliert den Zugang zu diesem Verein und ihre Ämter darin. Beim Reaktivieren kommen die Ämter nicht zurück.</FormHelperText>
                 )}
               </div>
             )}

@@ -18,7 +18,7 @@ type Handler struct {
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 func (h *Handler) ListAuditEntries(ctx context.Context, req api.ListAuditEntriesRequestObject) (api.ListAuditEntriesResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}

@@ -12,7 +12,7 @@ Code, Tests und Spezifikation bestimmen das tatsächliche Verhalten. Widersprich
 
 ```bash
 make up       # db + backend + frontend mit Hot Reload (Docker)
-make seed     # leere lokale DB: Konten admin, zuarbeit, bezirk (Passwort <name>-passwort)
+make seed     # leere lokale DB: Konten admin@, zuarbeit@, bezirk@example.org (Passwort <name>-passwort)
 make gen      # nach Änderungen an openapi.yaml, queries/*.sql oder Migrationen
 make check    # Lint, Typecheck, Tests (inkl. Postgres), Builds – vor jedem Push
 ```
@@ -33,11 +33,12 @@ Vor „fertig“: `make check` ausführen und das Ergebnis berichten. Was nicht 
 - API-Änderungen beginnen in `backend/api/openapi.yaml`. Formale Validierung (Pflichtfelder, Längen, Enums) gehört dorthin.
 - Ein Fachgebiet = ein Paket `internal/<fachgebiet>/` mit `service.go` (Regeln) und `handler.go` (API-Übersetzung). SQL in `internal/store/queries/<fachgebiet>.sql`.
 - Jeder Service-Aufruf bekommt den `access.Principal` und prüft Berechtigung und Bereich selbst (`access.RequireAdmin`, `access.RequireArea`). Nie nur im Frontend.
-- Jede Änderung läuft in `database.InTx` und schreibt dort `audit.Record`. Kein Protokolleintrag ohne Änderung, keine Änderung ohne Protokolleintrag.
+- Jeder Zugriff auf Vereinsdaten, auch lesend, läuft in `database.InTenant` und filtert nach `tenant_id` ([docs/architektur.md](docs/architektur.md#mandanten)). `database.InTx` nur für Plattformdaten.
+- Jede Änderung läuft in einer Transaktion und schreibt dort `audit.Record`. Kein Protokolleintrag ohne Änderung, keine Änderung ohne Protokolleintrag.
 - Fehler für Nutzer über `apperr` (stabiler Code, deutsche Meldung); alles andere mit `fmt.Errorf("...: %w", err)` umhüllen. Cleanup-Fehler explizit behandeln (`defer func() { _ = x.Close() }()`).
 - Merges auf `main` gehen automatisch live ([docs/deployment.md](docs/deployment.md)). Migrationen müssen auch mit der vorherigen Version funktionieren.
 - Schema nur über neue Migrationen. Gemergte Migrationen nie ändern. Keine Geschäftslogik in Triggern oder Stored Procedures.
-- Neue Endpunkte brauchen Integrationstests gegen Postgres, inklusive der Fälle „falsche Rolle“ und „fremder Bereich“.
+- Neue Endpunkte brauchen Integrationstests gegen Postgres, inklusive der Fälle „falsche Rolle“, „fremder Bereich“ und „fremder Verein“.
 
 ### Frontend
 

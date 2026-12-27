@@ -28,10 +28,10 @@ type Account struct {
 }
 
 var Accounts = []Account{
-	{Username: "admin", DisplayName: "Ada Admin", Password: "admin-passwort", Role: access.RoleAdmin},
-	{Username: "zuarbeit", DisplayName: "Zoe Zuarbeit", Password: "zuarbeit-passwort", Role: access.RoleContributor,
+	{Username: "admin@example.org", DisplayName: "Ada Admin", Password: "admin-passwort", Role: access.RoleAdmin},
+	{Username: "zuarbeit@example.org", DisplayName: "Zoe Zuarbeit", Password: "zuarbeit-passwort", Role: access.RoleContributor,
 		Areas: []string{"Musikverein Beispielstadt"}},
-	{Username: "bezirk", DisplayName: "Ben Bezirk", Password: "bezirk-passwort", Role: access.RoleContributor,
+	{Username: "bezirk@example.org", DisplayName: "Ben Bezirk", Password: "bezirk-passwort", Role: access.RoleContributor,
 		Areas: []string{"Bezirk Beispielland", "Sportverein Beispieldorf"}},
 }
 
@@ -45,10 +45,12 @@ func WithPassword(password string) []Account {
 	return accounts
 }
 
+const demoTenant = "Beispielverein"
+
 var demoAreas = []areas.AreaInput{
-	{Name: "Musikverein Beispielstadt", Kind: areas.KindClub, Active: true},
-	{Name: "Sportverein Beispieldorf", Kind: areas.KindClub, Active: true},
-	{Name: "Bezirk Beispielland", Kind: areas.KindDistrict, Active: true},
+	{Name: "Musikverein Beispielstadt", Active: true},
+	{Name: "Sportverein Beispieldorf", Active: true},
+	{Name: "Bezirk Beispielland", Active: true},
 }
 
 type demoOffice struct {
@@ -56,9 +58,9 @@ type demoOffice struct {
 }
 
 var demoOffices = []demoOffice{
-	{area: "Musikverein Beispielstadt", name: "Vorsitz", holder: "zuarbeit", deputy: "admin"},
-	{area: "Musikverein Beispielstadt", name: "Kasse", holder: "admin"},
-	{area: "Bezirk Beispielland", name: "Bezirksvorsitz", holder: "bezirk", deputy: "admin"},
+	{area: "Musikverein Beispielstadt", name: "Vorsitz", holder: "zuarbeit@example.org", deputy: "admin@example.org"},
+	{area: "Musikverein Beispielstadt", name: "Kasse", holder: "admin@example.org"},
+	{area: "Bezirk Beispielland", name: "Bezirksvorsitz", holder: "bezirk@example.org", deputy: "admin@example.org"},
 }
 
 var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
@@ -77,9 +79,13 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 	}
 
 	first := accounts[0]
-	admin, _, err := authSvc.Setup(ctx, auth.SetupInput{Username: first.Username, DisplayName: first.DisplayName, Password: first.Password}, seedClient)
+	account, _, err := authSvc.Setup(ctx, auth.SetupInput{TenantName: demoTenant, TenantKind: "club", Username: first.Username, DisplayName: first.DisplayName, Password: first.Password}, seedClient)
 	if err != nil {
 		return fmt.Errorf("setup admin: %w", err)
+	}
+	admin, err := account.In(account.Memberships[0].TenantID)
+	if err != nil {
+		return err
 	}
 
 	areaSvc := areas.NewService(pool)

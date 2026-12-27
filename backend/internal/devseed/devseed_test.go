@@ -13,7 +13,7 @@ import (
 )
 
 func TestRun(t *testing.T) {
-	pool := testsupport.NewDatabase(t)
+	pool, _ := testsupport.NewDatabase(t)
 	ctx := context.Background()
 
 	if err := devseed.Run(ctx, pool, devseed.Accounts); err != nil {
@@ -27,12 +27,16 @@ func TestRun(t *testing.T) {
 	areaSvc := areas.NewService(pool)
 	client := auth.Client{IP: "127.0.0.1"}
 	for _, acc := range devseed.Accounts {
-		p, _, err := authSvc.Login(ctx, acc.Username, acc.Password, client)
+		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, client)
 		if err != nil {
 			t.Fatalf("login %s: %v", acc.Username, err)
 		}
-		if p.MustChangePassword {
+		if account.MustChangePassword {
 			t.Errorf("%s must change password", acc.Username)
+		}
+		p, err := account.In(account.Memberships[0].TenantID)
+		if err != nil {
+			t.Fatal(err)
 		}
 		visible, err := areaSvc.List(ctx, p)
 		if err != nil {
@@ -53,7 +57,7 @@ func TestRun(t *testing.T) {
 }
 
 func TestRunWithSharedPassword(t *testing.T) {
-	pool := testsupport.NewDatabase(t)
+	pool, _ := testsupport.NewDatabase(t)
 	ctx := context.Background()
 	const password = "gemeinsames-testpasswort"
 

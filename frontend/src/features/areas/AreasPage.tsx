@@ -15,24 +15,23 @@ import { useState } from "react";
 import type { Area } from "../../api/gen";
 import { listAreasOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { AreaIcon } from "../../shared/AreaIcon";
-import { areaKindLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
-import { useMe } from "../auth/session";
+import { TenantIcon } from "../../shared/TenantIcon";
+import { useTenant } from "../auth/session";
 import { AreaDialog } from "./AreaDialog";
 import { OfficesTable } from "./OfficesTable";
 
 export function AreasPage() {
-  const me = useMe();
-  const isAdmin = me.user.role === "admin";
-  const areas = useQuery(listAreasOptions());
+  const tenant = useTenant();
+  const isAdmin = tenant.role === "admin";
+  const areas = useQuery(listAreasOptions({ path: { tenantId: tenant.id } }));
   const [editing, setEditing] = useState<Area | "new" | null>(null);
 
   return (
     <>
       <PageHeader
         title="Bereiche & Ämter"
-        description="Vereine und Bezirk mit ihren Ämtern, Inhabern und Vertretungen."
+        description={`Abteilungen und Sparten von ${tenant.name} mit Ämtern, Inhabern und Vertretungen.`}
         action={
           isAdmin && (
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
@@ -49,17 +48,12 @@ export function AreasPage() {
         {areas.data?.map((area) => (
           <Card key={area.id} sx={{ opacity: area.active ? 1 : 0.6 }}>
             <Stack direction="row" spacing={2} sx={{ alignItems: "center", px: 3, pt: 2.5, pb: 2 }}>
-              <AreaIcon kind={area.kind} size={44} />
+              <TenantIcon kind={tenant.kind} size={44} />
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                 <Typography variant="h6" component="h2" noWrap>
                   {area.name}
                 </Typography>
-                <Stack direction="row" spacing={1} sx={{ mt: 0.25 }}>
-                  <Typography variant="body2" color="textSecondary">
-                    {areaKindLabel[area.kind]}
-                  </Typography>
-                  {!area.active && <Chip size="small" color="warning" variant="outlined" label="inaktiv" />}
-                </Stack>
+                {!area.active && <Chip size="small" color="warning" variant="outlined" label="inaktiv" />}
               </Box>
               {isAdmin && (
                 <Tooltip title="Bereich bearbeiten">

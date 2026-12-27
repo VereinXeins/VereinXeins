@@ -15,22 +15,22 @@ func TestAuditLogStoresNoPersonNames(t *testing.T) {
 	admin := setupAdmin(t, e)
 	area := createArea(admin, "TTV")
 	var created api.UserWithTemporaryPassword
-	admin.mustDo(http.StatusCreated, "POST", "/api/users", api.CreateUserRequest{
-		Username: "zoe-login", DisplayName: "Zoe Zuarbeit", Role: api.Contributor, AreaIds: []int64{area.Id},
+	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
+		Username: "zoe-login@example.org", DisplayName: "Zoe Zuarbeit", Role: api.Contributor, AreaIds: []int64{area.Id},
 	}, &created)
 	zoe := created.User
 	office := createOffice(admin, area.Id, api.OfficeInput{Name: "Kasse", HolderId: &zoe.Id})
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/api/offices/%d", office.Id), api.OfficeInput{Name: "Kasse", DeputyId: &zoe.Id}, nil)
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/api/users/%d", zoe.Id), api.UpdateUserRequest{
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.OfficeInput{Name: "Kasse", DeputyId: &zoe.Id}, nil)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", zoe.Id), api.UpdateUserRequest{
 		DisplayName: "Zoe Neuname", Role: api.Contributor, Active: true, AreaIds: []int64{area.Id},
 	}, nil)
-	admin.mustDo(http.StatusOK, "POST", fmt.Sprintf("/api/users/%d/password-reset", zoe.Id), nil, nil)
+	admin.mustDo(http.StatusOK, "POST", fmt.Sprintf("/t/users/%d/password-reset", zoe.Id), nil, nil)
 	setActive(admin, zoe, false)
 	createOffice(admin, area.Id, api.OfficeInput{Name: "Presse"})
-	admin.mustDo(http.StatusNoContent, "DELETE", fmt.Sprintf("/api/offices/%d", office.Id), nil, nil)
+	admin.mustDo(http.StatusNoContent, "DELETE", fmt.Sprintf("/t/offices/%d", office.Id), nil, nil)
 
 	var stored string
-	if err := e.pool.QueryRow(context.Background(), "SELECT string_agg(a::text, ' ') FROM audit_log a").Scan(&stored); err != nil {
+	if err := e.owner.QueryRow(context.Background(), "SELECT string_agg(a::text, ' ') FROM audit_log a").Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"Zoe", "zoe-login", "Ada", "Admin\""} {
@@ -48,7 +48,7 @@ func TestAuditLogShowsCurrentNames(t *testing.T) {
 	setActive(admin, zoe, true)
 
 	var page api.AuditPage
-	admin.mustDo(http.StatusOK, "GET", "/api/audit", nil, &page)
+	admin.mustDo(http.StatusOK, "GET", "/t/audit", nil, &page)
 	for _, entry := range page.Entries[:2] {
 		if entry.ActorName != "Ada Admin" {
 			t.Errorf("%s: actor %q", entry.Action, entry.ActorName)
@@ -65,13 +65,13 @@ func TestAuditLogShowsCurrentNames(t *testing.T) {
 func TestAuditLogKeepsOlderEntriesReadable(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	if _, err := e.pool.Exec(context.Background(), `INSERT INTO audit_log (actor_name, action, entity_type, entity_id, summary)
-		VALUES ('Frühere Person', 'user.created', 'user', 1, 'Konto "ada" (Ada Admin) angelegt')`); err != nil {
+	if _, err := e.owner.Exec(context.Background(), `INSERT INTO audit_log (tenant_id, actor_name, action, entity_type, entity_id, summary)
+		VALUES ($1, 'Frühere Person', 'user.created', 'user', 1, 'Konto "ada" (Ada Admin) angelegt')`, e.tenant); err != nil {
 		t.Fatal(err)
 	}
 
 	var page api.AuditPage
-	admin.mustDo(http.StatusOK, "GET", "/api/audit?limit=1", nil, &page)
+	admin.mustDo(http.StatusOK, "GET", "/t/audit?limit=1", nil, &page)
 	entry := page.Entries[0]
 	if entry.ActorName != "Frühere Person" || entry.EntityId == nil || *entry.EntityId != "1" || entry.SubjectName != nil {
 		t.Errorf("unexpected entry: %+v", entry)

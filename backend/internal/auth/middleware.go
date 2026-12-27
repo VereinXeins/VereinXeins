@@ -39,7 +39,7 @@ var passwordChangeAllowlist = map[string]bool{
 	"/api/auth/logout":   true,
 }
 
-// Middleware resolves the session cookie into a Principal on the request context.
+// Middleware resolves the session cookie into an Account on the request context.
 // It never rejects a missing session itself; the OpenAPI security check does that per operation.
 func Middleware(svc *Service) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -52,18 +52,18 @@ func Middleware(svc *Service) echo.MiddlewareFunc {
 				return next(c)
 			}
 
-			p, err := svc.Authenticate(ctx, cookie.Value)
+			a, err := svc.Authenticate(ctx, cookie.Value)
 			if err != nil {
 				if _, ok := apperr.As(err); ok {
 					return next(c)
 				}
 				return err
 			}
-			if p.MustChangePassword && !passwordChangeAllowlist[c.Path()] {
+			if a.MustChangePassword && !passwordChangeAllowlist[c.Path()] {
 				return apperr.New(apperr.CodePasswordChangeRequired, "Bitte ändere zuerst dein vorläufiges Passwort.")
 			}
 
-			ctx = access.WithPrincipal(ctx, p)
+			ctx = access.WithAccount(ctx, a)
 			ctx = context.WithValue(ctx, tokenKey{}, cookie.Value)
 			c.SetRequest(c.Request().WithContext(ctx))
 			return next(c)
@@ -77,7 +77,7 @@ func RequireSession(ctx context.Context, _ *openapi3filter.AuthenticationInput) 
 	if c == nil {
 		return echo.NewHTTPError(http.StatusInternalServerError, "missing echo context")
 	}
-	if _, ok := access.PrincipalFrom(c.Request().Context()); !ok {
+	if _, ok := access.AccountFrom(c.Request().Context()); !ok {
 		return &echo.HTTPError{Code: http.StatusUnauthorized, Message: "unauthenticated", Internal: apperr.Unauthenticated()}
 	}
 	return nil

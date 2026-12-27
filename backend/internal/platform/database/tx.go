@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -25,6 +26,16 @@ func InTx(ctx context.Context, pool *pgxpool.Pool, fn func(q *store.Queries) err
 		return fmt.Errorf("commit tx: %w", err)
 	}
 	return nil
+}
+
+// InTenant runs fn in a transaction that is bound to one tenant. Reads of tenant data need it as well.
+func InTenant(ctx context.Context, pool *pgxpool.Pool, tenantID uuid.UUID, fn func(q *store.Queries) error) error {
+	return InTx(ctx, pool, func(q *store.Queries) error {
+		if err := q.SetTenant(ctx, tenantID.String()); err != nil {
+			return fmt.Errorf("set tenant: %w", err)
+		}
+		return fn(q)
+	})
 }
 
 func IsUniqueViolation(err error) bool {

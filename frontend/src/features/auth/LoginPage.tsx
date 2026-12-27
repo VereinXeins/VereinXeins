@@ -30,7 +30,7 @@ export function LoginPage() {
   return (
     <AuthCard title="Anmelden" onSubmit={() => login.mutate({ body: { username, password } })}>
       <ErrorAlert error={login.error} />
-      <TextField label="Anmeldename" autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
+      <TextField label="E-Mail-Adresse oder Anmeldename" autoComplete="username" autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
       <TextField label="Passwort" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       <Button type="submit" variant="contained" size="large" loading={login.isPending} disabled={!username || !password}>
         Anmelden

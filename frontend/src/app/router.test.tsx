@@ -34,6 +34,7 @@ function renderAt(path: string) {
 }
 
 const unauthenticated = { status: 401, body: { code: "unauthenticated", message: "Bitte melde dich an." } };
+const club = { id: "t1", name: "TTV Musterhausen", kind: "club", role: "admin" };
 const health = { status: 200, body: { status: "ok", database: "ok" } };
 
 // Node's Request rejects relative URLs; the browser resolves them against the page origin.
@@ -59,13 +60,13 @@ describe("routing", () => {
       "/api/auth/me": unauthenticated,
       "/api/auth/login": {
         status: 200,
-        body: { user: { id: 2, username: "berta", displayName: "Berta", role: "contributor", mustChangePassword: false }, areas: [] },
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [] },
       },
       "/api/health": health,
     });
     const { queryClient } = renderAt("/anmelden");
     queryClient.setQueryData(["previous-account"], "private");
-    fireEvent.change(await screen.findByLabelText(/Anmeldename/), { target: { value: "berta" } });
+    fireEvent.change(await screen.findByLabelText(/E-Mail-Adresse/), { target: { value: "berta" } });
     fireEvent.change(screen.getByLabelText(/Passwort/), { target: { value: "bertas-passwort" } });
     fireEvent.click(screen.getByRole("button", { name: "Anmelden" }));
     expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
@@ -74,7 +75,7 @@ describe("routing", () => {
 
   it("sends signed-out visitors to the login", async () => {
     mockApi({ "/api/auth/me": unauthenticated, "/api/setup": { status: 200, body: { required: false } } });
-    renderAt("/bereiche");
+    renderAt("/vereine/t1/bereiche");
     expect(await screen.findByRole("heading", { name: "Anmelden" })).toBeInTheDocument();
   });
 
@@ -83,36 +84,51 @@ describe("routing", () => {
       "/api/auth/me": {
         status: 200,
         body: {
-          user: { id: 1, username: "admin", displayName: "Ada Admin", role: "admin", mustChangePassword: false },
-          areas: [{ id: 1, name: "TTV Musterhausen", kind: "club", active: true }],
+          user: { id: 1, username: "admin", displayName: "Ada Admin", operator: true, mustChangePassword: false },
+          tenants: [club],
         },
       },
+      "/api/overview": { status: 200, body: [{ tenant: club, areas: [{ id: 1, name: "Jugend", active: true }] }] },
       "/api/health": health,
     });
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "Hallo Ada Admin" })).toBeInTheDocument();
     expect(screen.getAllByText("Konten").length).toBeGreaterThan(0);
-    expect(screen.getByText("TTV Musterhausen")).toBeInTheDocument();
+    expect(await screen.findByText("Jugend")).toBeInTheDocument();
+    expect(screen.getAllByText("TTV Musterhausen").length).toBeGreaterThan(0);
   });
 
   it("hides admin pages from contributors", async () => {
     mockApi({
       "/api/auth/me": {
         status: 200,
-        body: { user: { id: 2, username: "berta", displayName: "Berta", role: "contributor", mustChangePassword: false }, areas: [] },
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [{ ...club, role: "contributor" }] },
       },
       "/api/health": health,
     });
-    renderAt("/konten");
+    renderAt("/vereine/t1/konten");
     expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
     expect(screen.queryByText("Konten")).not.toBeInTheDocument();
+  });
+
+  it("leaves tenants the account does not belong to", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [club] },
+      },
+      "/api/overview": { status: 200, body: [] },
+      "/api/health": health,
+    });
+    renderAt("/vereine/fremd/bereiche");
+    expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
   });
 
   it("forces a password change for temporary passwords", async () => {
     mockApi({
       "/api/auth/me": {
         status: 200,
-        body: { user: { id: 2, username: "berta", displayName: "Berta", role: "contributor", mustChangePassword: true }, areas: [] },
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: true }, tenants: [] },
       },
     });
     renderAt("/");

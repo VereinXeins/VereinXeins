@@ -7,32 +7,24 @@ package store
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 const addUserAreas = `-- name: AddUserAreas :exec
-INSERT INTO user_areas (user_id, area_id)
-SELECT $1::bigint, unnest($2::bigint[])
+INSERT INTO user_areas (tenant_id, user_id, area_id)
+SELECT $1, $2::bigint, unnest($3::bigint[])
 `
 
 type AddUserAreasParams struct {
-	UserID  int64
-	AreaIds []int64
+	TenantID uuid.UUID
+	UserID   int64
+	AreaIds  []int64
 }
 
 func (q *Queries) AddUserAreas(ctx context.Context, arg AddUserAreasParams) error {
-	_, err := q.db.Exec(ctx, addUserAreas, arg.UserID, arg.AreaIds)
+	_, err := q.db.Exec(ctx, addUserAreas, arg.TenantID, arg.UserID, arg.AreaIds)
 	return err
-}
-
-const countActiveAdmins = `-- name: CountActiveAdmins :one
-SELECT count(*) FROM users WHERE role = 'admin' AND active
-`
-
-func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveAdmins)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
 }
 
 const countUsers = `-- name: CountUsers :one
@@ -47,9 +39,9 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (username, display_name, password_hash, role, must_change_password)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at
+INSERT INTO users (username, display_name, password_hash, role, must_change_password, operator)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator
 `
 
 type CreateUserParams struct {
@@ -58,6 +50,7 @@ type CreateUserParams struct {
 	PasswordHash       string
 	Role               string
 	MustChangePassword bool
+	Operator           bool
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
@@ -67,6 +60,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.PasswordHash,
 		arg.Role,
 		arg.MustChangePassword,
+		arg.Operator,
 	)
 	var i User
 	err := row.Scan(
@@ -79,21 +73,27 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.MustChangePassword,
 		&i.CreatedAt,
 		&i.LastLoginAt,
+		&i.Operator,
 	)
 	return i, err
 }
 
 const deleteUserAreas = `-- name: DeleteUserAreas :exec
-DELETE FROM user_areas WHERE user_id = $1
+DELETE FROM user_areas WHERE tenant_id = $1 AND user_id = $2
 `
 
-func (q *Queries) DeleteUserAreas(ctx context.Context, userID int64) error {
-	_, err := q.db.Exec(ctx, deleteUserAreas, userID)
+type DeleteUserAreasParams struct {
+	TenantID uuid.UUID
+	UserID   int64
+}
+
+func (q *Queries) DeleteUserAreas(ctx context.Context, arg DeleteUserAreasParams) error {
+	_, err := q.db.Exec(ctx, deleteUserAreas, arg.TenantID, arg.UserID)
 	return err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at FROM users WHERE id = $1
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -109,12 +109,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.MustChangePassword,
 		&i.CreatedAt,
 		&i.LastLoginAt,
+		&i.Operator,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at FROM users WHERE username = $1
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -130,23 +131,29 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.MustChangePassword,
 		&i.CreatedAt,
 		&i.LastLoginAt,
+		&i.Operator,
 	)
 	return i, err
 }
 
 const listAllUserAreas = `-- name: ListAllUserAreas :many
-SELECT user_id, area_id FROM user_areas ORDER BY user_id, area_id
+SELECT user_id, area_id FROM user_areas WHERE tenant_id = $1 ORDER BY user_id, area_id
 `
 
-func (q *Queries) ListAllUserAreas(ctx context.Context) ([]UserArea, error) {
-	rows, err := q.db.Query(ctx, listAllUserAreas)
+type ListAllUserAreasRow struct {
+	UserID int64
+	AreaID int64
+}
+
+func (q *Queries) ListAllUserAreas(ctx context.Context, tenantID uuid.UUID) ([]ListAllUserAreasRow, error) {
+	rows, err := q.db.Query(ctx, listAllUserAreas, tenantID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []UserArea
+	var items []ListAllUserAreasRow
 	for rows.Next() {
-		var i UserArea
+		var i ListAllUserAreasRow
 		if err := rows.Scan(&i.UserID, &i.AreaID); err != nil {
 			return nil, err
 		}
@@ -159,11 +166,16 @@ func (q *Queries) ListAllUserAreas(ctx context.Context) ([]UserArea, error) {
 }
 
 const listUserAreaIDs = `-- name: ListUserAreaIDs :many
-SELECT area_id FROM user_areas WHERE user_id = $1 ORDER BY area_id
+SELECT area_id FROM user_areas WHERE tenant_id = $1 AND user_id = $2 ORDER BY area_id
 `
 
-func (q *Queries) ListUserAreaIDs(ctx context.Context, userID int64) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listUserAreaIDs, userID)
+type ListUserAreaIDsParams struct {
+	TenantID uuid.UUID
+	UserID   int64
+}
+
+func (q *Queries) ListUserAreaIDs(ctx context.Context, arg ListUserAreaIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listUserAreaIDs, arg.TenantID, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -182,40 +194,6 @@ func (q *Queries) ListUserAreaIDs(ctx context.Context, userID int64) ([]int64, e
 	return items, nil
 }
 
-const listUsers = `-- name: ListUsers :many
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at FROM users ORDER BY lower(display_name), id
-`
-
-func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
-	rows, err := q.db.Query(ctx, listUsers)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []User
-	for rows.Next() {
-		var i User
-		if err := rows.Scan(
-			&i.ID,
-			&i.Username,
-			&i.DisplayName,
-			&i.PasswordHash,
-			&i.Role,
-			&i.Active,
-			&i.MustChangePassword,
-			&i.CreatedAt,
-			&i.LastLoginAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockAccounts = `-- name: LockAccounts :exec
 SELECT pg_advisory_xact_lock(727100)
 `
@@ -226,7 +204,7 @@ func (q *Queries) LockAccounts(ctx context.Context) error {
 }
 
 const lockUser = `-- name: LockUser :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at FROM users WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator FROM users WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
@@ -242,8 +220,23 @@ func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
 		&i.MustChangePassword,
 		&i.CreatedAt,
 		&i.LastLoginAt,
+		&i.Operator,
 	)
 	return i, err
+}
+
+const setUserDisplayName = `-- name: SetUserDisplayName :exec
+UPDATE users SET display_name = $2 WHERE id = $1
+`
+
+type SetUserDisplayNameParams struct {
+	ID          int64
+	DisplayName string
+}
+
+func (q *Queries) SetUserDisplayName(ctx context.Context, arg SetUserDisplayNameParams) error {
+	_, err := q.db.Exec(ctx, setUserDisplayName, arg.ID, arg.DisplayName)
+	return err
 }
 
 const setUserPassword = `-- name: SetUserPassword :exec
@@ -268,39 +261,4 @@ UPDATE users SET last_login_at = now() WHERE id = $1
 func (q *Queries) TouchUserLogin(ctx context.Context, id int64) error {
 	_, err := q.db.Exec(ctx, touchUserLogin, id)
 	return err
-}
-
-const updateUser = `-- name: UpdateUser :one
-UPDATE users SET display_name = $2, role = $3, active = $4
-WHERE id = $1
-RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at
-`
-
-type UpdateUserParams struct {
-	ID          int64
-	DisplayName string
-	Role        string
-	Active      bool
-}
-
-func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, updateUser,
-		arg.ID,
-		arg.DisplayName,
-		arg.Role,
-		arg.Active,
-	)
-	var i User
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.DisplayName,
-		&i.PasswordHash,
-		&i.Role,
-		&i.Active,
-		&i.MustChangePassword,
-		&i.CreatedAt,
-		&i.LastLoginAt,
-	)
-	return i, err
 }
