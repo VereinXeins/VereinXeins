@@ -16,7 +16,7 @@ import { useState, type FormEvent } from "react";
 import type { Area, Role, User, UserWithTemporaryPassword } from "../../api/gen";
 import { createUserMutation, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { isEmail, roleLabel } from "../../shared/format";
+import { roleLabel } from "../../shared/format";
 import { useMe, useTenant } from "../auth/session";
 import { canControl, sharedAccountHint } from "./control";
 
@@ -65,7 +65,7 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
     }
   };
 
-  const valid = displayName.trim() !== "" && (user !== undefined || isEmail(username));
+  const valid = displayName.trim() !== "" && (user !== undefined || username.trim() !== "");
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">

@@ -87,11 +87,31 @@ func (s *Service) List(ctx context.Context, p access.Principal, limit int, befor
 		return Page{}, fmt.Errorf("list audit entries: %w", err)
 	}
 
+	return paginate(rows, limit), nil
+}
+
+// ListPlatform returns the events that belong to no tenant.
+func (s *Service) ListPlatform(ctx context.Context, a access.Account, limit int, before *int64) (Page, error) {
+	if err := access.RequireOperator(a); err != nil {
+		return Page{}, err
+	}
+	platformRows, err := store.New(s.pool).ListPlatformAuditEntries(ctx, store.ListPlatformAuditEntriesParams{Before: before, MaxRows: int32(limit + 1)})
+	if err != nil {
+		return Page{}, fmt.Errorf("list platform audit entries: %w", err)
+	}
+	rows := make([]store.ListAuditEntriesRow, 0, len(platformRows))
+	for _, r := range platformRows {
+		rows = append(rows, store.ListAuditEntriesRow(r))
+	}
+	return paginate(rows, limit), nil
+}
+
+func paginate(rows []store.ListAuditEntriesRow, limit int) Page {
 	page := Page{Entries: rows}
 	if len(rows) > limit {
 		page.Entries = rows[:limit]
 		next := page.Entries[limit-1].ID
 		page.NextBefore = &next
 	}
-	return page, nil
+	return page
 }

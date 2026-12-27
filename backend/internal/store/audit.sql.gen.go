@@ -107,3 +107,68 @@ func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesPara
 	}
 	return items, nil
 }
+
+const listPlatformAuditEntries = `-- name: ListPlatformAuditEntries :many
+SELECT a.id, a.occurred_at, a.actor_id, a.action, a.entity_type, a.area_id, a.summary, a.details,
+       COALESCE(actor.display_name, a.actor_name)::text AS actor_name,
+       COALESCE(a.entity_ref, a.entity_id::text, '')::text AS entity_id,
+       subject.display_name AS subject_name
+FROM audit_log a
+LEFT JOIN users actor ON actor.id = a.actor_id
+LEFT JOIN users subject ON a.entity_type = 'user' AND subject.id::text = a.entity_ref
+WHERE a.tenant_id IS NULL
+  AND ($1::bigint IS NULL OR a.id < $1::bigint)
+ORDER BY a.id DESC
+LIMIT $2
+`
+
+type ListPlatformAuditEntriesParams struct {
+	Before  *int64
+	MaxRows int32
+}
+
+type ListPlatformAuditEntriesRow struct {
+	ID          int64
+	OccurredAt  time.Time
+	ActorID     *int64
+	Action      string
+	EntityType  string
+	AreaID      *int64
+	Summary     string
+	Details     []byte
+	ActorName   string
+	EntityID    string
+	SubjectName *string
+}
+
+func (q *Queries) ListPlatformAuditEntries(ctx context.Context, arg ListPlatformAuditEntriesParams) ([]ListPlatformAuditEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listPlatformAuditEntries, arg.Before, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlatformAuditEntriesRow
+	for rows.Next() {
+		var i ListPlatformAuditEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OccurredAt,
+			&i.ActorID,
+			&i.Action,
+			&i.EntityType,
+			&i.AreaID,
+			&i.Summary,
+			&i.Details,
+			&i.ActorName,
+			&i.EntityID,
+			&i.SubjectName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

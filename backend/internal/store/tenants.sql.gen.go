@@ -104,6 +104,31 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 	return i, err
 }
 
+const getTenant = `-- name: GetTenant :one
+SELECT t.id, t.name, t.kind, t.active, t.created_at, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+FROM tenants t
+WHERE t.id = $1
+`
+
+type GetTenantRow struct {
+	Tenant  Tenant
+	Members int64
+}
+
+func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, error) {
+	row := q.db.QueryRow(ctx, getTenant, id)
+	var i GetTenantRow
+	err := row.Scan(
+		&i.Tenant.ID,
+		&i.Tenant.Name,
+		&i.Tenant.Kind,
+		&i.Tenant.Active,
+		&i.Tenant.CreatedAt,
+		&i.Members,
+	)
+	return i, err
+}
+
 const listAccessibleTenants = `-- name: ListAccessibleTenants :many
 SELECT t.id, t.name, t.kind, m.role
 FROM memberships m
@@ -194,6 +219,44 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 	return items, nil
 }
 
+const listTenants = `-- name: ListTenants :many
+SELECT t.id, t.name, t.kind, t.active, t.created_at, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+FROM tenants t
+ORDER BY lower(t.name), t.id
+`
+
+type ListTenantsRow struct {
+	Tenant  Tenant
+	Members int64
+}
+
+func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
+	rows, err := q.db.Query(ctx, listTenants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTenantsRow
+	for rows.Next() {
+		var i ListTenantsRow
+		if err := rows.Scan(
+			&i.Tenant.ID,
+			&i.Tenant.Name,
+			&i.Tenant.Kind,
+			&i.Tenant.Active,
+			&i.Tenant.CreatedAt,
+			&i.Members,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMembership = `-- name: LockMembership :one
 SELECT tenant_id, user_id, role, active, created_at FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE
 `
@@ -210,6 +273,23 @@ func (q *Queries) LockMembership(ctx context.Context, arg LockMembershipParams) 
 		&i.TenantID,
 		&i.UserID,
 		&i.Role,
+		&i.Active,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockTenant = `-- name: LockTenant :one
+SELECT id, name, kind, active, created_at FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
+	row := q.db.QueryRow(ctx, lockTenant, id)
+	var i Tenant
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
 		&i.Active,
 		&i.CreatedAt,
 	)
@@ -241,6 +321,27 @@ func (q *Queries) UpdateMembership(ctx context.Context, arg UpdateMembershipPara
 		arg.TenantID,
 		arg.UserID,
 		arg.Role,
+		arg.Active,
+	)
+	return err
+}
+
+const updateTenant = `-- name: UpdateTenant :exec
+UPDATE tenants SET name = $2, kind = $3, active = $4 WHERE id = $1
+`
+
+type UpdateTenantParams struct {
+	ID     uuid.UUID
+	Name   string
+	Kind   string
+	Active bool
+}
+
+func (q *Queries) UpdateTenant(ctx context.Context, arg UpdateTenantParams) error {
+	_, err := q.db.Exec(ctx, updateTenant,
+		arg.ID,
+		arg.Name,
+		arg.Kind,
 		arg.Active,
 	)
 	return err

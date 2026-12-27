@@ -22,21 +22,40 @@ func (h *Handler) ListAuditEntries(ctx context.Context, req api.ListAuditEntries
 	if err != nil {
 		return nil, err
 	}
-	limit := defaultPageSize
-	if req.Params.Limit != nil {
-		limit = *req.Params.Limit
-	}
-
-	page, err := h.svc.List(ctx, p, limit, req.Params.Before)
+	page, err := h.svc.List(ctx, p, pageSize(req.Params.Limit), req.Params.Before)
 	if err != nil {
 		return nil, err
 	}
+	out, err := pageToAPI(page)
+	return api.ListAuditEntries200JSONResponse(out), err
+}
 
+func (h *Handler) ListPlatformAuditEntries(ctx context.Context, req api.ListPlatformAuditEntriesRequestObject) (api.ListPlatformAuditEntriesResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	page, err := h.svc.ListPlatform(ctx, a, pageSize(req.Params.Limit), req.Params.Before)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pageToAPI(page)
+	return api.ListPlatformAuditEntries200JSONResponse(out), err
+}
+
+func pageSize(limit *int) int {
+	if limit == nil {
+		return defaultPageSize
+	}
+	return *limit
+}
+
+func pageToAPI(page Page) (api.AuditPage, error) {
 	entries := make([]api.AuditEntry, 0, len(page.Entries))
 	for _, e := range page.Entries {
 		details := map[string]any{}
 		if err := json.Unmarshal(e.Details, &details); err != nil {
-			return nil, fmt.Errorf("decode audit details %d: %w", e.ID, err)
+			return api.AuditPage{}, fmt.Errorf("decode audit details %d: %w", e.ID, err)
 		}
 		var entityID *string
 		if e.EntityID != "" {
@@ -56,5 +75,5 @@ func (h *Handler) ListAuditEntries(ctx context.Context, req api.ListAuditEntries
 			Details:     details,
 		})
 	}
-	return api.ListAuditEntries200JSONResponse{Entries: entries, NextBefore: page.NextBefore}, nil
+	return api.AuditPage{Entries: entries, NextBefore: page.NextBefore}, nil
 }

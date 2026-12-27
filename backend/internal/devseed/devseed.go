@@ -1,4 +1,4 @@
-// Package devseed fills an empty local or test database with fixed demo accounts and areas.
+// Package devseed fills an empty local or test database with fixed demo tenants and accounts.
 // It goes through the regular services so that validation and audit entries match real use.
 package devseed
 
@@ -9,11 +9,13 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenants"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
@@ -23,16 +25,20 @@ type Account struct {
 	Username    string
 	DisplayName string
 	Password    string
-	Role        access.Role
-	Areas       []string
+	// Access summarises the memberships for people who read the list of accounts.
+	Access string
 }
 
+const (
+	admin    = "admin@example.org"
+	zuarbeit = "zuarbeit@example.org"
+	bezirk   = "bezirk@example.org"
+)
+
 var Accounts = []Account{
-	{Username: "admin@example.org", DisplayName: "Ada Admin", Password: "admin-passwort", Role: access.RoleAdmin},
-	{Username: "zuarbeit@example.org", DisplayName: "Zoe Zuarbeit", Password: "zuarbeit-passwort", Role: access.RoleContributor,
-		Areas: []string{"Musikverein Beispielstadt"}},
-	{Username: "bezirk@example.org", DisplayName: "Ben Bezirk", Password: "bezirk-passwort", Role: access.RoleContributor,
-		Areas: []string{"Bezirk Beispielland", "Sportverein Beispieldorf"}},
+	{Username: admin, DisplayName: "Ada Admin", Password: "admin-passwort", Access: "Betreiber, Admin im Musik- und Sportverein"},
+	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit", Password: "zuarbeit-passwort", Access: "Zuarbeit im Musikverein"},
+	{Username: bezirk, DisplayName: "Ben Bezirk", Password: "bezirk-passwort", Access: "Admin im Bezirk, Zuarbeit im Sportverein"},
 }
 
 // WithPassword returns the demo accounts with one shared password. Test servers need it
@@ -45,22 +51,44 @@ func WithPassword(password string) []Account {
 	return accounts
 }
 
-const demoTenant = "Beispielverein"
+type demoTenant struct {
+	name, kind, admin string
+	areas             []string
+	contributors      []demoContributor
+	offices           []demoOffice
+}
 
-var demoAreas = []areas.AreaInput{
-	{Name: "Musikverein Beispielstadt", Active: true},
-	{Name: "Sportverein Beispieldorf", Active: true},
-	{Name: "Bezirk Beispielland", Active: true},
+type demoContributor struct {
+	username string
+	areas    []string
 }
 
 type demoOffice struct {
 	area, name, holder, deputy string
 }
 
-var demoOffices = []demoOffice{
-	{area: "Musikverein Beispielstadt", name: "Vorsitz", holder: "zuarbeit@example.org", deputy: "admin@example.org"},
-	{area: "Musikverein Beispielstadt", name: "Kasse", holder: "admin@example.org"},
-	{area: "Bezirk Beispielland", name: "Bezirksvorsitz", holder: "bezirk@example.org", deputy: "admin@example.org"},
+// The first tenant is created by the first-time setup and therefore belongs to the first account.
+var demoTenants = []demoTenant{
+	{
+		name: "Musikverein Beispielstadt", kind: "club", admin: admin,
+		areas:        []string{"Hauptorchester", "Jugendorchester"},
+		contributors: []demoContributor{{zuarbeit, []string{"Jugendorchester"}}},
+		offices: []demoOffice{
+			{area: "Hauptorchester", name: "Kasse", holder: admin},
+			{area: "Jugendorchester", name: "Leitung", holder: zuarbeit, deputy: admin},
+		},
+	},
+	{
+		name: "Bezirk Beispielland", kind: "district", admin: bezirk,
+		areas:   []string{"Spielbetrieb"},
+		offices: []demoOffice{{area: "Spielbetrieb", name: "Spielleitung", holder: bezirk}},
+	},
+	{
+		name: "Sportverein Beispieldorf", kind: "club", admin: admin,
+		areas:        []string{"Tischtennis", "Turnen"},
+		contributors: []demoContributor{{bezirk, []string{"Tischtennis"}}},
+		offices:      []demoOffice{{area: "Tischtennis", name: "Abteilungsleitung", holder: admin, deputy: bezirk}},
+	},
 }
 
 var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
@@ -78,69 +106,114 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		return ErrNotEmpty
 	}
 
-	first := accounts[0]
-	account, _, err := authSvc.Setup(ctx, auth.SetupInput{TenantName: demoTenant, TenantKind: "club", Username: first.Username, DisplayName: first.DisplayName, Password: first.Password}, seedClient)
-	if err != nil {
-		return fmt.Errorf("setup admin: %w", err)
+	seeder := seeder{
+		auth:     authSvc,
+		tenants:  tenants.NewService(pool),
+		areas:    areas.NewService(pool),
+		users:    users.NewService(pool),
+		accounts: map[string]Account{},
+		signedIn: map[string]access.Account{},
 	}
-	admin, err := account.In(account.Memberships[0].TenantID)
+	for _, a := range accounts {
+		seeder.accounts[a.Username] = a
+	}
+	for i, t := range demoTenants {
+		if err := seeder.createTenant(ctx, t, i == 0); err != nil {
+			return fmt.Errorf("seed %q: %w", t.name, err)
+		}
+	}
+	return nil
+}
+
+type seeder struct {
+	auth     *auth.Service
+	tenants  *tenants.Service
+	areas    *areas.Service
+	users    *users.Service
+	accounts map[string]Account
+	signedIn map[string]access.Account
+}
+
+func (s *seeder) createTenant(ctx context.Context, t demoTenant, first bool) error {
+	tenantID, err := s.createWithAdmin(ctx, t, first)
 	if err != nil {
 		return err
 	}
+	principal := access.Principal{Account: s.signedIn[t.admin], TenantID: tenantID, Role: access.RoleAdmin}
 
-	areaSvc := areas.NewService(pool)
 	areaIDs := map[string]int64{}
-	for _, in := range demoAreas {
-		a, err := areaSvc.Create(ctx, admin, in)
+	for _, name := range t.areas {
+		a, err := s.areas.Create(ctx, principal, areas.AreaInput{Name: name, Active: true})
 		if err != nil {
-			return fmt.Errorf("create area %q: %w", in.Name, err)
+			return fmt.Errorf("create area %q: %w", name, err)
 		}
-		areaIDs[a.Name] = a.ID
+		areaIDs[name] = a.ID
 	}
-
-	userSvc := users.NewService(pool)
-	userIDs := map[string]int64{first.Username: admin.ID}
-	for _, acc := range accounts[1:] {
-		ids := make([]int64, 0, len(acc.Areas))
-		for _, name := range acc.Areas {
+	for _, c := range t.contributors {
+		ids := make([]int64, 0, len(c.areas))
+		for _, name := range c.areas {
 			ids = append(ids, areaIDs[name])
 		}
-		u, tempPassword, err := userSvc.Create(ctx, admin, users.CreateInput{
-			Username: acc.Username, DisplayName: acc.DisplayName, Role: acc.Role, AreaIDs: ids,
+		_, password, err := s.users.Create(ctx, principal, users.CreateInput{
+			Username: c.username, DisplayName: s.accounts[c.username].DisplayName, Role: access.RoleContributor, AreaIDs: ids,
 		})
 		if err != nil {
-			return fmt.Errorf("create user %q: %w", acc.Username, err)
+			return fmt.Errorf("add %q: %w", c.username, err)
 		}
-		if err := setOwnPassword(ctx, authSvc, acc.Username, tempPassword, acc.Password); err != nil {
+		if err := s.setOwnPassword(ctx, c.username, password); err != nil {
 			return err
 		}
-		userIDs[acc.Username] = u.ID
 	}
-
-	for _, o := range demoOffices {
-		in := areas.OfficeInput{Name: o.name, HolderID: idOf(userIDs, o.holder), DeputyID: idOf(userIDs, o.deputy)}
-		if _, err := areaSvc.CreateOffice(ctx, admin, areaIDs[o.area], in); err != nil {
+	for _, o := range t.offices {
+		in := areas.OfficeInput{Name: o.name, HolderID: s.idOf(o.holder), DeputyID: s.idOf(o.deputy)}
+		if _, err := s.areas.CreateOffice(ctx, principal, areaIDs[o.area], in); err != nil {
 			return fmt.Errorf("create office %q: %w", o.name, err)
 		}
 	}
 	return nil
 }
 
-func setOwnPassword(ctx context.Context, authSvc *auth.Service, username, tempPassword, password string) error {
-	p, session, err := authSvc.Login(ctx, username, tempPassword, seedClient)
+func (s *seeder) createWithAdmin(ctx context.Context, t demoTenant, first bool) (uuid.UUID, error) {
+	account := s.accounts[t.admin]
+	if first {
+		a, _, err := s.auth.Setup(ctx, auth.SetupInput{
+			TenantName: t.name, TenantKind: t.kind, Username: account.Username, DisplayName: account.DisplayName, Password: account.Password,
+		}, seedClient)
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("setup: %w", err)
+		}
+		s.signedIn[t.admin] = a
+		return a.Memberships[0].TenantID, nil
+	}
+	created, err := s.tenants.Create(ctx, s.signedIn[demoTenants[0].admin], tenants.CreateInput{
+		Name: t.name, Kind: t.kind, AdminUsername: account.Username, AdminDisplayName: account.DisplayName,
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return created.Tenant.ID, s.setOwnPassword(ctx, t.admin, created.TemporaryPassword)
+}
+
+// setOwnPassword replaces a temporary password; accounts that existed before have none.
+func (s *seeder) setOwnPassword(ctx context.Context, username, temporary string) error {
+	if temporary == "" {
+		return nil
+	}
+	a, session, err := s.auth.Login(ctx, username, temporary, seedClient)
 	if err != nil {
 		return fmt.Errorf("login %q: %w", username, err)
 	}
-	if err := authSvc.ChangePassword(ctx, p, seedClient, session.Token, tempPassword, password); err != nil {
+	if err := s.auth.ChangePassword(ctx, a, seedClient, session.Token, temporary, s.accounts[username].Password); err != nil {
 		return fmt.Errorf("set password %q: %w", username, err)
 	}
-	return authSvc.Logout(ctx, session.Token)
+	s.signedIn[username] = a
+	return s.auth.Logout(ctx, session.Token)
 }
 
-func idOf(ids map[string]int64, username string) *int64 {
+func (s *seeder) idOf(username string) *int64 {
 	if username == "" {
 		return nil
 	}
-	id := ids[username]
+	id := s.signedIn[username].ID
 	return &id
 }

@@ -43,11 +43,7 @@ func (h *Handler) CreateUser(ctx context.Context, req api.CreateUserRequestObjec
 	if err != nil {
 		return nil, err
 	}
-	res := api.CreateUser201JSONResponse{User: toAPI(u)}
-	if temp != "" {
-		res.TemporaryPassword = &temp
-	}
-	return res, nil
+	return api.CreateUser201JSONResponse(WithPasswordToAPI(u, temp)), nil
 }
 
 func (h *Handler) UpdateUser(ctx context.Context, req api.UpdateUserRequestObject) (api.UpdateUserResponseObject, error) {
@@ -77,6 +73,29 @@ func (h *Handler) ResetUserPassword(ctx context.Context, req api.ResetUserPasswo
 		return nil, err
 	}
 	return api.ResetUserPassword200JSONResponse{User: toAPI(u), TemporaryPassword: &temp}, nil
+}
+
+func (h *Handler) ResetAccountPassword(ctx context.Context, req api.ResetAccountPasswordRequestObject) (api.ResetAccountPasswordResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	u, password, err := h.svc.ResetAnyPassword(ctx, a, req.Body.Username)
+	if err != nil {
+		return nil, err
+	}
+	return api.ResetAccountPassword200JSONResponse{
+		User: api.UserRef{Id: u.ID, DisplayName: u.DisplayName}, Username: u.Username, TemporaryPassword: password,
+	}, nil
+}
+
+// WithPasswordToAPI leaves the password out if it is empty, see NewMember.Add.
+func WithPasswordToAPI(u User, password string) api.UserWithTemporaryPassword {
+	out := api.UserWithTemporaryPassword{User: toAPI(u)}
+	if password != "" {
+		out.TemporaryPassword = &password
+	}
+	return out
 }
 
 func toAPI(u User) api.User {
