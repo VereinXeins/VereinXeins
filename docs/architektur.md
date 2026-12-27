@@ -144,7 +144,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}` | `members` | `members` |
 | Module | `…/modules`, `…/modules/{key}` | `tenantmodules` | `tenant_modules` |
-| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/colleagues` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |

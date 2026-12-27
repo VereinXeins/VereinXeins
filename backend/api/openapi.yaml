@@ -257,23 +257,6 @@ paths:
               schema: { $ref: "#/components/schemas/Member" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/tenants/{tenantId}/colleagues:
-    parameters:
-      - $ref: "#/components/parameters/TenantId"
-    get:
-      operationId: listColleagues
-      tags: [users]
-      description: Everyone with access to the tenant, by name only. For admins and everyone with a department.
-      responses:
-        "200":
-          description: Active accounts.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/UserRef" }
-        default: { $ref: "#/components/responses/Error" }
-
   /api/tenants/{tenantId}/modules:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -396,6 +379,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys/{surveyId}/viewer-candidates:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    get:
+      operationId: listSurveyViewerCandidates
+      tags: [surveys]
+      description: For the responsible person. Active accounts of the tenant who can be given access, by name only.
+      responses:
+        "200":
+          description: Accounts without the responsible person.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UserRef" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/tenants/{tenantId}/surveys/{surveyId}/viewers:

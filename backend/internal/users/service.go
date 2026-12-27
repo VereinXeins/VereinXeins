@@ -98,22 +98,6 @@ func Directory(ctx context.Context, q *store.Queries, p access.Principal) ([]Col
 	return out, nil
 }
 
-// Colleagues lists the active accounts for choosing people.
-func (s *Service) Colleagues(ctx context.Context, p access.Principal) ([]Colleague, error) {
-	if !p.IsAdmin() && len(p.Departments) == 0 {
-		return nil, apperr.Forbidden("Das sehen nur Admins und Personen mit einem Ressort.")
-	}
-	var list []Colleague
-	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
-		list, err = Directory(ctx, q, p)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(list, func(c Colleague) bool { return !c.Active }), nil
-}
-
 type CreateInput struct {
 	Username    string
 	DisplayName string

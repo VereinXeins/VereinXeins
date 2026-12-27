@@ -84,6 +84,18 @@ func (h *Handler) StartSurvey(ctx context.Context, req api.StartSurveyRequestObj
 	return api.StartSurvey200JSONResponse(toAPI(s)), nil
 }
 
+func (h *Handler) ListSurveyViewerCandidates(ctx context.Context, req api.ListSurveyViewerCandidatesRequestObject) (api.ListSurveyViewerCandidatesResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	people, err := h.svc.ViewerCandidates(ctx, p, req.SurveyId)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListSurveyViewerCandidates200JSONResponse(refs(people)), nil
+}
+
 func (h *Handler) UpdateSurveyViewers(ctx context.Context, req api.UpdateSurveyViewersRequestObject) (api.UpdateSurveyViewersResponseObject, error) {
 	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
@@ -107,6 +119,14 @@ func inputFromAPI(b api.SurveyInput) Input {
 	}
 }
 
+func refs(people []Person) []api.UserRef {
+	out := make([]api.UserRef, 0, len(people))
+	for _, p := range people {
+		out = append(out, api.UserRef{Id: p.ID, DisplayName: p.Name})
+	}
+	return out
+}
+
 func toAPI(s Survey) api.Survey {
 	options := make([]api.SurveyOption, 0, len(s.Options))
 	for _, o := range s.Options {
@@ -116,14 +136,10 @@ func toAPI(s Survey) api.Survey {
 	for _, g := range s.TargetGroups {
 		groups = append(groups, api.TargetGroup(g))
 	}
-	viewers := make([]api.UserRef, 0, len(s.Viewers))
-	for _, v := range s.Viewers {
-		viewers = append(viewers, api.UserRef{Id: v.ID, DisplayName: v.Name})
-	}
 	out := api.Survey{
 		Id: s.ID, Version: s.Version, Name: s.Name, Description: s.Description, Department: api.Department(s.Department),
 		Options: options, MultipleChoice: s.MultipleChoice, Mandatory: s.Mandatory, TargetGroups: groups,
-		Status: api.SurveyStatus(s.Status), StartedAt: s.StartedAt, Viewers: viewers, Participants: s.Participants,
+		Status: api.SurveyStatus(s.Status), StartedAt: s.StartedAt, Viewers: refs(s.Viewers), Participants: s.Participants,
 		Responsible: api.UserRef{Id: s.Responsible.ID, DisplayName: s.Responsible.Name},
 	}
 	if s.Deadline != nil {

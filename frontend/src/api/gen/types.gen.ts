@@ -837,33 +837,6 @@ export type UpdateMemberResponses = {
 
 export type UpdateMemberResponse = UpdateMemberResponses[keyof UpdateMemberResponses];
 
-export type ListColleaguesData = {
-    body?: never;
-    path: {
-        tenantId: string;
-    };
-    query?: never;
-    url: '/api/tenants/{tenantId}/colleagues';
-};
-
-export type ListColleaguesErrors = {
-    /**
-     * Error.
-     */
-    default: Error;
-};
-
-export type ListColleaguesError = ListColleaguesErrors[keyof ListColleaguesErrors];
-
-export type ListColleaguesResponses = {
-    /**
-     * Active accounts.
-     */
-    200: Array<UserRef>;
-};
-
-export type ListColleaguesResponse = ListColleaguesResponses[keyof ListColleaguesResponses];
-
 export type ListModulesData = {
     body?: never;
     path: {
@@ -1056,6 +1029,34 @@ export type StartSurveyResponses = {
 };
 
 export type StartSurveyResponse = StartSurveyResponses[keyof StartSurveyResponses];
+
+export type ListSurveyViewerCandidatesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/viewer-candidates';
+};
+
+export type ListSurveyViewerCandidatesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListSurveyViewerCandidatesError = ListSurveyViewerCandidatesErrors[keyof ListSurveyViewerCandidatesErrors];
+
+export type ListSurveyViewerCandidatesResponses = {
+    /**
+     * Accounts without the responsible person.
+     */
+    200: Array<UserRef>;
+};
+
+export type ListSurveyViewerCandidatesResponse = ListSurveyViewerCandidatesResponses[keyof ListSurveyViewerCandidatesResponses];
 
 export type UpdateSurveyViewersData = {
     body: UpdateSurveyViewersRequest;

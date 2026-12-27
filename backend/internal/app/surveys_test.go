@@ -126,6 +126,11 @@ func TestSurveysNeedTheDepartment(t *testing.T) {
 	user := getUser(admin, survey.Responsible.Id)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", user.Id), withDepartments(user, []api.Department{}...), nil)
 	sven.expectError(http.StatusForbidden, "forbidden", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))
+
+	// The survey stays theirs, so they can still give access.
+	var candidates []api.UserRef
+	sven.mustDo(http.StatusOK, "GET", surveyPath(survey, "/viewer-candidates"), nil, &candidates)
+	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{candidates[0].Id}}, nil)
 }
 
 func TestSurveysAreVisibleOnlyToChosenPeople(t *testing.T) {
@@ -143,6 +148,7 @@ func TestSurveysAreVisibleOnlyToChosenPeople(t *testing.T) {
 			t.Errorf("%s sees %d surveys", name, n)
 		}
 		c.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, ""), nil)
+		c.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, "/viewer-candidates"), nil)
 		c.expectError(http.StatusNotFound, "not_found", "PUT", surveyPath(survey, ""), updateOfSurvey(1, surveyInput("Neu", "sports")))
 		c.expectError(http.StatusNotFound, "not_found", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))
 		c.expectError(http.StatusNotFound, "not_found", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{}})
@@ -161,6 +167,7 @@ func TestSurveysAreVisibleOnlyToChosenPeople(t *testing.T) {
 	if n := len(listSurveys(zoe)); n != 1 {
 		t.Errorf("viewer sees %d surveys", n)
 	}
+	zoe.expectError(http.StatusForbidden, "forbidden", "GET", surveyPath(survey, "/viewer-candidates"), nil)
 	zoe.expectError(http.StatusForbidden, "forbidden", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: survey.Version, UserIds: []int64{}})
 
 	sven.expectError(http.StatusConflict, "outdated", "PUT", surveyPath(survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{}})
@@ -189,13 +196,11 @@ func TestSurveyAccessIsOnlyForTheTenant(t *testing.T) {
 	e.tenant = first
 	sven.expectError(http.StatusBadRequest, "invalid", "PUT", surveyPath(survey, "/viewers"),
 		api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{stranger.Id}})
-	var colleagues []api.UserRef
-	sven.mustDo(http.StatusOK, "GET", "/t/colleagues", nil, &colleagues)
-	if len(colleagues) != 2 {
-		t.Errorf("colleagues = %+v", colleagues)
+	var candidates []api.UserRef
+	sven.mustDo(http.StatusOK, "GET", surveyPath(survey, "/viewer-candidates"), nil, &candidates)
+	if len(candidates) != 1 || candidates[0].Id != adminID(admin) {
+		t.Errorf("candidates = %+v", candidates)
 	}
-	zoe, _ := signIn(admin, "zoe", api.Contributor)
-	zoe.expectError(http.StatusForbidden, "forbidden", "GET", "/t/colleagues", nil)
 }
 
 func TestSurveyInputIsValidated(t *testing.T) {
@@ -280,6 +285,11 @@ func TestStartFixesParticipantsAndLocksTheSurvey(t *testing.T) {
 	sven.mustDo(http.StatusOK, "POST", surveyPath(survey, "/start"), start, &survey)
 	if survey.Participants != 2 || survey.Status != "running" || survey.StartedAt == nil || !survey.Deadline.Equal(start.Deadline.Time) {
 		t.Errorf("unexpected survey: %+v", survey)
+	}
+
+	var details string
+	if err := e.owner.QueryRow(context.Background(), "SELECT details::text FROM audit_log WHERE action = 'survey.started'").Scan(&details); err != nil || details != "{}" {
+		t.Errorf("details of the start = %s, %v", details, err)
 	}
 
 	in.Name = "Anders"

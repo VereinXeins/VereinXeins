@@ -24,6 +24,8 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft. Admin allein genügt nicht.
 - Wer sie anlegt, ist verantwortlich: Nur diese Person ändert den Entwurf, startet und vergibt Zugriff an aktive Konten des Vereins.
 - Sehen können sie die verantwortliche Person und alle mit Zugriff. Für alle anderen, auch Admins und Personen im selben Ressort, gibt es sie nicht (404).
+- Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen und Zugriff vergeben.
+- Namen sind je Verein eindeutig. Wer einen vergebenen Namen wählt, erfährt dadurch, dass es eine solche Umfrage gibt, sonst nichts.
 - Nach dem Start ist nur noch der Zugriff änderbar.
 
 ### Betreiber
@@ -56,7 +58,6 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
 | Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
 | Module ein- und ausschalten | ✓ | – | – | – |
-| Namen der Konten lesen (`…/colleagues`) | ✓ | nur mit einem Ressort | – | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |

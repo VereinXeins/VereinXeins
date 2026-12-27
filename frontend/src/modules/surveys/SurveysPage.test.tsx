@@ -25,8 +25,8 @@ function open(surveys: Survey[], access: Partial<Tenant> = {}) {
         ? me
         : path.endsWith("/surveys") && input.method === "GET"
           ? surveys
-          : path.endsWith("/colleagues")
-            ? [{ id: 1, displayName: "Sven" }, { id: 2, displayName: "Zoe" }]
+          : path.endsWith("/viewer-candidates")
+            ? [{ id: 2, displayName: "Zoe" }]
             : path.includes("/surveys")
               ? draft
               : path.endsWith("/health")
@@ -91,7 +91,6 @@ describe("SurveysPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zugriff" }));
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Personen" }));
     fireEvent.click(await screen.findByRole("option", { name: "Zoe" }));
-    expect(screen.queryByRole("option", { name: "Sven" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await dialogClosed();
     expect(await sent("PUT")).toEqual({ version: 3, userIds: [2] });

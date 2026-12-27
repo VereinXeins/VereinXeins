@@ -29,22 +29,6 @@ func (h *Handler) ListUsers(ctx context.Context, req api.ListUsersRequestObject)
 	return out, nil
 }
 
-func (h *Handler) ListColleagues(ctx context.Context, req api.ListColleaguesRequestObject) (api.ListColleaguesResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
-	if err != nil {
-		return nil, err
-	}
-	list, err := h.svc.Colleagues(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	out := make(api.ListColleagues200JSONResponse, 0, len(list))
-	for _, c := range list {
-		out = append(out, api.UserRef{Id: c.ID, DisplayName: c.DisplayName})
-	}
-	return out, nil
-}
-
 func (h *Handler) CreateUser(ctx context.Context, req api.CreateUserRequestObject) (api.CreateUserResponseObject, error) {
 	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {

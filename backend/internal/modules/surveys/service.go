@@ -52,6 +52,10 @@ type Survey struct {
 	Participants int64
 }
 
+func (s Survey) visibleTo(p access.Principal) bool {
+	return s.ResponsibleID == p.ID || slices.ContainsFunc(s.Viewers, func(v Person) bool { return v.ID == p.ID })
+}
+
 // List returns only surveys the caller is responsible for or was given access to, for admins as well.
 func (s *Service) List(ctx context.Context, p access.Principal) ([]Survey, error) {
 	if err := access.RequireModule(p, Manifest.Key); err != nil {
@@ -64,6 +68,7 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]Survey, error
 			return fmt.Errorf("list surveys: %w", err)
 		}
 		out, err = withDetails(ctx, q, p, rows...)
+		out = slices.DeleteFunc(out, func(s Survey) bool { return !s.visibleTo(p) })
 		return err
 	})
 	return out, err
@@ -199,10 +204,33 @@ func (s *Service) Start(ctx context.Context, p access.Principal, id uuid.UUID, v
 		if _, err := q.StartSurvey(ctx, store.StartSurveyParams{TenantID: p.TenantID, ID: id, StartedAt: now, Deadline: deadline}); err != nil {
 			return fmt.Errorf("start survey: %w", err)
 		}
-		return record(ctx, q, p, id, "survey.started", "Umfrage gestartet", map[string]any{
-			"participants": len(participants), "deadline": deadline.Format(time.DateOnly),
-		})
+		return record(ctx, q, p, id, "survey.started", "Umfrage gestartet", nil)
 	})
+}
+
+// ViewerCandidates lists who can be given access. It stays available if the responsible person has lost all departments.
+func (s *Service) ViewerCandidates(ctx context.Context, p access.Principal, id uuid.UUID) ([]Person, error) {
+	survey, err := s.Get(ctx, p, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireResponsible(p, survey); err != nil {
+		return nil, err
+	}
+	var out []Person
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		people, err := users.Directory(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		for _, c := range people {
+			if c.Active && c.ID != survey.ResponsibleID {
+				out = append(out, Person{c.ID, c.DisplayName})
+			}
+		}
+		return nil
+	})
+	return out, err
 }
 
 // SetViewers replaces the people who may see the survey besides the responsible person.
@@ -258,8 +286,8 @@ func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if err != nil {
 			return err
 		}
-		if before.ResponsibleID != p.ID {
-			return apperr.Forbidden("Das darf nur die verantwortliche Person.")
+		if err := requireResponsible(p, before); err != nil {
+			return err
 		}
 		if err := apply(q, before); err != nil {
 			return err
@@ -279,7 +307,7 @@ func visible(ctx context.Context, q *store.Queries, p access.Principal, row stor
 	if err != nil {
 		return Survey{}, err
 	}
-	if row.ResponsibleID != p.ID && !slices.ContainsFunc(survey.Viewers, func(v Person) bool { return v.ID == p.ID }) {
+	if !survey.visibleTo(p) {
 		return Survey{}, notFound(pgx.ErrNoRows)
 	}
 	return survey, nil
@@ -293,6 +321,7 @@ func withDetail(ctx context.Context, q *store.Queries, p access.Principal, row s
 	return list[0], nil
 }
 
+// withDetails reads the viewers last. If access is withdrawn meanwhile, visibleTo then hides what was read before.
 func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows ...store.SurveysSurvey) ([]Survey, error) {
 	ids := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
@@ -302,13 +331,13 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 	if err != nil {
 		return nil, fmt.Errorf("list options: %w", err)
 	}
-	viewers, err := q.ListSurveyViewers(ctx, store.ListSurveyViewersParams{TenantID: p.TenantID, SurveyIds: ids})
-	if err != nil {
-		return nil, fmt.Errorf("list viewers: %w", err)
-	}
 	counts, err := q.CountSurveyParticipants(ctx, store.CountSurveyParticipantsParams{TenantID: p.TenantID, SurveyIds: ids})
 	if err != nil {
 		return nil, fmt.Errorf("count participants: %w", err)
+	}
+	viewers, err := q.ListSurveyViewers(ctx, store.ListSurveyViewersParams{TenantID: p.TenantID, SurveyIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list viewers: %w", err)
 	}
 	people, err := users.Directory(ctx, q, p)
 	if err != nil {
@@ -385,6 +414,13 @@ func requireDepartment(p access.Principal, d access.Department) error {
 		return nil
 	}
 	return apperr.Forbidden("Umfragen sind nur für ein eigenes Ressort möglich.")
+}
+
+func requireResponsible(p access.Principal, s Survey) error {
+	if s.ResponsibleID == p.ID {
+		return nil
+	}
+	return apperr.Forbidden("Das darf nur die verantwortliche Person.")
 }
 
 func requireDraft(s Survey) error {

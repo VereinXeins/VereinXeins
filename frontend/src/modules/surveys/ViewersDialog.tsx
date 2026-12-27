@@ -12,8 +12,8 @@ import { useState, type FormEvent } from "react";
 import type { Survey } from "../../api/gen";
 import {
   getSurveyOptions,
-  listColleaguesOptions,
   listSurveysQueryKey,
+  listSurveyViewerCandidatesOptions,
   updateSurveyViewersMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
@@ -24,7 +24,7 @@ import { useEditBase } from "../../shared/useEditBase";
 export function ViewersDialog({ survey, onClose }: { survey: Survey; onClose: () => void }) {
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
-  const colleagues = useQuery(listColleaguesOptions({ path: { tenantId } }));
+  const candidates = useQuery(listSurveyViewerCandidatesOptions({ path: { tenantId, surveyId: survey.id } }));
   const [viewers, setViewers] = useState(survey.viewers);
   const { version, latest, onError } = useEditBase(survey, () =>
     queryClient.fetchQuery({ ...getSurveyOptions({ path: { tenantId, surveyId: survey.id } }), staleTime: 0 }),
@@ -49,12 +49,12 @@ export function ViewersDialog({ survey, onClose }: { survey: Survey; onClose: ()
         <DialogTitle>Zugriff auf „{survey.name}“</DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
-            <ErrorAlert error={update.error ?? colleagues.error} />
+            <ErrorAlert error={update.error ?? candidates.error} />
             {latest && <LatestState fields={{ Zugriff: latest.viewers.map((v) => v.displayName).join(", ") }} />}
             <Autocomplete
               multiple
-              options={(colleagues.data ?? []).filter((c) => c.id !== survey.responsible.id)}
-              loading={colleagues.isPending}
+              options={candidates.data ?? []}
+              loading={candidates.isPending}
               getOptionLabel={(c) => c.displayName}
               getOptionKey={(c) => c.id}
               isOptionEqualToValue={(a, b) => a.id === b.id}
