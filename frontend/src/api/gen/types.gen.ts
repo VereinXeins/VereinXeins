@@ -1092,61 +1092,6 @@ export type UpdateMemberResponses = {
 
 export type UpdateMemberResponse = UpdateMemberResponses[keyof UpdateMemberResponses];
 
-export type ListModulesData = {
-    body?: never;
-    path: {
-        tenantId: string;
-    };
-    query?: never;
-    url: '/api/tenants/{tenantId}/modules';
-};
-
-export type ListModulesErrors = {
-    /**
-     * Error.
-     */
-    default: Error;
-};
-
-export type ListModulesError = ListModulesErrors[keyof ListModulesErrors];
-
-export type ListModulesResponses = {
-    /**
-     * All modules, switched on or not.
-     */
-    200: Array<Module>;
-};
-
-export type ListModulesResponse = ListModulesResponses[keyof ListModulesResponses];
-
-export type UpdateModuleData = {
-    body: UpdateModuleRequest;
-    path: {
-        tenantId: string;
-        moduleKey: ModuleKey;
-    };
-    query?: never;
-    url: '/api/tenants/{tenantId}/modules/{moduleKey}';
-};
-
-export type UpdateModuleErrors = {
-    /**
-     * Error.
-     */
-    default: Error;
-};
-
-export type UpdateModuleError = UpdateModuleErrors[keyof UpdateModuleErrors];
-
-export type UpdateModuleResponses = {
-    /**
-     * Updated module.
-     */
-    200: Module;
-};
-
-export type UpdateModuleResponse = UpdateModuleResponses[keyof UpdateModuleResponses];
-
 export type ListSurveysData = {
     body?: never;
     path: {
@@ -1811,6 +1756,61 @@ export type UpdateTenantResponses = {
 };
 
 export type UpdateTenantResponse = UpdateTenantResponses[keyof UpdateTenantResponses];
+
+export type ListTenantModulesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/platform/tenants/{tenantId}/modules';
+};
+
+export type ListTenantModulesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTenantModulesError = ListTenantModulesErrors[keyof ListTenantModulesErrors];
+
+export type ListTenantModulesResponses = {
+    /**
+     * All modules, switched on or not.
+     */
+    200: Array<Module>;
+};
+
+export type ListTenantModulesResponse = ListTenantModulesResponses[keyof ListTenantModulesResponses];
+
+export type UpdateTenantModuleData = {
+    body: UpdateModuleRequest;
+    path: {
+        tenantId: string;
+        moduleKey: ModuleKey;
+    };
+    query?: never;
+    url: '/api/platform/tenants/{tenantId}/modules/{moduleKey}';
+};
+
+export type UpdateTenantModuleErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTenantModuleError = UpdateTenantModuleErrors[keyof UpdateTenantModuleErrors];
+
+export type UpdateTenantModuleResponses = {
+    /**
+     * Updated module.
+     */
+    200: Module;
+};
+
+export type UpdateTenantModuleResponse = UpdateTenantModuleResponses[keyof UpdateTenantModuleResponses];
 
 export type ResetAccountPasswordData = {
     body: ResetAccountPasswordRequest;

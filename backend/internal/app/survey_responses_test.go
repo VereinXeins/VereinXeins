@@ -422,7 +422,7 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 	s := startSurvey(t, e, nil)
 	visitor := e.client()
 	second := addTenant(e, "Zweitverein", adminID(s.admin), api.Admin)
-	s.admin.mustDo(http.StatusOK, "PUT", tenantPath(second, "modules/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
+	s.admin.mustDo(http.StatusOK, "PUT", modulePath(second, "/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
 
 	expectInvalid := func(name string, tenant uuid.UUID, token string) {
 		t.Helper()
@@ -512,7 +512,7 @@ func TestLinksAndResultsNeedAccess(t *testing.T) {
 
 	first := e.tenant
 	e.tenant = addTenant(e, "Zweitverein", s.Responsible.Id, api.Admin)
-	switchSurveys(s.sven, true)
+	switchSurveys(s.admin, true)
 	expectHidden(s.sven)
 	e.tenant = first
 	switchSurveys(s.admin, false)

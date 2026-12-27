@@ -1,10 +1,14 @@
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
+import Chip from "@mui/material/Chip";
 import Container from "@mui/material/Container";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
@@ -15,7 +19,7 @@ import type { PaperProps } from "@mui/material/Paper";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet, useMatches, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
@@ -23,6 +27,7 @@ import { useMe } from "../features/auth/session";
 import { BrandMark } from "../shared/BrandMark";
 import { ColorModeToggle } from "../shared/ColorModeToggle";
 import { UserAvatar } from "../shared/UserAvatar";
+import { AdminNavigation } from "./AdminNavigation";
 import { useCurrentTenant } from "./currentTenant";
 import { Navigation } from "./Navigation";
 
@@ -35,6 +40,7 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const hideNav = me.user.mustChangePassword;
   const tenant = useCurrentTenant();
+  const inAdminArea = useMatches({ select: (matches) => matches.some((m) => m.routeId === "/authed/betrieb") });
   const closeMenu = () => setMobileOpen(false);
 
   const sidebar = (
@@ -42,8 +48,18 @@ export function AppShell() {
       <Box sx={{ px: 1, py: 1.5, mb: 2 }}>
         <BrandMark />
       </Box>
-      <Navigation tenant={tenant} tenants={me.tenants} operator={me.user.operator} onNavigate={closeMenu} />
-      <Box sx={{ flexGrow: 1 }} />
+      {inAdminArea ? <AdminNavigation onNavigate={closeMenu} /> : <Navigation tenant={tenant} tenants={me.tenants} onNavigate={closeMenu} />}
+      <Box sx={{ flexGrow: 1, minHeight: 24 }} />
+      {inAdminArea && (
+        <Button component={Link} to="/" onClick={closeMenu} variant="outlined" startIcon={<ArrowBackIcon />} sx={{ mb: 1.5, flexShrink: 0 }}>
+          Zurück zu den Vereinen
+        </Button>
+      )}
+      {!inAdminArea && me.user.operator && (
+        <Button component={Link} to="/betrieb/vereine" onClick={closeMenu} variant="outlined" startIcon={<AdminPanelSettingsOutlinedIcon />} sx={{ mb: 1.5, flexShrink: 0 }}>
+          Admin-Bereich
+        </Button>
+      )}
       <Box sx={{ mb: 1.5 }}>
         <ColorModeToggle fullWidth />
       </Box>
@@ -72,6 +88,7 @@ export function AppShell() {
           )}
           <BrandMark />
           <Box sx={{ flexGrow: 1 }} />
+          {inAdminArea && <Chip size="small" variant="outlined" color="secondary" label="Admin" />}
           {hideNav && (
             <>
               <ColorModeToggle />

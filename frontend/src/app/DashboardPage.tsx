@@ -72,7 +72,6 @@ export function DashboardPage() {
     { label: "Bereiche anlegen", done: activeAreas.length > 0, to: `${base}/bereiche` },
     { label: "Ein Amt besetzen", done: offices.some((o) => o.holder), to: `${base}/bereiche` },
     { label: "Mitglieder anlegen", done: !!activeMembers?.length, to: `${base}/mitglieder` },
-    { label: "Ein Modul einschalten", done: tenant.modules.length > 0, to: `${base}/module` },
   ];
 
   return (

@@ -1,4 +1,4 @@
-// Package tenantmodules lets the admins of a tenant switch modules on and off.
+// Package tenantmodules lets operators switch modules on and off for each tenant.
 package tenantmodules
 
 import (
@@ -19,7 +19,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
-// Manifest is how a module introduces itself. Name and Description are shown to admins.
+// Manifest is how a module introduces itself. Name and Description are shown to operators.
 type Manifest struct {
 	Key, Name, Description string
 }
@@ -51,19 +51,28 @@ func Available(ctx context.Context, q *store.Queries, tenantID uuid.UUID, key st
 	return true, nil
 }
 
-func (s *Service) List(p access.Principal) ([]Module, error) {
-	if err := access.RequireAdmin(p); err != nil {
+func (s *Service) List(ctx context.Context, a access.Account, tenantID uuid.UUID) ([]Module, error) {
+	if err := access.RequireOperator(a); err != nil {
 		return nil, err
+	}
+	q := store.New(s.pool)
+	if _, err := getTenant(ctx, q, tenantID); err != nil {
+		return nil, err
+	}
+	enabled, err := q.ListEnabledModules(ctx, tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("list enabled modules: %w", err)
 	}
 	out := make([]Module, 0, len(s.manifests))
 	for _, m := range s.manifests {
-		out = append(out, Module{Manifest: m, Enabled: slices.Contains(p.Modules, m.Key)})
+		out = append(out, Module{Manifest: m, Enabled: slices.Contains(enabled, m.Key)})
 	}
 	return out, nil
 }
 
-func (s *Service) SetEnabled(ctx context.Context, p access.Principal, key string, enabled bool) (Module, error) {
-	if err := access.RequireAdmin(p); err != nil {
+// SetEnabled is recorded as a platform event, like every other change an operator makes to a tenant.
+func (s *Service) SetEnabled(ctx context.Context, a access.Account, tenantID uuid.UUID, key string, enabled bool) (Module, error) {
+	if err := access.RequireOperator(a); err != nil {
 		return Module{}, err
 	}
 	i := slices.IndexFunc(s.manifests, func(m Manifest) bool { return m.Key == key })
@@ -71,18 +80,19 @@ func (s *Service) SetEnabled(ctx context.Context, p access.Principal, key string
 		return Module{}, apperr.NotFound("Modul nicht gefunden.")
 	}
 	module := Module{Manifest: s.manifests[i], Enabled: enabled}
-	action, summary := "module.disabled", fmt.Sprintf("Modul %q ausgeschaltet", module.Name)
-	if enabled {
-		action, summary = "module.enabled", fmt.Sprintf("Modul %q eingeschaltet", module.Name)
-	}
 
-	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
+		tenant, err := getTenant(ctx, q, tenantID)
+		if err != nil {
+			return err
+		}
+		action, state := "module.disabled", "ausgeschaltet"
 		var changed int64
-		var err error
 		if enabled {
-			changed, err = q.EnableModule(ctx, store.EnableModuleParams{TenantID: p.TenantID, Module: key})
+			action, state = "module.enabled", "eingeschaltet"
+			changed, err = q.EnableModule(ctx, store.EnableModuleParams{TenantID: tenantID, Module: key})
 		} else {
-			changed, err = q.DisableModule(ctx, store.DisableModuleParams{TenantID: p.TenantID, Module: key})
+			changed, err = q.DisableModule(ctx, store.DisableModuleParams{TenantID: tenantID, Module: key})
 		}
 		if err != nil {
 			return fmt.Errorf("switch module: %w", err)
@@ -90,9 +100,29 @@ func (s *Service) SetEnabled(ctx context.Context, p access.Principal, key string
 		if changed == 0 {
 			return nil
 		}
-		return audit.Record(ctx, q, p, audit.Entry{Action: action, EntityType: "module", EntityID: key, Summary: summary})
+		return audit.Record(ctx, q, access.Principal{Account: a}, audit.Entry{
+			Action:     action,
+			EntityType: "module",
+			EntityID:   key,
+			Summary:    fmt.Sprintf("Modul %q für %q %s", module.Name, tenant.Name, state),
+			Details:    map[string]any{"tenantId": tenantID},
+		})
 	})
-	return module, err
+	if err != nil {
+		return Module{}, err
+	}
+	return module, nil
+}
+
+func getTenant(ctx context.Context, q *store.Queries, id uuid.UUID) (store.Tenant, error) {
+	row, err := q.GetTenant(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.Tenant{}, apperr.NotFound("Verein nicht gefunden.")
+	}
+	if err != nil {
+		return store.Tenant{}, fmt.Errorf("get tenant: %w", err)
+	}
+	return row.Tenant, nil
 }
 
 type Handler struct {
@@ -101,32 +131,32 @@ type Handler struct {
 
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
-func (h *Handler) ListModules(ctx context.Context, req api.ListModulesRequestObject) (api.ListModulesResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+func (h *Handler) ListTenantModules(ctx context.Context, req api.ListTenantModulesRequestObject) (api.ListTenantModulesResponseObject, error) {
+	a, err := access.MustAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.svc.List(p)
+	list, err := h.svc.List(ctx, a, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
-	out := make(api.ListModules200JSONResponse, 0, len(list))
+	out := make(api.ListTenantModules200JSONResponse, 0, len(list))
 	for _, m := range list {
 		out = append(out, toAPI(m))
 	}
 	return out, nil
 }
 
-func (h *Handler) UpdateModule(ctx context.Context, req api.UpdateModuleRequestObject) (api.UpdateModuleResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+func (h *Handler) UpdateTenantModule(ctx context.Context, req api.UpdateTenantModuleRequestObject) (api.UpdateTenantModuleResponseObject, error) {
+	a, err := access.MustAccount(ctx)
 	if err != nil {
 		return nil, err
 	}
-	m, err := h.svc.SetEnabled(ctx, p, string(req.ModuleKey), req.Body.Enabled)
+	m, err := h.svc.SetEnabled(ctx, a, req.TenantId, string(req.ModuleKey), req.Body.Enabled)
 	if err != nil {
 		return nil, err
 	}
-	return api.UpdateModule200JSONResponse(toAPI(m)), nil
+	return api.UpdateTenantModule200JSONResponse(toAPI(m)), nil
 }
 
 func toAPI(m Module) api.Module {
