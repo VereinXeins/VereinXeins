@@ -21,9 +21,6 @@ export function StatusCard() {
   return (
     <Card sx={{ px: 2.5, py: 1.75 }}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 3 }} sx={{ alignItems: { sm: "center" } }}>
-        <Typography variant="overline" component="h3" color="textSecondary">
-          Systemstatus
-        </Typography>
         <StatusItem label="Backend" state={backend} />
         <StatusItem label="Datenbank" state={database} />
       </Stack>

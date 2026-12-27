@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { client } from "../api/gen/client.gen";
 import { Providers } from "./Providers";
@@ -96,9 +96,9 @@ describe("routing", () => {
     });
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "Hallo Ada Admin" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Konten" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Verwaltung" }));
-    expect(screen.getByRole("link", { name: "Konten" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Verwaltung" })).getByRole("link", { name: "Konten" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Verein" })).getByRole("button", { name: "Mitglieder & Ämter" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Module" })).not.toBeInTheDocument();
     expect(await screen.findByText("Jugend")).toBeInTheDocument();
     expect(screen.getAllByText("TTV Musterhausen").length).toBeGreaterThan(0);
   });
@@ -114,6 +114,7 @@ describe("routing", () => {
     renderAt("/vereine/t1/konten");
     expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
     expect(screen.queryByText("Konten")).not.toBeInTheDocument();
+    expect(screen.queryByText("Verwaltung")).not.toBeInTheDocument();
   });
 
   it("opens the category of the page and only one at a time", async () => {
@@ -129,19 +130,63 @@ describe("routing", () => {
       "/api/tenants/t1/areas": { status: 200, body: [] },
       "/api/tenants/t1/surveys": { status: 200, body: [] },
     });
-    renderAt("/vereine/t1/konten");
-    expect(await screen.findByRole("link", { name: "Protokoll" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Verwaltung" })).toHaveAttribute("aria-expanded", "true");
+    const { router } = renderAt("/vereine/t1/bereiche");
+    expect(await screen.findByRole("link", { name: "Bereiche & Ämter" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mitglieder & Ämter" })).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(screen.getByRole("button", { name: "Umfragen" }));
-    expect(screen.getByRole("button", { name: "Verwaltung" })).toHaveAttribute("aria-expanded", "false");
-    await waitFor(() => expect(screen.queryByRole("link", { name: "Protokoll" })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Mitglieder & Ämter" })).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Bereiche & Ämter" })).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("link", { name: "Alle Umfragen" }));
     expect(await screen.findByRole("heading", { name: "Umfragen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Umfragen" })).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(screen.getByRole("button", { name: "Umfragen" }));
     expect(screen.getByRole("button", { name: "Umfragen" })).toHaveAttribute("aria-expanded", "false");
+
+    router.history.back();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mitglieder & Ämter" })).toHaveAttribute("aria-expanded", "true"));
+
+    await router.navigate({ to: "/vereine/t1/umfragen/neu" });
+    await waitFor(() => expect(screen.getAllByRole("link", { current: "page" }).map((l) => l.textContent)).toEqual(["Umfrage anlegen"]));
+  });
+
+  it("gives operators an area of their own, separate from the club", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: { user: { id: 1, username: "admin", displayName: "Ada Admin", operator: true, mustChangePassword: false }, tenants: [club] },
+      },
+      "/api/overview": { status: 200, body: [] },
+      "/api/platform/tenants": { status: 200, body: [] },
+      "/api/health": health,
+    });
+    const { router } = renderAt("/");
+    fireEvent.click(await screen.findByRole("link", { name: "Admin-Bereich" }));
+    expect(await screen.findByRole("navigation", { name: "Admin-Bereich" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/betrieb/vereine");
+    expect(screen.queryByRole("navigation", { name: "Hauptnavigation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Konten" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Systemstatus" }));
+    expect(await screen.findByText("Datenbank: erreichbar")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Zurück zu den Vereinen" }));
+    expect(await screen.findByRole("navigation", { name: "Hauptnavigation" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("opens the list of clubs at the root of the admin area", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: { user: { id: 1, username: "admin", displayName: "Ada Admin", operator: true, mustChangePassword: false }, tenants: [] },
+      },
+      "/api/platform/tenants": { status: 200, body: [] },
+    });
+    const { router } = renderAt("/betrieb");
+    expect(await screen.findByRole("heading", { name: "Vereine" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/betrieb/vereine");
   });
 
   it("leaves tenants the account does not belong to", async () => {
@@ -220,7 +265,7 @@ describe("routing", () => {
       mockApi(routes);
       renderAt("/betrieb/vereine");
       expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
-      expect(screen.queryByText("Betrieb")).not.toBeInTheDocument();
+      expect(screen.queryByText("Admin-Bereich")).not.toBeInTheDocument();
     });
   });
 

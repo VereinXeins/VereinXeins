@@ -61,7 +61,7 @@ describe("DashboardPage", () => {
 
   it("guides admins through an empty club", async () => {
     open({ departments: [], modules: [] }, { "/api/tenants/t1/areas": [], "/api/tenants/t1/members": [] });
-    expect(await screen.findByText("0 von 4 erledigt")).toBeInTheDocument();
+    expect(await screen.findByText("0 von 3 erledigt")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Umfrage anlegen" })).not.toBeInTheDocument();
   });
 

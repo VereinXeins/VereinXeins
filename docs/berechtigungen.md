@@ -37,12 +37,13 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 
 ### Betreiber
 
-Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen.
+Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen. In der Oberfläche arbeiten sie im Admin-Bereich (`/betrieb`), der von den Vereinen getrennt ist; den Knopf dorthin sehen nur sie.
 
 | Aktion | Betreiber | Alle anderen |
 | --- | --- | --- |
 | Vereine auflisten (Name, Art, Anzahl Konten), anlegen, umbenennen, sperren, entsperren (`/api/platform/tenants`) | ✓ | – |
 | Passwort eines beliebigen anderen Kontos zurücksetzen (`/api/platform/password-reset`) | ✓ | – |
+| Module je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/modules`) | ✓ | –, auch nicht Admins des Vereins |
 | Betriebsprotokoll lesen (`/api/platform/audit`) | ✓ | – |
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat.
@@ -64,7 +65,6 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
 | Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
-| Module ein- und ausschalten | ✓ | – | – | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |

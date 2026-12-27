@@ -20,7 +20,6 @@ import { HeroBanner } from "../../shared/HeroBanner";
 import { IconBadge } from "../../shared/IconBadge";
 import { TenantIcon } from "../../shared/TenantIcon";
 import { useMe } from "../auth/session";
-import { StatusCard } from "../status/StatusCard";
 
 const upcoming = [
   { icon: <AssignmentOutlinedIcon />, title: "Aufgaben", text: "Fristen, Zuständigkeiten, Erinnerungen" },
@@ -82,8 +81,6 @@ export function HomePage() {
           ))}
         </Box>
       </section>
-
-      <StatusCard />
     </Stack>
   );
 }

@@ -9,3 +9,6 @@ UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module = $2 A
 SELECT tm.module FROM tenant_modules tm JOIN tenants t ON t.id = tm.tenant_id
 WHERE tm.tenant_id = $1 AND tm.module = $2 AND tm.enabled AND t.active
 FOR SHARE;
+
+-- name: ListEnabledModules :many
+SELECT module FROM tenant_modules WHERE tenant_id = $1 AND enabled;

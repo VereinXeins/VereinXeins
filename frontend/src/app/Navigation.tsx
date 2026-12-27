@@ -1,4 +1,3 @@
-import DomainOutlinedIcon from "@mui/icons-material/DomainOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
@@ -14,20 +13,11 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
-import { dashboardPage, tenantCategories } from "./tenantPages";
+import { dashboardPage, tenantAdminPages, tenantCategories } from "./tenantPages";
 import { TenantSwitcher } from "./TenantSwitcher";
 
 type Page = { to: string; label: string };
 type Category = { label: string; icon: ReactNode; pages: Page[] };
-
-const platformCategory: Category = {
-  label: "Betrieb",
-  icon: <DomainOutlinedIcon />,
-  pages: [
-    { to: "/betrieb/vereine", label: "Vereine" },
-    { to: "/betrieb/protokoll", label: "Betriebsprotokoll" },
-  ],
-};
 
 const itemSx = {
   borderRadius: "10px",
@@ -41,15 +31,15 @@ const itemSx = {
 
 const goldBar = { content: '""', position: "absolute", insetBlock: 0, width: 4, borderRadius: "0 4px 4px 0", bgcolor: "secondary.main" };
 
-type Props = { tenant?: Tenant; tenants: Tenant[]; operator: boolean; onNavigate: () => void };
+type Props = { tenant?: Tenant; tenants: Tenant[]; onNavigate: () => void };
 
-export function Navigation({ tenant, tenants, operator, onNavigate }: Props) {
+export function Navigation({ tenant, tenants, onNavigate }: Props) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const base = tenant && `/vereine/${tenant.id}`;
-  const categories: Category[] = [
-    ...(tenant ? tenantCategories(tenant).map((c) => ({ ...c, pages: c.pages.map(({ path, label }) => ({ label, to: `${base}/${path}` })) })) : []),
-    ...(operator ? [platformCategory] : []),
-  ];
+  const categories: Category[] = tenant
+    ? tenantCategories(tenant).map((c) => ({ ...c, pages: c.pages.map(({ path, label }) => ({ label, to: `${base}/${path}` })) }))
+    : [];
+  const adminPages = tenant ? tenantAdminPages(tenant) : [];
 
   const current = categories
     .flatMap((c) => c.pages)
@@ -57,9 +47,14 @@ export function Navigation({ tenant, tenants, operator, onNavigate }: Props) {
     .sort((a, b) => b.to.length - a.to.length)[0]?.to;
   const currentCategory = categories.find((c) => c.pages.some((p) => p.to === current))?.label;
 
-  // A manual choice only counts for the page it was made on, so every page opens with its own category.
-  const [choice, setChoice] = useState<{ pathname: string; open?: string }>();
-  const open = choice?.pathname === pathname ? choice.open : currentCategory;
+  // A manual choice ends with the next page change, so every page opens with its own category.
+  const [choice, setChoice] = useState<{ open?: string }>();
+  const [choicePathname, setChoicePathname] = useState(pathname);
+  if (choicePathname !== pathname) {
+    setChoicePathname(pathname);
+    setChoice(undefined);
+  }
+  const open = choice ? choice.open : currentCategory;
 
   return (
     <Box component="nav" aria-label="Hauptnavigation">
@@ -72,38 +67,66 @@ export function Navigation({ tenant, tenants, operator, onNavigate }: Props) {
           {tenant.name}
         </Typography>
       )}
-      <List dense sx={{ display: "grid", gap: 0.5 }}>
-        {tenant && (
-          <TopItem
-            to={`${base}/${dashboardPage.path}`}
-            label={dashboardPage.label}
-            icon={<SpaceDashboardOutlinedIcon />}
-            selected={pathname === `${base}/${dashboardPage.path}`}
-            onNavigate={onNavigate}
-          />
-        )}
-        {categories.map((category) => (
-          <CategoryItem
-            key={category.label}
-            category={category}
-            current={category.label === currentCategory ? current : undefined}
-            open={category.label === open}
-            onToggle={() => setChoice({ pathname, open: category.label === open ? undefined : category.label })}
-            onNavigate={onNavigate}
-          />
-        ))}
+      {tenant && (
+        <>
+          <List dense>
+            <TopItem
+              to={`${base}/${dashboardPage.path}`}
+              label={dashboardPage.label}
+              icon={<SpaceDashboardOutlinedIcon />}
+              selected={pathname === `${base}/${dashboardPage.path}`}
+              onNavigate={onNavigate}
+            />
+          </List>
+          <Section title="Verein">
+            {categories.map((category) => (
+              <CategoryItem
+                key={category.label}
+                category={category}
+                current={category.label === currentCategory ? current : undefined}
+                open={category.label === open}
+                onToggle={() => setChoice({ open: category.label === open ? undefined : category.label })}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </Section>
+        </>
+      )}
+      {adminPages.length > 0 && (
+        <Section title="Verwaltung">
+          {adminPages.map(({ path, label, icon }) => (
+            <TopItem key={path} to={`${base}/${path}`} label={label} icon={icon} selected={pathname === `${base}/${path}`} onNavigate={onNavigate} />
+          ))}
+        </Section>
+      )}
+    </Box>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Box sx={{ mt: 1, pt: 1.5, borderTop: 1, borderColor: "divider" }}>
+      <Typography id={id} variant="overline" component="h2" color="textSecondary" sx={{ px: 2 }}>
+        {title}
+      </Typography>
+      <List dense disablePadding aria-labelledby={id} sx={{ display: "grid", gap: 0.5 }}>
+        {children}
       </List>
     </Box>
   );
 }
 
-function TopItem({ to, label, icon, selected, onNavigate }: Page & { icon: ReactNode; selected: boolean; onNavigate: () => void }) {
+// By default the router also marks links to parent paths as current, which would announce two current pages.
+const currentLink = (selected: boolean) => ({ selected, activeOptions: { exact: true }, "aria-current": selected ? ("page" as const) : undefined });
+
+export function TopItem({ to, label, icon, selected, onNavigate }: Page & { icon: ReactNode; selected: boolean; onNavigate: () => void }) {
   return (
     <ListItem disablePadding>
       <ListItemButton
         component={Link}
         to={to}
-        selected={selected}
+        {...currentLink(selected)}
         onClick={onNavigate}
         sx={{ ...itemSx, "&.Mui-selected::before": { ...goldBar, left: (t) => t.spacing(-2) } }}
       >
@@ -138,7 +161,7 @@ function CategoryItem({ category, current, open, onToggle, onNavigate }: Categor
               <ListItemButton
                 component={Link}
                 to={page.to}
-                selected={page.to === current}
+                {...currentLink(page.to === current)}
                 onClick={onNavigate}
                 sx={{ ...itemSx, py: 0.75, "&.Mui-selected::before": { ...goldBar, width: 3, left: (t) => `calc(${t.spacing(-1.5)} - 2px)`, borderRadius: "3px" } }}
               >
