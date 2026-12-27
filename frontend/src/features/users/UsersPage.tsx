@@ -91,7 +91,7 @@ export function UsersPage() {
                               {!user.active && <Chip size="small" variant="outlined" label="deaktiviert" />}
                               {user.active && user.mustChangePassword && <Chip size="small" color="info" variant="outlined" label="vorläufiges Passwort" />}
                             </Stack>
-                            <Typography variant="caption" color="text.secondary">
+                            <Typography variant="caption" color="textSecondary">
                               {user.username}
                             </Typography>
                           </Box>
@@ -107,11 +107,11 @@ export function UsersPage() {
                       </TableCell>
                       <TableCell>
                         {user.role === "admin" ? (
-                          <Typography variant="body2" color="text.secondary">
+                          <Typography variant="body2" color="textSecondary">
                             alle
                           </Typography>
                         ) : user.areaIds.length === 0 ? (
-                          <Typography variant="body2" color="text.disabled">
+                          <Typography variant="body2" color="textDisabled">
                             –
                           </Typography>
                         ) : (

@@ -1,22 +1,52 @@
-import { alpha, createTheme } from "@mui/material/styles";
+import { alpha, createTheme, darken, lighten } from "@mui/material/styles";
 
-const accent = "#8b9cff";
-const border = "#1f1f1f";
-const surface = "#0b0b0b";
-const raised = "#141414";
+const navy = "#14203a";
+const white = "#ffffff";
+const goldOnLight = "#b8934f";
+const goldOnDark = "#cbab6c";
+
+// `ink` is the brand colour that contrasts with the canvas: navy on white, white on navy.
+function brandPalette(ink: string, canvas: string, gold: string, paper: string, raised: string) {
+  const inkColor = { main: ink, light: alpha(ink, 0.7), dark: alpha(ink, 0.85), contrastText: canvas };
+  const goldColor = { main: gold, light: lighten(gold, 0.2), dark: darken(gold, 0.15), contrastText: navy };
+  return {
+    primary: inkColor,
+    secondary: goldColor,
+    success: inkColor,
+    info: inkColor,
+    error: inkColor,
+    warning: goldColor,
+    background: { default: canvas, paper },
+    divider: alpha(ink, 0.16),
+    text: { primary: ink, secondary: alpha(ink, 0.72), disabled: alpha(ink, 0.5) },
+    action: {
+      active: alpha(ink, 0.72),
+      hover: alpha(ink, 0.05),
+      selected: alpha(ink, 0.09),
+      disabled: alpha(ink, 0.4),
+      disabledBackground: alpha(ink, 0.12),
+      focus: alpha(ink, 0.12),
+    },
+    Alert: Object.fromEntries(
+      (["success", "info", "error", "warning"] as const).flatMap((severity) => {
+        const accent = severity === "warning" ? gold : ink;
+        return [
+          [`${severity}Color`, ink],
+          [`${severity}StandardBg`, alpha(accent, severity === "warning" ? 0.16 : 0.07)],
+          [`${severity}IconColor`, accent],
+        ];
+      }),
+    ),
+    AppBar: { defaultBg: canvas, darkBg: canvas, darkColor: ink },
+    Tooltip: { bg: raised },
+  };
+}
 
 export const theme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: { main: accent, contrastText: "#000" },
-    secondary: { main: "#ff8fab", contrastText: "#000" },
-    success: { main: "#4ade80" },
-    warning: { main: "#fbbf24" },
-    error: { main: "#f87171" },
-    info: { main: "#60a5fa" },
-    background: { default: "#000", paper: surface },
-    divider: border,
-    text: { primary: "#ededed", secondary: "#a1a1a1", disabled: "#5c5c5c" },
+  cssVariables: { colorSchemeSelector: "data-color-scheme" },
+  colorSchemes: {
+    light: { palette: brandPalette(navy, white, goldOnLight, white, white) },
+    dark: { palette: brandPalette(white, navy, goldOnDark, lighten(navy, 0.04), lighten(navy, 0.08)) },
   },
   shape: { borderRadius: 10 },
   typography: {
@@ -34,61 +64,68 @@ export const theme = createTheme({
     },
     MuiCard: {
       defaultProps: { variant: "outlined" },
-      styleOverrides: { root: { backgroundColor: surface, borderColor: border, borderRadius: 14 } },
+      styleOverrides: { root: { borderRadius: 14 } },
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
-      styleOverrides: {
-        root: {
-          borderRadius: 8,
-          variants: [
-            {
-              props: { variant: "contained", color: "primary" },
-              style: {
-                backgroundColor: "#ededed",
-                color: "#000",
-                "&:hover": { backgroundColor: "#fff" },
-                "&.Mui-disabled": { backgroundColor: raised, color: "#5c5c5c" },
-              },
-            },
-          ],
-        },
-      },
+      styleOverrides: { root: { borderRadius: 8 } },
     },
     MuiChip: {
-      styleOverrides: { root: { fontWeight: 500 } },
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          fontWeight: 500,
+          variants: [
+            {
+              // Gold text on white is below AA contrast, so only the outline carries the colour.
+              props: { variant: "outlined", color: "warning" },
+              style: { color: t.vars.palette.text.primary, borderColor: t.vars.palette.warning.main },
+            },
+          ],
+        }),
+      },
     },
     MuiTableCell: {
       styleOverrides: {
-        root: { borderColor: border },
-        head: { color: "#7a7a7a", fontWeight: 600, fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.06em" },
+        root: ({ theme: t }) => ({ borderColor: t.vars.palette.divider }),
+        head: ({ theme: t }) => ({
+          color: t.vars.palette.text.secondary,
+          fontWeight: 600,
+          fontSize: "0.72rem",
+          textTransform: "uppercase",
+          letterSpacing: "0.06em",
+        }),
       },
     },
     MuiTableRow: {
-      styleOverrides: {
-        root: { "&:last-child td": { borderBottom: 0 }, "&.MuiTableRow-hover:hover": { backgroundColor: alpha("#fff", 0.025) } },
-      },
+      styleOverrides: { root: { "&:last-child td": { borderBottom: 0 } } },
     },
     MuiDialog: {
-      styleOverrides: { paper: { backgroundColor: surface, border: `1px solid ${border}`, borderRadius: 16 } },
+      styleOverrides: { paper: ({ theme: t }) => ({ border: `1px solid ${t.vars.palette.divider}`, borderRadius: 16 }) },
     },
     MuiMenu: {
-      styleOverrides: { paper: { backgroundColor: raised, border: `1px solid ${border}` } },
-    },
-    MuiDrawer: {
-      styleOverrides: { paper: { backgroundColor: "#000", borderColor: border } },
-    },
-    MuiOutlinedInput: {
       styleOverrides: {
-        root: {
-          backgroundColor: surface,
-          "& .MuiOutlinedInput-notchedOutline": { borderColor: "#2a2a2a" },
-          "&:hover .MuiOutlinedInput-notchedOutline": { borderColor: "#3a3a3a" },
-        },
+        paper: ({ theme: t }) => ({ backgroundColor: t.vars.palette.Tooltip.bg, border: `1px solid ${t.vars.palette.divider}` }),
       },
     },
+    MuiDrawer: {
+      styleOverrides: {
+        paper: ({ theme: t }) => ({ backgroundColor: t.vars.palette.background.default, borderColor: t.vars.palette.divider }),
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: { root: ({ theme: t }) => ({ backgroundColor: t.vars.palette.background.paper }) },
+    },
+    MuiFormHelperText: {
+      styleOverrides: { root: { "&.Mui-error": { fontWeight: 600 } } },
+    },
     MuiTooltip: {
-      styleOverrides: { tooltip: { backgroundColor: raised, border: `1px solid ${border}`, fontSize: "0.75rem" } },
+      styleOverrides: {
+        tooltip: ({ theme: t }) => ({
+          color: t.vars.palette.text.primary,
+          border: `1px solid ${t.vars.palette.divider}`,
+          fontSize: "0.75rem",
+        }),
+      },
     },
   },
 });

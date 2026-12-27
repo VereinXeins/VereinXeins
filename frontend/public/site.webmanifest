@@ -1,0 +1,12 @@
+{
+  "name": "VereinXeins",
+  "short_name": "VereinXeins",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#14203a",
+  "theme_color": "#14203a",
+  "icons": [
+    { "src": "/handysymbol-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/handysymbol-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -43,7 +43,7 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
         <ErrorAlert error={offices.error ?? remove.error} />
       </Box>
       {offices.data?.length === 0 ? (
-        <Typography color="text.secondary" sx={{ px: 3, pb: 1 }}>
+        <Typography color="textSecondary" sx={{ px: 3, pb: 1 }}>
           Noch keine Ämter.
         </Typography>
       ) : (
@@ -102,7 +102,7 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
 
 function PersonCell({ person, empty }: { person?: UserRef; empty: string }) {
   if (!person) {
-    return <Typography variant="body2" color="text.disabled">{empty}</Typography>;
+    return <Typography variant="body2" color="textDisabled">{empty}</Typography>;
   }
   return (
     <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>

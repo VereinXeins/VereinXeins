@@ -43,7 +43,7 @@ export function AreasPage() {
       />
       <ErrorAlert error={areas.error} />
       {areas.isPending && <CircularProgress />}
-      {areas.data?.length === 0 && <Typography color="text.secondary">Noch keine Bereiche vorhanden.</Typography>}
+      {areas.data?.length === 0 && <Typography color="textSecondary">Noch keine Bereiche vorhanden.</Typography>}
 
       <Stack spacing={3}>
         {areas.data?.map((area) => (
@@ -55,7 +55,7 @@ export function AreasPage() {
                   {area.name}
                 </Typography>
                 <Stack direction="row" spacing={1} sx={{ mt: 0.25 }}>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" color="textSecondary">
                     {areaKindLabel[area.kind]}
                   </Typography>
                   {!area.active && <Chip size="small" color="warning" variant="outlined" label="inaktiv" />}
