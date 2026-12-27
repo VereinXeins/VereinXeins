@@ -14,7 +14,7 @@ Internet ─HTTPS─> Caddy ─┬─ /api/* ─> backend ─> db (nur intern er
 1. `setup.sh` – installiert bei Bedarf Docker, erzeugt einmalig die Datenbankpasswörter und den Einrichtungscode, bricht ab, wenn ein fremder Webserver Port 80/443 belegt.
 2. `deploy.sh` – Images laden, Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
 
-Schlägt einer dieser Schritte fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. Die Actions-Logs sind öffentlich; Einzelheiten zu Fehlern stehen deshalb nur auf der VM in `/opt/vereinxeins/deploy.log`. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
+Schlägt einer dieser Schritte fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. Scheitert das allererste Deployment, werden die Container gestoppt; die Datenbank bleibt erhalten. Die Actions-Logs sind öffentlich; Einzelheiten zu Fehlern stehen deshalb nur auf der VM in `/opt/vereinxeins/deploy.log`. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
 
 Danach prüft der Workflow die öffentliche Adresse. Schlägt nur das fehl (etwa wegen DNS oder Zertifikat), ist er rot, die neue Version bleibt aber aktiv.
 

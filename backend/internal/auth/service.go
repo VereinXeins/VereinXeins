@@ -168,13 +168,14 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 
 	var session Session
 	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		unchanged, err := lockUnchanged(ctx, q, user)
+		current, unchanged, err := lockUnchanged(ctx, q, user)
 		if err != nil {
 			return err
 		}
 		if !unchanged {
 			return errWrongCredentials
 		}
+		user = current
 		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: username, UpToID: attempt}); err != nil {
 			return fmt.Errorf("clear login failures: %w", err)
 		}
@@ -235,14 +236,14 @@ func rateLimitIP(ip string) string {
 	return prefix.String()
 }
 
-// lockUnchanged locks the account and reports whether it is still active with the password that was verified.
+// lockUnchanged locks the account, returns its current state and reports whether it is still active with the password that was verified.
 // A reset or deactivation may have finished while the password was being hashed.
-func lockUnchanged(ctx context.Context, q *store.Queries, verified store.User) (bool, error) {
+func lockUnchanged(ctx context.Context, q *store.Queries, verified store.User) (store.User, bool, error) {
 	current, err := q.LockUser(ctx, verified.ID)
 	if err != nil {
-		return false, fmt.Errorf("lock user: %w", err)
+		return store.User{}, false, fmt.Errorf("lock user: %w", err)
 	}
-	return current.Active && current.PasswordHash == verified.PasswordHash, nil
+	return current, current.Active && current.PasswordHash == verified.PasswordHash, nil
 }
 
 func (s *Service) Logout(ctx context.Context, token string) error {
@@ -288,7 +289,7 @@ func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client
 	}
 
 	return database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		unchanged, err := lockUnchanged(ctx, q, user)
+		_, unchanged, err := lockUnchanged(ctx, q, user)
 		if err != nil {
 			return err
 		}

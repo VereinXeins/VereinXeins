@@ -444,11 +444,11 @@ func TestLoginFailsIfPasswordChangesMeanwhile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	status := loginWaitingForLock(t, e)
+	login := loginWaitingForLock(t, e)
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-status; got != http.StatusUnauthorized {
+	if got := (<-login).status; got != http.StatusUnauthorized {
 		t.Fatalf("login with the replaced password: status %d, want 401", got)
 	}
 }
@@ -490,14 +490,14 @@ func TestLoginKeepsLaterAttempts(t *testing.T) {
 	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin' FOR UPDATE"); err != nil {
 		t.Fatal(err)
 	}
-	status := loginWaitingForLock(t, e)
+	login := loginWaitingForLock(t, e)
 	if _, err := e.pool.Exec(ctx, "INSERT INTO login_failures (username, ip) VALUES ('admin', '203.0.113.7')"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := <-status; got != http.StatusOK {
+	if got := (<-login).status; got != http.StatusOK {
 		t.Fatalf("login status %d, want 200", got)
 	}
 
@@ -510,19 +510,49 @@ func TestLoginKeepsLaterAttempts(t *testing.T) {
 	}
 }
 
+func TestLoginReturnsCurrentRole(t *testing.T) {
+	e := newEnv(t)
+	setupAdmin(t, e)
+	ctx := context.Background()
+
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "UPDATE users SET role = 'contributor' WHERE username = 'admin'"); err != nil {
+		t.Fatal(err)
+	}
+	login := loginWaitingForLock(t, e)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := <-login
+	if got.status != http.StatusOK || got.me.User.Role != api.Contributor {
+		t.Fatalf("login: status %d, role %q, want 200 and contributor", got.status, got.me.User.Role)
+	}
+}
+
+type loginResult struct {
+	status int
+	me     api.Me
+}
+
 // loginWaitingForLock signs in as admin in the background and returns once that login waits for a database lock.
-func loginWaitingForLock(t *testing.T, e *env) <-chan int {
+func loginWaitingForLock(t *testing.T, e *env) <-chan loginResult {
 	t.Helper()
 	ctx := context.Background()
-	status := make(chan int, 1)
+	result := make(chan loginResult, 1)
 	go func() {
 		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
 		if err != nil {
-			status <- 0
+			result <- loginResult{}
 			return
 		}
-		_ = res.Body.Close()
-		status <- res.StatusCode
+		defer func() { _ = res.Body.Close() }()
+		got := loginResult{status: res.StatusCode}
+		_ = json.NewDecoder(res.Body).Decode(&got.me)
+		result <- got
 	}()
 
 	waiting := false
@@ -539,5 +569,5 @@ func loginWaitingForLock(t *testing.T, e *env) <-chan int {
 	if !waiting {
 		t.Fatal("login should wait for the locked account")
 	}
-	return status
+	return result
 }

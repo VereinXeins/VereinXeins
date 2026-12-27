@@ -57,6 +57,9 @@ if [[ -f $ROOT/release.env ]]; then
   cp -R "$ROOT/app" "$ROOT/release.env" "$previous/"
 fi
 
+# Left over from a failed first deployment.
+existing_data=$(docker volume ls -q --filter name=^vereinxeins_db-data$)
+
 next="$ROOT/next"
 rm -rf "$next"
 mkdir -p "$next"
@@ -71,7 +74,8 @@ cp -R "$SOURCE" "$next/app"
 rollback() {
   if [[ -z $previous ]]; then
     echo "ERROR: $1 There is no previous release to return to." >&2
-    # Otherwise the next deployment would treat this one as a release worth returning to.
+    # Keeps the volumes. Without release.env the next deployment does not treat this one as a release to return to.
+    dc down --remove-orphans >>"$details" 2>&1 || true
     rm -f "$ROOT/release.env"
     exit 1
   fi
@@ -81,14 +85,22 @@ rollback() {
   exit 1
 }
 
+back_up() {
+  local file
+  file=$("$ROOT/app/backup.sh" </dev/null 2>>"$details") || rollback "The backup failed. Details on the VM: $details."
+  echo "Backup: $file"
+}
+
 # Before the new release is activated, because that may replace the database container.
 if [[ -n $previous ]]; then
   dc up -d --wait db >>"$details" 2>&1 || rollback "The database of the previous release did not start. Details on the VM: $details."
-  backup=$("$ROOT/app/backup.sh" </dev/null 2>>"$details") || rollback "The backup failed. Details on the VM: $details."
-  echo "Backup: $backup"
+  back_up
 fi
 activate "$next"
 dc up -d --wait db >>"$details" 2>&1 || rollback "The database did not start. Details on the VM: $details."
+if [[ -z $previous && -n $existing_data ]]; then
+  back_up
+fi
 
 echo "Applying migrations"
 dc run --rm -T migrate >>"$details" 2>&1 || rollback "A migration failed. Details on the VM: $details."
