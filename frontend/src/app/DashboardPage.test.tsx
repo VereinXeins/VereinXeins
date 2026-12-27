@@ -18,7 +18,7 @@ const member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasie", t
 
 function open(access: Partial<Tenant>, data: Record<string, unknown> = {}, failing: string[] = []) {
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["sports"], modules: ["surveys"], ...access };
-  const me: Me = { user: { ...ada, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
+  const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = {
     "/api/auth/me": me,
     "/api/tenants/t1/areas": [{ id: 1, version: 1, name: "Jugend", active: true }],

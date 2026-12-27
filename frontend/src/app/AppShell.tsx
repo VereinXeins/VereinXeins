@@ -1,6 +1,6 @@
+import AccountCircleOutlinedIcon from "@mui/icons-material/AccountCircleOutlined";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
@@ -24,6 +24,7 @@ import { useState } from "react";
 
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
 import { useMe } from "../features/auth/session";
+import { useOwnPicture } from "../features/profile/useOwnPicture";
 import { BrandMark } from "../shared/BrandMark";
 import { ColorModeToggle } from "../shared/ColorModeToggle";
 import { UserAvatar } from "../shared/UserAvatar";
@@ -63,7 +64,7 @@ export function AppShell() {
       <Box sx={{ mb: 1.5 }}>
         <ColorModeToggle fullWidth />
       </Box>
-      <UserMenu />
+      <UserMenu onNavigate={closeMenu} />
     </Box>
   );
 
@@ -129,8 +130,9 @@ export function AppShell() {
   );
 }
 
-function UserMenu({ compact = false }: { compact?: boolean }) {
+function UserMenu({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const me = useMe();
+  const picture = useOwnPicture();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -159,7 +161,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
           "&:hover": { bgcolor: "action.hover" },
         }}
       >
-        <UserAvatar name={me.user.displayName} size={compact ? 32 : 36} />
+        <UserAvatar name={me.user.displayName} picture={picture} size={compact ? 32 : 36} />
         {!compact && (
           <>
             <Box sx={{ minWidth: 0, flexGrow: 1 }}>
@@ -182,12 +184,21 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
         transformOrigin={{ vertical: "bottom", horizontal: "left" }}
         slotProps={{ paper: { sx: { minWidth: 220, mt: -1 } } }}
       >
-        <MenuItem component={Link} to="/passwort" onClick={() => setAnchor(null)}>
-          <ListItemIcon>
-            <KeyOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          Passwort ändern
-        </MenuItem>
+        {!me.user.mustChangePassword && (
+          <MenuItem
+            component={Link}
+            to="/profil"
+            onClick={() => {
+              setAnchor(null);
+              onNavigate?.();
+            }}
+          >
+            <ListItemIcon>
+              <AccountCircleOutlinedIcon fontSize="small" />
+            </ListItemIcon>
+            Mein Profil
+          </MenuItem>
+        )}
         <MenuItem onClick={() => logout.mutate({})}>
           <ListItemIcon>
             <LogoutIcon fontSize="small" />

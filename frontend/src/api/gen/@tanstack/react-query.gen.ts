@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { answerPublicSurvey, assignSurveyAnswer, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, getHealth, getMe, getOverview, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, listAreas, listAuditEntries, listMembers, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, recordSurveyReminder, resetAccountPassword, resetUserPassword, startSurvey, updateArea, updateMember, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateTenantModule, updateUser } from '../sdk.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, deleteOwnPicture, getHealth, getMe, getOverview, getOwnPicture, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, listAreas, listAuditEntries, listMembers, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, recordSurveyReminder, resetAccountPassword, resetUserPassword, saveOwnPicture, startSurvey, updateArea, updateMember, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateTenantModule, updateUser } from '../sdk.gen';
+import type { AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -136,6 +136,75 @@ export const changePasswordMutation = (options?: Partial<Options<ChangePasswordD
     const mutationOptions: UseMutationOptions<ChangePasswordResponse, ChangePasswordError, Options<ChangePasswordData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await changePassword({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Changes the own display name in all tenants.
+ */
+export const changeDisplayNameMutation = (options?: Partial<Options<ChangeDisplayNameData>>): UseMutationOptions<ChangeDisplayNameResponse, ChangeDisplayNameError, Options<ChangeDisplayNameData>> => {
+    const mutationOptions: UseMutationOptions<ChangeDisplayNameResponse, ChangeDisplayNameError, Options<ChangeDisplayNameData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await changeDisplayName({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Removes the own profile picture. Succeeds without one as well.
+ */
+export const deleteOwnPictureMutation = (options?: Partial<Options<DeleteOwnPictureData>>): UseMutationOptions<DeleteOwnPictureResponse, DeleteOwnPictureError, Options<DeleteOwnPictureData>> => {
+    const mutationOptions: UseMutationOptions<DeleteOwnPictureResponse, DeleteOwnPictureError, Options<DeleteOwnPictureData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteOwnPicture({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getOwnPictureQueryKey = (options?: Options<GetOwnPictureData>) => createQueryKey('getOwnPicture', options);
+
+/**
+ * The own profile picture. Pictures of other accounts cannot be read.
+ */
+export const getOwnPictureOptions = (options?: Options<GetOwnPictureData>) => queryOptions<GetOwnPictureResponse, GetOwnPictureError, GetOwnPictureResponse, ReturnType<typeof getOwnPictureQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getOwnPicture({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getOwnPictureQueryKey(options)
+});
+
+/**
+ * Sets or replaces the own profile picture. The server detects JPEG, PNG and WebP from the content and rejects everything else, as well as more than 200 KiB.
+ */
+export const saveOwnPictureMutation = (options?: Partial<Options<SaveOwnPictureData>>): UseMutationOptions<SaveOwnPictureResponse, SaveOwnPictureError, Options<SaveOwnPictureData>> => {
+    const mutationOptions: UseMutationOptions<SaveOwnPictureResponse, SaveOwnPictureError, Options<SaveOwnPictureData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await saveOwnPicture({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

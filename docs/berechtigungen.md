@@ -56,13 +56,14 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | --- | --- | --- | --- | --- |
 | Ersteinrichtung (`POST /api/setup`) | – | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
 | Anmelden, Abmelden, eigenes Passwort ändern | ✓ | ✓ | nur Betreiber | Anmelden |
+| Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | ✓ | ✓ | nur Betreiber | – |
 | Eigenes Konto (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | ✓ | ✓ | leer | – |
 | Bereiche auflisten | alle | zugeordnete aktive | – | – |
 | Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |
 | Ämter anlegen, ändern, löschen | ✓ | – | – | – |
 | Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
-| Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
+| Namen eines anderen Kontos ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
 | Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
@@ -77,6 +78,9 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 - Jeder Verein hat immer mindestens ein aktives Admin-Konto. Das letzte kann weder herabgestuft noch deaktiviert werden.
 - Niemand kann den eigenen Zugang deaktivieren.
 - Der Anmeldename ist die E-Mail-Adresse und gilt für alle Vereine. Konten von vor dieser Regel behalten ihren alten Namen.
+- Den eigenen Namen ändert jede Person selbst, er gilt in allen Vereinen. Den Anmeldenamen kann zurzeit niemand ändern.
+- Das Profilbild sieht nur die Person selbst, auch Admins und Betreiber nicht. Alle anderen sehen die Initialen.
+- Änderungen am eigenen Profil stehen im Betriebsprotokoll, ohne Namen und ohne Bild.
 - Legt ein Admin ein Konto mit einer schon bekannten Adresse an, wird das vorhandene Konto aufgenommen. Name und Passwort bleiben, wie sie sind.
 - Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.

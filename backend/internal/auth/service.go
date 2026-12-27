@@ -344,12 +344,7 @@ func (s *Service) ChangePassword(ctx context.Context, a access.Account, client C
 		if err := q.DeleteOtherUserSessions(ctx, store.DeleteOtherUserSessionsParams{UserID: a.ID, TokenHash: hashToken(currentToken)}); err != nil {
 			return fmt.Errorf("end other sessions: %w", err)
 		}
-		return audit.Record(ctx, q, access.Principal{Account: a}, audit.Entry{
-			Action:     "user.password_changed",
-			EntityType: "user",
-			EntityID:   audit.ID(a.ID),
-			Summary:    "Eigenes Passwort geändert",
-		})
+		return recordOwnChange(ctx, q, a, "user.password_changed", "Eigenes Passwort geändert")
 	})
 }
 

@@ -40,6 +40,9 @@ UPDATE memberships SET role = $3, active = $4, departments = $5, version = versi
 -- name: TouchOtherMemberships :exec
 UPDATE memberships SET version = version + 1 WHERE user_id = @user_id AND tenant_id <> @tenant_id;
 
+-- name: TouchMemberships :exec
+UPDATE memberships SET version = version + 1 WHERE user_id = $1;
+
 -- name: CountActiveAdmins :one
 SELECT count(*)
 FROM memberships m
