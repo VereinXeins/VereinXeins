@@ -19,13 +19,12 @@ import { departmentLabel, formatDate, targetGroupLabel } from "../../shared/form
 import { PageHeader } from "../../shared/PageHeader";
 import { canCreateSurveys } from "./access";
 import { StartDialog } from "./StartDialog";
-import { SurveyDialog } from "./SurveyDialog";
 import { ViewersDialog } from "./ViewersDialog";
 
 const statusLabel: Record<SurveyStatus, string> = { draft: "Entwurf", running: "läuft", closed: "beendet" };
 
-type Action = "edit" | "start" | "viewers";
-type OpenDialog = { action: "create" } | { action: Action; survey: Survey };
+type Action = "start" | "viewers";
+type OpenDialog = { action: Action; survey: Survey };
 
 export function SurveysPage() {
   const me = useMe();
@@ -41,7 +40,7 @@ export function SurveysPage() {
         description="Deine Umfragen und die, auf die du Zugriff bekommen hast."
         action={
           canCreateSurveys(tenant) && (
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setDialog({ action: "create" })}>
+            <Button component={Link} to={`/vereine/${tenant.id}/umfragen/neu`} variant="contained" startIcon={<AddIcon />}>
               Umfrage anlegen
             </Button>
           )
@@ -55,8 +54,6 @@ export function SurveysPage() {
           <SurveyCard key={s.id} survey={s} tenantId={tenant.id} responsible={s.responsible.id === me.user.id} onAction={(action) => setDialog({ action, survey: s })} />
         ))}
       </Stack>
-      {dialog?.action === "create" && <SurveyDialog onClose={close} />}
-      {dialog?.action === "edit" && <SurveyDialog survey={dialog.survey} onClose={close} />}
       {dialog?.action === "start" && <StartDialog survey={dialog.survey} onClose={close} />}
       {dialog?.action === "viewers" && <ViewersDialog survey={dialog.survey} onClose={close} />}
     </>
@@ -66,6 +63,7 @@ export function SurveysPage() {
 type SurveyCardProps = { survey: Survey; tenantId: string; responsible: boolean; onAction: (action: Action) => void };
 
 function SurveyCard({ survey, tenantId, responsible, onAction }: SurveyCardProps) {
+  const questions = survey.items.filter((i) => i.type !== "section");
   const details = [
     `Ressort ${departmentLabel[survey.department]}`,
     `Verantwortlich: ${survey.responsible.displayName}`,
@@ -92,7 +90,7 @@ function SurveyCard({ survey, tenantId, responsible, onAction }: SurveyCardProps
             {survey.description}
           </Typography>
           <Typography variant="body2">
-            {survey.multipleChoice ? "Mehrere Antworten möglich" : "Eine Antwort möglich"}: {survey.options.map((o) => o.label).join(" · ")}
+            {questions.length === 1 ? "1 Frage" : `${questions.length} Fragen`}: {questions.map((q) => q.title).join(" · ")}
           </Typography>
           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
             {survey.targetGroups.map((g) => (
@@ -114,7 +112,9 @@ function SurveyCard({ survey, tenantId, responsible, onAction }: SurveyCardProps
           {responsible && survey.status === "draft" && (
             <>
               <Button onClick={() => onAction("start")}>Starten</Button>
-              <Button onClick={() => onAction("edit")}>Bearbeiten</Button>
+              <Button component={Link} to={`/vereine/${tenantId}/umfragen/${survey.id}/bearbeiten`}>
+                Bearbeiten
+              </Button>
             </>
           )}
           {responsible && <Button onClick={() => onAction("viewers")}>Zugriff</Button>}

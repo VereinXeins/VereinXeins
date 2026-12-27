@@ -7,7 +7,6 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
 func (h *Handler) GetSurveyDistribution(ctx context.Context, req api.GetSurveyDistributionRequestObject) (api.GetSurveyDistributionResponseObject, error) {
@@ -66,16 +65,16 @@ func (h *Handler) GetSurveyResults(ctx context.Context, req api.GetSurveyResults
 		return nil, err
 	}
 	out := api.GetSurveyResults200JSONResponse{
-		Version: r.Survey.Version,
-		Counted: int(r.Survey.Responded),
-		Options: make([]api.SurveyOptionResult, 0, len(r.Survey.Options)),
-		Answers: make([]api.SurveyAnswer, 0, len(r.Answers)),
+		Version:   r.Survey.Version,
+		Counted:   int(r.Survey.Responded),
+		Questions: make([]api.SurveyQuestionResult, 0, len(r.Questions)),
+		Answers:   make([]api.SurveyAnswer, 0, len(r.Answers)),
 	}
-	for _, o := range r.Survey.Options {
-		out.Options = append(out.Options, api.SurveyOptionResult{Id: o.ID, Label: o.Label, Count: r.Counts[o.ID]})
+	for _, q := range r.Questions {
+		out.Questions = append(out.Questions, questionResultToAPI(q))
 	}
 	for _, a := range r.Answers {
-		answer := api.SurveyAnswer{Id: a.ID, Name: *a.Name, ReceivedAt: a.ReceivedAt, OptionIds: a.OptionIDs, Counted: a.Counted}
+		answer := api.SurveyAnswer{Id: a.ID, Name: *a.Name, ReceivedAt: a.ReceivedAt, Values: valuesToAPI(a.Values), Counted: a.Counted}
 		if r.Survey.ResponsibleID == p.ID {
 			answer.Email = a.Email
 		}
@@ -99,7 +98,7 @@ func (h *Handler) OpenPublicSurvey(ctx context.Context, req api.OpenPublicSurvey
 }
 
 func (h *Handler) AnswerPublicSurvey(ctx context.Context, req api.AnswerPublicSurveyRequestObject) (api.AnswerPublicSurveyResponseObject, error) {
-	in := AnswerInput{OptionIDs: req.Body.OptionIds}
+	in := AnswerInput{Values: valuesFromAPI(req.Body.Values)}
 	if req.Body.Name != nil {
 		in.Name = *req.Body.Name
 	}
@@ -114,15 +113,7 @@ func (h *Handler) AnswerPublicSurvey(ctx context.Context, req api.AnswerPublicSu
 
 func publicToAPI(s PublicSurvey) api.PublicSurvey {
 	return api.PublicSurvey{
-		Name: s.Name, Description: s.Description, Options: optionsToAPI(s.Options), MultipleChoice: s.MultipleChoice,
+		Name: s.Name, Description: s.Description, Items: itemsToAPI(s.Items),
 		Mandatory: s.Mandatory, Anonymous: s.Anonymous, Deadline: openapi_types.Date{Time: *s.Deadline}, Closed: s.Closed,
 	}
-}
-
-func optionsToAPI(options []store.SurveysOption) []api.SurveyOption {
-	out := make([]api.SurveyOption, 0, len(options))
-	for _, o := range options {
-		out = append(out, api.SurveyOption{Id: o.ID, Label: o.Label})
-	}
-	return out
 }

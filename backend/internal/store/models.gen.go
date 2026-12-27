@@ -95,6 +95,7 @@ type SurveysAnswer struct {
 	Name           *string
 	Email          *string
 	ReceivedAt     time.Time
+	Content        []byte
 }
 
 type SurveysAnswerOption struct {
@@ -153,6 +154,7 @@ type SurveysSurvey struct {
 	CreatedAt      time.Time
 	Anonymous      bool
 	Token          []byte
+	Form           []byte
 }
 
 type SurveysViewer struct {

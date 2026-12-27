@@ -341,6 +341,15 @@ Diese Regeln prüft `make check`:
 
 Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
 
+### Formular einer Umfrage
+
+Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als ein JSON-Dokument in `surveys.surveys.form`. Sie wird immer als Ganzes bearbeitet und ist nach dem Start unveränderlich. Antworten stehen genauso in `surveys.answers.content`. Statt Fremdschlüsseln prüft `modules/surveys`: `form.go` das Formular, `answering.go` jede Antwort. Ausgewertet wird beim Lesen (`evaluation.go`).
+
+- **Fragetypen:** Auswahl (eine oder mehrere, auf Wunsch mit „Sonstiges“), Text oder Zahl, Bewertung, Datum, Rangfolge, Likert, Net Promoter Score. Dateien hochladen geht nicht.
+- **Abschnitte** fassen die Fragen bis zum nächsten Abschnitt auf einer eigenen Seite zusammen.
+- **Verzweigungen** (`goTo`) führen nur vorwärts oder zum Ende. Es gilt der Reihe nach: Ziel der gewählten Option (nur bei Einzelauswahl), Ziel der Frage, Ziel des Abschnitts nach seiner letzten Frage, sonst die nächste Frage.
+- Angenommen werden nur Antworten auf Fragen, die auf dem Weg durch das Formular lagen. Den Weg berechnen Backend und Frontend getrennt; `visited.testdata.json` prüft beide mit denselben Fällen.
+
 ## Datenmodell
 
 ```mermaid
@@ -352,15 +361,12 @@ erDiagram
     tenants ||--o{ tenant_modules : "nutzt"
     tenants ||--o{ surveys : "hat"
     memberships ||--o{ surveys : "verantwortet"
-    surveys ||--o{ options : "hat"
     surveys ||--o{ viewers : "gibt Zugriff"
     memberships ||--o{ viewers : "sieht"
     surveys ||--o{ participants : "hat"
     members ||--o{ participants : "nimmt teil"
     surveys ||--o{ answers : "bekommt"
     participants |o--o{ answers : "zugeordnet"
-    answers ||--o{ answer_options : "enthält"
-    options ||--o{ answer_options : "gewählt"
     surveys ||--o{ reminders : "erinnert"
     memberships ||--o{ reminders : "verschickt"
     tenants |o--o{ audit_log : "gehört zu"
@@ -444,7 +450,7 @@ erDiagram
         text department "Ressort, nur Angabe"
         text name "eindeutig je Mandant, ohne Groß/Klein"
         text description "mit Ziel"
-        boolean multiple_choice
+        jsonb form "Fragen und Abschnitte"
         boolean mandatory
         boolean anonymous "nicht zusammen mit mandatory"
         text[] target_groups
@@ -453,13 +459,6 @@ erDiagram
         bytea token UK "32 Zufallsbytes, leer: Entwurf"
         bigint version
         timestamptz created_at
-    }
-    options {
-        uuid id PK
-        uuid tenant_id FK
-        uuid survey_id FK
-        integer position
-        text label
     }
     viewers {
         uuid tenant_id FK
@@ -481,13 +480,8 @@ erDiagram
         boolean assigned_by_hand "auch: Zuordnung entfernt"
         text name "selbst angegeben, leer: anonym"
         text email "selbst angegeben, leer: anonym"
+        jsonb content "Antwort je Frage"
         timestamptz received_at
-    }
-    answer_options {
-        uuid tenant_id FK
-        uuid survey_id FK
-        uuid answer_id PK, FK
-        uuid option_id PK, FK
     }
     reminders {
         uuid tenant_id FK
@@ -543,12 +537,10 @@ erDiagram
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
-| `surveys.options` | Antwortoptionen in Reihenfolge |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
 | `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. `token` und `responded_at` sind unbenutzt und entfallen mit einer späteren Migration |
 | `surveys.answers` | Jede eingegangene Antwort, auch mehrfache und nicht zugeordnete. Welche zählt, wird beim Lesen berechnet: die erste je Person. Geändert wird nur die Zuordnung zum Mitglied |
-| `surveys.answer_options` | Gewählte Optionen einer Antwort, endgültig. Die Fremdschlüssel verhindern Optionen einer anderen Umfrage |
-| `surveys.response_options` | Unbenutzt, entfällt mit einer späteren Migration |
+| `surveys.options`, `surveys.answer_options`, `surveys.response_options` | Unbenutzt wie `surveys.surveys.multiple_choice`, entfallen mit einer späteren Migration |
 | `surveys.reminders` | Von Hand verschickte Erinnerungen, höchstens zwei je Umfrage |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
@@ -584,6 +576,7 @@ frontend/src/
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
 | `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
+| `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/module` | Module ein- und ausschalten | Admin des Vereins |

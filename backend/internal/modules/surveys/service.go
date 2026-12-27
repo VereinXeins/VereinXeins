@@ -2,8 +2,10 @@
 package surveys
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -46,7 +48,7 @@ type Person struct {
 type Survey struct {
 	store.SurveysSurvey
 	Status       Status
-	Options      []store.SurveysOption
+	Items        []Item
 	Responsible  Person
 	Viewers      []Person
 	Participants int64
@@ -98,8 +100,7 @@ func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Su
 type Input struct {
 	Name, Description string
 	Department        access.Department
-	Options           []string
-	MultipleChoice    bool
+	Items             []Item
 	Mandatory         bool
 	Anonymous         bool
 	TargetGroups      []members.TargetGroup
@@ -116,6 +117,10 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Sur
 	if err != nil {
 		return Survey{}, err
 	}
+	form, err := json.Marshal(in.Items)
+	if err != nil {
+		return Survey{}, fmt.Errorf("encode form: %w", err)
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Survey{}, fmt.Errorf("generate id: %w", err)
@@ -125,13 +130,10 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Sur
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		row, err := q.CreateSurvey(ctx, store.CreateSurveyParams{
 			ID: id, TenantID: p.TenantID, ResponsibleID: p.ID, Department: string(in.Department), Name: in.Name, Description: in.Description,
-			MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: groupStrings(in.TargetGroups),
+			Form: form, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: groupStrings(in.TargetGroups),
 		})
 		if err != nil {
 			return nameTaken(err)
-		}
-		if err := addOptions(ctx, q, p, id, in.Options); err != nil {
-			return err
 		}
 		if err := record(ctx, q, p, id, "survey.created", "Umfrage angelegt", nil); err != nil {
 			return err
@@ -154,7 +156,14 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if err != nil {
 			return err
 		}
-		changed := changedFields(before, in)
+		form, err := json.Marshal(in.Items)
+		if err != nil {
+			return fmt.Errorf("encode form: %w", err)
+		}
+		changed, err := changedFields(before, in, form)
+		if err != nil {
+			return err
+		}
 		if len(changed) == 0 {
 			return nil
 		}
@@ -163,17 +172,9 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		}
 		if _, err := q.UpdateSurvey(ctx, store.UpdateSurveyParams{
 			TenantID: p.TenantID, ID: id, Department: string(in.Department), Name: in.Name, Description: in.Description,
-			MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: groupStrings(in.TargetGroups),
+			Form: form, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: groupStrings(in.TargetGroups),
 		}); err != nil {
 			return nameTaken(err)
-		}
-		if slices.Contains(changed, "options") {
-			if err := q.DeleteSurveyOptions(ctx, store.DeleteSurveyOptionsParams{TenantID: p.TenantID, SurveyID: id}); err != nil {
-				return fmt.Errorf("delete options: %w", err)
-			}
-			if err := addOptions(ctx, q, p, id, in.Options); err != nil {
-				return err
-			}
 		}
 		return record(ctx, q, p, id, "survey.updated", "Umfrage geändert", map[string]any{"changedFields": changed})
 	})
@@ -337,10 +338,6 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 	for _, r := range rows {
 		ids = append(ids, r.ID)
 	}
-	options, err := q.ListSurveyOptions(ctx, store.ListSurveyOptionsParams{TenantID: p.TenantID, SurveyIds: ids})
-	if err != nil {
-		return nil, fmt.Errorf("list options: %w", err)
-	}
 	counts, err := q.CountSurveyParticipants(ctx, store.CountSurveyParticipantsParams{TenantID: p.TenantID, SurveyIds: ids})
 	if err != nil {
 		return nil, fmt.Errorf("count participants: %w", err)
@@ -374,10 +371,8 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 	out := make([]Survey, 0, len(rows))
 	for _, r := range rows {
 		survey := Survey{SurveysSurvey: r, Status: statusAt(now, r.Deadline), Responsible: Person{r.ResponsibleID, names[r.ResponsibleID]}}
-		for _, o := range options {
-			if o.SurveyID == r.ID {
-				survey.Options = append(survey.Options, o)
-			}
+		if survey.Items, err = decodeForm(r.Form); err != nil {
+			return nil, err
 		}
 		for _, v := range viewers {
 			if v.SurveyID == r.ID {
@@ -401,21 +396,6 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 		out = append(out, survey)
 	}
 	return out, nil
-}
-
-func addOptions(ctx context.Context, q *store.Queries, p access.Principal, surveyID uuid.UUID, labels []string) error {
-	for i, label := range labels {
-		id, err := uuid.NewV7()
-		if err != nil {
-			return fmt.Errorf("generate id: %w", err)
-		}
-		if err := q.AddSurveyOption(ctx, store.AddSurveyOptionParams{
-			ID: id, TenantID: p.TenantID, SurveyID: surveyID, Position: int32(i), Label: label,
-		}); err != nil {
-			return fmt.Errorf("add option: %w", err)
-		}
-	}
-	return nil
 }
 
 func addParticipant(ctx context.Context, q *store.Queries, p access.Principal, surveyID uuid.UUID, m store.Member) error {
@@ -462,21 +442,11 @@ func normalize(in Input) (Input, error) {
 	if in.Name == "" || in.Description == "" {
 		return Input{}, apperr.Invalid("Bitte Name und Beschreibung angeben.")
 	}
-	options := make([]string, 0, len(in.Options))
-	for _, o := range in.Options {
-		o = strings.TrimSpace(o)
-		if o == "" {
-			return Input{}, apperr.Invalid("Antwortoptionen dürfen nicht leer sein.")
-		}
-		if slices.ContainsFunc(options, func(other string) bool { return strings.EqualFold(other, o) }) {
-			return Input{}, apperr.Invalid("Jede Antwortoption darf nur einmal vorkommen.")
-		}
-		options = append(options, o)
+	items, err := normalizeForm(in.Items)
+	if err != nil {
+		return Input{}, err
 	}
-	if len(options) < 2 {
-		return Input{}, apperr.Invalid("Bitte mindestens zwei Antwortoptionen angeben.")
-	}
-	in.Options = options
+	in.Items = items
 	groups, err := members.NormalizeTargetGroups(in.TargetGroups)
 	if err != nil {
 		return Input{}, err
@@ -491,10 +461,11 @@ func normalize(in Input) (Input, error) {
 	return in, nil
 }
 
-func changedFields(before Survey, in Input) []string {
-	labels := make([]string, 0, len(before.Options))
-	for _, o := range before.Options {
-		labels = append(labels, o.Label)
+// changedFields encodes the stored form again, because the database keeps JSON in a different layout.
+func changedFields(before Survey, in Input, form []byte) ([]string, error) {
+	stored, err := json.Marshal(before.Items)
+	if err != nil {
+		return nil, fmt.Errorf("encode form: %w", err)
 	}
 	var out []string
 	for _, f := range []struct {
@@ -504,8 +475,7 @@ func changedFields(before Survey, in Input) []string {
 		{"name", before.Name == in.Name},
 		{"description", before.Description == in.Description},
 		{"department", before.Department == string(in.Department)},
-		{"options", slices.Equal(labels, in.Options)},
-		{"multipleChoice", before.MultipleChoice == in.MultipleChoice},
+		{"items", bytes.Equal(stored, form)},
 		{"mandatory", before.Mandatory == in.Mandatory},
 		{"anonymous", before.Anonymous == in.Anonymous},
 		{"targetGroups", slices.Equal(before.TargetGroups, groupStrings(in.TargetGroups))},
@@ -514,7 +484,7 @@ func changedFields(before Survey, in Input) []string {
 			out = append(out, f.name)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func groupStrings(groups []members.TargetGroup) []string {

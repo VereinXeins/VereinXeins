@@ -43,6 +43,11 @@ func createMemberWithEmail(c *client, first, email string, groups ...api.TargetG
 	c.mustDo(http.StatusCreated, "POST", "/t/members", api.CreateMemberRequest{FirstName: first, LastName: "Fantasie", Email: &email, TargetGroups: groups}, nil)
 }
 
+// option returns an option of the first question.
+func (s runningSurvey) option(i int) api.SurveyValue {
+	return api.SurveyValue{QuestionId: s.Items[0].Id, OptionIds: &[]uuid.UUID{(*s.Items[0].Options)[i].Id}}
+}
+
 func distribution(s runningSurvey) api.SurveyDistribution {
 	s.sven.env.t.Helper()
 	var d api.SurveyDistribution
@@ -95,23 +100,23 @@ func publicPath(tenant uuid.UUID, rest string) string {
 	return "/api/public/tenants/" + tenant.String() + "/survey" + rest
 }
 
-func answer(token, name, email string, options ...uuid.UUID) api.AnswerSurveyRequest {
-	return api.AnswerSurveyRequest{Token: token, Name: &name, Email: &email, OptionIds: options}
+func answer(token, name, email string, values ...api.SurveyValue) api.AnswerSurveyRequest {
+	return api.AnswerSurveyRequest{Token: token, Name: &name, Email: &email, Values: append([]api.SurveyValue{}, values...)}
 }
 
-func (s runningSurvey) answer(name, email string, options ...uuid.UUID) {
+func (s runningSurvey) answer(name, email string, values ...api.SurveyValue) {
 	s.sven.env.t.Helper()
 	e := s.sven.env
-	e.client().mustDo(http.StatusNoContent, "POST", publicPath(e.tenant, "/response"), answer(s.token, name, email, options...), nil)
+	e.client().mustDo(http.StatusNoContent, "POST", publicPath(e.tenant, "/response"), answer(s.token, name, email, values...), nil)
 }
 
 func TestAnswersAreMatchedByNameAndEmail(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
-	yes, no := s.Options[0].Id, s.Options[1].Id
+	yes, no := s.option(0), s.option(1)
 	var seen api.PublicSurvey
 	e.client().mustDo(http.StatusOK, "POST", publicPath(e.tenant, ""), api.SurveyTokenRequest{Token: s.token}, &seen)
-	if seen.Name != "Feier" || len(seen.Options) != 2 || seen.Closed || seen.Anonymous {
+	if seen.Name != "Feier" || len(seen.Items) != 1 || seen.Closed || seen.Anonymous {
 		t.Fatalf("unexpected survey: %+v", seen)
 	}
 
@@ -120,7 +125,7 @@ func TestAnswersAreMatchedByNameAndEmail(t *testing.T) {
 	s.answer("Fremde Person", "fremd@example.org", no)
 
 	r := results(s.sven, s.Survey)
-	if r.Counted != 3 || r.Options[0].Count != 1 || r.Options[1].Count != 2 || len(r.Answers) != 3 || r.Missing != nil {
+	if r.Counted != 3 || r.Questions[0].Counts[0].Count != 1 || r.Questions[0].Counts[1].Count != 2 || len(r.Answers) != 3 || r.Missing != nil {
 		t.Fatalf("results = %+v", r)
 	}
 	if m := r.Answers[0].Member; m == nil || m.Name != "Mia Fantasie" || r.Answers[0].Name != "mia  FANTASIE" {
@@ -150,8 +155,8 @@ func TestAmbiguousMatchesStayOpen(t *testing.T) {
 	sven.mustDo(http.StatusOK, "POST", surveyPath(s.Survey, "/start"), startIn(t, 1, 14), &s.Survey)
 	s.token = *distribution(s).Token
 
-	s.answer("Mia Fantasie", "familie@example.org", s.Options[0].Id)
-	s.answer("Moritz Fantasie", "familie@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "familie@example.org", s.option(0))
+	s.answer("Moritz Fantasie", "familie@example.org", s.option(0))
 	r := results(sven, s.Survey)
 	if r.Answers[0].Member != nil || r.Answers[1].Member == nil || r.Answers[1].Member.Name != "Moritz Fantasie" {
 		t.Errorf("answers = %+v", r.Answers)
@@ -161,7 +166,7 @@ func TestAmbiguousMatchesStayOpen(t *testing.T) {
 func TestFirstAnswerCountsWithoutTellingAnyone(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
-	yes, no := s.Options[0].Id, s.Options[1].Id
+	yes, no := s.option(0), s.option(1)
 	for _, name := range []string{"Mia Fantasie", "Fremde Person"} {
 		s.answer(name, "mia@example.org", yes)
 		s.answer(name, "MIA@example.org", no)
@@ -171,7 +176,7 @@ func TestFirstAnswerCountsWithoutTellingAnyone(t *testing.T) {
 	for _, a := range r.Answers {
 		got = append(got, a.Counted)
 	}
-	if !slices.Equal(got, []bool{true, false, true, false}) || r.Counted != 2 || r.Options[0].Count != 2 || r.Options[1].Count != 0 {
+	if !slices.Equal(got, []bool{true, false, true, false}) || r.Counted != 2 || r.Questions[0].Counts[0].Count != 2 || r.Questions[0].Counts[1].Count != 0 {
 		t.Errorf("results = %+v", r)
 	}
 }
@@ -179,7 +184,7 @@ func TestFirstAnswerCountsWithoutTellingAnyone(t *testing.T) {
 func TestAnswersAreAssignedByHand(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
-	yes, no := s.Options[0].Id, s.Options[1].Id
+	yes, no := s.option(0), s.option(1)
 	paul := s.participant("Paul Fantasie").ParticipantId
 	s.answer("Paule Fantasie", "paul@example.org", yes)
 	s.answer("Paul Fantasie", "paul@example.org", no)
@@ -187,7 +192,7 @@ func TestAnswersAreAssignedByHand(t *testing.T) {
 
 	s.assign(typo, &paul)
 	r := results(s.sven, s.Survey)
-	if r.Counted != 1 || r.Options[0].Count != 1 || !r.Answers[0].Counted || r.Answers[1].Counted {
+	if r.Counted != 1 || r.Questions[0].Counts[0].Count != 1 || !r.Answers[0].Counted || r.Answers[1].Counted {
 		t.Errorf("the first answer of Paul does not count: %+v", r)
 	}
 	s.assign(typo, &paul)
@@ -223,7 +228,7 @@ func TestAnswersAreAssignedByHand(t *testing.T) {
 func TestCorrectedContactDataAlsoMatchesEarlierAnswers(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
-	s.answer("Mia Fantasie", "neu@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "neu@example.org", s.option(0))
 	setEmail := func(email string) {
 		t.Helper()
 		for _, m := range listMembers(s.admin) {
@@ -235,16 +240,16 @@ func TestCorrectedContactDataAlsoMatchesEarlierAnswers(t *testing.T) {
 		}
 	}
 	setEmail("neu@example.org")
-	s.answer("Mia Fantasie", "neu@example.org", s.Options[1].Id)
+	s.answer("Mia Fantasie", "neu@example.org", s.option(1))
 	setEmail("nochmal@example.org")
-	s.answer("Mia Fantasie", "neu@example.org", s.Options[1].Id)
+	s.answer("Mia Fantasie", "neu@example.org", s.option(1))
 	r := results(s.sven, s.Survey)
 	for _, a := range r.Answers {
 		if a.Member == nil || a.Member.Name != "Mia Fantasie" {
 			t.Errorf("answer = %+v", a)
 		}
 	}
-	if r.Counted != 1 || r.Options[0].Count != 1 {
+	if r.Counted != 1 || r.Questions[0].Counts[0].Count != 1 {
 		t.Errorf("results = %+v", r)
 	}
 }
@@ -253,12 +258,12 @@ func TestAnonymousSurveysShowOnlyCounts(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, func(in *api.SurveyInput) { in.Anonymous = true })
 	visitor, respond := e.client(), publicPath(e.tenant, "/response")
-	visitor.expectError(http.StatusBadRequest, "invalid", "POST", respond, answer(s.token, "Mia Fantasie", "mia@example.org", s.Options[0].Id))
+	visitor.expectError(http.StatusBadRequest, "invalid", "POST", respond, answer(s.token, "Mia Fantasie", "mia@example.org", s.option(0)))
 	for range 2 {
-		visitor.mustDo(http.StatusNoContent, "POST", respond, api.AnswerSurveyRequest{Token: s.token, OptionIds: []uuid.UUID{s.Options[0].Id}}, nil)
+		visitor.mustDo(http.StatusNoContent, "POST", respond, api.AnswerSurveyRequest{Token: s.token, Values: []api.SurveyValue{s.option(0)}}, nil)
 	}
 	daysLater(e, s.Survey, 13)
-	if r := results(s.sven, s.Survey); r.Counted != 2 || r.Options[0].Count != 2 || len(r.Answers) != 0 || r.Missing != nil {
+	if r := results(s.sven, s.Survey); r.Counted != 2 || r.Questions[0].Counts[0].Count != 2 || len(r.Answers) != 0 || r.Missing != nil {
 		t.Errorf("results = %+v", r)
 	}
 	if s.participant("Mia Fantasie").Answered {
@@ -273,16 +278,16 @@ func TestAnswerInputIsValidated(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
 	other := createSurvey(s.sven, surveyInput("Andere", "sports"))
-	yes, no := s.Options[0].Id, s.Options[1].Id
+	yes, no := s.option(0), s.option(1)
 	for name, in := range map[string]api.AnswerSurveyRequest{
-		"no name":                {Token: s.token, Email: answer("", "", "mia@example.org").Email, OptionIds: []uuid.UUID{yes}},
-		"no e-mail address":      {Token: s.token, Name: answer("", "Mia", "").Name, OptionIds: []uuid.UUID{yes}},
-		"blank name":             answer(s.token, " ", "mia@example.org", yes),
-		"broken e-mail address":  answer(s.token, "Mia", "mia", yes),
-		"two options":            answer(s.token, "Mia", "mia@example.org", yes, no),
-		"unknown option":         answer(s.token, "Mia", "mia@example.org", uuid.New()),
-		"option of other survey": answer(s.token, "Mia", "mia@example.org", other.Options[0].Id),
-		"no option":              answer(s.token, "Mia", "mia@example.org", []uuid.UUID{}...),
+		"no name":                  {Token: s.token, Email: answer("", "", "mia@example.org").Email, Values: []api.SurveyValue{yes}},
+		"no e-mail address":        {Token: s.token, Name: answer("", "Mia", "").Name, Values: []api.SurveyValue{yes}},
+		"blank name":               answer(s.token, " ", "mia@example.org", yes),
+		"broken e-mail address":    answer(s.token, "Mia", "mia", yes),
+		"two options":              answer(s.token, "Mia", "mia@example.org", yes, no),
+		"question of other survey": answer(s.token, "Mia", "mia@example.org", yes, runningSurvey{Survey: other}.option(0)),
+		"option of other survey":   answer(s.token, "Mia", "mia@example.org", api.SurveyValue{QuestionId: yes.QuestionId, OptionIds: runningSurvey{Survey: other}.option(0).OptionIds}),
+		"nothing":                  answer(s.token, "Mia", "mia@example.org"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			e.client().expectError(http.StatusBadRequest, "invalid", "POST", publicPath(e.tenant, "/response"), in)
@@ -293,20 +298,88 @@ func TestAnswerInputIsValidated(t *testing.T) {
 	}
 }
 
-func TestMultipleChoiceAcceptsSeveralOptions(t *testing.T) {
+func TestAllQuestionTypesAreAnsweredAndSummedUp(t *testing.T) {
 	e := newEnv(t)
-	s := startSurvey(t, e, func(in *api.SurveyInput) { in.MultipleChoice = true })
-	s.answer("Mia Fantasie", "mia@example.org", s.Options[1].Id, s.Options[0].Id, s.Options[0].Id)
-	r := results(s.sven, s.Survey)
-	if r.Options[0].Count != 1 || r.Options[1].Count != 1 || !slices.Equal(r.Answers[0].OptionIds, []uuid.UUID{s.Options[0].Id, s.Options[1].Id}) {
-		t.Errorf("results = %+v", r)
+	food := choice("Essen?", "Fleisch", "Vegetarisch")
+	food.Multiple, food.AllowOther = ptr(true), ptr(true)
+	comment, guests := question("text", "Noch etwas?"), question("text", "Wie viele Gäste?")
+	guests.Format = ptr(api.SurveyTextFormat("number"))
+	day, stars, nps := question("date", "Wann?"), question("rating", "Wie war es?"), question("nps", "Weiterempfehlen?")
+	stars.Levels = ptr(5)
+	order, likert := withOptions(question("ranking", "Lieblingsort?"), "See", "Halle"), withOptions(question("likert", "Stimmst du zu?"), "ja", "nein")
+	likert.Statements = &[]api.SurveyStatement{{Id: uuid.New(), Label: "Es war schön."}}
+	s := startSurvey(t, e, func(in *api.SurveyInput) {
+		in.Items = []api.SurveyItem{food, comment, guests, day, stars, nps, order, likert}
+	})
+	see, hall := (*order.Options)[0].Id, (*order.Options)[1].Id
+	filled := func(text string, n float64, ranks ...uuid.UUID) []api.SurveyValue {
+		return []api.SurveyValue{
+			{QuestionId: food.Id, OptionIds: &[]uuid.UUID{(*food.Options)[1].Id}, Other: ptr(" Fisch ")},
+			{QuestionId: comment.Id, Text: &text},
+			{QuestionId: guests.Id, Number: &n},
+			{QuestionId: day.Id, Date: ptr("2027-05-01")},
+			{QuestionId: stars.Id, Number: &n},
+			{QuestionId: nps.Id, Number: ptr(n + 5)},
+			{QuestionId: order.Id, OptionIds: &ranks},
+			{QuestionId: likert.Id, Statements: &[]api.SurveyStatementValue{{StatementId: (*likert.Statements)[0].Id, OptionId: (*likert.Options)[0].Id}}},
+		}
+	}
+	s.answer("Mia Fantasie", "mia@example.org", filled("Zelt", 4, hall, see)...)
+	s.answer("Paul Fantasie", "paul@example.org", filled("Anhänger", 1, hall, see)...)
+
+	got := results(s.sven, s.Survey)
+	q := got.Questions
+	if c := q[0].Counts; c[0].Count != 0 || c[1].Count != 2 || c[2].Key != "other" || c[2].Count != 2 || q[0].Texts[0] != "Fisch" {
+		t.Errorf("choice = %+v", q[0])
+	}
+	if !slices.Equal(q[1].Texts, []string{"Anhänger", "Zelt"}) {
+		t.Errorf("text = %+v", q[1])
+	}
+	if *q[2].Sum != 5 || *q[2].Average != 2.5 || len(q[2].Counts) != 2 {
+		t.Errorf("number = %+v", q[2])
+	}
+	if len(q[3].Counts) != 1 || q[3].Counts[0].Key != "2027-05-01" || q[3].Counts[0].Count != 2 {
+		t.Errorf("date = %+v", q[3])
+	}
+	if len(q[4].Counts) != 5 || q[4].Counts[3].Count != 1 || *q[4].Average != 2.5 {
+		t.Errorf("rating = %+v", q[4])
+	}
+	if len(q[5].Counts) != 11 || *q[5].Score != 0 {
+		t.Errorf("nps = %+v", q[5])
+	}
+	if c := q[6].Counts; c[0].Label != "Halle" || *c[0].AverageRank != 1 || *c[1].AverageRank != 2 {
+		t.Errorf("ranking = %+v", q[6])
+	}
+	if q[7].Statements[0].Counts[0].Count != 2 {
+		t.Errorf("likert = %+v", q[7])
+	}
+	if v := got.Answers[0].Values; len(v) != 8 || *v[1].Text != "Zelt" || !slices.Equal(*v[6].OptionIds, []uuid.UUID{hall, see}) {
+		t.Errorf("answer = %+v", v)
+	}
+}
+
+func TestOnlyQuestionsOnTheWayAreAnswered(t *testing.T) {
+	e := newEnv(t)
+	food := choice("Essen?", "Fleisch", "Vegetarisch")
+	s := startSurvey(t, e, func(in *api.SurveyInput) {
+		(*in.Items[0].Options)[1].GoTo = ptr("end")
+		in.Items = append(in.Items, food)
+	})
+	meat := api.SurveyValue{QuestionId: food.Id, OptionIds: &[]uuid.UUID{(*food.Options)[0].Id}}
+	path := publicPath(e.tenant, "/response")
+	e.client().expectError(http.StatusBadRequest, "invalid", "POST", path, answer(s.token, "Mia Fantasie", "mia@example.org", s.option(0)))
+	e.client().expectError(http.StatusBadRequest, "invalid", "POST", path, answer(s.token, "Mia Fantasie", "mia@example.org", s.option(1), meat))
+	s.answer("Mia Fantasie", "mia@example.org", s.option(1))
+	s.answer("Paul Fantasie", "paul@example.org", s.option(0), meat)
+	if q := results(s.sven, s.Survey).Questions; q[0].Answered != 2 || q[1].Answered != 1 {
+		t.Errorf("results = %+v", q)
 	}
 }
 
 func TestAuditLogDoesNotTellWhoAnswered(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
-	s.answer("Mia Fantasie", "mia@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "mia@example.org", s.option(0))
 	paul := s.participant("Paul Fantasie").ParticipantId
 	s.assign(results(s.sven, s.Survey).Answers[0], &paul)
 	rows, err := e.owner.Query(context.Background(),
@@ -328,9 +401,9 @@ func TestNoAnswersAfterTheDeadline(t *testing.T) {
 	s := startSurvey(t, e, nil)
 	visitor := e.client()
 	daysLater(e, s.Survey, 14)
-	s.answer("Mia Fantasie", "mia@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "mia@example.org", s.option(0))
 	daysLater(e, s.Survey, 1)
-	visitor.expectError(http.StatusConflict, "conflict", "POST", publicPath(e.tenant, "/response"), answer(s.token, "Paul Fantasie", "paul@example.org", s.Options[0].Id))
+	visitor.expectError(http.StatusConflict, "conflict", "POST", publicPath(e.tenant, "/response"), answer(s.token, "Paul Fantasie", "paul@example.org", s.option(0)))
 	var seen api.PublicSurvey
 	visitor.mustDo(http.StatusOK, "POST", publicPath(e.tenant, ""), api.SurveyTokenRequest{Token: s.token}, &seen)
 	if !seen.Closed {
@@ -353,7 +426,7 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 
 	expectInvalid := func(name string, tenant uuid.UUID, token string) {
 		t.Helper()
-		for path, body := range map[string]any{"": api.SurveyTokenRequest{Token: token}, "/response": answer(token, "Mia", "mia@example.org", s.Options[0].Id)} {
+		for path, body := range map[string]any{"": api.SurveyTokenRequest{Token: token}, "/response": answer(token, "Mia", "mia@example.org", s.option(0))} {
 			var got api.Error
 			if status := visitor.do("POST", publicPath(tenant, path), body, &got); status != http.StatusNotFound || got.Message != "Dieser Link ist nicht gültig." {
 				t.Errorf("%s: %d %+v", name, status, got)
@@ -388,7 +461,7 @@ func TestAnswersWaitForASuspensionInProgress(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := inParallel(e, sql, s.Responsible.Id, func() int {
-				return visitor.do("POST", publicPath(e.tenant, "/response"), answer(s.token, "Mia", "mia@example.org", s.Options[0].Id), nil)
+				return visitor.do("POST", publicPath(e.tenant, "/response"), answer(s.token, "Mia", "mia@example.org", s.option(0)), nil)
 			})
 			if !slices.Equal(got, []int{http.StatusNotFound}) {
 				t.Errorf("status %v, want 404", got)
@@ -403,7 +476,7 @@ func TestAnswersWaitForASuspensionInProgress(t *testing.T) {
 func TestLinksAndResultsNeedAccess(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
-	s.answer("Mia Fantasie", "mia@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "mia@example.org", s.option(0))
 	assign := assignPath(s.Survey, results(s.sven, s.Survey).Answers[0])
 	sara := signInWith(s.admin, "sara", "sports")
 	zoe, zoeUser := signIn(s.admin, "zoe", api.Contributor)
@@ -488,12 +561,12 @@ func TestReminderIsDueUntilEveryoneIsMatched(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
 	daysLater(e, s.Survey, 3)
-	s.answer("Mia Fantasie", "mia@example.org", s.Options[0].Id)
-	s.answer("Fremde Person", "fremd@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "mia@example.org", s.option(0))
+	s.answer("Fremde Person", "fremd@example.org", s.option(0))
 	if listSurveys(s.sven)[0].DueReminder == nil {
 		t.Error("an answer without a match ended the reminders")
 	}
-	s.answer("Paul Fantasie", "paul@example.org", s.Options[0].Id)
+	s.answer("Paul Fantasie", "paul@example.org", s.option(0))
 	if due := listSurveys(s.sven)[0].DueReminder; due != nil {
 		t.Errorf("reminder %d is due", *due)
 	}
@@ -502,7 +575,7 @@ func TestReminderIsDueUntilEveryoneIsMatched(t *testing.T) {
 func TestMissingPeopleOfMandatorySurveys(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, func(in *api.SurveyInput) { in.Mandatory = true })
-	s.answer("Mia Fantasie", "mia@example.org", s.Options[0].Id)
+	s.answer("Mia Fantasie", "mia@example.org", s.option(0))
 
 	// Later changes to a member must not change who was asked.
 	for _, m := range listMembers(s.admin) {

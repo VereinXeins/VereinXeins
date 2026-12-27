@@ -1,28 +1,21 @@
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Button from "@mui/material/Button";
-import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
-import FormControl from "@mui/material/FormControl";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import FormGroup from "@mui/material/FormGroup";
-import FormLabel from "@mui/material/FormLabel";
-import Radio from "@mui/material/Radio";
-import RadioGroup from "@mui/material/RadioGroup";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
-import { openPublicSurvey, type PublicSurvey } from "../../api/gen";
+import { openPublicSurvey, type PublicSurvey, type SurveyValue } from "../../api/gen";
 import { answerPublicSurveyMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { BrandMark } from "../../shared/BrandMark";
 import { ColorModeToggle } from "../../shared/ColorModeToggle";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
+import { FormFiller } from "./FormFiller";
 
 type Link = { tenantId: string; token: string };
 
@@ -43,7 +36,7 @@ export function PublicSurveyPage() {
 
 function Survey({ link }: { link: Link }) {
   const { tenantId, token } = link;
-  const [sent, setSent] = useState<string[] | null>(null);
+  const [sent, setSent] = useState(false);
   const query = useQuery({
     queryKey: ["public-survey", tenantId, token],
     queryFn: async ({ signal }) => (await openPublicSurvey({ path: { tenantId }, body: { token }, signal, throwOnError: true })).data,
@@ -67,51 +60,38 @@ function Survey({ link }: { link: Link }) {
       </div>
       <Typography sx={{ whiteSpace: "pre-line" }}>{description}</Typography>
       {sent ? (
-        <SentAnswer survey={survey} chosen={sent} />
+        <Alert severity="success">Danke, deine Antwort ist angekommen.</Alert>
       ) : closed ? (
         <Alert severity="info">Die Frist ist abgelaufen. Antworten ist nicht mehr möglich.</Alert>
       ) : (
-        <AnswerForm survey={survey} link={link} onSent={setSent} />
+        <AnswerForm survey={survey} link={link} onSent={() => setSent(true)} />
       )}
     </Stack>
   );
 }
 
-function SentAnswer({ survey, chosen }: { survey: PublicSurvey; chosen: string[] }) {
-  return (
-    <Alert severity="success">
-      Danke, deine Antwort ist angekommen:{" "}
-      {survey.options
-        .filter((o) => chosen.includes(o.id))
-        .map((o) => o.label)
-        .join(", ")}
-    </Alert>
-  );
-}
-
-function AnswerForm({ survey, link, onSent }: { survey: PublicSurvey; link: Link; onSent: (chosen: string[]) => void }) {
+function AnswerForm({ survey, link, onSent }: { survey: PublicSurvey; link: Link; onSent: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [chosen, setChosen] = useState<string[]>([]);
   const answer = useMutation({
     ...answerPublicSurveyMutation(),
-    onSuccess: () => onSent(chosen),
+    onSuccess: onSent,
   });
 
-  const identified = survey.anonymous || (name.trim() !== "" && email.trim() !== "");
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
+  const submit = (values: SurveyValue[]) =>
     answer.mutate({
       path: { tenantId: link.tenantId },
-      body: { token: link.token, optionIds: chosen, ...(!survey.anonymous && { name, email }) },
+      body: { token: link.token, values, ...(!survey.anonymous && { name, email }) },
     });
-  };
 
   return (
-    <form onSubmit={submit}>
-      <Stack spacing={2.5} sx={{ alignItems: "flex-start" }}>
-        {!survey.anonymous && (
+    <FormFiller
+      items={survey.items}
+      submitLabel="Absenden"
+      pending={answer.isPending}
+      onSubmit={submit}
+      intro={
+        !survey.anonymous && (
           <>
             <TextField
               label="Name des Mitglieds"
@@ -133,43 +113,19 @@ function AnswerForm({ survey, link, onSent }: { survey: PublicSurvey; link: Link
               slotProps={{ htmlInput: { maxLength: 254 } }}
             />
           </>
-        )}
-        <FormControl component="fieldset">
-          <FormLabel component="legend">{survey.multipleChoice ? "Deine Antwort (mehrere möglich)" : "Deine Antwort"}</FormLabel>
-          {survey.multipleChoice ? (
-            <FormGroup>
-              {survey.options.map((o) => (
-                <FormControlLabel
-                  key={o.id}
-                  label={o.label}
-                  control={
-                    <Checkbox
-                      checked={chosen.includes(o.id)}
-                      onChange={(e) => setChosen(e.target.checked ? [...chosen, o.id] : chosen.filter((id) => id !== o.id))}
-                    />
-                  }
-                />
-              ))}
-            </FormGroup>
-          ) : (
-            <RadioGroup value={chosen[0] ?? ""} onChange={(e) => setChosen([e.target.value])}>
-              {survey.options.map((o) => (
-                <FormControlLabel key={o.id} value={o.id} label={o.label} control={<Radio />} />
-              ))}
-            </RadioGroup>
-          )}
-        </FormControl>
-        <Typography variant="body2" color="textSecondary">
-          {survey.anonymous
-            ? "Deine Antwort wird ohne Namen gespeichert. Bitte antworte nur einmal."
-            : "Deine Antwort sehen mit dem angegebenen Namen die verantwortliche Person und alle, denen sie Zugriff gibt. Die E-Mail-Adresse sieht nur die verantwortliche Person."}{" "}
-          Nach dem Absenden lässt sich die Antwort nicht mehr ändern.
-        </Typography>
-        <ErrorAlert error={answer.error} />
-        <Button type="submit" variant="contained" size="large" loading={answer.isPending} disabled={chosen.length === 0 || !identified}>
-          Absenden
-        </Button>
-      </Stack>
-    </form>
+        )
+      }
+      outro={
+        <>
+          <Typography variant="body2" color="textSecondary">
+            {survey.anonymous
+              ? "Deine Antwort wird ohne Namen gespeichert. Bitte antworte nur einmal und schreib keine Namen in freie Felder."
+              : "Deine Antwort sehen mit dem angegebenen Namen die verantwortliche Person und alle, denen sie Zugriff gibt. Die E-Mail-Adresse sieht nur die verantwortliche Person."}{" "}
+            Nach dem Absenden lässt sich die Antwort nicht mehr ändern.
+          </Typography>
+          <ErrorAlert error={answer.error} />
+        </>
+      }
+    />
   );
 }
