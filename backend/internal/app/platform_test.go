@@ -65,12 +65,14 @@ func TestLockedTenantIsInaccessibleUntilUnlocked(t *testing.T) {
 	createArea(operator, "Jugend")
 	berta, _ := signIn(operator, "berta", api.Contributor)
 	path := "/api/platform/tenants/" + e.tenant.String()
-	lock := api.UpdateTenantRequest{Name: "TTV Musterhausen", Kind: api.Club, Active: false}
+	lock := api.UpdateTenantRequest{Version: 1, Name: "TTV Musterhausen", Kind: api.Club, Active: false}
 
 	operator.mustDo(http.StatusOK, "PUT", path, lock, nil)
 	operator.expectError(http.StatusForbidden, "forbidden", "GET", "/t/areas", nil)
 	berta.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
 
+	operator.expectError(http.StatusConflict, "outdated", "PUT", path, api.UpdateTenantRequest{Version: lock.Version, Name: "Neu", Kind: api.Club, Active: true})
+	lock.Version++
 	lock.Active = true
 	operator.mustDo(http.StatusOK, "PUT", path, lock, nil)
 	operator.mustDo(http.StatusOK, "PUT", path, lock, nil)

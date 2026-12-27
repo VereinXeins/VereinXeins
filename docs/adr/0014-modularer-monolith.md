@@ -1,6 +1,6 @@
 # 0014: Modularer Monolith mit Kern und zuschaltbaren Modulen
 
-- **Status:** vorgeschlagen
+- **Status:** angenommen; Regeln werden geprüft, Module und ihre Freischaltung folgen mit dem ersten Modul
 - **Datum:** 2026-12-21
 
 ## Kontext
@@ -23,7 +23,7 @@ Der Ordner `internal/modules/` entsteht mit dem ersten Modul.
 
 **Regeln für Module:**
 
-- Ein Modul hat ein eigenes PostgreSQL-Schema (`tasks`, `booking` …). Der Kern liegt in `platform`. Bestehende Tabellen ziehen beim Umbau nach ADR-0013 dorthin um.
+- Ein Modul hat ein eigenes PostgreSQL-Schema (`tasks`, `booking` …). Der Kern bleibt im Schema `public`: Ein Umzug brächte keine zusätzliche Trennung, würde aber die vorherige Version während eines Deployments brechen.
 - Ein Modul darf den Kern importieren, der Kern kein Modul. Module importieren einander nicht.
 - Ein Modul liest und schreibt nur seine eigenen Tabellen. Auf Kernobjekte verweist es per Fremdschlüssel; ändern darf es sie nur über die Services des Kerns.
 - Module tauschen sich über Ereignisse im selben Prozess aus. Der Empfänger prüft, ob er für den Mandanten eingeschaltet ist.
@@ -38,8 +38,8 @@ Welche Fachbereiche Kern und welche Modul sind, wird je Fachbereich beim Portier
 ## Konsequenzen
 
 - Ein neues Modul besteht aus Schema, Paket, Abschnitt in der OpenAPI-Spezifikation und Frontend-Ordner. Bestehende Module bleiben unberührt.
-- Die Importregeln brauchen eine automatische Prüfung in `make lint`, sobald das erste Modul existiert.
-- sqlc und die Queries müssen Schemas qualifizieren.
+- Import- und Tabellenregeln prüft `make check` automatisch: ein Go-Test (`internal/architecture`) und ESLint.
+- Queries eines Moduls qualifizieren ihre Tabellen mit dem Schema.
 - Ereignisse im Prozess gehen bei einem Absturz verloren. Was zuverlässig ankommen muss, schreibt der Sender in derselben Transaktion in eine Auftragstabelle. Die wird eingeführt, wenn der erste Fall auftritt.
 - Ein gemeinsames Deployment bedeutet: Ein Fehler in einem Modul kann alle treffen. Dafür gibt es eine Version, eine Pipeline und Transaktionen über Modulgrenzen.
 

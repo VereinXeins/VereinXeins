@@ -11,8 +11,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import type { Area } from "../../api/gen";
-import { createAreaMutation, getOverviewQueryKey, listAreasQueryKey, updateAreaMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { createAreaMutation, getOverviewQueryKey, listAreasOptions, listAreasQueryKey, updateAreaMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { LatestState } from "../../shared/LatestState";
+import { useEditBase } from "../../shared/useEditBase";
 import { useTenant } from "../auth/session";
 
 export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void }) {
@@ -21,6 +23,10 @@ export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void
   const [name, setName] = useState(area?.name ?? "");
   const [active, setActive] = useState(area?.active ?? true);
 
+  const { version, latest, onError } = useEditBase(area, async () => {
+    const areas = await queryClient.fetchQuery(listAreasOptions({ path: { tenantId } }));
+    return areas.find((a) => a.id === area?.id);
+  });
   const onSuccess = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: listAreasQueryKey({ path: { tenantId } }) }),
@@ -29,13 +35,13 @@ export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void
     onClose();
   };
   const create = useMutation({ ...createAreaMutation(), onSuccess });
-  const update = useMutation({ ...updateAreaMutation(), onSuccess });
+  const update = useMutation({ ...updateAreaMutation(), onSuccess, onError });
   const mutation = area ? update : create;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (area) {
-      update.mutate({ path: { tenantId, areaId: area.id }, body: { name, active } });
+      update.mutate({ path: { tenantId, areaId: area.id }, body: { version, name, active } });
     } else {
       create.mutate({ path: { tenantId }, body: { name } });
     }
@@ -48,6 +54,7 @@ export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />
+            {latest && <LatestState fields={{ Name: latest.name, Aktiv: latest.active ? "ja" : "nein" }} />}
             <TextField label="Name" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
             {area && <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Aktiv" />}
           </Stack>
@@ -55,7 +62,7 @@ export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void
         <DialogActions>
           <Button onClick={onClose}>Abbrechen</Button>
           <Button type="submit" variant="contained" loading={mutation.isPending} disabled={!name.trim()}>
-            Speichern
+            {latest ? "Trotzdem speichern" : "Speichern"}
           </Button>
         </DialogActions>
       </form>

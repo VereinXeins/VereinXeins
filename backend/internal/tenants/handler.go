@@ -56,7 +56,7 @@ func (h *Handler) UpdateTenant(ctx context.Context, req api.UpdateTenantRequestO
 	if err != nil {
 		return nil, err
 	}
-	row, err := h.svc.Update(ctx, a, req.TenantId, UpdateInput{Name: req.Body.Name, Kind: string(req.Body.Kind), Active: req.Body.Active})
+	row, err := h.svc.Update(ctx, a, req.TenantId, UpdateInput{Version: req.Body.Version, Name: req.Body.Name, Kind: string(req.Body.Kind), Active: req.Body.Active})
 	if err != nil {
 		return nil, err
 	}
@@ -64,5 +64,5 @@ func (h *Handler) UpdateTenant(ctx context.Context, req api.UpdateTenantRequestO
 }
 
 func toAPI(t store.Tenant, members int64) api.ManagedTenant {
-	return api.ManagedTenant{Id: t.ID, Name: t.Name, Kind: api.TenantKind(t.Kind), Active: t.Active, Members: members, CreatedAt: t.CreatedAt}
+	return api.ManagedTenant{Id: t.ID, Version: t.Version, Name: t.Name, Kind: api.TenantKind(t.Kind), Active: t.Active, Members: members, CreatedAt: t.CreatedAt}
 }

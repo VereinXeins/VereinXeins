@@ -12,11 +12,14 @@ import { useState, type FormEvent } from "react";
 import type { Office } from "../../api/gen";
 import {
   createOfficeMutation,
+  listOfficesOptions,
   listOfficesQueryKey,
   listUsersOptions,
   updateOfficeMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { LatestState } from "../../shared/LatestState";
+import { useEditBase } from "../../shared/useEditBase";
 import { useTenant } from "../auth/session";
 
 const NONE = "";
@@ -29,12 +32,16 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
   const [holderId, setHolderId] = useState(office?.holder?.id.toString() ?? NONE);
   const [deputyId, setDeputyId] = useState(office?.deputy?.id.toString() ?? NONE);
 
+  const { version, latest, onError } = useEditBase(office, async () => {
+    const offices = await queryClient.fetchQuery(listOfficesOptions({ path: { tenantId, areaId } }));
+    return offices.find((o) => o.id === office?.id);
+  });
   const onSuccess = async () => {
     await queryClient.invalidateQueries({ queryKey: listOfficesQueryKey({ path: { tenantId, areaId } }) });
     onClose();
   };
   const create = useMutation({ ...createOfficeMutation(), onSuccess });
-  const update = useMutation({ ...updateOfficeMutation(), onSuccess });
+  const update = useMutation({ ...updateOfficeMutation(), onSuccess, onError });
   const mutation = office ? update : create;
 
   const submit = (e: FormEvent) => {
@@ -45,7 +52,7 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
       deputyId: deputyId === NONE ? undefined : Number(deputyId),
     };
     if (office) {
-      update.mutate({ path: { tenantId, officeId: office.id }, body });
+      update.mutate({ path: { tenantId, officeId: office.id }, body: { ...body, version } });
     } else {
       create.mutate({ path: { tenantId, areaId }, body });
     }
@@ -72,6 +79,7 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error ?? users.error} />
+            {latest && <LatestState fields={{ Bezeichnung: latest.name, Inhaber: latest.holder?.displayName, Vertretung: latest.deputy?.displayName }} />}
             <TextField label="Bezeichnung" placeholder="z. B. Kassenwart" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
             {personSelect("Inhaber", holderId, setHolderId)}
             {personSelect("Vertretung", deputyId, setDeputyId)}
@@ -80,7 +88,7 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
         <DialogActions>
           <Button onClick={onClose}>Abbrechen</Button>
           <Button type="submit" variant="contained" loading={mutation.isPending} disabled={!name.trim()}>
-            Speichern
+            {latest ? "Trotzdem speichern" : "Speichern"}
           </Button>
         </DialogActions>
       </form>

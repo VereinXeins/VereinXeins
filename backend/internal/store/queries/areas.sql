@@ -24,10 +24,10 @@ SELECT count(*) FROM areas WHERE tenant_id = $1 AND id = ANY(@ids::bigint[]);
 INSERT INTO areas (tenant_id, name) VALUES ($1, $2) RETURNING *;
 
 -- name: UpdateArea :one
-UPDATE areas SET name = $3, active = $4 WHERE tenant_id = $1 AND id = $2 RETURNING *;
+UPDATE areas SET name = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING *;
 
 -- name: ListOffices :many
-SELECT o.id, o.area_id, o.name,
+SELECT o.id, o.version, o.area_id, o.name,
        o.holder_id, h.display_name AS holder_name,
        o.deputy_id, d.display_name AS deputy_name
 FROM offices o
@@ -44,7 +44,7 @@ WHERE o.tenant_id = @tenant_id AND a.active AND (o.holder_id = @user_id::bigint 
 ORDER BY lower(a.name), lower(o.name), o.id;
 
 -- name: GetOffice :one
-SELECT o.id, o.area_id, o.name,
+SELECT o.id, o.version, o.area_id, o.name,
        o.holder_id, h.display_name AS holder_name,
        o.deputy_id, d.display_name AS deputy_name
 FROM offices o
@@ -64,7 +64,8 @@ FOR UPDATE;
 -- name: RemoveUserFromOffice :exec
 UPDATE offices
 SET holder_id = NULLIF(holder_id, @user_id::bigint),
-    deputy_id = NULLIF(deputy_id, @user_id::bigint)
+    deputy_id = NULLIF(deputy_id, @user_id::bigint),
+    version = version + 1
 WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: CreateOffice :one
@@ -73,7 +74,7 @@ VALUES ($1, $2, $3, $4, $5)
 RETURNING id;
 
 -- name: UpdateOffice :exec
-UPDATE offices SET name = $3, holder_id = $4, deputy_id = $5 WHERE tenant_id = $1 AND id = $2;
+UPDATE offices SET name = $3, holder_id = $4, deputy_id = $5, version = version + 1 WHERE tenant_id = $1 AND id = $2;
 
 -- name: DeleteOffice :exec
 DELETE FROM offices WHERE tenant_id = $1 AND id = $2;

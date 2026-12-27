@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -34,10 +33,23 @@ func createOffice(admin *client, areaID int64, in api.OfficeInput) api.Office {
 	return office
 }
 
+func getUser(admin *client, id int64) api.User {
+	admin.env.t.Helper()
+	var list []api.User
+	admin.mustDo(http.StatusOK, "GET", "/t/users", nil, &list)
+	for _, u := range list {
+		if u.Id == id {
+			return u
+		}
+	}
+	admin.env.t.Fatalf("no user %d", id)
+	return api.User{}
+}
+
 func setActive(admin *client, u api.User, active bool) {
 	admin.env.t.Helper()
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", u.Id), api.UpdateUserRequest{
-		DisplayName: u.DisplayName, Role: u.Role, Active: active, AreaIds: u.AreaIds,
+		Version: getUser(admin, u.Id).Version, DisplayName: u.DisplayName, Role: u.Role, Active: active, AreaIds: u.AreaIds,
 	}, nil)
 }
 
@@ -105,7 +117,7 @@ func TestParallelOfficeDeletionIsRecordedOnce(t *testing.T) {
 	}
 }
 
-func TestParallelUpdatesRecordConsecutiveStates(t *testing.T) {
+func TestSecondOfTwoParallelUpdatesIsRejected(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	area := createArea(admin, "TTV")
@@ -117,39 +129,20 @@ func TestParallelUpdatesRecordConsecutiveStates(t *testing.T) {
 		rename          func(name string) int
 	}{
 		{"office.updated", "SELECT 1 FROM offices WHERE id = $1 FOR UPDATE", office.Id, func(name string) int {
-			return admin.do("PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.OfficeInput{Name: name}, nil)
+			return admin.do("PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.UpdateOfficeRequest{Version: office.Version, Name: name}, nil)
 		}},
 		{"area.updated", "SELECT 1 FROM areas WHERE id = $1 FOR UPDATE", area.Id, func(name string) int {
-			return admin.do("PUT", fmt.Sprintf("/t/areas/%d", area.Id), api.UpdateAreaRequest{Name: name, Active: true}, nil)
+			return admin.do("PUT", fmt.Sprintf("/t/areas/%d", area.Id), api.UpdateAreaRequest{Version: area.Version, Name: name, Active: true}, nil)
 		}},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
 			got := inParallel(e, tc.lockSQL, tc.id,
 				func() int { return tc.rename("Neu A") }, func() int { return tc.rename("Neu B") })
-			if !slices.Equal(got, []int{http.StatusOK, http.StatusOK}) {
-				t.Fatalf("statuses %v, want 200 twice", got)
+			if !slices.Equal(got, []int{http.StatusOK, http.StatusConflict}) {
+				t.Errorf("statuses %v, want one 200 and one 409", got)
 			}
-
-			rows, err := e.owner.Query(context.Background(), "SELECT details FROM audit_log WHERE action = $1 ORDER BY id", tc.action)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer rows.Close()
-			type state struct{ Name string }
-			var changes []struct{ Before, After state }
-			for rows.Next() {
-				var raw []byte
-				if err := rows.Scan(&raw); err != nil {
-					t.Fatal(err)
-				}
-				var change struct{ Before, After state }
-				if err := json.Unmarshal(raw, &change); err != nil {
-					t.Fatal(err)
-				}
-				changes = append(changes, change)
-			}
-			if len(changes) != 2 || changes[1].Before != changes[0].After {
-				t.Fatalf("second change must start from the first one: %+v", changes)
+			if n := auditCount(e, tc.action); n != 1 {
+				t.Errorf("%d changes recorded, want 1", n)
 			}
 		})
 	}
@@ -162,8 +155,8 @@ func TestUnchangedInputIsNotRecorded(t *testing.T) {
 	user := createUser(admin, "berta", area.Id)
 	office := createOffice(admin, area.Id, api.OfficeInput{Name: "Kasse", HolderId: &user.Id})
 
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/areas/%d", area.Id), api.UpdateAreaRequest{Name: " TTV ", Active: true}, nil)
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.OfficeInput{Name: "Kasse", HolderId: &user.Id}, nil)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/areas/%d", area.Id), api.UpdateAreaRequest{Version: area.Version, Name: " TTV ", Active: true}, nil)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.UpdateOfficeRequest{Version: office.Version, Name: "Kasse", HolderId: &user.Id}, nil)
 	setActive(admin, user, true)
 
 	for _, action := range []string{"area.updated", "office.updated", "user.updated"} {
@@ -233,7 +226,7 @@ func TestOfficeCannotBeGivenToAnAccountBeingDeactivated(t *testing.T) {
 			return admin.do("POST", fmt.Sprintf("/t/areas/%d/offices", area.Id), api.OfficeInput{Name: "Presse", HolderId: &berta.Id}, nil)
 		},
 		func() int {
-			return admin.do("PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.OfficeInput{Name: "Kasse", DeputyId: &berta.Id}, nil)
+			return admin.do("PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.UpdateOfficeRequest{Version: office.Version, Name: "Kasse", DeputyId: &berta.Id}, nil)
 		})
 
 	if !slices.Equal(got, []int{http.StatusBadRequest, http.StatusBadRequest}) {

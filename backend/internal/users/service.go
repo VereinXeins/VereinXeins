@@ -26,6 +26,7 @@ var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 // User is an account as seen from one tenant: Role, Active and AreaIDs describe its membership there.
 type User struct {
 	ID          int64
+	Version     int64
 	Username    string
 	DisplayName string
 	Role        access.Role
@@ -187,6 +188,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 }
 
 type UpdateInput struct {
+	Version     int64
 	DisplayName string
 	Role        access.Role
 	Active      bool
@@ -226,6 +228,12 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			return err
 		}
 		renamed := before.User.DisplayName != displayName
+		unchanged := !renamed && before.MemberRole == string(in.Role) && before.MemberActive == in.Active && slices.Equal(beforeAreas, areaIDs)
+		if !unchanged {
+			if err := apperr.CheckVersion(before.MemberVersion, in.Version); err != nil {
+				return err
+			}
+		}
 		if renamed {
 			if err := requireControl(p, before); err != nil {
 				return err
@@ -248,10 +256,16 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			if err := q.SetUserDisplayName(ctx, store.SetUserDisplayNameParams{ID: id, DisplayName: displayName}); err != nil {
 				return fmt.Errorf("set display name: %w", err)
 			}
+			// The name is part of what admins of other tenants edit.
+			if err := q.TouchOtherMemberships(ctx, store.TouchOtherMembershipsParams{UserID: id, TenantID: p.TenantID}); err != nil {
+				return fmt.Errorf("touch other memberships: %w", err)
+			}
 		}
-		err = q.UpdateMembership(ctx, store.UpdateMembershipParams{TenantID: p.TenantID, UserID: id, Role: string(in.Role), Active: in.Active})
-		if err != nil {
-			return fmt.Errorf("update membership: %w", err)
+		if !unchanged {
+			err = q.UpdateMembership(ctx, store.UpdateMembershipParams{TenantID: p.TenantID, UserID: id, Role: string(in.Role), Active: in.Active})
+			if err != nil {
+				return fmt.Errorf("update membership: %w", err)
+			}
 		}
 		if !in.Active {
 			if err := q.DeleteSessionsWithoutAccess(ctx, id); err != nil {
@@ -266,7 +280,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			return err
 		}
 		user = fromRow(after, areaIDs)
-		if !renamed && before.MemberRole == after.MemberRole && before.MemberActive == after.MemberActive && slices.Equal(beforeAreas, areaIDs) {
+		if unchanged {
 			return nil
 		}
 		if err := setAreas(ctx, q, p, id, areaIDs); err != nil {
@@ -430,6 +444,7 @@ func setAreas(ctx context.Context, q *store.Queries, p access.Principal, userID 
 func fromRow(m store.GetMemberRow, areaIDs []int64) User {
 	return User{
 		ID:                 m.User.ID,
+		Version:            m.MemberVersion,
 		Username:           m.User.Username,
 		DisplayName:        m.User.DisplayName,
 		Role:               access.Role(m.MemberRole),

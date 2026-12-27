@@ -173,7 +173,7 @@ sequenceDiagram
     H-->>B: 200 JSON
 ```
 
-Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"code","message"}` mit passendem Status (`invalid` 400, `unauthenticated` 401, `forbidden`/`password_change_required` 403, `not_found` 404, `conflict` 409, `rate_limited` 429).
+Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"code","message"}` mit passendem Status (`invalid` 400, `unauthenticated` 401, `forbidden`/`password_change_required` 403, `not_found` 404, `conflict` und `outdated` 409, `rate_limited` 429).
 
 Alle Antworten der API tragen `Cache-Control: no-store`.
 
@@ -215,6 +215,7 @@ backend/
     users/                  Kontoverwaltung (Admins)
     tenants/                Mandanten anlegen und sperren (Betreiber)
     areas/                  Bereiche und Ämter
+    architecture/           Test für die Grenzen zwischen Kern und Modulen
     system/                 Health-Check
     devseed/                Demovereine und -konten über die regulären Services
     testsupport/            frische Testdatenbank je Test
@@ -278,14 +279,26 @@ flowchart TB
 
 **Keine Namen im Protokoll:** `Summary` und `Details` enthalten für Personen nur die ID, nie Name oder Anmeldename ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)). Die Anzeige löst handelnde und betroffene Person auf. Einträge von vor dieser Regel enthalten noch Namen.
 
-**Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert. Zwei nacheinander gespeicherte Formulare überschreiben sich weiterhin ohne Warnung.
+**Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
+
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche und Ämter tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+
+### Kern und Module
+
+Alle heutigen Pakete sind Kern. Zuschaltbare Module entstehen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)); das erste gibt es noch nicht. Diese Regeln prüft `make check` schon jetzt:
+
+| Regel | Prüfung |
+| --- | --- |
+| Der Kern importiert kein Modul, Module importieren einander nicht. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
+| `queries/<modul>.sql` nennt nur Tabellen aus dem Schema des Moduls, Kern-Queries keine Modultabellen | `internal/architecture` |
+| Ein Modul ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommt es über die Services des Kerns | `internal/architecture` |
 
 **Ein neues Fachpaket anlegen:**
 
 1. Endpunkte in `api/openapi.yaml` beschreiben.
 2. Migration in `internal/platform/database/migrations/` und Queries in `internal/store/queries/` ergänzen.
 3. `make gen`.
-4. Paket `internal/<fachgebiet>/` mit `service.go` und `handler.go`; Handler in `internal/app/app.go` einbetten.
+4. Paket `internal/<fachgebiet>/` (Kern) oder `internal/modules/<modul>/` mit `service.go` und `handler.go`; Handler in `internal/app/app.go` einbetten. Bearbeitbare Objekte bekommen eine `version`.
 5. Integrationstest in `internal/app/app_test.go` (oder im Paket) gegen die echte Datenbank, inklusive Berechtigungsfällen.
 6. Diese Seite und ggf. [berechtigungen.md](berechtigungen.md) aktualisieren.
 
@@ -348,6 +361,7 @@ erDiagram
         text name UK "ohne Groß/Klein"
         text kind "club | district"
         boolean active
+        bigint version
         timestamptz created_at
     }
     memberships {
@@ -355,6 +369,7 @@ erDiagram
         bigint user_id PK, FK
         text role "admin | contributor"
         boolean active
+        bigint version
         timestamptz created_at
     }
     areas {
@@ -363,6 +378,7 @@ erDiagram
         text name "eindeutig je Mandant"
         text kind "ungenutzt"
         boolean active
+        bigint version
         timestamptz created_at
     }
     user_areas {
@@ -377,6 +393,7 @@ erDiagram
         text name "eindeutig je Bereich"
         bigint holder_id FK "optional"
         bigint deputy_id FK "optional"
+        bigint version
         timestamptz created_at
     }
     audit_log {
@@ -454,7 +471,7 @@ Regeln:
 
 ## Offene Architekturthemen
 
-- **Kern und Module** ([ADR-0014](adr/0014-modularer-monolith.md), vorgeschlagen): Die heutigen Pakete unter `internal/` sind alle Kern. Zuschaltbare Module entstehen unter `internal/modules/` und `frontend/src/modules/`, jeweils mit eigenem Datenbankschema.
+- **Module zuschalten** ([ADR-0014](adr/0014-modularer-monolith.md)): Steckbrief, Freischaltung je Mandant (`tenant_modules`) und Ereignisse entstehen mit dem ersten Modul.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).
 - Code-Splitting im Frontend, sobald mehr Seiten dazukommen (aktuell ein Bundle von ca. 700 kB, 220 kB gzip).

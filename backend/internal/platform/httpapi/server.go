@@ -93,6 +93,7 @@ var statusByCode = map[apperr.Code]int{
 	apperr.CodeForbidden:              http.StatusForbidden,
 	apperr.CodeNotFound:               http.StatusNotFound,
 	apperr.CodeConflict:               http.StatusConflict,
+	apperr.CodeOutdated:               http.StatusConflict,
 	apperr.CodeRateLimited:            http.StatusTooManyRequests,
 	apperr.CodePasswordChangeRequired: http.StatusForbidden,
 }

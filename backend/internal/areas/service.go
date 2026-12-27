@@ -73,6 +73,8 @@ func (s *Service) Overview(ctx context.Context, a access.Account) ([]TenantOverv
 type AreaInput struct {
 	Name   string
 	Active bool
+	// Version is the one the edit is based on. Creating ignores it.
+	Version int64
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in AreaInput) (store.Area, error) {
@@ -126,6 +128,9 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in A
 			area = before
 			return nil
 		}
+		if err := apperr.CheckVersion(before.Version, in.Version); err != nil {
+			return err
+		}
 
 		area, err = q.UpdateArea(ctx, store.UpdateAreaParams{TenantID: p.TenantID, ID: id, Name: name, Active: in.Active})
 		if database.IsUniqueViolation(err) {
@@ -158,11 +163,12 @@ func validateArea(in AreaInput) (string, error) {
 }
 
 type Office struct {
-	ID     int64
-	AreaID int64
-	Name   string
-	Holder *Person
-	Deputy *Person
+	ID      int64
+	Version int64
+	AreaID  int64
+	Name    string
+	Holder  *Person
+	Deputy  *Person
 }
 
 type Person struct {
@@ -196,6 +202,8 @@ type OfficeInput struct {
 	Name     string
 	HolderID *int64
 	DeputyID *int64
+	// Version is the one the edit is based on. Creating ignores it.
+	Version int64
 }
 
 func (s *Service) CreateOffice(ctx context.Context, p access.Principal, areaID int64, in OfficeInput) (Office, error) {
@@ -253,6 +261,9 @@ func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64
 		if before.Name == name && samePerson(before.Holder, in.HolderID) && samePerson(before.Deputy, in.DeputyID) {
 			office = before
 			return nil
+		}
+		if err := apperr.CheckVersion(before.Version, in.Version); err != nil {
+			return err
 		}
 		err = q.UpdateOffice(ctx, store.UpdateOfficeParams{TenantID: p.TenantID, ID: id, Name: name, HolderID: in.HolderID, DeputyID: in.DeputyID})
 		if database.IsUniqueViolation(err) {
@@ -390,7 +401,7 @@ func getOffice(ctx context.Context, q *store.Queries, p access.Principal, id int
 }
 
 func officeFromRow(r store.GetOfficeRow) Office {
-	o := Office{ID: r.ID, AreaID: r.AreaID, Name: r.Name}
+	o := Office{ID: r.ID, Version: r.Version, AreaID: r.AreaID, Name: r.Name}
 	if r.HolderID != nil && r.HolderName != nil {
 		o.Holder = &Person{ID: *r.HolderID, DisplayName: *r.HolderName}
 	}
