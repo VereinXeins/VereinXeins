@@ -140,13 +140,12 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Ersteinrichtung | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
-| Start | `/api/overview` | `areas` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
+| Start | `/api/overview`; mit eingeschaltetem Modul `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
-| Eigene Aufgaben über alle Vereine (noch ohne Seite) | `/api/my-tasks` | `modules/tasks`, `areas`, `users` | wie „Aufgaben“, über alle eigenen Mandanten |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
@@ -379,6 +378,12 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschaltetem Modul, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
+
+### Startseite
+
+- `app/HomePage.tsx` setzt die Seite aus Kern und Modulen zusammen. Hat kein eigener Verein das Modul Aufgaben, entfällt „Deine Aufgaben“; ohne Aufgaben und Umfragen entfällt auch der Kalender.
+- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite einmal `/api/my-tasks` und je Verein mit dem Modul Umfragen einmal `…/surveys` ab.
+- `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jedes Modul übersetzt seine Daten selbst (`modules/<modul>/calendar.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
 
 ## Datenmodell
 

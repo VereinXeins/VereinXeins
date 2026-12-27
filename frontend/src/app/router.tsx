@@ -11,7 +11,6 @@ import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
 import { canSeeMembers } from "../features/members/access";
 import { MembersPage } from "../features/members/MembersPage";
-import { HomePage } from "../features/home/HomePage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { StatusPage } from "../features/platform/StatusPage";
 import { TenantModulesPage } from "../features/platform/TenantModulesPage";
@@ -29,6 +28,7 @@ import { TaskPage } from "../modules/tasks/TaskPage";
 import { AllTasksPage, MyTasksPage } from "../modules/tasks/TasksPage";
 import { AppShell } from "./AppShell";
 import { DashboardPage } from "./DashboardPage";
+import { HomePage } from "./HomePage";
 import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };

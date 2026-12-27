@@ -1,0 +1,66 @@
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+
+import { dataWhileAllowed } from "../api/errors";
+import { listMyTasksOptions, listSurveysOptions } from "../api/gen/@tanstack/react-query.gen";
+import { useMe } from "../features/auth/session";
+import { OwnClubsPanel } from "../features/home/OwnClubsPanel";
+import { canSeeSurveys } from "../modules/surveys/access";
+import { surveyEntries } from "../modules/surveys/calendar";
+import { canSeeTasks } from "../modules/tasks/access";
+import { taskEntries } from "../modules/tasks/calendar";
+import { NextTasksPanel } from "../modules/tasks/NextTasksPanel";
+import { formatLongDate } from "../shared/format";
+import { HeroBanner } from "../shared/HeroBanner";
+import { MonthCalendar } from "../shared/MonthCalendar";
+import { Panel } from "../shared/Panel";
+import { useToday } from "../shared/useToday";
+
+export function HomePage() {
+  const { user, tenants } = useMe();
+  const today = useToday();
+  const onlyTenant = tenants.length === 1 ? tenants[0] : undefined;
+  const showClub = !onlyTenant;
+
+  const seesTasks = tenants.some(canSeeTasks);
+  const surveyTenants = tenants.filter(canSeeSurveys);
+  const tasks = useQuery({ ...listMyTasksOptions(), enabled: seesTasks });
+  const surveys = useQueries({ queries: surveyTenants.map((t) => listSurveysOptions({ path: { tenantId: t.id } })) });
+
+  // Cached tasks survive a failed refetch, but not the loss of access to their club.
+  const myTasks = dataWhileAllowed(tasks)?.filter((task) => tenants.some((t) => t.id === task.tenant.id && canSeeTasks(t)));
+  const entries = [...taskEntries(myTasks ?? [], showClub), ...surveys.flatMap((q, i) => surveyEntries(surveyTenants[i]!, dataWhileAllowed(q) ?? [], showClub))];
+  const sources = [...(seesTasks ? [tasks] : []), ...surveys];
+  const failed = sources.some((q) => q.isError);
+  const pending = sources.some((q) => q.isPending);
+
+  return (
+    <Stack spacing={3}>
+      <HeroBanner title={`Hallo ${user.displayName}`} text={`Heute ist ${formatLongDate(today, today)}.`}>
+        {onlyTenant && (
+          <Button variant="contained" size="large" component={Link} to={`/vereine/${onlyTenant.id}/uebersicht`}>
+            {onlyTenant.kind === "club" ? "Zu meinem Verein" : "Zu meinem Bezirk"}
+          </Button>
+        )}
+      </HeroBanner>
+
+      {seesTasks && <NextTasksPanel tasks={myTasks} error={tasks.error} showClub={showClub} />}
+
+      {sources.length > 0 && (
+        <Panel title="Kalender">
+          {failed && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              Im Kalender fehlt gerade etwas. Bitte lade die Seite neu.
+            </Alert>
+          )}
+          <MonthCalendar entries={entries} emptyText={pending ? "Wird geladen …" : failed ? "Hier konnte nichts geladen werden." : "In nächster Zeit steht nichts an."} />
+        </Panel>
+      )}
+
+      <OwnClubsPanel />
+    </Stack>
+  );
+}

@@ -45,6 +45,14 @@ export function formatDate(day: string): string {
   return date.format(new Date(day));
 }
 
+const longDate = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const longDateWithYear = new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "UTC" });
+
+// "Freitag, 8. Januar", with the year only when it is not the one of `today`.
+export function formatLongDate(day: string, today: string): string {
+  return (day.slice(0, 4) === today.slice(0, 4) ? longDate : longDateWithYear).format(new Date(day));
+}
+
 export function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
