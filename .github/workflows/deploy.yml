@@ -101,7 +101,8 @@ jobs:
           fi
           az network nsg rule create --resource-group "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
             --name GitHub-Deploy --priority 200 --direction Inbound --access Allow --protocol Tcp \
-            --source-address-prefixes "$address/32" --destination-port-ranges 22 --output none
+            --source-address-prefixes "$address/32" --destination-port-ranges 22 --no-wait --output none
+          # The identity may not read Azure's operation status, so the open port is the confirmation.
           for _ in $(seq 24); do
             if timeout 5 bash -c "exec 3<>/dev/tcp/$VM_HOST/22" 2>/dev/null; then
               exit 0
@@ -136,7 +137,7 @@ jobs:
           AZURE_NSG: ${{ vars.AZURE_NSG }}
         run: |
           az network nsg rule delete --resource-group "$AZURE_RESOURCE_GROUP" --nsg-name "$AZURE_NSG" \
-            --name GitHub-Deploy --output none
+            --name GitHub-Deploy --no-wait --output none
 
       - name: Check the public address
         env:
