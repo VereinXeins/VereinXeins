@@ -22,7 +22,7 @@ const user: User = {
   createdAt: "2026-12-27T10:00:00Z",
 };
 const me: Me = {
-  user: { id: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
+  user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
   tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [] }],
 };
 

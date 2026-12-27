@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -76,6 +76,67 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
     ...options,
     headers: {
         'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Changes the own display name in all tenants.
+ */
+export const changeDisplayName = <ThrowOnError extends boolean = false>(options: Options<ChangeDisplayNameData, ThrowOnError>): RequestResult<ChangeDisplayNameResponses, ChangeDisplayNameErrors, ThrowOnError> => (options.client ?? client).put<ChangeDisplayNameResponses, ChangeDisplayNameErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/display-name',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Removes the own profile picture. Succeeds without one as well.
+ */
+export const deleteOwnPicture = <ThrowOnError extends boolean = false>(options?: Options<DeleteOwnPictureData, ThrowOnError>): RequestResult<DeleteOwnPictureResponses, DeleteOwnPictureErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteOwnPictureResponses, DeleteOwnPictureErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/picture',
+    ...options
+});
+
+/**
+ * The own profile picture. Pictures of other accounts cannot be read.
+ */
+export const getOwnPicture = <ThrowOnError extends boolean = false>(options?: Options<GetOwnPictureData, ThrowOnError>): RequestResult<GetOwnPictureResponses, GetOwnPictureErrors, ThrowOnError> => (options?.client ?? client).get<GetOwnPictureResponses, GetOwnPictureErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/picture',
+    ...options
+});
+
+/**
+ * Sets or replaces the own profile picture. The server detects JPEG, PNG and WebP from the content and rejects everything else, as well as more than 200 KiB.
+ */
+export const saveOwnPicture = <ThrowOnError extends boolean = false>(options: Options<SaveOwnPictureData, ThrowOnError>): RequestResult<SaveOwnPictureResponses, SaveOwnPictureErrors, ThrowOnError> => (options.client ?? client).put<SaveOwnPictureResponses, SaveOwnPictureErrors, ThrowOnError>({
+    bodySerializer: null,
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/picture',
+    ...options,
+    headers: {
+        'Content-Type': 'application/octet-stream',
         ...options.headers
     }
 });

@@ -8,7 +8,7 @@ import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 
 const tenant: ManagedTenant = { id: "t1", version: 4, name: "TTV", kind: "club", active: true, members: 3, createdAt: "2026-12-27T10:00:00Z" };
-const me: Me = { user: { id: 1, username: "ada@example.org", displayName: "Ada", operator: true, mustChangePassword: false }, tenants: [] };
+const me: Me = { user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: true, mustChangePassword: false }, tenants: [] };
 
 function renderPage() {
   const sent: { method: string; path: string; body: unknown }[] = [];

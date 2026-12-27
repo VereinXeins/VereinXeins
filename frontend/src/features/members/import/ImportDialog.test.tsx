@@ -17,7 +17,7 @@ function answer({ dryRun, rows }: ImportMembersRequest): MemberImportResult[] {
 
 function open(departments: Department[] = ["membership"]) {
   const me: Me = {
-    user: { id: 1, username: "vera@example.org", displayName: "Vera", operator: false, mustChangePassword: false },
+    user: { id: 1, version: 1, username: "vera@example.org", displayName: "Vera", operator: false, mustChangePassword: false },
     tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments, modules: [] }],
   };
   vi.stubGlobal(

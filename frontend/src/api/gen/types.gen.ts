@@ -69,6 +69,11 @@ export type ChangePasswordRequest = {
     newPassword: Password;
 };
 
+export type ChangeDisplayNameRequest = {
+    version: Version;
+    displayName: DisplayName;
+};
+
 /**
  * Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
  */
@@ -161,6 +166,7 @@ export type AccountPassword = {
 
 export type CurrentUser = {
     id: number;
+    version: Version;
     username: string;
     displayName: string;
     /**
@@ -168,6 +174,10 @@ export type CurrentUser = {
      */
     operator: boolean;
     mustChangePassword: boolean;
+    /**
+     * Absent without a profile picture.
+     */
+    pictureUpdatedAt?: string;
 };
 
 export type Me = {
@@ -912,6 +922,106 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type ChangeDisplayNameData = {
+    body: ChangeDisplayNameRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/display-name';
+};
+
+export type ChangeDisplayNameErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ChangeDisplayNameError = ChangeDisplayNameErrors[keyof ChangeDisplayNameErrors];
+
+export type ChangeDisplayNameResponses = {
+    /**
+     * Name changed.
+     */
+    204: void;
+};
+
+export type ChangeDisplayNameResponse = ChangeDisplayNameResponses[keyof ChangeDisplayNameResponses];
+
+export type DeleteOwnPictureData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/picture';
+};
+
+export type DeleteOwnPictureErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type DeleteOwnPictureError = DeleteOwnPictureErrors[keyof DeleteOwnPictureErrors];
+
+export type DeleteOwnPictureResponses = {
+    /**
+     * No picture stored any more.
+     */
+    204: void;
+};
+
+export type DeleteOwnPictureResponse = DeleteOwnPictureResponses[keyof DeleteOwnPictureResponses];
+
+export type GetOwnPictureData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/picture';
+};
+
+export type GetOwnPictureErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetOwnPictureError = GetOwnPictureErrors[keyof GetOwnPictureErrors];
+
+export type GetOwnPictureResponses = {
+    /**
+     * JPEG, PNG or WebP image.
+     */
+    200: Blob | File;
+};
+
+export type GetOwnPictureResponse = GetOwnPictureResponses[keyof GetOwnPictureResponses];
+
+export type SaveOwnPictureData = {
+    body: Blob | File;
+    path?: never;
+    query?: never;
+    url: '/api/auth/picture';
+};
+
+export type SaveOwnPictureErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type SaveOwnPictureError = SaveOwnPictureErrors[keyof SaveOwnPictureErrors];
+
+export type SaveOwnPictureResponses = {
+    /**
+     * Picture saved.
+     */
+    204: void;
+};
+
+export type SaveOwnPictureResponse = SaveOwnPictureResponses[keyof SaveOwnPictureResponses];
 
 export type GetOverviewData = {
     body?: never;

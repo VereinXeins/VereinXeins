@@ -121,6 +121,54 @@ paths:
         "204": { description: Password changed. }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/auth/display-name:
+    put:
+      operationId: changeDisplayName
+      tags: [auth]
+      description: Changes the own display name in all tenants.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeDisplayNameRequest" }
+      responses:
+        "204": { description: Name changed. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/auth/picture:
+    get:
+      operationId: getOwnPicture
+      tags: [auth]
+      description: The own profile picture. Pictures of other accounts cannot be read.
+      responses:
+        "200":
+          description: JPEG, PNG or WebP image.
+          headers:
+            X-Content-Type-Options: { schema: { type: string } }
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: saveOwnPicture
+      tags: [auth]
+      description: Sets or replaces the own profile picture. The server detects JPEG, PNG and WebP from the content and rejects everything else, as well as more than 200 KiB.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "204": { description: Picture saved. }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteOwnPicture
+      tags: [auth]
+      description: Removes the own profile picture. Succeeds without one as well.
+      responses:
+        "204": { description: No picture stored any more. }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/overview:
     get:
       operationId: getOverview
@@ -908,6 +956,13 @@ components:
         currentPassword: { type: string, minLength: 1, maxLength: 256 }
         newPassword: { $ref: "#/components/schemas/Password" }
 
+    ChangeDisplayNameRequest:
+      type: object
+      required: [version, displayName]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        displayName: { $ref: "#/components/schemas/DisplayName" }
+
     Role:
       type: string
       enum: [admin, contributor]
@@ -1018,13 +1073,15 @@ components:
 
     CurrentUser:
       type: object
-      required: [id, username, displayName, operator, mustChangePassword]
+      required: [id, version, username, displayName, operator, mustChangePassword]
       properties:
         id: { type: integer, format: int64 }
+        version: { $ref: "#/components/schemas/Version" }
         username: { type: string }
         displayName: { type: string }
         operator: { type: boolean, description: May manage tenants. Grants no access to their data. }
         mustChangePassword: { type: boolean }
+        pictureUpdatedAt: { type: string, format: date-time, description: Absent without a profile picture. }
 
     Me:
       type: object

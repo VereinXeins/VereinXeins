@@ -139,6 +139,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | --- | --- | --- | --- |
 | Ersteinrichtung | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
+| Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
 | Start | `/api/overview` | `areas` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
@@ -196,7 +197,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder ein geändertes eigenes Passwort. Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -297,7 +298,9 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder und Umfragen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder und Umfragen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+
+**Profilbild:** Der Browser schneidet das gewählte Foto quadratisch zu und verkleinert es auf 256 × 256 Pixel; dabei entfallen auch die Metadaten des Fotos, etwa der Aufnahmeort. Der Server nimmt höchstens 200 KiB an, erkennt JPEG, PNG und WebP am Inhalt und lehnt alles andere ab, auch SVG. Ausgeliefert wird es mit dem erkannten Typ und `X-Content-Type-Options: nosniff`. Das Frontend lädt es über den API-Client und zeigt es als `data:`-URL, weil die Content Security Policy keine `blob:`-URLs erlaubt. Ob es ein Bild gibt, sagt `pictureUpdatedAt` in `/api/auth/me`.
 
 ### Kern und Module
 
@@ -382,6 +385,7 @@ erDiagram
     memberships ||--o{ reminders : "verschickt"
     tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
+    users ||--o| user_pictures : "hat"
     users ||--o{ user_areas : "ist zugeordnet"
     areas ||--o{ user_areas : "hat Mitwirkende"
     areas ||--o{ offices : "hat"
@@ -401,6 +405,13 @@ erDiagram
         boolean must_change_password
         timestamptz created_at
         timestamptz last_login_at "optional"
+        bigint version "zählt Namensänderungen"
+    }
+    user_pictures {
+        bigint user_id PK, FK
+        text content_type "image/jpeg | image/png | image/webp"
+        bytea data "höchstens 200 KiB"
+        timestamptz updated_at
     }
     sessions {
         bytea token_hash PK "sha256"
@@ -543,6 +554,7 @@ erDiagram
 | `tenants` | Verein oder Bezirk |
 | `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
 | `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle und Ressorts. Wird deaktiviert statt gelöscht |
+| `user_pictures` | Profilbild eines Kontos, höchstens eines. Personenbezogen: Beim Anonymisieren eines Kontos ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) muss die Zeile gelöscht werden |
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
@@ -588,7 +600,8 @@ frontend/src/
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
-| `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
+| `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Rolle, Ressorts und Ämtern, Passwort | angemeldet |
+| `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
 | `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
@@ -606,7 +619,7 @@ Regeln:
 - UI-Komponenten aus **MUI**, Anpassungen über `app/theme.ts` ([ADR-0004](adr/0004-react-mui-frontend.md)).
 - Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `TenantIcon` und die [wiederkehrenden Bausteine](gestaltung.md#wiederkehrende-bausteine)).
 - Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions({ path: { tenantId } })`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
-- Das eigene Konto liegt unter dem Query-Key `["me"]` und wird bei Anmeldung, Abmeldung und Kontoänderungen aktualisiert. Den Verein der aktuellen Seite liefert `useTenant()`.
+- Das eigene Konto liegt unter dem Query-Key `["me"]`, das eigene Profilbild liefert `useOwnPicture`. `["me"]` wird bei Anmeldung, Abmeldung und Kontoänderungen aktualisiert. Den Verein der aktuellen Seite liefert `useTenant()`.
 - Wer in mehreren Vereinen ist, wechselt in der Seitenleiste und bleibt dabei auf derselben Seite, sofern die Rolle sie dort erlaubt. Seiten ohne Verein in der URL zeigen den zuletzt geöffneten; gemerkt wird er je Browser-Tab (`sessionStorage`).
 
 ## Offene Architekturthemen

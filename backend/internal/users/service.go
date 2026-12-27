@@ -391,7 +391,7 @@ func (s *Service) ResetAnyPassword(ctx context.Context, a access.Account, userna
 			return fmt.Errorf("get user: %w", err)
 		}
 		if user.ID == a.ID {
-			return apperr.Invalid("Dein eigenes Passwort änderst du unter „Passwort ändern“.")
+			return apperr.Invalid("Dein eigenes Passwort änderst du unter „Mein Profil“.")
 		}
 		return resetPassword(ctx, q, access.Principal{Account: a}, user.ID, hash)
 	})

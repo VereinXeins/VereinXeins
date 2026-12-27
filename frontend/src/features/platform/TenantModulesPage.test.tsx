@@ -9,7 +9,7 @@ import { createAppRouter } from "../../app/router";
 
 const ttv: ManagedTenant = { id: "t1", version: 1, name: "TTV", kind: "club", active: true, members: 3, createdAt: "2026-12-27T10:00:00Z" };
 const north: ManagedTenant = { ...ttv, id: "t2", name: "Bezirk Nord", kind: "district", active: false };
-const me: Me = { user: { id: 1, username: "ada@example.org", displayName: "Ada", operator: true, mustChangePassword: false }, tenants: [] };
+const me: Me = { user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: true, mustChangePassword: false }, tenants: [] };
 
 function renderAt(path: string, tenants: ManagedTenant[]) {
   const enabled: Record<string, boolean> = { t1: true, t2: false };
