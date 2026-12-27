@@ -33,7 +33,7 @@ ssh-keygen -t ed25519 -N '' -C github-deploy -f vereinxeins-deploy
 
 ### GitHub
 
-Unter *Settings → Environments* die Umgebung `production` anlegen und darin eintragen:
+Unter *Settings → Secrets and variables → Actions* eintragen. Wer Admin-Rechte hat, legt die Werte besser in der Umgebung `production` ab und erlaubt dort nur `main`: Repository-Secrets sind für Workflows auf allen Branches lesbar.
 
 | Art | Name | Wert |
 | --- | --- | --- |
