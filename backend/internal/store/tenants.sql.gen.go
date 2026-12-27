@@ -225,23 +225,6 @@ func (q *Queries) SetTenant(ctx context.Context, tenantID string) error {
 	return err
 }
 
-const syncLegacyAccount = `-- name: SyncLegacyAccount :exec
-UPDATE users u
-SET role = $2,
-    active = u.operator OR EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.active)
-WHERE u.id = $1
-`
-
-type SyncLegacyAccountParams struct {
-	ID   int64
-	Role string
-}
-
-func (q *Queries) SyncLegacyAccount(ctx context.Context, arg SyncLegacyAccountParams) error {
-	_, err := q.db.Exec(ctx, syncLegacyAccount, arg.ID, arg.Role)
-	return err
-}
-
 const updateMembership = `-- name: UpdateMembership :exec
 UPDATE memberships SET role = $3, active = $4 WHERE tenant_id = $1 AND user_id = $2
 `

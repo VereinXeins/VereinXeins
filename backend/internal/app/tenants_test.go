@@ -203,8 +203,10 @@ func TestLeavingOneTenantKeepsTheOther(t *testing.T) {
 
 	setActive(admin, user, false)
 	berta.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
-	e.client().expectError(http.StatusUnauthorized, "unauthenticated", "POST", "/api/auth/login",
+	e.client().expectError(http.StatusForbidden, "forbidden", "POST", "/api/auth/login",
 		api.LoginRequest{Username: user.Username, Password: memberPassword})
+	e.client().expectError(http.StatusUnauthorized, "unauthenticated", "POST", "/api/auth/login",
+		api.LoginRequest{Username: user.Username, Password: "falsch"})
 }
 
 func TestLastAdminIsProtectedPerTenant(t *testing.T) {

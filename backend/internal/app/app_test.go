@@ -29,6 +29,7 @@ type env struct {
 	t *testing.T
 	// owner bypasses the limited rights of the app, for arranging and inspecting data.
 	owner  *pgxpool.Pool
+	app    *pgxpool.Pool
 	url    string
 	tenant uuid.UUID
 }
@@ -47,7 +48,7 @@ func newEnvWith(t *testing.T, opts app.Options) *env {
 	}
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return &env{t: t, owner: owner, url: srv.URL}
+	return &env{t: t, owner: owner, app: pool, url: srv.URL}
 }
 
 type client struct {

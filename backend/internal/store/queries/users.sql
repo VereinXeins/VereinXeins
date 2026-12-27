@@ -5,8 +5,8 @@ SELECT count(*) FROM users;
 SELECT pg_advisory_xact_lock(727100);
 
 -- name: CreateUser :one
-INSERT INTO users (username, display_name, password_hash, role, must_change_password, operator)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO users (username, display_name, password_hash, must_change_password, operator)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetUserByID :one

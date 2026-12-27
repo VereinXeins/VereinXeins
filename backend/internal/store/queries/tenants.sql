@@ -40,9 +40,3 @@ SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active,
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.user_id = $2;
-
--- name: SyncLegacyAccount :exec
-UPDATE users u
-SET role = $2,
-    active = u.operator OR EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.active)
-WHERE u.id = $1;
