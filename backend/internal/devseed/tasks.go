@@ -3,7 +3,6 @@ package devseed
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
 )
@@ -36,8 +35,8 @@ var demoTasks = []demoTask{
 	},
 	{
 		title: "Einladung zur Mitgliederversammlung vorbereiten", description: "Mit Tagesordnung und den Anträgen, die bis dahin eingegangen sind.",
-		office: office{"Vorstand", "Schriftführung"}, creator: admin, responsible: admin, dueIn: days(5), priority: "important",
-		steps: []string{"Termin festlegen", "Tagesordnung schreiben", "Raum reservieren", "Einladung drucken"}, stepsDone: 1,
+		office: office{"Vorstand", "Schriftführung"}, creator: admin, responsible: admin, dueIn: days(15), priority: "important",
+		steps: []string{"Umfrage zum Termin starten", "Tagesordnung schreiben", "Raum reservieren", "Einladung drucken"}, stepsDone: 1,
 		status:   tasks.StatusInput{Status: tasks.InProgress},
 		comments: []demoComment{{admin, "Der Termin hängt noch von der Umfrage ab."}},
 	},
@@ -103,7 +102,7 @@ func (s *seeder) createTask(ctx context.Context, svc *tasks.Service, d demoTask)
 		ResponsibleID: s.idOf(d.responsible), DeputyID: s.idOf(d.deputy), Priority: d.priority,
 	}
 	if d.dueIn != nil {
-		due := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, *d.dueIn)
+		due := s.today.AddDate(0, 0, *d.dueIn)
 		in.DueDate = &due
 	}
 	task, err := svc.Create(ctx, creator, in)

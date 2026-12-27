@@ -69,7 +69,13 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		return ErrNotEmpty
 	}
 
-	s := &seeder{pool: pool, auth: authSvc, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		return fmt.Errorf("load time zone: %w", err)
+	}
+	y, m, d := time.Now().In(berlin).Date()
+
+	s := &seeder{pool: pool, today: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), auth: authSvc, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
 	for _, a := range accounts {
 		// The services leave this to the API, which would later refuse the login.
 		if n := utf8.RuneCountInString(a.Password); n < 8 || n > 256 {
@@ -105,7 +111,9 @@ type seeder struct {
 	auth     *auth.Service
 	accounts map[string]Account
 	tenantID uuid.UUID
-	areaIDs  map[string]int64
+	// today is the day in Germany as midnight UTC, the form in which the services expect dates.
+	today   time.Time
+	areaIDs map[string]int64
 	// officeIDs needs the area as well, because several areas have an office with the same name.
 	officeIDs map[office]int64
 	// principals has the accounts with the rights they had when they last signed in.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -57,8 +56,7 @@ func (s *seeder) createSurvey(ctx context.Context, svc *surveys.Service, d demoS
 	if d.runsFor == 0 {
 		return nil
 	}
-	deadline := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, d.runsFor)
-	if survey, err = svc.Start(ctx, responsible, survey.ID, survey.Version, deadline); err != nil {
+	if survey, err = svc.Start(ctx, responsible, survey.ID, survey.Version, s.today.AddDate(0, 0, d.runsFor)); err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(survey.Token)
