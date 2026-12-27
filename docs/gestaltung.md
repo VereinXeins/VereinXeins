@@ -40,8 +40,10 @@ Die Navigation, die mobile Kopfleiste, Dialogköpfe, Banner und die linke Fläch
 
 ## Navigation und Karten
 
-- Die Navigation besteht aus Start, Übersicht und aufklappbaren Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. Neue Seiten kommen als Unterpunkt in eine Kategorie (`app/tenantPages.tsx`).
-- Icons haben nur Start, Übersicht und die Kategorien. Der aktive Punkt hat einen goldenen Balken am linken Rand, seine Kategorie ein goldenes Icon.
+- Die Navigation im Verein besteht aus Start, Vereinswechsel, Übersicht und zwei beschrifteten Abschnitten: „Verein“ für die Vereinsarbeit und „Verwaltung“ für Admins des Vereins (Konten, Protokoll).
+- „Verein“ enthält aufklappbare Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. „Verwaltung“ zeigt ihre Seiten direkt. Neue Seiten kommen in `app/tenantPages.tsx` dazu.
+- Der Admin-Bereich für Betreiber (`/betrieb`) hat eine eigene Navigation (`app/AdminNavigation.tsx`) und teilt keine Einträge mit dem Verein. Ein golden umrandetes Feld „Admin-Bereich“ kennzeichnet ihn, auf dem Handy auch in der Kopfleiste. Hinein führt der Knopf „Admin-Bereich“ unten in der Navigation, an derselben Stelle zurück „Zurück zu den Vereinen“.
+- Icons haben alle Einträge der obersten Ebene und die Kategorien, Unterpunkte nicht. Der aktive Punkt hat einen goldenen Balken am linken Rand, seine Kategorie ein goldenes Icon.
 - Inhalte liegen auf `Card`: ohne Rahmen, auf hell mit weichem Schatten, auf dunkel nur durch die hellere Fläche abgesetzt. Beides kommt aus dem Theme.
 - Ein gestrichelter Rahmen ohne Schatten steht für noch nicht Verfügbares.
 

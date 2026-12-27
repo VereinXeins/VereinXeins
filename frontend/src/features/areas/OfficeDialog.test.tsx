@@ -8,7 +8,7 @@ import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 
 const me: Me = {
-  user: { id: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
+  user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
   tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [] }],
 };
 

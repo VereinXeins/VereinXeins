@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
@@ -40,8 +41,12 @@ func (h *Handler) CompleteSetup(ctx context.Context, req api.CompleteSetupReques
 	if err != nil {
 		return nil, err
 	}
+	me, err := h.me(ctx, a)
+	if err != nil {
+		return nil, err
+	}
 	cookie := sessionCookie(session, h.secureCookie)
-	return api.CompleteSetup201JSONResponse{Body: toMe(a), Headers: api.CompleteSetup201ResponseHeaders{SetCookie: &cookie}}, nil
+	return api.CompleteSetup201JSONResponse{Body: me, Headers: api.CompleteSetup201ResponseHeaders{SetCookie: &cookie}}, nil
 }
 
 func (h *Handler) Login(ctx context.Context, req api.LoginRequestObject) (api.LoginResponseObject, error) {
@@ -49,8 +54,12 @@ func (h *Handler) Login(ctx context.Context, req api.LoginRequestObject) (api.Lo
 	if err != nil {
 		return nil, err
 	}
+	me, err := h.me(ctx, a)
+	if err != nil {
+		return nil, err
+	}
 	cookie := sessionCookie(session, h.secureCookie)
-	return api.Login200JSONResponse{Body: toMe(a), Headers: api.Login200ResponseHeaders{SetCookie: &cookie}}, nil
+	return api.Login200JSONResponse{Body: me, Headers: api.Login200ResponseHeaders{SetCookie: &cookie}}, nil
 }
 
 func (h *Handler) Logout(ctx context.Context, _ api.LogoutRequestObject) (api.LogoutResponseObject, error) {
@@ -66,7 +75,11 @@ func (h *Handler) GetMe(ctx context.Context, _ api.GetMeRequestObject) (api.GetM
 	if err != nil {
 		return nil, err
 	}
-	return api.GetMe200JSONResponse(toMe(a)), nil
+	me, err := h.me(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetMe200JSONResponse(me), nil
 }
 
 func (h *Handler) ChangePassword(ctx context.Context, req api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {
@@ -80,7 +93,62 @@ func (h *Handler) ChangePassword(ctx context.Context, req api.ChangePasswordRequ
 	return api.ChangePassword204Response{}, nil
 }
 
-func toMe(a access.Account) api.Me {
+func (h *Handler) ChangeDisplayName(ctx context.Context, req api.ChangeDisplayNameRequestObject) (api.ChangeDisplayNameResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.ChangeDisplayName(ctx, a, req.Body.Version, req.Body.DisplayName); err != nil {
+		return nil, err
+	}
+	return api.ChangeDisplayName204Response{}, nil
+}
+
+func (h *Handler) GetOwnPicture(ctx context.Context, _ api.GetOwnPictureRequestObject) (api.GetOwnPictureResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.svc.Picture(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	nosniff := "nosniff"
+	return api.GetOwnPicture200ImageResponse{
+		Body:          bytes.NewReader(p.Data),
+		ContentType:   p.ContentType,
+		ContentLength: int64(len(p.Data)),
+		Headers:       api.GetOwnPicture200ResponseHeaders{XContentTypeOptions: &nosniff},
+	}, nil
+}
+
+func (h *Handler) SaveOwnPicture(ctx context.Context, req api.SaveOwnPictureRequestObject) (api.SaveOwnPictureResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.SavePicture(ctx, a, req.Body); err != nil {
+		return nil, err
+	}
+	return api.SaveOwnPicture204Response{}, nil
+}
+
+func (h *Handler) DeleteOwnPicture(ctx context.Context, _ api.DeleteOwnPictureRequestObject) (api.DeleteOwnPictureResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.DeletePicture(ctx, a); err != nil {
+		return nil, err
+	}
+	return api.DeleteOwnPicture204Response{}, nil
+}
+
+func (h *Handler) me(ctx context.Context, a access.Account) (api.Me, error) {
+	pictureUpdatedAt, err := h.svc.PictureTime(ctx, a)
+	if err != nil {
+		return api.Me{}, err
+	}
 	tenants := make([]api.Tenant, 0, len(a.Memberships))
 	for _, m := range a.Memberships {
 		tenants = append(tenants, access.MembershipToAPI(m))
@@ -88,11 +156,13 @@ func toMe(a access.Account) api.Me {
 	return api.Me{
 		User: api.CurrentUser{
 			Id:                 a.ID,
+			Version:            a.Version,
 			Username:           a.Username,
 			DisplayName:        a.DisplayName,
 			Operator:           a.Operator,
 			MustChangePassword: a.MustChangePassword,
+			PictureUpdatedAt:   pictureUpdatedAt,
 		},
 		Tenants: tenants,
-	}
+	}, nil
 }

@@ -16,7 +16,7 @@ const draft: Survey = {
 
 function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1/umfragen", single = draft) {
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["sports"], modules: ["surveys"], ...access };
-  const me: Me = { user: { id: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false }, tenants: [tenant] };
+  const me: Me = { user: { id: 1, version: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request) => {

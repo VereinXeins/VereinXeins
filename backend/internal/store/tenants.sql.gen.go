@@ -71,7 +71,7 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 }
 
 const getMember = `-- name: GetMember :one
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -106,6 +106,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
 		&i.User.Operator,
+		&i.User.Version,
 		&i.MemberRole,
 		&i.MemberActive,
 		&i.MemberVersion,
@@ -187,7 +188,8 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 }
 
 const listMemberNames = `-- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active
+SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+       ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1
@@ -198,6 +200,8 @@ type ListMemberNamesRow struct {
 	ID          int64
 	DisplayName string
 	Active      bool
+	Admin       bool
+	AreaIds     []int64
 }
 
 func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]ListMemberNamesRow, error) {
@@ -209,7 +213,13 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 	var items []ListMemberNamesRow
 	for rows.Next() {
 		var i ListMemberNamesRow
-		if err := rows.Scan(&i.ID, &i.DisplayName, &i.Active); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.Active,
+			&i.Admin,
+			&i.AreaIds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -221,7 +231,7 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -258,6 +268,7 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 			&i.User.CreatedAt,
 			&i.User.LastLoginAt,
 			&i.User.Operator,
+			&i.User.Version,
 			&i.MemberRole,
 			&i.MemberActive,
 			&i.MemberVersion,
@@ -361,6 +372,15 @@ SELECT set_config('app.tenant_id', $1::text, true)
 
 func (q *Queries) SetTenant(ctx context.Context, tenantID string) error {
 	_, err := q.db.Exec(ctx, setTenant, tenantID)
+	return err
+}
+
+const touchMemberships = `-- name: TouchMemberships :exec
+UPDATE memberships SET version = version + 1 WHERE user_id = $1
+`
+
+func (q *Queries) TouchMemberships(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, touchMemberships, userID)
 	return err
 }
 

@@ -23,6 +23,8 @@ import { MemberDialog } from "../features/members/MemberDialog";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { surveyAttention } from "../modules/surveys/attention";
 import { RunningSurveysPanel } from "../modules/surveys/RunningSurveysPanel";
+import { canSeeTasks } from "../modules/tasks/access";
+import { MyTasksPanel } from "../modules/tasks/MyTasksPanel";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { roleLabel, tenantKindLabel } from "../shared/format";
 import { HeroBanner } from "../shared/HeroBanner";
@@ -72,7 +74,6 @@ export function DashboardPage() {
     { label: "Bereiche anlegen", done: activeAreas.length > 0, to: `${base}/bereiche` },
     { label: "Ein Amt besetzen", done: offices.some((o) => o.holder), to: `${base}/bereiche` },
     { label: "Mitglieder anlegen", done: !!activeMembers?.length, to: `${base}/mitglieder` },
-    { label: "Ein Modul einschalten", done: tenant.modules.length > 0, to: `${base}/module` },
   ];
 
   return (
@@ -122,6 +123,7 @@ export function DashboardPage() {
 
       <Box sx={{ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" } }}>
         <Stack spacing={3}>
+          {canSeeTasks(tenant) && <MyTasksPanel />}
           <AttentionPanel items={attention} state={attentionState} />
           {surveys.data && seesSurveys && <RunningSurveysPanel tenantId={tenant.id} surveys={surveys.data} />}
         </Stack>

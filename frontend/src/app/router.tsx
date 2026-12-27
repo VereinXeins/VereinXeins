@@ -11,16 +11,22 @@ import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
 import { canSeeMembers } from "../features/members/access";
 import { MembersPage } from "../features/members/MembersPage";
-import { ModulesPage } from "../features/modules/ModulesPage";
 import { HomePage } from "../features/home/HomePage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
+import { StatusPage } from "../features/platform/StatusPage";
+import { TenantModulesPage } from "../features/platform/TenantModulesPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
+import { ProfilePage } from "../features/profile/ProfilePage";
 import { UsersPage } from "../features/users/UsersPage";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
 import { EditSurveyPage, NewSurveyPage } from "../modules/surveys/SurveyEditorPage";
 import { SurveyPage } from "../modules/surveys/SurveyPage";
 import { SurveysPage } from "../modules/surveys/SurveysPage";
+import { canSeeTasks } from "../modules/tasks/access";
+import { parseTaskFilters } from "../modules/tasks/filters";
+import { TaskPage } from "../modules/tasks/TaskPage";
+import { AllTasksPage, MyTasksPage } from "../modules/tasks/TasksPage";
 import { AppShell } from "./AppShell";
 import { DashboardPage } from "./DashboardPage";
 import { TenantOutlet } from "./TenantOutlet";
@@ -97,6 +103,13 @@ const platformRoute = createRoute({
   },
 });
 
+const platformModulesRoute = createRoute({
+  getParentRoute: () => platformRoute,
+  path: "/module",
+  component: TenantModulesPage,
+  validateSearch: (search: Record<string, unknown>): { verein?: string } => (typeof search.verein === "string" ? { verein: search.verein } : {}),
+});
+
 const onlyIf =
   (allowed: (tenant: Tenant) => boolean) =>
   ({ context }: { context: { tenant: Tenant } }) => {
@@ -114,6 +127,7 @@ const routeTree = rootRoute.addChildren([
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: "/profil", component: ProfilePage }),
     tenantRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/uebersicht", component: DashboardPage }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
@@ -122,13 +136,24 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/neu", component: NewSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/module", component: ModulesPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),
     platformRoute.addChildren([
+      createRoute({
+        getParentRoute: () => platformRoute,
+        path: "/",
+        beforeLoad: () => {
+          throw redirect({ to: "/betrieb/vereine" });
+        },
+      }),
       createRoute({ getParentRoute: () => platformRoute, path: "/vereine", component: TenantsPage }),
+      platformModulesRoute,
       createRoute({ getParentRoute: () => platformRoute, path: "/protokoll", component: PlatformAuditPage }),
+      createRoute({ getParentRoute: () => platformRoute, path: "/status", component: StatusPage }),
     ]),
   ]),
 ]);

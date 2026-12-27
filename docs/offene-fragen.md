@@ -48,7 +48,7 @@ Vorschlag: [ADR-0014](adr/0014-modularer-monolith.md), ein Kern und zuschaltbare
 
 Im Pilot waren Aufgaben, Vorgangsvorlagen, Jahreskalender, Eingang, Ablage, Entwürfe, Automatisierungen, Auskunft, Kennzahlen und Sponsoren fest eingebaut. Zuschaltbar waren Vorstandsarbeit, Ehrenamt & Gemeinschaft, Öffentlichkeitsarbeit, Newsletter & Jahrbuch und Platzbuchung. Soll das so bleiben, oder werden auch bisherige Kernteile (z. B. Automatisierungen, Sponsoren, Spielbetrieb) zu Modulen, die man einzeln verkaufen kann?
 
-**Antwort:**
+**Antwort:** Umfragen und Aufgaben sind zuschaltbare Module. Die übrigen Fachbereiche sind noch offen.
 
 ### F7: In welcher Reihenfolge wird portiert?
 
@@ -78,6 +78,8 @@ Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatza
 | Pilotdaten | Werden vorerst nicht importiert | 2026-12-17 |
 | Deployment | Eine Azure-VM mit Docker Compose, jeder Merge geht live; ersetzt den Pilot ([ADR-0015](adr/0015-deployment-auf-eine-vm.md)) | 2026-12-27 |
 | Umfragen | Zuschaltbares Modul je Verein | 2026-12-27 |
+| Module einschalten | Nur Betreiber, nicht die Admins der Vereine | 2026-12-28 |
+| Aufgaben | Zuschaltbares Modul je Verein; Rechte wie im Pilot ([berechtigungen.md](berechtigungen.md#aufgaben)) | 2026-12-28 |
 | Link bei Umfragen | Ein allgemeiner Link je Umfrage statt persönlicher Links. Name und E-Mail-Adresse sind Pflicht, außer die Umfrage ist anonym | 2026-12-27 |
 | Formular bei Umfragen | Aufbau wie Microsoft Forms: mehrere Fragen, Fragetypen, Abschnitte, Verzweigungen. Ohne Datei-Upload | 2026-12-27 |
 | Mails bei Umfragen | Die App soll Einladungen und Erinnerungen selbst verschicken; Umsetzung später, bis dahin von Hand | 2026-12-27 |

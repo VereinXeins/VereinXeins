@@ -40,6 +40,9 @@ UPDATE memberships SET role = $3, active = $4, departments = $5, version = versi
 -- name: TouchOtherMemberships :exec
 UPDATE memberships SET version = version + 1 WHERE user_id = @user_id AND tenant_id <> @tenant_id;
 
+-- name: TouchMemberships :exec
+UPDATE memberships SET version = version + 1 WHERE user_id = $1;
+
 -- name: CountActiveAdmins :one
 SELECT count(*)
 FROM memberships m
@@ -62,7 +65,8 @@ JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.user_id = $2;
 
 -- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active
+SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+       ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1

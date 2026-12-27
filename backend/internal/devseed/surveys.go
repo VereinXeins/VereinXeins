@@ -28,7 +28,7 @@ func demoSurveys() []demoSurvey {
 }
 
 func (s *seeder) createSurveys(ctx context.Context) error {
-	if _, err := tenantmodules.NewService(s.pool, surveys.Manifest).SetEnabled(ctx, s.principals[admin], surveys.Manifest.Key, true); err != nil {
+	if _, err := tenantmodules.NewService(s.pool, surveys.Manifest).SetEnabled(ctx, s.principals[admin].Account, s.tenantID, surveys.Manifest.Key, true); err != nil {
 		return fmt.Errorf("switch on: %w", err)
 	}
 	if err := s.signIn(ctx); err != nil {

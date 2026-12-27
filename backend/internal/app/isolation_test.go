@@ -41,7 +41,14 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 	admin := setupAdmin(t, e)
 	first := e.tenant
 	user := createUser(admin, "zoe", createArea(admin, "Jugend").Id)
-	createOffice(admin, listAreas(admin)[0].Id, api.OfficeInput{Name: "Leitung", HolderId: &user.Id})
+	area := listAreas(admin)[0]
+	createOffice(admin, area.Id, api.OfficeInput{Name: "Leitung", HolderId: &user.Id})
+	// Switched on without the API, whose platform entry in the log would be visible without a tenant on purpose.
+	if _, err := e.owner.Exec(ctx, "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'tasks', true)", first); err != nil {
+		t.Fatal(err)
+	}
+	task := addStep(admin, createTask(admin, taskInput(area.Id, "Halle buchen")), "Anrufen")
+	comment(admin, task, "Eilt")
 	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
 
 	count := func(tenant uuid.UUID, table string) (n int) {
@@ -59,7 +66,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		}
 		return n
 	}
-	for _, table := range []string{"areas", "user_areas", "offices", "audit_log"} {
+	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tasks.tasks", "tasks.steps", "tasks.comments"} {
 		if count(first, table) == 0 {
 			t.Errorf("%s: own rows are hidden", table)
 		}
@@ -85,17 +92,28 @@ func TestDatabaseRejectsReferencesAcrossTenants(t *testing.T) {
 	ctx := context.Background()
 	admin := setupAdmin(t, e)
 	area := createArea(admin, "Jugend")
+	office := createOffice(admin, area.Id, api.OfficeInput{Name: "Leitung"})
 	zoe := createUser(admin, "zoe")
+	const (
+		taskSQL       = "INSERT INTO tasks.tasks (id, title, description, priority, tenant_id, area_id, created_by) VALUES (gen_random_uuid(), 'X', '', 'normal', "
+		officeTaskSQL = "INSERT INTO tasks.tasks (id, title, description, priority, tenant_id, area_id, created_by, office_id) VALUES (gen_random_uuid(), 'X', '', 'normal', "
+	)
 	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
 	e.tenant = second
 	own := createArea(admin, "Jugend")
 
+	if _, err := e.owner.Exec(ctx, taskSQL+"$1, $2, $3)", second, own.Id, adminID(admin)); err != nil {
+		t.Fatalf("a valid task was rejected: %v", err)
+	}
 	for name, insert := range map[string]struct {
 		sql  string
 		args []any
 	}{
 		"office in foreign area":   {"INSERT INTO offices (tenant_id, area_id, name) VALUES ($1, $2, 'X')", []any{second, area.Id}},
 		"office of foreign person": {"INSERT INTO offices (tenant_id, area_id, name, holder_id) VALUES ($1, $2, 'X', $3)", []any{second, own.Id, zoe.Id}},
+		"task in foreign area":     {taskSQL + "$1, $2, $3)", []any{second, area.Id, adminID(admin)}},
+		"task with foreign office": {officeTaskSQL + "$1, $2, $3, $4)", []any{second, own.Id, adminID(admin), office.Id}},
+		"task of foreign person":   {taskSQL + "$1, $2, $3)", []any{second, own.Id, zoe.Id}},
 		"foreign person in area":   {"INSERT INTO user_areas (tenant_id, area_id, user_id) VALUES ($1, $2, $3)", []any{second, own.Id, zoe.Id}},
 	} {
 		if _, err := e.owner.Exec(ctx, insert.sql, insert.args...); err == nil {

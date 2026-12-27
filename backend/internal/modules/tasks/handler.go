@@ -1,0 +1,256 @@
+package tasks
+
+import (
+	"context"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
+)
+
+type Handler struct {
+	svc *Service
+}
+
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObject) (api.ListMyTasksResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.Mine(ctx, a, dayFromAPI(req.Params.DueFrom), dayFromAPI(req.Params.DueTo))
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListMyTasks200JSONResponse, 0, len(list))
+	for _, t := range list {
+		done, next := t.stepsDone()
+		out = append(out, api.MyTask{
+			Id: t.ID, Tenant: api.TaskTenant{Id: t.Tenant.TenantID, Name: t.Tenant.Name}, Area: areaToAPI(t.Area), Title: t.Title,
+			Status: api.TaskStatus(t.Status), Priority: api.TaskPriority(t.Priority), DueDate: dayToAPI(t.DueDate),
+			Deputy: equal(t.DeputyID, &a.ID), WaitingFor: t.WaitingFor, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
+		})
+	}
+	return out, nil
+}
+
+func (h *Handler) ListTasks(ctx context.Context, req api.ListTasksRequestObject) (api.ListTasksResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.List(ctx, p, req.Params.IncludeClosed != nil && *req.Params.IncludeClosed)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListTasks200JSONResponse, 0, len(list))
+	for _, t := range list {
+		out = append(out, taskToAPI(t))
+	}
+	return out, nil
+}
+
+func (h *Handler) ListTaskAssignees(ctx context.Context, req api.ListTaskAssigneesRequestObject) (api.ListTaskAssigneesResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	people, err := h.svc.Assignees(ctx, p, req.Params.AreaId)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListTaskAssignees200JSONResponse, 0, len(people))
+	for _, person := range people {
+		out = append(out, refToAPI(person))
+	}
+	return out, nil
+}
+
+func (h *Handler) CreateTask(ctx context.Context, req api.CreateTaskRequestObject) (api.CreateTaskResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.Create(ctx, p, inputFromAPI(*req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateTask201JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) GetTask(ctx context.Context, req api.GetTaskRequestObject) (api.GetTaskResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.Get(ctx, p, req.TaskId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetTask200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObject) (api.UpdateTaskResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	b := req.Body
+	d, err := h.svc.Update(ctx, p, req.TaskId, b.Version, inputFromAPI(api.TaskInput{
+		Title: b.Title, Description: b.Description, AreaId: b.AreaId, OfficeId: b.OfficeId,
+		ResponsibleId: b.ResponsibleId, DeputyId: b.DeputyId, DueDate: b.DueDate, Priority: b.Priority,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateTask200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) UpdateTaskStatus(ctx context.Context, req api.UpdateTaskStatusRequestObject) (api.UpdateTaskStatusResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	in := StatusInput{Status: Status(req.Body.Status)}
+	if req.Body.WaitingFor != nil {
+		in.WaitingFor = *req.Body.WaitingFor
+	}
+	if req.Body.WaitingWhat != nil {
+		in.WaitingWhat = *req.Body.WaitingWhat
+	}
+	d, err := h.svc.SetStatus(ctx, p, req.TaskId, req.Body.Version, in)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateTaskStatus200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) AddTaskStep(ctx context.Context, req api.AddTaskStepRequestObject) (api.AddTaskStepResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.AddStep(ctx, p, req.TaskId, req.Body.Version, req.Body.Title)
+	if err != nil {
+		return nil, err
+	}
+	return api.AddTaskStep201JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) UpdateTaskStep(ctx context.Context, req api.UpdateTaskStepRequestObject) (api.UpdateTaskStepResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.UpdateStep(ctx, p, req.TaskId, req.StepId, req.Body.Version, req.Body.Title, req.Body.Done)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateTaskStep200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) OrderTaskSteps(ctx context.Context, req api.OrderTaskStepsRequestObject) (api.OrderTaskStepsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.OrderSteps(ctx, p, req.TaskId, req.Body.Version, req.Body.StepIds)
+	if err != nil {
+		return nil, err
+	}
+	return api.OrderTaskSteps200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) DeleteTaskStep(ctx context.Context, req api.DeleteTaskStepRequestObject) (api.DeleteTaskStepResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.DeleteStep(ctx, p, req.TaskId, req.StepId)
+	if err != nil {
+		return nil, err
+	}
+	return api.DeleteTaskStep200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) AddTaskComment(ctx context.Context, req api.AddTaskCommentRequestObject) (api.AddTaskCommentResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.AddComment(ctx, p, req.TaskId, req.Body.Text)
+	if err != nil {
+		return nil, err
+	}
+	return api.AddTaskComment201JSONResponse(detailToAPI(d)), nil
+}
+
+func inputFromAPI(b api.TaskInput) Input {
+	return Input{
+		Title: b.Title, Description: b.Description, AreaID: b.AreaId, OfficeID: b.OfficeId,
+		ResponsibleID: b.ResponsibleId, DeputyID: b.DeputyId, DueDate: dayFromAPI(b.DueDate), Priority: Priority(b.Priority),
+	}
+}
+
+func taskToAPI(t Task) api.Task {
+	done, next := t.stepsDone()
+	out := api.Task{
+		Id: t.ID, Version: t.Version, Title: t.Title, Area: areaToAPI(t.Area), Responsible: personToAPI(t.Responsible), Deputy: personToAPI(t.Deputy),
+		DueDate: dayToAPI(t.DueDate), Priority: api.TaskPriority(t.Priority), Status: api.TaskStatus(t.Status),
+		WaitingFor: t.WaitingFor, WaitingWhat: t.WaitingWhat, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
+		Comments: t.CommentCount, CanEdit: t.CanEdit,
+	}
+	if t.Office != nil {
+		out.Office = &api.TaskOffice{Id: t.Office.ID, Name: t.Office.Name}
+	}
+	return out
+}
+
+func detailToAPI(d Detail) api.TaskDetail {
+	out := api.TaskDetail{
+		Task: taskToAPI(d.Task), Description: d.Description, CreatedBy: refToAPI(d.CreatedBy), CreatedAt: d.CreatedAt, ClosedAt: d.ClosedAt,
+		Steps: make([]api.TaskStep, 0, len(d.Steps)), Comments: make([]api.TaskComment, 0, len(d.Comments)),
+	}
+	for _, s := range d.Steps {
+		step := api.TaskStep{Id: s.ID, Title: s.Title, Done: s.DoneAt != nil, DoneAt: s.DoneAt}
+		if s.DoneBy != nil {
+			step.DoneBy = &api.UserRef{Id: *s.DoneBy, DisplayName: d.DoneBy[*s.DoneBy]}
+		}
+		out.Steps = append(out.Steps, step)
+	}
+	for _, c := range d.Comments {
+		out.Comments = append(out.Comments, api.TaskComment{Id: c.ID, Author: refToAPI(c.Author), Text: c.Text, CreatedAt: c.CreatedAt})
+	}
+	return out
+}
+
+func areaToAPI(a store.Area) api.TaskArea {
+	return api.TaskArea{Id: a.ID, Name: a.Name, Active: a.Active}
+}
+
+func personToAPI(p *Person) *api.TaskPerson {
+	if p == nil {
+		return nil
+	}
+	return &api.TaskPerson{Id: p.ID, DisplayName: p.Name, HasAccess: p.HasAccess}
+}
+
+func refToAPI(p Person) api.UserRef { return api.UserRef{Id: p.ID, DisplayName: p.Name} }
+
+func dayFromAPI(d *openapi_types.Date) *time.Time {
+	if d == nil {
+		return nil
+	}
+	return &d.Time
+}
+
+func dayToAPI(t *time.Time) *openapi_types.Date {
+	if t == nil {
+		return nil
+	}
+	return &openapi_types.Date{Time: *t}
+}

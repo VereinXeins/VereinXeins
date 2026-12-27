@@ -82,6 +82,13 @@ type Colleague struct {
 	ID          int64
 	DisplayName string
 	Active      bool
+	admin       bool
+	areaIDs     []int64
+}
+
+// CanAccess tells whether the person can see the area and what belongs to it.
+func (c Colleague) CanAccess(area store.Area) bool {
+	return c.Active && (c.admin || area.Active && slices.Contains(c.areaIDs, area.ID))
 }
 
 // Directory lists all accounts of the tenant by name, including deactivated ones. It takes part in the
@@ -93,7 +100,7 @@ func Directory(ctx context.Context, q *store.Queries, p access.Principal) ([]Col
 	}
 	out := make([]Colleague, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active})
+		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active, admin: r.Admin, areaIDs: r.AreaIds})
 	}
 	return out, nil
 }
@@ -391,7 +398,7 @@ func (s *Service) ResetAnyPassword(ctx context.Context, a access.Account, userna
 			return fmt.Errorf("get user: %w", err)
 		}
 		if user.ID == a.ID {
-			return apperr.Invalid("Dein eigenes Passwort änderst du unter „Passwort ändern“.")
+			return apperr.Invalid("Dein eigenes Passwort änderst du unter „Mein Profil“.")
 		}
 		return resetPassword(ctx, q, access.Principal{Account: a}, user.ID, hash)
 	})

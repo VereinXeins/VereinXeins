@@ -69,6 +69,11 @@ export type ChangePasswordRequest = {
     newPassword: Password;
 };
 
+export type ChangeDisplayNameRequest = {
+    version: Version;
+    displayName: DisplayName;
+};
+
 /**
  * Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
  */
@@ -161,6 +166,7 @@ export type AccountPassword = {
 
 export type CurrentUser = {
     id: number;
+    version: Version;
     username: string;
     displayName: string;
     /**
@@ -168,6 +174,10 @@ export type CurrentUser = {
      */
     operator: boolean;
     mustChangePassword: boolean;
+    /**
+     * Absent without a profile picture.
+     */
+    pictureUpdatedAt?: string;
 };
 
 export type Me = {
@@ -268,6 +278,44 @@ export type CreateMemberRequest = {
     targetGroups: Array<TargetGroup>;
 };
 
+export type ImportMembersRequest = {
+    /**
+     * Checks the rows without saving anything.
+     */
+    dryRun: boolean;
+    rows: Array<MemberImportRow>;
+};
+
+/**
+ * Not limited here, so that a broken row gets its own reason. A row is valid if it is a valid CreateMemberRequest.
+ */
+export type MemberImportRow = {
+    /**
+     * Line in the file of the user.
+     */
+    line: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    guardianName: string;
+    targetGroups: Array<string>;
+};
+
+export type MemberImportResult = {
+    line: number;
+    status: MemberImportStatus;
+    /**
+     * German text that tells the user why the row is left out.
+     */
+    reason?: string;
+};
+
+/**
+ * new: is added. existing: a member or an earlier row has the same name and e-mail address, ignoring case and extra spaces. invalid: breaks a rule for members.
+ */
+export type MemberImportStatus = 'new' | 'existing' | 'invalid';
+
 export type UpdateMemberRequest = {
     version: Version;
     firstName: PersonName;
@@ -279,7 +327,7 @@ export type UpdateMemberRequest = {
     active: boolean;
 };
 
-export type ModuleKey = 'surveys';
+export type ModuleKey = 'surveys' | 'tasks';
 
 export type Module = {
     key: ModuleKey;
@@ -623,6 +671,204 @@ export type PublicSurvey = {
     anonymous: boolean;
 };
 
+export type TaskTitle = string;
+
+/**
+ * waiting means that somebody else owes something first.
+ */
+export type TaskStatus = 'open' | 'in_progress' | 'waiting' | 'done' | 'discarded';
+
+export type TaskPriority = 'normal' | 'important' | 'very_important';
+
+export type TaskPerson = {
+    id: number;
+    displayName: string;
+    /**
+     * False if the person can no longer see the task.
+     */
+    hasAccess: boolean;
+};
+
+export type TaskArea = {
+    id: number;
+    name: string;
+    active: boolean;
+};
+
+export type TaskOffice = {
+    id: number;
+    name: string;
+};
+
+export type Task = {
+    id: string;
+    version: Version;
+    title: string;
+    area: TaskArea;
+    office?: TaskOffice;
+    responsible?: TaskPerson;
+    deputy?: TaskPerson;
+    dueDate?: string;
+    priority: TaskPriority;
+    status: TaskStatus;
+    /**
+     * Who owes something. Only while waiting.
+     */
+    waitingFor?: string;
+    /**
+     * What is missing. Only while waiting.
+     */
+    waitingWhat?: string;
+    /**
+     * Title of the first step that is not done.
+     */
+    nextStep?: string;
+    stepsDone: number;
+    stepsTotal: number;
+    comments: number;
+    /**
+     * Whether the caller may change the task and its steps.
+     */
+    canEdit: boolean;
+};
+
+export type TaskDetail = {
+    task: Task;
+    description: string;
+    steps: Array<TaskStep>;
+    /**
+     * Oldest first.
+     */
+    comments: Array<TaskComment>;
+    createdBy: UserRef;
+    createdAt: string;
+    /**
+     * When the task was done or discarded.
+     */
+    closedAt?: string;
+};
+
+export type TaskStep = {
+    id: string;
+    title: string;
+    done: boolean;
+    doneAt?: string;
+    doneBy?: UserRef;
+};
+
+export type TaskComment = {
+    id: string;
+    author: UserRef;
+    text: string;
+    createdAt: string;
+};
+
+export type TaskInput = {
+    title: TaskTitle;
+    description: string;
+    areaId: number;
+    /**
+     * Has to belong to the area.
+     */
+    officeId?: number;
+    /**
+     * Needs access to the area.
+     */
+    responsibleId?: number;
+    /**
+     * Needs access to the area.
+     */
+    deputyId?: number;
+    dueDate?: string;
+    priority: TaskPriority;
+};
+
+export type UpdateTaskRequest = {
+    version: Version;
+    title: TaskTitle;
+    description: string;
+    areaId: number;
+    /**
+     * Has to belong to the area.
+     */
+    officeId?: number;
+    /**
+     * A new person needs access to the area.
+     */
+    responsibleId?: number;
+    /**
+     * A new person needs access to the area.
+     */
+    deputyId?: number;
+    dueDate?: string;
+    priority: TaskPriority;
+};
+
+export type UpdateTaskStatusRequest = {
+    version: Version;
+    status: TaskStatus;
+    /**
+     * Required for waiting. Ignored otherwise.
+     */
+    waitingFor?: string;
+    /**
+     * Ignored unless waiting.
+     */
+    waitingWhat?: string;
+};
+
+export type AddTaskStepRequest = {
+    version: Version;
+    title: TaskTitle;
+};
+
+export type UpdateTaskStepRequest = {
+    version: Version;
+    title: TaskTitle;
+    done: boolean;
+};
+
+export type OrderTaskStepsRequest = {
+    version: Version;
+    /**
+     * All steps of the task in their new order.
+     */
+    stepIds: Array<string>;
+};
+
+export type AddTaskCommentRequest = {
+    text: string;
+};
+
+export type MyTask = {
+    id: string;
+    tenant: TaskTenant;
+    area: TaskArea;
+    title: string;
+    status: TaskStatus;
+    priority: TaskPriority;
+    dueDate?: string;
+    /**
+     * True if the caller deputises
+     */
+    deputy: boolean;
+    /**
+     * Who owes something. Only while waiting.
+     */
+    waitingFor?: string;
+    /**
+     * Title of the first step that is not done.
+     */
+    nextStep?: string;
+    stepsDone: number;
+    stepsTotal: number;
+};
+
+export type TaskTenant = {
+    id: string;
+    name: string;
+};
+
 export type AreaInput = {
     name: string;
 };
@@ -704,6 +950,10 @@ export type MemberId = string;
 export type ModuleKey2 = ModuleKey;
 
 export type SurveyId = string;
+
+export type TaskId = string;
+
+export type TaskStepId = string;
 
 export type AreaId = number;
 
@@ -874,6 +1124,106 @@ export type ChangePasswordResponses = {
 };
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type ChangeDisplayNameData = {
+    body: ChangeDisplayNameRequest;
+    path?: never;
+    query?: never;
+    url: '/api/auth/display-name';
+};
+
+export type ChangeDisplayNameErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ChangeDisplayNameError = ChangeDisplayNameErrors[keyof ChangeDisplayNameErrors];
+
+export type ChangeDisplayNameResponses = {
+    /**
+     * Name changed.
+     */
+    204: void;
+};
+
+export type ChangeDisplayNameResponse = ChangeDisplayNameResponses[keyof ChangeDisplayNameResponses];
+
+export type DeleteOwnPictureData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/picture';
+};
+
+export type DeleteOwnPictureErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type DeleteOwnPictureError = DeleteOwnPictureErrors[keyof DeleteOwnPictureErrors];
+
+export type DeleteOwnPictureResponses = {
+    /**
+     * No picture stored any more.
+     */
+    204: void;
+};
+
+export type DeleteOwnPictureResponse = DeleteOwnPictureResponses[keyof DeleteOwnPictureResponses];
+
+export type GetOwnPictureData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/auth/picture';
+};
+
+export type GetOwnPictureErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetOwnPictureError = GetOwnPictureErrors[keyof GetOwnPictureErrors];
+
+export type GetOwnPictureResponses = {
+    /**
+     * JPEG, PNG or WebP image.
+     */
+    200: Blob | File;
+};
+
+export type GetOwnPictureResponse = GetOwnPictureResponses[keyof GetOwnPictureResponses];
+
+export type SaveOwnPictureData = {
+    body: Blob | File;
+    path?: never;
+    query?: never;
+    url: '/api/auth/picture';
+};
+
+export type SaveOwnPictureErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type SaveOwnPictureError = SaveOwnPictureErrors[keyof SaveOwnPictureErrors];
+
+export type SaveOwnPictureResponses = {
+    /**
+     * Picture saved.
+     */
+    204: void;
+};
+
+export type SaveOwnPictureResponse = SaveOwnPictureResponses[keyof SaveOwnPictureResponses];
 
 export type GetOverviewData = {
     body?: never;
@@ -1064,6 +1414,33 @@ export type CreateMemberResponses = {
 
 export type CreateMemberResponse = CreateMemberResponses[keyof CreateMemberResponses];
 
+export type ImportMembersData = {
+    body: ImportMembersRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/members/import';
+};
+
+export type ImportMembersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ImportMembersError = ImportMembersErrors[keyof ImportMembersErrors];
+
+export type ImportMembersResponses = {
+    /**
+     * What happened to each row, in the order of the request. In a dry run, what would happen.
+     */
+    200: Array<MemberImportResult>;
+};
+
+export type ImportMembersResponse = ImportMembersResponses[keyof ImportMembersResponses];
+
 export type UpdateMemberData = {
     body: UpdateMemberRequest;
     path: {
@@ -1091,61 +1468,6 @@ export type UpdateMemberResponses = {
 };
 
 export type UpdateMemberResponse = UpdateMemberResponses[keyof UpdateMemberResponses];
-
-export type ListModulesData = {
-    body?: never;
-    path: {
-        tenantId: string;
-    };
-    query?: never;
-    url: '/api/tenants/{tenantId}/modules';
-};
-
-export type ListModulesErrors = {
-    /**
-     * Error.
-     */
-    default: Error;
-};
-
-export type ListModulesError = ListModulesErrors[keyof ListModulesErrors];
-
-export type ListModulesResponses = {
-    /**
-     * All modules, switched on or not.
-     */
-    200: Array<Module>;
-};
-
-export type ListModulesResponse = ListModulesResponses[keyof ListModulesResponses];
-
-export type UpdateModuleData = {
-    body: UpdateModuleRequest;
-    path: {
-        tenantId: string;
-        moduleKey: ModuleKey;
-    };
-    query?: never;
-    url: '/api/tenants/{tenantId}/modules/{moduleKey}';
-};
-
-export type UpdateModuleErrors = {
-    /**
-     * Error.
-     */
-    default: Error;
-};
-
-export type UpdateModuleError = UpdateModuleErrors[keyof UpdateModuleErrors];
-
-export type UpdateModuleResponses = {
-    /**
-     * Updated module.
-     */
-    200: Module;
-};
-
-export type UpdateModuleResponse = UpdateModuleResponses[keyof UpdateModuleResponses];
 
 export type ListSurveysData = {
     body?: never;
@@ -1453,6 +1775,354 @@ export type GetSurveyResultsResponses = {
 };
 
 export type GetSurveyResultsResponse = GetSurveyResultsResponses[keyof GetSurveyResultsResponses];
+
+export type ListMyTasksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * First due date to include. With either limit, tasks without a due date are left out.
+         */
+        dueFrom?: string;
+        /**
+         * Last due date to include.
+         */
+        dueTo?: string;
+    };
+    url: '/api/my-tasks';
+};
+
+export type ListMyTasksErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListMyTasksError = ListMyTasksErrors[keyof ListMyTasksErrors];
+
+export type ListMyTasksResponses = {
+    /**
+     * Tasks by due date, those without one last.
+     */
+    200: Array<MyTask>;
+};
+
+export type ListMyTasksResponse = ListMyTasksResponses[keyof ListMyTasksResponses];
+
+export type ListTasksData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: {
+        /**
+         * Also return tasks that are done or discarded.
+         */
+        includeClosed?: boolean;
+    };
+    url: '/api/tenants/{tenantId}/tasks';
+};
+
+export type ListTasksErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
+
+export type ListTasksResponses = {
+    /**
+     * Tasks by due date, those without one last.
+     */
+    200: Array<Task>;
+};
+
+export type ListTasksResponse = ListTasksResponses[keyof ListTasksResponses];
+
+export type CreateTaskData = {
+    body: TaskInput;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks';
+};
+
+export type CreateTaskErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateTaskError = CreateTaskErrors[keyof CreateTaskErrors];
+
+export type CreateTaskResponses = {
+    /**
+     * Created task.
+     */
+    201: TaskDetail;
+};
+
+export type CreateTaskResponse = CreateTaskResponses[keyof CreateTaskResponses];
+
+export type ListTaskAssigneesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query: {
+        areaId: number;
+    };
+    url: '/api/tenants/{tenantId}/task-assignees';
+};
+
+export type ListTaskAssigneesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskAssigneesError = ListTaskAssigneesErrors[keyof ListTaskAssigneesErrors];
+
+export type ListTaskAssigneesResponses = {
+    /**
+     * Accounts by name.
+     */
+    200: Array<UserRef>;
+};
+
+export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
+
+export type GetTaskData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}';
+};
+
+export type GetTaskErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetTaskError = GetTaskErrors[keyof GetTaskErrors];
+
+export type GetTaskResponses = {
+    /**
+     * Task.
+     */
+    200: TaskDetail;
+};
+
+export type GetTaskResponse = GetTaskResponses[keyof GetTaskResponses];
+
+export type UpdateTaskData = {
+    body: UpdateTaskRequest;
+    path: {
+        tenantId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}';
+};
+
+export type UpdateTaskErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskError = UpdateTaskErrors[keyof UpdateTaskErrors];
+
+export type UpdateTaskResponses = {
+    /**
+     * Updated task.
+     */
+    200: TaskDetail;
+};
+
+export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
+
+export type UpdateTaskStatusData = {
+    body: UpdateTaskStatusRequest;
+    path: {
+        tenantId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/status';
+};
+
+export type UpdateTaskStatusErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskStatusError = UpdateTaskStatusErrors[keyof UpdateTaskStatusErrors];
+
+export type UpdateTaskStatusResponses = {
+    /**
+     * Updated task.
+     */
+    200: TaskDetail;
+};
+
+export type UpdateTaskStatusResponse = UpdateTaskStatusResponses[keyof UpdateTaskStatusResponses];
+
+export type AddTaskStepData = {
+    body: AddTaskStepRequest;
+    path: {
+        tenantId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps';
+};
+
+export type AddTaskStepErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type AddTaskStepError = AddTaskStepErrors[keyof AddTaskStepErrors];
+
+export type AddTaskStepResponses = {
+    /**
+     * Updated task.
+     */
+    201: TaskDetail;
+};
+
+export type AddTaskStepResponse = AddTaskStepResponses[keyof AddTaskStepResponses];
+
+export type OrderTaskStepsData = {
+    body: OrderTaskStepsRequest;
+    path: {
+        tenantId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/step-order';
+};
+
+export type OrderTaskStepsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type OrderTaskStepsError = OrderTaskStepsErrors[keyof OrderTaskStepsErrors];
+
+export type OrderTaskStepsResponses = {
+    /**
+     * Updated task.
+     */
+    200: TaskDetail;
+};
+
+export type OrderTaskStepsResponse = OrderTaskStepsResponses[keyof OrderTaskStepsResponses];
+
+export type DeleteTaskStepData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        taskId: string;
+        stepId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps/{stepId}';
+};
+
+export type DeleteTaskStepErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type DeleteTaskStepError = DeleteTaskStepErrors[keyof DeleteTaskStepErrors];
+
+export type DeleteTaskStepResponses = {
+    /**
+     * Updated task.
+     */
+    200: TaskDetail;
+};
+
+export type DeleteTaskStepResponse = DeleteTaskStepResponses[keyof DeleteTaskStepResponses];
+
+export type UpdateTaskStepData = {
+    body: UpdateTaskStepRequest;
+    path: {
+        tenantId: string;
+        taskId: string;
+        stepId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps/{stepId}';
+};
+
+export type UpdateTaskStepErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskStepError = UpdateTaskStepErrors[keyof UpdateTaskStepErrors];
+
+export type UpdateTaskStepResponses = {
+    /**
+     * Updated task.
+     */
+    200: TaskDetail;
+};
+
+export type UpdateTaskStepResponse = UpdateTaskStepResponses[keyof UpdateTaskStepResponses];
+
+export type AddTaskCommentData = {
+    body: AddTaskCommentRequest;
+    path: {
+        tenantId: string;
+        taskId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/comments';
+};
+
+export type AddTaskCommentErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type AddTaskCommentError = AddTaskCommentErrors[keyof AddTaskCommentErrors];
+
+export type AddTaskCommentResponses = {
+    /**
+     * Task with the new comment.
+     */
+    201: TaskDetail;
+};
+
+export type AddTaskCommentResponse = AddTaskCommentResponses[keyof AddTaskCommentResponses];
 
 export type OpenPublicSurveyData = {
     body: SurveyTokenRequest;
@@ -1811,6 +2481,61 @@ export type UpdateTenantResponses = {
 };
 
 export type UpdateTenantResponse = UpdateTenantResponses[keyof UpdateTenantResponses];
+
+export type ListTenantModulesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/platform/tenants/{tenantId}/modules';
+};
+
+export type ListTenantModulesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTenantModulesError = ListTenantModulesErrors[keyof ListTenantModulesErrors];
+
+export type ListTenantModulesResponses = {
+    /**
+     * All modules, switched on or not.
+     */
+    200: Array<Module>;
+};
+
+export type ListTenantModulesResponse = ListTenantModulesResponses[keyof ListTenantModulesResponses];
+
+export type UpdateTenantModuleData = {
+    body: UpdateModuleRequest;
+    path: {
+        tenantId: string;
+        moduleKey: ModuleKey;
+    };
+    query?: never;
+    url: '/api/platform/tenants/{tenantId}/modules/{moduleKey}';
+};
+
+export type UpdateTenantModuleErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTenantModuleError = UpdateTenantModuleErrors[keyof UpdateTenantModuleErrors];
+
+export type UpdateTenantModuleResponses = {
+    /**
+     * Updated module.
+     */
+    200: Module;
+};
+
+export type UpdateTenantModuleResponse = UpdateTenantModuleResponses[keyof UpdateTenantModuleResponses];
 
 export type ResetAccountPasswordData = {
     body: ResetAccountPasswordRequest;

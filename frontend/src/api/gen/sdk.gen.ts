@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateModuleData, UpdateModuleErrors, UpdateModuleResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { AddTaskCommentData, AddTaskCommentErrors, AddTaskCommentResponses, AddTaskStepData, AddTaskStepErrors, AddTaskStepResponses, AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, DeleteTaskStepData, DeleteTaskStepErrors, DeleteTaskStepResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, GetTaskData, GetTaskErrors, GetTaskResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyTasksData, ListMyTasksErrors, ListMyTasksResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, OrderTaskStepsData, OrderTaskStepsErrors, OrderTaskStepsResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTaskStatusData, UpdateTaskStatusErrors, UpdateTaskStatusResponses, UpdateTaskStepData, UpdateTaskStepErrors, UpdateTaskStepResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -76,6 +76,67 @@ export const changePassword = <ThrowOnError extends boolean = false>(options: Op
     ...options,
     headers: {
         'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Changes the own display name in all tenants.
+ */
+export const changeDisplayName = <ThrowOnError extends boolean = false>(options: Options<ChangeDisplayNameData, ThrowOnError>): RequestResult<ChangeDisplayNameResponses, ChangeDisplayNameErrors, ThrowOnError> => (options.client ?? client).put<ChangeDisplayNameResponses, ChangeDisplayNameErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/display-name',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Removes the own profile picture. Succeeds without one as well.
+ */
+export const deleteOwnPicture = <ThrowOnError extends boolean = false>(options?: Options<DeleteOwnPictureData, ThrowOnError>): RequestResult<DeleteOwnPictureResponses, DeleteOwnPictureErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteOwnPictureResponses, DeleteOwnPictureErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/picture',
+    ...options
+});
+
+/**
+ * The own profile picture. Pictures of other accounts cannot be read.
+ */
+export const getOwnPicture = <ThrowOnError extends boolean = false>(options?: Options<GetOwnPictureData, ThrowOnError>): RequestResult<GetOwnPictureResponses, GetOwnPictureErrors, ThrowOnError> => (options?.client ?? client).get<GetOwnPictureResponses, GetOwnPictureErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/picture',
+    ...options
+});
+
+/**
+ * Sets or replaces the own profile picture. The server detects JPEG, PNG and WebP from the content and rejects everything else, as well as more than 200 KiB.
+ */
+export const saveOwnPicture = <ThrowOnError extends boolean = false>(options: Options<SaveOwnPictureData, ThrowOnError>): RequestResult<SaveOwnPictureResponses, SaveOwnPictureErrors, ThrowOnError> => (options.client ?? client).put<SaveOwnPictureResponses, SaveOwnPictureErrors, ThrowOnError>({
+    bodySerializer: null,
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/auth/picture',
+    ...options,
+    headers: {
+        'Content-Type': 'application/octet-stream',
         ...options.headers
     }
 });
@@ -175,6 +236,23 @@ export const createMember = <ThrowOnError extends boolean = false>(options: Opti
 });
 
 /**
+ * For admins and the department membership. Adds the valid new members in one transaction and leaves out all other rows. Never changes an existing member.
+ */
+export const importMembers = <ThrowOnError extends boolean = false>(options: Options<ImportMembersData, ThrowOnError>): RequestResult<ImportMembersResponses, ImportMembersErrors, ThrowOnError> => (options.client ?? client).post<ImportMembersResponses, ImportMembersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/members/import',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * For admins and the department membership.
  */
 export const updateMember = <ThrowOnError extends boolean = false>(options: Options<UpdateMemberData, ThrowOnError>): RequestResult<UpdateMemberResponses, UpdateMemberErrors, ThrowOnError> => (options.client ?? client).put<UpdateMemberResponses, UpdateMemberErrors, ThrowOnError>({
@@ -184,36 +262,6 @@ export const updateMember = <ThrowOnError extends boolean = false>(options: Opti
             type: 'apiKey'
         }],
     url: '/api/tenants/{tenantId}/members/{memberId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * For admins.
- */
-export const listModules = <ThrowOnError extends boolean = false>(options: Options<ListModulesData, ThrowOnError>): RequestResult<ListModulesResponses, ListModulesErrors, ThrowOnError> => (options.client ?? client).get<ListModulesResponses, ListModulesErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'ehrenamt_session',
-            type: 'apiKey'
-        }],
-    url: '/api/tenants/{tenantId}/modules',
-    ...options
-});
-
-/**
- * For admins. Endpoints of a module that is switched off answer 404; its data is kept.
- */
-export const updateModule = <ThrowOnError extends boolean = false>(options: Options<UpdateModuleData, ThrowOnError>): RequestResult<UpdateModuleResponses, UpdateModuleErrors, ThrowOnError> => (options.client ?? client).put<UpdateModuleResponses, UpdateModuleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'ehrenamt_session',
-            type: 'apiKey'
-        }],
-    url: '/api/tenants/{tenantId}/modules/{moduleKey}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -389,6 +437,190 @@ export const getSurveyResults = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the module switched on. Tasks in deactivated areas are left out.
+ */
+export const listMyTasks = <ThrowOnError extends boolean = false>(options?: Options<ListMyTasksData, ThrowOnError>): RequestResult<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/my-tasks',
+    ...options
+});
+
+/**
+ * All tasks in the areas the caller can access.
+ */
+export const listTasks = <ThrowOnError extends boolean = false>(options: Options<ListTasksData, ThrowOnError>): RequestResult<ListTasksResponses, ListTasksErrors, ThrowOnError> => (options.client ?? client).get<ListTasksResponses, ListTasksErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks',
+    ...options
+});
+
+/**
+ * Needs access to the area.
+ */
+export const createTask = <ThrowOnError extends boolean = false>(options: Options<CreateTaskData, ThrowOnError>): RequestResult<CreateTaskResponses, CreateTaskErrors, ThrowOnError> => (options.client ?? client).post<CreateTaskResponses, CreateTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ */
+export const listTaskAssignees = <ThrowOnError extends boolean = false>(options: Options<ListTaskAssigneesData, ThrowOnError>): RequestResult<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError> => (options.client ?? client).get<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-assignees',
+    ...options
+});
+
+/**
+ * Tasks in areas without access answer 404.
+ */
+export const getTask = <ThrowOnError extends boolean = false>(options: Options<GetTaskData, ThrowOnError>): RequestResult<GetTaskResponses, GetTaskErrors, ThrowOnError> => (options.client ?? client).get<GetTaskResponses, GetTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}',
+    ...options
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const updateTask = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskData, ThrowOnError>): RequestResult<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const updateTaskStatus = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStatusData, ThrowOnError>): RequestResult<UpdateTaskStatusResponses, UpdateTaskStatusErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStatusResponses, UpdateTaskStatusErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/status',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task. Adds the step at the end.
+ */
+export const addTaskStep = <ThrowOnError extends boolean = false>(options: Options<AddTaskStepData, ThrowOnError>): RequestResult<AddTaskStepResponses, AddTaskStepErrors, ThrowOnError> => (options.client ?? client).post<AddTaskStepResponses, AddTaskStepErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const orderTaskSteps = <ThrowOnError extends boolean = false>(options: Options<OrderTaskStepsData, ThrowOnError>): RequestResult<OrderTaskStepsResponses, OrderTaskStepsErrors, ThrowOnError> => (options.client ?? client).put<OrderTaskStepsResponses, OrderTaskStepsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/step-order',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const deleteTaskStep = <ThrowOnError extends boolean = false>(options: Options<DeleteTaskStepData, ThrowOnError>): RequestResult<DeleteTaskStepResponses, DeleteTaskStepErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTaskStepResponses, DeleteTaskStepErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps/{stepId}',
+    ...options
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ */
+export const updateTaskStep = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStepData, ThrowOnError>): RequestResult<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps/{stepId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For everyone who can see the task.
+ */
+export const addTaskComment = <ThrowOnError extends boolean = false>(options: Options<AddTaskCommentData, ThrowOnError>): RequestResult<AddTaskCommentResponses, AddTaskCommentErrors, ThrowOnError> => (options.client ?? client).post<AddTaskCommentResponses, AddTaskCommentErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/comments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * For members without an account. Unknown tokens, suspended tenants and switched-off modules all answer the same 404.
  */
 export const openPublicSurvey = <ThrowOnError extends boolean = false>(options: Options<OpenPublicSurveyData, ThrowOnError>): RequestResult<OpenPublicSurveyResponses, OpenPublicSurveyErrors, ThrowOnError> => (options.client ?? client).post<OpenPublicSurveyResponses, OpenPublicSurveyErrors, ThrowOnError>({
@@ -554,6 +786,36 @@ export const updateTenant = <ThrowOnError extends boolean = false>(options: Opti
             type: 'apiKey'
         }],
     url: '/api/platform/tenants/{tenantId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The modules of any tenant. Operators only.
+ */
+export const listTenantModules = <ThrowOnError extends boolean = false>(options: Options<ListTenantModulesData, ThrowOnError>): RequestResult<ListTenantModulesResponses, ListTenantModulesErrors, ThrowOnError> => (options.client ?? client).get<ListTenantModulesResponses, ListTenantModulesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/platform/tenants/{tenantId}/modules',
+    ...options
+});
+
+/**
+ * Endpoints of a module that is switched off answer 404; its data is kept. Operators only.
+ */
+export const updateTenantModule = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantModuleData, ThrowOnError>): RequestResult<UpdateTenantModuleResponses, UpdateTenantModuleErrors, ThrowOnError> => (options.client ?? client).put<UpdateTenantModuleResponses, UpdateTenantModuleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/platform/tenants/{tenantId}/modules/{moduleKey}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

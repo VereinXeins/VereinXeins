@@ -9,7 +9,7 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 | Rolle | Code | Sieht | Darf |
 | --- | --- | --- | --- |
 | Admin | `admin` | alle Bereiche des Vereins, auch inaktive | im Verein alles: Konten, Bereiche, Ämter, Protokoll |
-| Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; Fachfunktionen folgen |
+| Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; [Aufgaben](#aufgaben) anlegen und eigene bearbeiten |
 
 ### Ressorts
 
@@ -35,14 +35,28 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
 - Das Protokoll hält fest, dass eine Antwort eingegangen ist, nicht von wem und nicht welche.
 
+### Aufgaben
+
+Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+
+- Zuarbeitende sehen alle Aufgaben in ihren aktiven Bereichen. Alle anderen gibt es für sie nicht (404).
+- Anlegen können sie Aufgaben in ihren Bereichen.
+- Bearbeiten, auch Status und Teilschritte, können sie nur Aufgaben, die sie verantworten, vertreten oder angelegt haben.
+- Kommentieren können sie jede Aufgabe, die sie sehen.
+- Admins dürfen alles im ganzen Verein.
+- Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet oder Admin ist. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
+- Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
+- Aufgaben eines deaktivierten Bereichs sehen und bearbeiten nur Admins; neue lassen sich dort nicht anlegen.
+
 ### Betreiber
 
-Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen.
+Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen. In der Oberfläche arbeiten sie im Admin-Bereich (`/betrieb`), der von den Vereinen getrennt ist; den Knopf dorthin sehen nur sie.
 
 | Aktion | Betreiber | Alle anderen |
 | --- | --- | --- |
 | Vereine auflisten (Name, Art, Anzahl Konten), anlegen, umbenennen, sperren, entsperren (`/api/platform/tenants`) | ✓ | – |
 | Passwort eines beliebigen anderen Kontos zurücksetzen (`/api/platform/password-reset`) | ✓ | – |
+| Module je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/modules`) | ✓ | –, auch nicht Admins des Vereins |
 | Betriebsprotokoll lesen (`/api/platform/audit`) | ✓ | – |
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat.
@@ -55,16 +69,20 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | --- | --- | --- | --- | --- |
 | Ersteinrichtung (`POST /api/setup`) | – | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
 | Anmelden, Abmelden, eigenes Passwort ändern | ✓ | ✓ | nur Betreiber | Anmelden |
+| Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | ✓ | ✓ | nur Betreiber | – |
 | Eigenes Konto (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | ✓ | ✓ | leer | – |
 | Bereiche auflisten | alle | zugeordnete aktive | – | – |
 | Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |
 | Ämter anlegen, ändern, löschen | ✓ | – | – | – |
 | Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
-| Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
+| Namen eines anderen Kontos ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
-| Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
-| Module ein- und ausschalten | ✓ | – | – | – |
+| Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
+| Aufgaben lesen und kommentieren | ✓ | in zugeordneten aktiven Bereichen | – | – |
+| Aufgaben anlegen | ✓ | in zugeordneten aktiven Bereichen | – | – |
+| Aufgaben bearbeiten, Status und Teilschritte ändern | ✓ | nur verantwortete, vertretene oder selbst angelegte | – | – |
+| Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | ✓ | ✓ | leer | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
@@ -77,6 +95,9 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 - Jeder Verein hat immer mindestens ein aktives Admin-Konto. Das letzte kann weder herabgestuft noch deaktiviert werden.
 - Niemand kann den eigenen Zugang deaktivieren.
 - Der Anmeldename ist die E-Mail-Adresse und gilt für alle Vereine. Konten von vor dieser Regel behalten ihren alten Namen.
+- Den eigenen Namen ändert jede Person selbst, er gilt in allen Vereinen. Den Anmeldenamen kann zurzeit niemand ändern.
+- Das Profilbild sieht nur die Person selbst, auch Admins und Betreiber nicht. Alle anderen sehen die Initialen.
+- Änderungen am eigenen Profil stehen im Betriebsprotokoll, ohne Namen und ohne Bild.
 - Legt ein Admin ein Konto mit einer schon bekannten Adresse an, wird das vorhandene Konto aufgenommen. Name und Passwort bleiben, wie sie sind.
 - Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.
@@ -87,6 +108,6 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 
 Aus dem Pilot zu übernehmen und vor der Umsetzung zu bestätigen:
 
-- **Aufgaben:** Zuarbeitende bearbeiten nur Aufgaben, die sie verantworten, vertreten oder angelegt haben. Kommentare und Dateien dürfen sie auch zu anderen Aufgaben ihrer Bereiche beisteuern.
+- **Dateien an Aufgaben:** Zuarbeitende dürfen sie wie Kommentare auch zu fremden Aufgaben ihrer Bereiche beisteuern.
 - **Bereichsübergreifende Inhalte:** Vorlagen und Wissensbasis ohne Bereich sind für alle sichtbar, aber nur von Admins änderbar.
 - **Verlauf:** Der Verlauf einer Aufgabe (Ausschnitt aus dem Protokoll) ist für alle sichtbar, die die Aufgabe sehen.

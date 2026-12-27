@@ -46,6 +46,30 @@ func (q *Queries) EnableModule(ctx context.Context, arg EnableModuleParams) (int
 	return result.RowsAffected(), nil
 }
 
+const listEnabledModules = `-- name: ListEnabledModules :many
+SELECT module FROM tenant_modules WHERE tenant_id = $1 AND enabled
+`
+
+func (q *Queries) ListEnabledModules(ctx context.Context, tenantID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEnabledModules, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var module string
+		if err := rows.Scan(&module); err != nil {
+			return nil, err
+		}
+		items = append(items, module)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const shareAvailableModule = `-- name: ShareAvailableModule :one
 SELECT tm.module FROM tenant_modules tm JOIN tenants t ON t.id = tm.tenant_id
 WHERE tm.tenant_id = $1 AND tm.module = $2 AND tm.enabled AND t.active
