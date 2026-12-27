@@ -8,14 +8,17 @@ package store
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const insertAuditEntry = `-- name: InsertAuditEntry :exec
-INSERT INTO audit_log (actor_id, action, entity_type, entity_ref, area_id, summary, details)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_ref, area_id, summary, details)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertAuditEntryParams struct {
+	TenantID   *uuid.UUID
 	ActorID    *int64
 	Action     string
 	EntityType string
@@ -27,6 +30,7 @@ type InsertAuditEntryParams struct {
 
 func (q *Queries) InsertAuditEntry(ctx context.Context, arg InsertAuditEntryParams) error {
 	_, err := q.db.Exec(ctx, insertAuditEntry,
+		arg.TenantID,
 		arg.ActorID,
 		arg.Action,
 		arg.EntityType,
@@ -46,14 +50,16 @@ SELECT a.id, a.occurred_at, a.actor_id, a.action, a.entity_type, a.area_id, a.su
 FROM audit_log a
 LEFT JOIN users actor ON actor.id = a.actor_id
 LEFT JOIN users subject ON a.entity_type = 'user' AND subject.id::text = a.entity_ref
-WHERE $1::bigint IS NULL OR a.id < $1::bigint
+WHERE a.tenant_id = $1::uuid
+  AND ($2::bigint IS NULL OR a.id < $2::bigint)
 ORDER BY a.id DESC
-LIMIT $2
+LIMIT $3
 `
 
 type ListAuditEntriesParams struct {
-	Before  *int64
-	MaxRows int32
+	TenantID uuid.UUID
+	Before   *int64
+	MaxRows  int32
 }
 
 type ListAuditEntriesRow struct {
@@ -71,7 +77,7 @@ type ListAuditEntriesRow struct {
 }
 
 func (q *Queries) ListAuditEntries(ctx context.Context, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error) {
-	rows, err := q.db.Query(ctx, listAuditEntries, arg.Before, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listAuditEntries, arg.TenantID, arg.Before, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}

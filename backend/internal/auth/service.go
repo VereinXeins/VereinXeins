@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -79,31 +80,42 @@ func (s *Service) SetupCodeRequired() bool { return s.opts.SetupCode != "" }
 
 type SetupInput struct {
 	Code        string
+	TenantName  string
+	TenantKind  string
 	Username    string
 	DisplayName string
 	Password    string
 }
 
-func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (access.Principal, Session, error) {
+func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (access.Account, Session, error) {
 	// Checked again under the lock below; here it keeps finished servers from hashing for anonymous callers.
 	required, err := s.SetupRequired(ctx)
 	if err != nil {
-		return access.Principal{}, Session{}, err
+		return access.Account{}, Session{}, err
 	}
 	if !required {
-		return access.Principal{}, Session{}, errSetupDone
+		return access.Account{}, Session{}, errSetupDone
 	}
 	if s.SetupCodeRequired() && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Code)), []byte(s.opts.SetupCode)) != 1 {
-		return access.Principal{}, Session{}, apperr.Forbidden("Der Einrichtungscode stimmt nicht.")
+		return access.Account{}, Session{}, apperr.Forbidden("Der Einrichtungscode stimmt nicht.")
+	}
+	tenantName := strings.TrimSpace(in.TenantName)
+	if tenantName == "" {
+		return access.Account{}, Session{}, apperr.Invalid("Bitte einen Namen für den Verein angeben.")
 	}
 	hash, err := HashPassword(ctx, in.Password)
 	if err != nil {
-		return access.Principal{}, Session{}, err
+		return access.Account{}, Session{}, err
 	}
 
-	var principal access.Principal
+	tenantID, err := uuid.NewV7()
+	if err != nil {
+		return access.Account{}, Session{}, fmt.Errorf("generate tenant id: %w", err)
+	}
+
+	var account access.Account
 	var session Session
-	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
+	err = database.InTenant(ctx, s.pool, tenantID, func(q *store.Queries) error {
 		if err := q.LockAccounts(ctx); err != nil {
 			return fmt.Errorf("lock accounts: %w", err)
 		}
@@ -120,11 +132,25 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 			DisplayName:  strings.TrimSpace(in.DisplayName),
 			PasswordHash: hash,
 			Role:         string(access.RoleAdmin),
+			Operator:     true,
 		})
 		if err != nil {
 			return fmt.Errorf("create admin: %w", err)
 		}
-		principal = access.PrincipalFromUser(user)
+		tenant, err := q.CreateTenant(ctx, store.CreateTenantParams{ID: tenantID, Name: tenantName, Kind: in.TenantKind})
+		if err != nil {
+			return fmt.Errorf("create tenant: %w", err)
+		}
+		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin)}); err != nil {
+			return fmt.Errorf("create membership: %w", err)
+		}
+		if account, err = access.LoadAccount(ctx, q, user); err != nil {
+			return err
+		}
+		principal, err := account.In(tenant.ID)
+		if err != nil {
+			return err
+		}
 
 		if session, err = s.startSession(ctx, q, user.ID, client); err != nil {
 			return err
@@ -136,22 +162,22 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 			Summary:    "Ersteinrichtung: Admin-Konto angelegt",
 		})
 	})
-	return principal, session, err
+	return account, session, err
 }
 
-func (s *Service) Login(ctx context.Context, username, password string, client Client) (access.Principal, Session, error) {
+func (s *Service) Login(ctx context.Context, username, password string, client Client) (access.Account, Session, error) {
 	username = NormalizeUsername(username)
 	q := store.New(s.pool)
 
 	attempt, err := s.reserveAttempt(ctx, username, client.IP)
 	if err != nil {
-		return access.Principal{}, Session{}, err
+		return access.Account{}, Session{}, err
 	}
 
 	user, err := q.GetUserByUsername(ctx, username)
 	found := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return access.Principal{}, Session{}, fmt.Errorf("get user: %w", err)
+		return access.Account{}, Session{}, fmt.Errorf("get user: %w", err)
 	}
 
 	hash := s.dummyHash
@@ -160,12 +186,13 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 	}
 	ok, err := VerifyPassword(ctx, hash, password)
 	if err != nil {
-		return access.Principal{}, Session{}, fmt.Errorf("verify password: %w", err)
+		return access.Account{}, Session{}, fmt.Errorf("verify password: %w", err)
 	}
 	if !found || !ok || !user.Active {
-		return access.Principal{}, Session{}, errWrongCredentials
+		return access.Account{}, Session{}, errWrongCredentials
 	}
 
+	var account access.Account
 	var session Session
 	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
 		current, unchanged, err := lockUnchanged(ctx, q, user)
@@ -175,7 +202,12 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 		if !unchanged {
 			return errWrongCredentials
 		}
-		user = current
+		if account, err = access.LoadAccount(ctx, q, current); err != nil {
+			return err
+		}
+		if !account.CanSignIn() {
+			return apperr.Forbidden("Dein Konto gehört zurzeit zu keinem aktiven Verein.")
+		}
 		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: username, UpToID: attempt}); err != nil {
 			return fmt.Errorf("clear login failures: %w", err)
 		}
@@ -189,9 +221,9 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 		return err
 	})
 	if err != nil {
-		return access.Principal{}, Session{}, err
+		return access.Account{}, Session{}, err
 	}
-	return access.PrincipalFromUser(user), session, nil
+	return account, session, nil
 }
 
 // reserveAttempt counts an attempt as failed before the password is checked; a successful check clears it again.
@@ -253,22 +285,30 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	return nil
 }
 
-func (s *Service) Authenticate(ctx context.Context, token string) (access.Principal, error) {
-	row, err := store.New(s.pool).GetSessionUser(ctx, hashToken(token))
+func (s *Service) Authenticate(ctx context.Context, token string) (access.Account, error) {
+	q := store.New(s.pool)
+	row, err := q.GetSessionUser(ctx, hashToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return access.Principal{}, apperr.Unauthenticated()
+		return access.Account{}, apperr.Unauthenticated()
 	}
 	if err != nil {
-		return access.Principal{}, fmt.Errorf("get session: %w", err)
+		return access.Account{}, fmt.Errorf("get session: %w", err)
 	}
-	return access.PrincipalFromUser(row.User), nil
+	account, err := access.LoadAccount(ctx, q, row.User)
+	if err != nil {
+		return access.Account{}, err
+	}
+	if !account.CanSignIn() {
+		return access.Account{}, apperr.Unauthenticated()
+	}
+	return account, nil
 }
 
-func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client Client, currentToken, currentPassword, newPassword string) error {
+func (s *Service) ChangePassword(ctx context.Context, a access.Account, client Client, currentToken, currentPassword, newPassword string) error {
 	if currentPassword == newPassword {
 		return apperr.Invalid("Das neue Passwort muss sich vom bisherigen unterscheiden.")
 	}
-	user, err := store.New(s.pool).GetUserByID(ctx, p.ID)
+	user, err := store.New(s.pool).GetUserByID(ctx, a.ID)
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
 	}
@@ -299,16 +339,16 @@ func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client
 		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: user.Username, UpToID: attempt}); err != nil {
 			return fmt.Errorf("clear login failures: %w", err)
 		}
-		if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: p.ID, PasswordHash: hash, MustChangePassword: false}); err != nil {
+		if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: a.ID, PasswordHash: hash, MustChangePassword: false}); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
-		if err := q.DeleteOtherUserSessions(ctx, store.DeleteOtherUserSessionsParams{UserID: p.ID, TokenHash: hashToken(currentToken)}); err != nil {
+		if err := q.DeleteOtherUserSessions(ctx, store.DeleteOtherUserSessionsParams{UserID: a.ID, TokenHash: hashToken(currentToken)}); err != nil {
 			return fmt.Errorf("end other sessions: %w", err)
 		}
-		return audit.Record(ctx, q, p, audit.Entry{
+		return audit.Record(ctx, q, access.Principal{Account: a}, audit.Entry{
 			Action:     "user.password_changed",
 			EntityType: "user",
-			EntityID:   audit.ID(p.ID),
+			EntityID:   audit.ID(a.ID),
 			Summary:    "Eigenes Passwort geändert",
 		})
 	})

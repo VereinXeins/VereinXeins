@@ -6,6 +6,8 @@ package store
 
 import (
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Area struct {
@@ -14,6 +16,7 @@ type Area struct {
 	Kind      string
 	Active    bool
 	CreatedAt time.Time
+	TenantID  uuid.UUID
 }
 
 type AuditLog struct {
@@ -28,6 +31,7 @@ type AuditLog struct {
 	Summary    string
 	Details    []byte
 	EntityRef  *string
+	TenantID   *uuid.UUID
 }
 
 type LoginFailure struct {
@@ -37,6 +41,14 @@ type LoginFailure struct {
 	OccurredAt time.Time
 }
 
+type Membership struct {
+	TenantID  uuid.UUID
+	UserID    int64
+	Role      string
+	Active    bool
+	CreatedAt time.Time
+}
+
 type Office struct {
 	ID        int64
 	AreaID    int64
@@ -44,6 +56,7 @@ type Office struct {
 	HolderID  *int64
 	DeputyID  *int64
 	CreatedAt time.Time
+	TenantID  uuid.UUID
 }
 
 type Session struct {
@@ -53,6 +66,14 @@ type Session struct {
 	ExpiresAt time.Time
 	UserAgent string
 	Ip        string
+}
+
+type Tenant struct {
+	ID        uuid.UUID
+	Name      string
+	Kind      string
+	Active    bool
+	CreatedAt time.Time
 }
 
 type User struct {
@@ -65,9 +86,11 @@ type User struct {
 	MustChangePassword bool
 	CreatedAt          time.Time
 	LastLoginAt        *time.Time
+	Operator           bool
 }
 
 type UserArea struct {
-	UserID int64
-	AreaID int64
+	UserID   int64
+	AreaID   int64
+	TenantID uuid.UUID
 }

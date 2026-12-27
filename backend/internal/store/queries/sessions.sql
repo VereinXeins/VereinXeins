@@ -14,6 +14,12 @@ DELETE FROM sessions WHERE token_hash = $1;
 -- name: DeleteUserSessions :exec
 DELETE FROM sessions WHERE user_id = $1;
 
+-- name: DeleteSessionsWithoutAccess :exec
+DELETE FROM sessions s
+WHERE s.user_id = $1
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.operator)
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = s.user_id AND m.active);
+
 -- name: DeleteOtherUserSessions :exec
 DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2;
 

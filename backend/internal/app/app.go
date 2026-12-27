@@ -51,7 +51,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 		Logger: logger,
 		Server: server{
 			system.NewHandler(pool),
-			auth.NewHandler(authSvc, pool, opts.SecureCookie),
+			auth.NewHandler(authSvc, opts.SecureCookie),
 			users.NewHandler(users.NewService(pool)),
 			areas.NewHandler(areas.NewService(pool)),
 			audit.NewHandler(audit.NewService(pool)),

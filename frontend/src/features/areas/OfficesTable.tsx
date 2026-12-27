@@ -20,20 +20,22 @@ import type { Area, Office, UserRef } from "../../api/gen";
 import { deleteOfficeMutation, listOfficesOptions, listOfficesQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { useTenant } from "../auth/session";
 import { OfficeDialog } from "./OfficeDialog";
 
 export function OfficesTable({ area, editable }: { area: Area; editable: boolean }) {
+  const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
-  const offices = useQuery(listOfficesOptions({ path: { areaId: area.id } }));
+  const offices = useQuery(listOfficesOptions({ path: { tenantId, areaId: area.id } }));
   const [editing, setEditing] = useState<Office | "new" | null>(null);
   const remove = useMutation({
     ...deleteOfficeMutation(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: listOfficesQueryKey({ path: { areaId: area.id } }) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: listOfficesQueryKey({ path: { tenantId, areaId: area.id } }) }),
   });
 
   const confirmDelete = (office: Office) => {
     if (window.confirm(`Amt „${office.name}“ wirklich löschen?`)) {
-      remove.mutate({ path: { officeId: office.id } });
+      remove.mutate({ path: { tenantId, officeId: office.id } });
     }
   };
 

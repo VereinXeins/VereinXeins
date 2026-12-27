@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
@@ -20,45 +21,93 @@ const (
 
 func (r Role) Valid() bool { return r == RoleAdmin || r == RoleContributor }
 
-// Principal is the signed-in account a request acts for.
-type Principal struct {
-	ID                 int64
-	Username           string
-	DisplayName        string
-	Role               Role
+// Account is the signed-in person, independent of any tenant.
+type Account struct {
+	ID          int64
+	Username    string
+	DisplayName string
+	// Operator may manage tenants. It grants no access to their data.
+	Operator           bool
 	MustChangePassword bool
+	Memberships        []Membership
 }
 
-func PrincipalFromUser(u store.User) Principal {
-	return Principal{
+// Membership is the access of an account to one active tenant.
+type Membership struct {
+	TenantID uuid.UUID
+	Name     string
+	Kind     string
+	Role     Role
+}
+
+// Principal is an account acting in one tenant. Without a tenant it stands for a platform action.
+type Principal struct {
+	Account
+	TenantID uuid.UUID
+	Role     Role
+}
+
+func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, error) {
+	rows, err := q.ListAccessibleTenants(ctx, u.ID)
+	if err != nil {
+		return Account{}, fmt.Errorf("list accessible tenants: %w", err)
+	}
+	a := Account{
 		ID:                 u.ID,
 		Username:           u.Username,
 		DisplayName:        u.DisplayName,
-		Role:               Role(u.Role),
+		Operator:           u.Operator,
 		MustChangePassword: u.MustChangePassword,
+		Memberships:        make([]Membership, 0, len(rows)),
 	}
+	for _, r := range rows {
+		a.Memberships = append(a.Memberships, Membership{TenantID: r.ID, Name: r.Name, Kind: r.Kind, Role: Role(r.Role)})
+	}
+	return a, nil
+}
+
+// CanSignIn is false for accounts that could not use anything after signing in.
+func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 }
+
+// In returns the account as a principal of the tenant. Unknown and foreign tenants fail alike.
+func (a Account) In(tenantID uuid.UUID) (Principal, error) {
+	for _, m := range a.Memberships {
+		if m.TenantID == tenantID {
+			return Principal{Account: a, TenantID: tenantID, Role: m.Role}, nil
+		}
+	}
+	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")
 }
 
 func (p Principal) IsAdmin() bool { return p.Role == RoleAdmin }
 
-type principalKey struct{}
+type accountKey struct{}
 
-func WithPrincipal(ctx context.Context, p Principal) context.Context {
-	return context.WithValue(ctx, principalKey{}, p)
+func WithAccount(ctx context.Context, a Account) context.Context {
+	return context.WithValue(ctx, accountKey{}, a)
 }
 
-func PrincipalFrom(ctx context.Context) (Principal, bool) {
-	p, ok := ctx.Value(principalKey{}).(Principal)
-	return p, ok
+func AccountFrom(ctx context.Context) (Account, bool) {
+	a, ok := ctx.Value(accountKey{}).(Account)
+	return a, ok
 }
 
-// MustPrincipal is for handlers behind the authentication check; a missing principal is a wiring bug.
-func MustPrincipal(ctx context.Context) (Principal, error) {
-	p, ok := PrincipalFrom(ctx)
+// MustAccount is for handlers behind the authentication check; a missing account is a wiring bug.
+func MustAccount(ctx context.Context) (Account, error) {
+	a, ok := AccountFrom(ctx)
 	if !ok {
-		return Principal{}, apperr.Unauthenticated()
+		return Account{}, apperr.Unauthenticated()
 	}
-	return p, nil
+	return a, nil
+}
+
+// MustPrincipal returns the signed-in account acting in the tenant of the request.
+func MustPrincipal(ctx context.Context, tenantID uuid.UUID) (Principal, error) {
+	a, err := MustAccount(ctx)
+	if err != nil {
+		return Principal{}, err
+	}
+	return a.In(tenantID)
 }
 
 func RequireAdmin(p Principal) error {
@@ -71,14 +120,14 @@ func RequireAdmin(p Principal) error {
 // VisibleAreas returns the areas p works in: all active areas for admins, assigned active areas otherwise.
 func VisibleAreas(ctx context.Context, q *store.Queries, p Principal) ([]store.Area, error) {
 	if p.IsAdmin() {
-		return q.ListActiveAreas(ctx)
+		return q.ListActiveAreas(ctx, p.TenantID)
 	}
-	return q.ListActiveAreasForUser(ctx, p.ID)
+	return q.ListActiveAreasForUser(ctx, store.ListActiveAreasForUserParams{TenantID: p.TenantID, UserID: p.ID})
 }
 
 // RequireArea loads an area and checks that p may access it. Admins may also access inactive areas.
 func RequireArea(ctx context.Context, q *store.Queries, p Principal, areaID int64) (store.Area, error) {
-	area, err := q.GetArea(ctx, areaID)
+	area, err := q.GetArea(ctx, store.GetAreaParams{TenantID: p.TenantID, ID: areaID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.Area{}, apperr.NotFound("Bereich nicht gefunden.")
 	}
@@ -89,7 +138,7 @@ func RequireArea(ctx context.Context, q *store.Queries, p Principal, areaID int6
 		return area, nil
 	}
 
-	visible, err := q.ListActiveAreasForUser(ctx, p.ID)
+	visible, err := q.ListActiveAreasForUser(ctx, store.ListActiveAreasForUserParams{TenantID: p.TenantID, UserID: p.ID})
 	if err != nil {
 		return store.Area{}, fmt.Errorf("list user areas: %w", err)
 	}

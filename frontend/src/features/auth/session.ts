@@ -1,6 +1,7 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { useParams } from "@tanstack/react-router";
 
-import { getMe, type Me } from "../../api/gen";
+import { getMe, type Me, type Tenant } from "../../api/gen";
 
 export const meQueryKey = ["me"] as const;
 
@@ -26,4 +27,14 @@ export function useMe(): Me {
     throw new Error("useMe used outside an authenticated route");
   }
   return data;
+}
+
+// The tenant is part of the URL, so every browser tab works in its own.
+export function useTenant(): Tenant {
+  const { tenantId } = useParams({ from: "/authed/vereine/$tenantId" });
+  const tenant = useMe().tenants.find((t) => t.id === tenantId);
+  if (!tenant) {
+    throw new Error("useTenant used outside a tenant the account belongs to");
+  }
+  return tenant;
 }

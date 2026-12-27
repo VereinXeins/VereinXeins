@@ -16,15 +16,17 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
 import { UserAvatar } from "../../shared/UserAvatar";
+import { useTenant } from "../auth/session";
 
 const PAGE_SIZE = 50;
 
 export function AuditPage() {
+  const { id: tenantId } = useTenant();
   const audit = useInfiniteQuery({
-    queryKey: ["audit"],
+    queryKey: ["audit", tenantId],
     initialPageParam: undefined as number | undefined,
     queryFn: async ({ pageParam, signal }) => {
-      const { data } = await listAuditEntries({ query: { limit: PAGE_SIZE, before: pageParam }, signal, throwOnError: true });
+      const { data } = await listAuditEntries({ path: { tenantId }, query: { limit: PAGE_SIZE, before: pageParam }, signal, throwOnError: true });
       return data;
     },
     getNextPageParam: (last) => last.nextBefore,

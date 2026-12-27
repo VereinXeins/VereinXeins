@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, createRouter, Outlet, redirect, type RouterHistory } from "@tanstack/react-router";
 
+import type { Tenant } from "../api/gen";
 import { getSetupStatusOptions } from "../api/gen/@tanstack/react-query.gen";
 import { AuditPage } from "../features/audit/AuditPage";
 import { AreasPage } from "../features/areas/AreasPage";
@@ -61,8 +62,20 @@ const authedRoute = createRoute({
   },
 });
 
-const adminOnly = ({ context }: { context: RouterContext & { me: { user: { role: string } } } }) => {
-  if (context.me.user.role !== "admin") {
+const tenantRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/vereine/$tenantId",
+  beforeLoad: ({ context, params }) => {
+    const tenant = context.me.tenants.find((t) => t.id === params.tenantId);
+    if (!tenant) {
+      throw redirect({ to: "/" });
+    }
+    return { tenant };
+  },
+});
+
+const adminOnly = ({ context }: { context: { tenant: Tenant } }) => {
+  if (context.tenant.role !== "admin") {
     throw redirect({ to: "/" });
   }
 };
@@ -72,10 +85,12 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
-    createRoute({ getParentRoute: () => authedRoute, path: "/bereiche", component: AreasPage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
-    createRoute({ getParentRoute: () => authedRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
-    createRoute({ getParentRoute: () => authedRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
+    tenantRoute.addChildren([
+      createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
+    ]),
   ]),
 ]);
 

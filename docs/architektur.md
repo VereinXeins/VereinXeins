@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Fundament – Konten, Anmeldung, Bereiche, Ämter, Berechtigungen und Protokoll. Fachfunktionen (Aufgaben, Abläufe, Ablage …) bauen darauf auf.
+Stand: Fundament – Mandanten, Konten, Anmeldung, Bereiche, Ämter, Berechtigungen und Protokoll. Fachfunktionen (Aufgaben, Abläufe, Ablage …) bauen darauf auf.
 
 ## Überblick
 
@@ -137,14 +137,14 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 
 | Seite | Endpunkte | Paket | Tabellen (ohne Protokoll) |
 | --- | --- | --- | --- |
-| Ersteinrichtung | `/api/setup` | `auth` | `users`, `sessions` |
+| Ersteinrichtung | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
-| Start | `/api/auth/me`, `/api/health` | `auth`, `system` | `users`, `sessions`, `areas`, `user_areas` |
-| Bereiche & Ämter | `/api/areas`, `/api/areas/{id}/offices`, `/api/offices/{id}`; für Admins zusätzlich `/api/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
-| Konten | `/api/users`, `/api/areas` | `users`, `areas` | `users`, `user_areas`, `areas`, `sessions` |
-| Protokoll | `/api/audit` | `audit` | `audit_log` |
+| Start | `/api/overview`, `/api/health` | `areas`, `system` | `areas`, `user_areas`, über alle eigenen Mandanten |
+| Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
+| Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
+| Protokoll | `…/audit` | `audit` | `audit_log` |
 
-Jede Anfrage mit Anmeldung liest außerdem `sessions` und `users`; jede fachliche Änderung schreibt `audit_log`.
+`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
 ## Ablauf einer Anfrage
 
@@ -156,16 +156,17 @@ sequenceDiagram
     participant H as Handler (Fachpaket)
     participant S as Service (Fachpaket)
     participant D as PostgreSQL
-    B->>M: PUT /api/areas/7 (Cookie)
+    B->>M: PUT /api/tenants/…/areas/7 (Cookie)
     M->>M: Anfragen fremder Webseiten ablehnen (403)
-    M->>D: Session-Token-Hash → Konto
-    M->>M: Principal in den Kontext,<br/>Pflicht-Passwortwechsel prüfen
+    M->>D: Session-Token-Hash → Konto + Mitgliedschaften
+    M->>M: Konto in den Kontext,<br/>Pflicht-Passwortwechsel prüfen
     M->>V: weiter
     V->>V: Schema + security prüfen<br/>(400 / 401)
     V->>H: gültige, typisierte Anfrage
+    H->>H: Konto + tenantId → Principal,<br/>ohne Mitgliedschaft 403
     H->>S: Update(principal, id, input)
     S->>S: Berechtigung prüfen (403)
-    S->>D: BEGIN · UPDATE areas · INSERT audit_log · COMMIT
+    S->>D: BEGIN · Mandant setzen · UPDATE areas · INSERT audit_log · COMMIT
     S-->>H: Ergebnis
     H-->>B: 200 JSON
 ```
@@ -175,6 +176,16 @@ Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"co
 Alle Antworten der API tragen `Cache-Control: no-store`.
 
 **Anmeldung unter Last:** Ein Anmeldeversuch zählt schon vor der Passwortprüfung als Fehlversuch und wird bei Erfolg wieder gelöscht, damit parallele Versuche das Limit nicht umgehen. Dasselbe Limit gilt für das bisherige Passwort beim Passwortwechsel. IPv6-Adressen zählen je /64-Netz. Höchstens zwei Passwörter werden gleichzeitig gehasht, weil jeder Vorgang 19 MiB Speicher braucht; weitere warten.
+
+## Mandanten
+
+Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaehigkeit.md)). Eine Person hat ein Konto und je Mandant eine Mitgliedschaft mit eigener Rolle.
+
+- **Der Mandant steht in der URL**, in der API (`/api/tenants/{tenantId}/…`) und im Browser (`/vereine/{tenantId}/…`). So arbeitet jeder Browser-Tab in seinem Verein, und der Query-Cache ist je Verein getrennt.
+- `access.Account` ist die angemeldete Person mit ihren Mitgliedschaften, `access.Principal` diese Person in einem Mandanten. `access.MustPrincipal(ctx, req.TenantId)` lehnt fremde und unbekannte Mandanten gleich ab (403).
+- Jeder Zugriff auf Mandantendaten, auch lesend, läuft in `database.InTenant` und filtert zusätzlich selbst nach `tenant_id`.
+- Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein geändertes eigenes Passwort.
 
 ## Backend (`backend/`)
 
@@ -189,7 +200,7 @@ backend/
     store/                  generiert (sqlc): typisierte Queries; queries/*.sql von Hand
     platform/
       config/               Umgebungsvariablen
-      database/             Pool, Migrationen (go:embed), InTx
+      database/             Pool, Migrationen (go:embed), InTx, InTenant
       httpapi/              Echo, Middleware-Kette, Validator, Fehlerformat
     apperr/                 Fehler mit stabilem Code und deutscher Meldung
     access/                 Principal, Rollen, Bereichssichtbarkeit
@@ -253,7 +264,7 @@ flowchart TB
 
 **Aufbau eines Fachpakets** (z. B. `areas`):
 
-- `service.go` – Fachlogik. Erhält den `access.Principal`, prüft Berechtigungen, validiert fachlich, schreibt über `database.InTx` und `audit.Record`.
+- `service.go` – Fachlogik. Erhält den `access.Principal`, prüft Berechtigungen, validiert fachlich, schreibt über `database.InTenant` und `audit.Record`.
 - `handler.go` – implementiert die generierten Operationen, übersetzt zwischen API-Typen und Service.
 - SQL liegt in `internal/store/queries/<fachgebiet>.sql`.
 
@@ -291,6 +302,10 @@ Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
 
 ```mermaid
 erDiagram
+    tenants ||--o{ memberships : "hat"
+    users ||--o{ memberships : "gehört zu"
+    tenants ||--o{ areas : "hat"
+    tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
     users ||--o{ user_areas : "ist zugeordnet"
     areas ||--o{ user_areas : "hat Mitwirkende"
@@ -302,10 +317,11 @@ erDiagram
 
     users {
         bigint id PK
-        text username UK "klein geschrieben"
+        text username UK "E-Mail-Adresse, klein geschrieben"
         text display_name
         text password_hash "argon2id"
-        text role "admin | contributor"
+        boolean operator "Betreiber"
+        text role "nur für die Vorversion"
         boolean active
         boolean must_change_password
         timestamptz created_at
@@ -319,19 +335,36 @@ erDiagram
         text user_agent
         text ip
     }
-    areas {
-        bigint id PK
+    tenants {
+        uuid id PK
         text name UK "ohne Groß/Klein"
         text kind "club | district"
         boolean active
         timestamptz created_at
     }
+    memberships {
+        uuid tenant_id PK, FK
+        bigint user_id PK, FK
+        text role "admin | contributor"
+        boolean active
+        timestamptz created_at
+    }
+    areas {
+        bigint id PK
+        uuid tenant_id FK
+        text name "eindeutig je Mandant"
+        text kind "ungenutzt"
+        boolean active
+        timestamptz created_at
+    }
     user_areas {
+        uuid tenant_id FK
         bigint user_id PK, FK
         bigint area_id PK, FK
     }
     offices {
         bigint id PK
+        uuid tenant_id FK
         bigint area_id FK
         text name "eindeutig je Bereich"
         bigint holder_id FK "optional"
@@ -340,6 +373,7 @@ erDiagram
     }
     audit_log {
         bigint id PK
+        uuid tenant_id FK "leer: Plattform"
         timestamptz occurred_at
         bigint actor_id FK "optional"
         text actor_name "nur ältere Einträge"
@@ -361,16 +395,18 @@ erDiagram
 
 | Tabelle | Bedeutung |
 | --- | --- |
-| `users` | Konto einer Person. Wird nie gelöscht, nur deaktiviert |
+| `tenants` | Verein oder Bezirk |
+| `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
+| `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle. Wird deaktiviert statt gelöscht |
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
-| `areas` | Verein oder Bezirk. Wird deaktiviert statt gelöscht |
+| `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
-| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren eines Kontos wird die Besetzung frei |
+| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
 
-Heute gibt es genau eine Organisation. Mandanten ([ADR-0013](adr/0013-mandantenfaehigkeit.md)) sowie Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
+`users.role` und `areas.kind` liest die Anwendung nicht mehr. Sie bleiben, solange ein Rückfall auf die Version vor den Mandanten möglich sein soll, und können danach entfallen. Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
 
 ## Frontend (`frontend/`)
 
@@ -392,22 +428,22 @@ frontend/src/
 | --- | --- | --- |
 | `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
-| `/` | Start: eigene Bereiche, Systemstatus | angemeldet |
-| `/bereiche` | Bereiche & Ämter | angemeldet (Bearbeiten: Admin) |
+| `/` | Start: alle eigenen Vereine mit Rolle und Bereichen, Systemstatus | angemeldet |
+| `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
-| `/konten` | Konten | Admin |
-| `/protokoll` | Protokoll | Admin |
+| `/vereine/{id}/konten` | Konten | Admin des Vereins |
+| `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 
 Regeln:
 
 - UI-Komponenten aus **MUI**, Anpassungen über `app/theme.ts` ([ADR-0004](adr/0004-react-mui-frontend.md)).
-- Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `AreaIcon`, `PageHeader`).
-- Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions()`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
-- Das eigene Konto liegt unter dem Query-Key `["me"]` und wird bei Anmeldung, Abmeldung und Konto-/Bereichsänderungen aktualisiert.
+- Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `TenantIcon`, `PageHeader`).
+- Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions({ path: { tenantId } })`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
+- Das eigene Konto liegt unter dem Query-Key `["me"]` und wird bei Anmeldung, Abmeldung und Kontoänderungen aktualisiert. Den Verein der aktuellen Seite liefert `useTenant()`.
 
 ## Offene Architekturthemen
 
-- **Mandantenfähigkeit** ([ADR-0013](adr/0013-mandantenfaehigkeit.md), vorgeschlagen): Der Code kennt heute eine Organisation. Vor dem nächsten Fachmodul kommen Mandanten, Mitgliedschaften, `tenant_id` und Row-Level Security.
+- **Mandanten verwalten:** Weitere Mandanten lassen sich noch nicht in der App anlegen. Die Trennung durch Row-Level Security folgt ([ADR-0013](adr/0013-mandantenfaehigkeit.md)).
 - **Kern und Module** ([ADR-0014](adr/0014-modularer-monolith.md), vorgeschlagen): Die heutigen Pakete unter `internal/` sind alle Kern. Zuschaltbare Module entstehen unter `internal/modules/` und `frontend/src/modules/`, jeweils mit eigenem Datenbankschema.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).

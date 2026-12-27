@@ -13,8 +13,8 @@ type Handler struct {
 
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
-func (h *Handler) ListUsers(ctx context.Context, _ api.ListUsersRequestObject) (api.ListUsersResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+func (h *Handler) ListUsers(ctx context.Context, req api.ListUsersRequestObject) (api.ListUsersResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (h *Handler) ListUsers(ctx context.Context, _ api.ListUsersRequestObject) (
 }
 
 func (h *Handler) CreateUser(ctx context.Context, req api.CreateUserRequestObject) (api.CreateUserResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -43,11 +43,15 @@ func (h *Handler) CreateUser(ctx context.Context, req api.CreateUserRequestObjec
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateUser201JSONResponse{User: toAPI(u), TemporaryPassword: temp}, nil
+	res := api.CreateUser201JSONResponse{User: toAPI(u)}
+	if temp != "" {
+		res.TemporaryPassword = &temp
+	}
+	return res, nil
 }
 
 func (h *Handler) UpdateUser(ctx context.Context, req api.UpdateUserRequestObject) (api.UpdateUserResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +68,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req api.UpdateUserRequestObjec
 }
 
 func (h *Handler) ResetUserPassword(ctx context.Context, req api.ResetUserPasswordRequestObject) (api.ResetUserPasswordResponseObject, error) {
-	p, err := access.MustPrincipal(ctx)
+	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +76,7 @@ func (h *Handler) ResetUserPassword(ctx context.Context, req api.ResetUserPasswo
 	if err != nil {
 		return nil, err
 	}
-	return api.ResetUserPassword200JSONResponse{User: toAPI(u), TemporaryPassword: temp}, nil
+	return api.ResetUserPassword200JSONResponse{User: toAPI(u), TemporaryPassword: &temp}, nil
 }
 
 func toAPI(u User) api.User {
@@ -82,6 +86,7 @@ func toAPI(u User) api.User {
 		DisplayName:        u.DisplayName,
 		Role:               api.Role(u.Role),
 		Active:             u.Active,
+		Shared:             u.Shared,
 		MustChangePassword: u.MustChangePassword,
 		AreaIds:            u.AreaIDs,
 		CreatedAt:          u.CreatedAt,

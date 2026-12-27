@@ -2,11 +2,11 @@ import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HubOutlinedIcon from "@mui/icons-material/HubOutlined";
 import Box from "@mui/material/Box";
 
-import type { AreaKind } from "../api/gen";
+import type { TenantKind } from "../api/gen";
 
-const tone: Record<AreaKind, string> = { club: "primary.main", district: "secondary.main" };
+const tone: Record<TenantKind, string> = { club: "primary.main", district: "secondary.main" };
 
-export function AreaIcon({ kind, size = 40 }: { kind: AreaKind; size?: number }) {
+export function TenantIcon({ kind, size = 40 }: { kind: TenantKind; size?: number }) {
   const Icon = kind === "district" ? HubOutlinedIcon : GroupsOutlinedIcon;
   return (
     <Box

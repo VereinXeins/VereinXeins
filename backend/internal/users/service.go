@@ -20,12 +20,16 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
+// User is an account as seen from one tenant: Role, Active and AreaIDs describe its membership there.
 type User struct {
-	ID                 int64
-	Username           string
-	DisplayName        string
-	Role               access.Role
-	Active             bool
+	ID          int64
+	Username    string
+	DisplayName string
+	Role        access.Role
+	Active      bool
+	// Shared accounts belong to another tenant as well or are operators. An admin of one tenant must not
+	// be able to take them over, so only operators change their name and password.
+	Shared             bool
 	MustChangePassword bool
 	AreaIDs            []int64
 	CreatedAt          time.Time
@@ -42,14 +46,19 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]User, error) 
 	if err := access.RequireAdmin(p); err != nil {
 		return nil, err
 	}
-	q := store.New(s.pool)
-	rows, err := q.ListUsers(ctx)
+	var rows []store.ListMembersRow
+	var links []store.ListAllUserAreasRow
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
+		if rows, err = q.ListMembers(ctx, p.TenantID); err != nil {
+			return fmt.Errorf("list members: %w", err)
+		}
+		if links, err = q.ListAllUserAreas(ctx, p.TenantID); err != nil {
+			return fmt.Errorf("list user areas: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
-	}
-	links, err := q.ListAllUserAreas(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list user areas: %w", err)
+		return nil, err
 	}
 	areasByUser := map[int64][]int64{}
 	for _, l := range links {
@@ -58,7 +67,7 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]User, error) 
 
 	out := make([]User, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, fromRow(r, areasByUser[r.ID]))
+		out = append(out, fromRow(store.GetMemberRow(r), areasByUser[r.User.ID]))
 	}
 	return out, nil
 }
@@ -70,6 +79,8 @@ type CreateInput struct {
 	AreaIDs     []int64
 }
 
+// Create adds a person to the tenant. If the login name already has an account, that account becomes a member and
+// keeps its name and password; the returned password is then empty.
 func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput) (User, string, error) {
 	if err := access.RequireAdmin(p); err != nil {
 		return User{}, "", err
@@ -87,34 +98,57 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 	}
 
 	var user User
-	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		areaIDs, err := validAreaIDs(ctx, q, in.AreaIDs)
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		if err := q.LockAccounts(ctx); err != nil {
+			return fmt.Errorf("lock accounts: %w", err)
+		}
+		areaIDs, err := validAreaIDs(ctx, q, p, in.AreaIDs)
 		if err != nil {
 			return err
 		}
-		row, err := q.CreateUser(ctx, store.CreateUserParams{
-			Username:           auth.NormalizeUsername(in.Username),
-			DisplayName:        displayName,
-			PasswordHash:       hash,
-			Role:               string(in.Role),
-			MustChangePassword: true,
-		})
+		account, err := q.GetUserByUsername(ctx, auth.NormalizeUsername(in.Username))
+		exists := err == nil
+		if errors.Is(err, pgx.ErrNoRows) {
+			account, err = q.CreateUser(ctx, store.CreateUserParams{
+				Username:           auth.NormalizeUsername(in.Username),
+				DisplayName:        displayName,
+				PasswordHash:       hash,
+				Role:               string(in.Role),
+				MustChangePassword: true,
+			})
+		}
+		if err != nil {
+			return fmt.Errorf("find or create account: %w", err)
+		}
+		err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(in.Role)})
 		if database.IsUniqueViolation(err) {
-			return apperr.Conflict("Dieser Anmeldename ist bereits vergeben.")
+			return apperr.Conflict("Diese Person hat hier bereits ein Konto.")
 		}
 		if err != nil {
-			return fmt.Errorf("create user: %w", err)
+			return fmt.Errorf("create membership: %w", err)
 		}
-		if err := setAreas(ctx, q, row.ID, areaIDs); err != nil {
+		if err := syncLegacyAccount(ctx, q, account.ID, in.Role); err != nil {
 			return err
 		}
-		user = fromRow(row, areaIDs)
+		if err := setAreas(ctx, q, p, account.ID, areaIDs); err != nil {
+			return err
+		}
+		summary := "Konto angelegt"
+		if exists {
+			tempPassword = ""
+			summary = "Bestehendes Konto aufgenommen"
+		}
+		member, err := getMember(ctx, q, p, account.ID)
+		if err != nil {
+			return err
+		}
+		user = fromRow(member, areaIDs)
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.created",
 			EntityType: "user",
-			EntityID:   audit.ID(row.ID),
-			Summary:    "Konto angelegt",
-			Details:    map[string]any{"role": row.Role, "areaIds": areaIDs},
+			EntityID:   audit.ID(account.ID),
+			Summary:    summary,
+			Details:    map[string]any{"role": in.Role, "areaIds": areaIDs, "existingAccount": exists},
 		})
 	})
 	if err != nil {
@@ -146,27 +180,33 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 	}
 
 	var user User
-	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		if err := q.LockAccounts(ctx); err != nil {
 			return fmt.Errorf("lock accounts: %w", err)
 		}
-		before, err := getUser(ctx, q, id)
+		before, err := getMember(ctx, q, p, id)
 		if err != nil {
 			return err
 		}
-		beforeAreas, err := q.ListUserAreaIDs(ctx, id)
+		beforeAreas, err := q.ListUserAreaIDs(ctx, store.ListUserAreaIDsParams{TenantID: p.TenantID, UserID: id})
 		if err != nil {
 			return fmt.Errorf("list user areas: %w", err)
 		}
-		areaIDs, err := validAreaIDs(ctx, q, in.AreaIDs)
+		areaIDs, err := validAreaIDs(ctx, q, p, in.AreaIDs)
 		if err != nil {
 			return err
 		}
+		renamed := before.User.DisplayName != displayName
+		if renamed {
+			if err := requireControl(p, before); err != nil {
+				return err
+			}
+		}
 
-		losesAdmin := before.Role == string(access.RoleAdmin) && before.Active &&
+		losesAdmin := before.MemberRole == string(access.RoleAdmin) && before.MemberActive &&
 			(in.Role != access.RoleAdmin || !in.Active)
 		if losesAdmin {
-			admins, err := q.CountActiveAdmins(ctx)
+			admins, err := q.CountActiveAdmins(ctx, p.TenantID)
 			if err != nil {
 				return fmt.Errorf("count admins: %w", err)
 			}
@@ -175,23 +215,35 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			}
 		}
 
-		row, err := q.UpdateUser(ctx, store.UpdateUserParams{ID: id, DisplayName: displayName, Role: string(in.Role), Active: in.Active})
-		if err != nil {
-			return fmt.Errorf("update user: %w", err)
+		if renamed {
+			if err := q.SetUserDisplayName(ctx, store.SetUserDisplayNameParams{ID: id, DisplayName: displayName}); err != nil {
+				return fmt.Errorf("set display name: %w", err)
+			}
 		}
-		user = fromRow(row, areaIDs)
+		err = q.UpdateMembership(ctx, store.UpdateMembershipParams{TenantID: p.TenantID, UserID: id, Role: string(in.Role), Active: in.Active})
+		if err != nil {
+			return fmt.Errorf("update membership: %w", err)
+		}
+		if err := syncLegacyAccount(ctx, q, id, in.Role); err != nil {
+			return err
+		}
 		if !in.Active {
-			if err := q.DeleteUserSessions(ctx, id); err != nil {
+			if err := q.DeleteSessionsWithoutAccess(ctx, id); err != nil {
 				return fmt.Errorf("end sessions: %w", err)
 			}
 			if err := areas.RemoveFromOffices(ctx, q, p, id); err != nil {
 				return err
 			}
 		}
-		if before.DisplayName == row.DisplayName && before.Role == row.Role && before.Active == row.Active && slices.Equal(beforeAreas, areaIDs) {
+		after, err := getMember(ctx, q, p, id)
+		if err != nil {
+			return err
+		}
+		user = fromRow(after, areaIDs)
+		if !renamed && before.MemberRole == after.MemberRole && before.MemberActive == after.MemberActive && slices.Equal(beforeAreas, areaIDs) {
 			return nil
 		}
-		if err := setAreas(ctx, q, id, areaIDs); err != nil {
+		if err := setAreas(ctx, q, p, id, areaIDs); err != nil {
 			return err
 		}
 		return audit.Record(ctx, q, p, audit.Entry{
@@ -200,9 +252,9 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			EntityID:   audit.ID(id),
 			Summary:    "Konto geändert",
 			Details: map[string]any{
-				"nameChanged": before.DisplayName != row.DisplayName,
-				"before":      map[string]any{"role": before.Role, "active": before.Active, "areaIds": nonNil(beforeAreas)},
-				"after":       map[string]any{"role": row.Role, "active": row.Active, "areaIds": areaIDs},
+				"nameChanged": renamed,
+				"before":      map[string]any{"role": before.MemberRole, "active": before.MemberActive, "areaIds": nonNil(beforeAreas)},
+				"after":       map[string]any{"role": after.MemberRole, "active": after.MemberActive, "areaIds": areaIDs},
 			},
 		})
 	})
@@ -219,9 +271,15 @@ func (s *Service) ResetPassword(ctx context.Context, p access.Principal, id int6
 	}
 
 	var user User
-	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		row, err := getUser(ctx, q, id)
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		if err := q.LockAccounts(ctx); err != nil {
+			return fmt.Errorf("lock accounts: %w", err)
+		}
+		row, err := getMember(ctx, q, p, id)
 		if err != nil {
+			return err
+		}
+		if err := requireControl(p, row); err != nil {
 			return err
 		}
 		if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: id, PasswordHash: hash, MustChangePassword: true}); err != nil {
@@ -230,11 +288,11 @@ func (s *Service) ResetPassword(ctx context.Context, p access.Principal, id int6
 		if err := q.DeleteUserSessions(ctx, id); err != nil {
 			return fmt.Errorf("end sessions: %w", err)
 		}
-		areaIDs, err := q.ListUserAreaIDs(ctx, id)
+		areaIDs, err := q.ListUserAreaIDs(ctx, store.ListUserAreaIDsParams{TenantID: p.TenantID, UserID: id})
 		if err != nil {
 			return fmt.Errorf("list user areas: %w", err)
 		}
-		row.MustChangePassword = true
+		row.User.MustChangePassword = true
 		user = fromRow(row, areaIDs)
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.password_reset",
@@ -258,25 +316,43 @@ func newTemporaryPassword(ctx context.Context) (plain, hash string, err error) {
 	return plain, hash, err
 }
 
-func getUser(ctx context.Context, q *store.Queries, id int64) (store.User, error) {
-	u, err := q.GetUserByID(ctx, id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return store.User{}, apperr.NotFound("Konto nicht gefunden.")
+// syncLegacyAccount keeps the account columns that the release before tenants reads, in case it has to be restarted.
+func syncLegacyAccount(ctx context.Context, q *store.Queries, id int64, role access.Role) error {
+	if err := q.SyncLegacyAccount(ctx, store.SyncLegacyAccountParams{ID: id, Role: string(role)}); err != nil {
+		return fmt.Errorf("sync legacy account: %w", err)
 	}
-	if err != nil {
-		return store.User{}, fmt.Errorf("get user: %w", err)
-	}
-	return u, nil
+	return nil
 }
 
-func validAreaIDs(ctx context.Context, q *store.Queries, ids []int64) ([]int64, error) {
+// requireControl protects accounts that are more than a member of this tenant, see User.Shared.
+func requireControl(p access.Principal, m store.GetMemberRow) error {
+	if shared(m) && !p.Operator && m.User.ID != p.ID {
+		return apperr.Forbidden("Diese Person nutzt ihr Konto auch außerhalb dieses Vereins. Name und Passwort kann nur der Betreiber ändern.")
+	}
+	return nil
+}
+
+func shared(m store.GetMemberRow) bool { return m.InOtherTenants || m.User.Operator }
+
+func getMember(ctx context.Context, q *store.Queries, p access.Principal, id int64) (store.GetMemberRow, error) {
+	m, err := q.GetMember(ctx, store.GetMemberParams{TenantID: p.TenantID, UserID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.GetMemberRow{}, apperr.NotFound("Konto nicht gefunden.")
+	}
+	if err != nil {
+		return store.GetMemberRow{}, fmt.Errorf("get member: %w", err)
+	}
+	return m, nil
+}
+
+func validAreaIDs(ctx context.Context, q *store.Queries, p access.Principal, ids []int64) ([]int64, error) {
 	ids = slices.Clone(ids)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	if len(ids) == 0 {
 		return []int64{}, nil
 	}
-	n, err := q.CountAreasByIDs(ctx, ids)
+	n, err := q.CountAreasByIDs(ctx, store.CountAreasByIDsParams{TenantID: p.TenantID, Ids: ids})
 	if err != nil {
 		return nil, fmt.Errorf("count areas: %w", err)
 	}
@@ -286,30 +362,31 @@ func validAreaIDs(ctx context.Context, q *store.Queries, ids []int64) ([]int64, 
 	return ids, nil
 }
 
-func setAreas(ctx context.Context, q *store.Queries, userID int64, areaIDs []int64) error {
-	if err := q.DeleteUserAreas(ctx, userID); err != nil {
+func setAreas(ctx context.Context, q *store.Queries, p access.Principal, userID int64, areaIDs []int64) error {
+	if err := q.DeleteUserAreas(ctx, store.DeleteUserAreasParams{TenantID: p.TenantID, UserID: userID}); err != nil {
 		return fmt.Errorf("clear user areas: %w", err)
 	}
 	if len(areaIDs) == 0 {
 		return nil
 	}
-	if err := q.AddUserAreas(ctx, store.AddUserAreasParams{UserID: userID, AreaIds: areaIDs}); err != nil {
+	if err := q.AddUserAreas(ctx, store.AddUserAreasParams{TenantID: p.TenantID, UserID: userID, AreaIds: areaIDs}); err != nil {
 		return fmt.Errorf("add user areas: %w", err)
 	}
 	return nil
 }
 
-func fromRow(r store.User, areaIDs []int64) User {
+func fromRow(m store.GetMemberRow, areaIDs []int64) User {
 	return User{
-		ID:                 r.ID,
-		Username:           r.Username,
-		DisplayName:        r.DisplayName,
-		Role:               access.Role(r.Role),
-		Active:             r.Active,
-		MustChangePassword: r.MustChangePassword,
+		ID:                 m.User.ID,
+		Username:           m.User.Username,
+		DisplayName:        m.User.DisplayName,
+		Role:               access.Role(m.MemberRole),
+		Active:             m.MemberActive,
+		Shared:             shared(m),
+		MustChangePassword: m.User.MustChangePassword,
 		AreaIDs:            nonNil(areaIDs),
-		CreatedAt:          r.CreatedAt,
-		LastLoginAt:        r.LastLoginAt,
+		CreatedAt:          m.User.CreatedAt,
+		LastLoginAt:        m.User.LastLoginAt,
 	}
 }
 

@@ -29,7 +29,7 @@ export type SetupStatus = {
 };
 
 /**
- * Case-insensitive, stored in lower case.
+ * E-mail address, unique across all tenants. Case-insensitive, stored in lower case.
  */
 export type Username = string;
 
@@ -38,6 +38,8 @@ export type DisplayName = string;
 export type Password = string;
 
 export type SetupRequest = {
+    tenantName: TenantName;
+    tenantKind: TenantKind;
     username: Username;
     displayName: DisplayName;
     password: Password;
@@ -48,6 +50,9 @@ export type SetupRequest = {
 };
 
 export type LoginRequest = {
+    /**
+     * E-mail address; accounts created before that rule keep their old name.
+     */
     username: string;
     password: string;
 };
@@ -58,21 +63,43 @@ export type ChangePasswordRequest = {
 };
 
 /**
- * admin sees and manages everything; contributor sees only assigned areas.
+ * Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
  */
 export type Role = 'admin' | 'contributor';
+
+export type TenantName = string;
+
+export type TenantKind = 'club' | 'district';
+
+/**
+ * A tenant the signed-in account belongs to.
+ */
+export type Tenant = {
+    id: string;
+    name: TenantName;
+    kind: TenantKind;
+    role: Role;
+};
+
+export type TenantOverview = {
+    tenant: Tenant;
+    areas: Array<Area>;
+};
 
 export type CurrentUser = {
     id: number;
     username: string;
     displayName: string;
-    role: Role;
+    /**
+     * May manage tenants. Grants no access to their data.
+     */
+    operator: boolean;
     mustChangePassword: boolean;
 };
 
 export type Me = {
     user: CurrentUser;
-    areas: Array<Area>;
+    tenants: Array<Tenant>;
 };
 
 export type UserRef = {
@@ -85,7 +112,14 @@ export type User = {
     username: string;
     displayName: string;
     role: Role;
+    /**
+     * Whether the account has access to this tenant.
+     */
     active: boolean;
+    /**
+     * Also belongs to another tenant or is an operator. Name and password can then only be changed by an operator.
+     */
+    shared: boolean;
     mustChangePassword: boolean;
     areaIds: Array<number>;
     createdAt: string;
@@ -106,28 +140,26 @@ export type UpdateUserRequest = {
     areaIds: Array<number>;
 };
 
+/**
+ * temporaryPassword is absent if the account already existed and was only added to the tenant.
+ */
 export type UserWithTemporaryPassword = {
     user: User;
-    temporaryPassword: string;
+    temporaryPassword?: string;
 };
-
-export type AreaKind = 'club' | 'district';
 
 export type Area = {
     id: number;
     name: string;
-    kind: AreaKind;
     active: boolean;
 };
 
 export type AreaInput = {
     name: string;
-    kind: AreaKind;
 };
 
 export type UpdateAreaRequest = {
     name: string;
-    kind: AreaKind;
     active: boolean;
 };
 
@@ -177,6 +209,8 @@ export type AuditPage = {
      */
     nextBefore?: number;
 };
+
+export type TenantId = string;
 
 export type UserId = number;
 
@@ -318,7 +352,7 @@ export type GetMeError = GetMeErrors[keyof GetMeErrors];
 
 export type GetMeResponses = {
     /**
-     * The signed-in account and the areas it can access.
+     * The signed-in account and the tenants it can access.
      */
     200: Me;
 };
@@ -350,11 +384,38 @@ export type ChangePasswordResponses = {
 
 export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
 
-export type ListUsersData = {
+export type GetOverviewData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/users';
+    url: '/api/overview';
+};
+
+export type GetOverviewErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetOverviewError = GetOverviewErrors[keyof GetOverviewErrors];
+
+export type GetOverviewResponses = {
+    /**
+     * One entry per tenant.
+     */
+    200: Array<TenantOverview>;
+};
+
+export type GetOverviewResponse = GetOverviewResponses[keyof GetOverviewResponses];
+
+export type ListUsersData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/users';
 };
 
 export type ListUsersErrors = {
@@ -377,9 +438,11 @@ export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 
 export type CreateUserData = {
     body: CreateUserRequest;
-    path?: never;
+    path: {
+        tenantId: string;
+    };
     query?: never;
-    url: '/api/users';
+    url: '/api/tenants/{tenantId}/users';
 };
 
 export type CreateUserErrors = {
@@ -403,10 +466,11 @@ export type CreateUserResponse = CreateUserResponses[keyof CreateUserResponses];
 export type UpdateUserData = {
     body: UpdateUserRequest;
     path: {
+        tenantId: string;
         userId: number;
     };
     query?: never;
-    url: '/api/users/{userId}';
+    url: '/api/tenants/{tenantId}/users/{userId}';
 };
 
 export type UpdateUserErrors = {
@@ -430,10 +494,11 @@ export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
 export type ResetUserPasswordData = {
     body?: never;
     path: {
+        tenantId: string;
         userId: number;
     };
     query?: never;
-    url: '/api/users/{userId}/password-reset';
+    url: '/api/tenants/{tenantId}/users/{userId}/password-reset';
 };
 
 export type ResetUserPasswordErrors = {
@@ -456,9 +521,11 @@ export type ResetUserPasswordResponse = ResetUserPasswordResponses[keyof ResetUs
 
 export type ListAreasData = {
     body?: never;
-    path?: never;
+    path: {
+        tenantId: string;
+    };
     query?: never;
-    url: '/api/areas';
+    url: '/api/tenants/{tenantId}/areas';
 };
 
 export type ListAreasErrors = {
@@ -481,9 +548,11 @@ export type ListAreasResponse = ListAreasResponses[keyof ListAreasResponses];
 
 export type CreateAreaData = {
     body: AreaInput;
-    path?: never;
+    path: {
+        tenantId: string;
+    };
     query?: never;
-    url: '/api/areas';
+    url: '/api/tenants/{tenantId}/areas';
 };
 
 export type CreateAreaErrors = {
@@ -507,10 +576,11 @@ export type CreateAreaResponse = CreateAreaResponses[keyof CreateAreaResponses];
 export type UpdateAreaData = {
     body: UpdateAreaRequest;
     path: {
+        tenantId: string;
         areaId: number;
     };
     query?: never;
-    url: '/api/areas/{areaId}';
+    url: '/api/tenants/{tenantId}/areas/{areaId}';
 };
 
 export type UpdateAreaErrors = {
@@ -534,10 +604,11 @@ export type UpdateAreaResponse = UpdateAreaResponses[keyof UpdateAreaResponses];
 export type ListOfficesData = {
     body?: never;
     path: {
+        tenantId: string;
         areaId: number;
     };
     query?: never;
-    url: '/api/areas/{areaId}/offices';
+    url: '/api/tenants/{tenantId}/areas/{areaId}/offices';
 };
 
 export type ListOfficesErrors = {
@@ -561,10 +632,11 @@ export type ListOfficesResponse = ListOfficesResponses[keyof ListOfficesResponse
 export type CreateOfficeData = {
     body: OfficeInput;
     path: {
+        tenantId: string;
         areaId: number;
     };
     query?: never;
-    url: '/api/areas/{areaId}/offices';
+    url: '/api/tenants/{tenantId}/areas/{areaId}/offices';
 };
 
 export type CreateOfficeErrors = {
@@ -588,10 +660,11 @@ export type CreateOfficeResponse = CreateOfficeResponses[keyof CreateOfficeRespo
 export type DeleteOfficeData = {
     body?: never;
     path: {
+        tenantId: string;
         officeId: number;
     };
     query?: never;
-    url: '/api/offices/{officeId}';
+    url: '/api/tenants/{tenantId}/offices/{officeId}';
 };
 
 export type DeleteOfficeErrors = {
@@ -615,10 +688,11 @@ export type DeleteOfficeResponse = DeleteOfficeResponses[keyof DeleteOfficeRespo
 export type UpdateOfficeData = {
     body: OfficeInput;
     path: {
+        tenantId: string;
         officeId: number;
     };
     query?: never;
-    url: '/api/offices/{officeId}';
+    url: '/api/tenants/{tenantId}/offices/{officeId}';
 };
 
 export type UpdateOfficeErrors = {
@@ -641,7 +715,9 @@ export type UpdateOfficeResponse = UpdateOfficeResponses[keyof UpdateOfficeRespo
 
 export type ListAuditEntriesData = {
     body?: never;
-    path?: never;
+    path: {
+        tenantId: string;
+    };
     query?: {
         limit?: number;
         /**
@@ -649,7 +725,7 @@ export type ListAuditEntriesData = {
          */
         before?: number;
     };
-    url: '/api/audit';
+    url: '/api/tenants/{tenantId}/audit';
 };
 
 export type ListAuditEntriesErrors = {

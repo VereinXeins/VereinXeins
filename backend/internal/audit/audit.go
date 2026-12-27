@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
@@ -22,7 +24,8 @@ type Entry struct {
 	Details    map[string]any
 }
 
-// Record must be called with the Queries of the transaction that performs the change,
+// Record belongs to the tenant of the actor, or to the platform if there is none.
+// It must be called with the Queries of the transaction that performs the change,
 // so the change and its audit entry are committed together or not at all.
 func Record(ctx context.Context, q *store.Queries, actor access.Principal, e Entry) error {
 	details := e.Details
@@ -34,11 +37,16 @@ func Record(ctx context.Context, q *store.Queries, actor access.Principal, e Ent
 		return fmt.Errorf("marshal audit details: %w", err)
 	}
 
+	var tenantID *uuid.UUID
+	if actor.TenantID != uuid.Nil {
+		tenantID = &actor.TenantID
+	}
 	var actorID *int64
 	if actor.ID != 0 {
 		actorID = &actor.ID
 	}
 	err = q.InsertAuditEntry(ctx, store.InsertAuditEntryParams{
+		TenantID:   tenantID,
 		ActorID:    actorID,
 		Action:     e.Action,
 		EntityType: e.EntityType,
@@ -70,9 +78,10 @@ func (s *Service) List(ctx context.Context, p access.Principal, limit int, befor
 	if err := access.RequireAdmin(p); err != nil {
 		return Page{}, err
 	}
-	rows, err := store.New(s.pool).ListAuditEntries(ctx, store.ListAuditEntriesParams{
-		Before:  before,
-		MaxRows: int32(limit + 1),
+	var rows []store.ListAuditEntriesRow
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
+		rows, err = q.ListAuditEntries(ctx, store.ListAuditEntriesParams{TenantID: p.TenantID, Before: before, MaxRows: int32(limit + 1)})
+		return err
 	})
 	if err != nil {
 		return Page{}, fmt.Errorf("list audit entries: %w", err)

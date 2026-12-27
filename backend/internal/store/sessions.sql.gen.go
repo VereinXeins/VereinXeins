@@ -115,6 +115,18 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	return err
 }
 
+const deleteSessionsWithoutAccess = `-- name: DeleteSessionsWithoutAccess :exec
+DELETE FROM sessions s
+WHERE s.user_id = $1
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.operator)
+  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = s.user_id AND m.active)
+`
+
+func (q *Queries) DeleteSessionsWithoutAccess(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, deleteSessionsWithoutAccess, userID)
+	return err
+}
+
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
 DELETE FROM sessions WHERE user_id = $1
 `
@@ -125,7 +137,7 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID int64) error {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active
@@ -148,6 +160,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.User.MustChangePassword,
 		&i.User.CreatedAt,
 		&i.User.LastLoginAt,
+		&i.User.Operator,
 	)
 	return i, err
 }

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
@@ -25,9 +26,11 @@ import (
 )
 
 type env struct {
-	t    *testing.T
-	pool *pgxpool.Pool
-	url  string
+	t *testing.T
+	// owner bypasses the limited rights of the app, for arranging and inspecting data.
+	owner  *pgxpool.Pool
+	url    string
+	tenant uuid.UUID
 }
 
 func newEnv(t *testing.T) *env {
@@ -37,14 +40,14 @@ func newEnv(t *testing.T) *env {
 
 func newEnvWith(t *testing.T, opts app.Options) *env {
 	t.Helper()
-	pool := testsupport.NewDatabase(t)
+	pool, owner := testsupport.NewDatabase(t)
 	handler, err := app.NewHTTPHandler(pool, slog.New(slog.NewTextHandler(io.Discard, nil)), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return &env{t: t, pool: pool, url: srv.URL}
+	return &env{t: t, owner: owner, url: srv.URL}
 }
 
 type client struct {
@@ -57,8 +60,12 @@ func (e *env) client() *client {
 	return &client{env: e, http: &http.Client{Jar: jar}}
 }
 
+// do sends a request. A path starting with /t/ belongs to the tenant created by setupAdmin.
 func (c *client) do(method, path string, body any, out any) int {
 	c.env.t.Helper()
+	if rest, ok := strings.CutPrefix(path, "/t/"); ok {
+		path = tenantPath(c.env.tenant, rest)
+	}
 	var r io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -88,6 +95,10 @@ func (c *client) do(method, path string, body any, out any) int {
 	return res.StatusCode
 }
 
+func tenantPath(tenant uuid.UUID, rest string) string {
+	return "/api/tenants/" + tenant.String() + "/" + rest
+}
+
 func (c *client) mustDo(want int, method, path string, body any, out any) {
 	c.env.t.Helper()
 	var raw json.RawMessage
@@ -112,12 +123,18 @@ func (c *client) expectError(wantStatus int, wantCode, method, path string, body
 
 const adminPassword = "admin-passwort-1"
 
+func setupRequest(password string) api.SetupRequest {
+	return api.SetupRequest{
+		TenantName: "TTV Musterhausen", TenantKind: api.Club, Username: "Admin@example.org", DisplayName: "Ada Admin", Password: password,
+	}
+}
+
 func setupAdmin(t *testing.T, e *env) *client {
 	t.Helper()
 	admin := e.client()
-	admin.mustDo(http.StatusCreated, "POST", "/api/setup", api.SetupRequest{
-		Username: "Admin", DisplayName: "Ada Admin", Password: adminPassword,
-	}, nil)
+	var me api.Me
+	admin.mustDo(http.StatusCreated, "POST", "/api/setup", setupRequest(adminPassword), &me)
+	e.tenant = me.Tenants[0].Id
 	return admin
 }
 
@@ -131,14 +148,13 @@ func TestSetup(t *testing.T) {
 		t.Fatal("setup should be required on an empty database")
 	}
 
-	anon.expectError(http.StatusBadRequest, "invalid", "POST", "/api/setup",
-		api.SetupRequest{Username: "admin", DisplayName: "A", Password: "kurz"})
+	anon.expectError(http.StatusBadRequest, "invalid", "POST", "/api/setup", setupRequest("kurz"))
 
 	admin := setupAdmin(t, e)
 
 	var me api.Me
 	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
-	if me.User.Username != "admin" || me.User.Role != api.Admin {
+	if me.User.Username != "admin@example.org" || !me.User.Operator || len(me.Tenants) != 1 || me.Tenants[0].Role != api.Admin {
 		t.Fatalf("unexpected me: %+v", me.User)
 	}
 
@@ -146,15 +162,14 @@ func TestSetup(t *testing.T) {
 	if status.Required {
 		t.Fatal("setup should no longer be required")
 	}
-	anon.expectError(http.StatusConflict, "conflict", "POST", "/api/setup",
-		api.SetupRequest{Username: "second", DisplayName: "B", Password: adminPassword})
+	anon.expectError(http.StatusConflict, "conflict", "POST", "/api/setup", setupRequest(adminPassword))
 }
 
 func TestAuthenticationRequired(t *testing.T) {
 	e := newEnv(t)
 	anon := e.client()
 	anon.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
-	anon.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/users", nil)
+	anon.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/t/users", nil)
 	anon.mustDo(http.StatusOK, "GET", "/api/health", nil, nil)
 }
 
@@ -164,8 +179,8 @@ func TestLoginLogout(t *testing.T) {
 	c := e.client()
 
 	c.expectError(http.StatusUnauthorized, "unauthenticated", "POST", "/api/auth/login",
-		api.LoginRequest{Username: "admin", Password: "falsch"})
-	c.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "ADMIN", Password: adminPassword}, nil)
+		api.LoginRequest{Username: "admin@example.org", Password: "falsch"})
+	c.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: " ADMIN@Example.org ", Password: adminPassword}, nil)
 	c.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, nil)
 	c.mustDo(http.StatusNoContent, "POST", "/api/auth/logout", nil, nil)
 	c.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
@@ -177,10 +192,10 @@ func TestLoginLockout(t *testing.T) {
 	c := e.client()
 
 	for range 8 {
-		c.do("POST", "/api/auth/login", api.LoginRequest{Username: "admin", Password: "falsch"}, nil)
+		c.do("POST", "/api/auth/login", api.LoginRequest{Username: "admin@example.org", Password: "falsch"}, nil)
 	}
 	c.expectError(http.StatusTooManyRequests, "rate_limited", "POST", "/api/auth/login",
-		api.LoginRequest{Username: "admin", Password: adminPassword})
+		api.LoginRequest{Username: "admin@example.org", Password: adminPassword})
 }
 
 func TestSessionRecordsClientIP(t *testing.T) {
@@ -196,7 +211,7 @@ func TestSessionRecordsClientIP(t *testing.T) {
 			e := newEnvWith(t, app.Options{SessionTTL: time.Hour, TrustedProxies: tt.trusted})
 			setupAdmin(t, e)
 
-			req, err := http.NewRequest("POST", e.url+"/api/auth/login", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+			req, err := http.NewRequest("POST", e.url+"/api/auth/login", strings.NewReader(`{"username":"admin@example.org","password":"`+adminPassword+`"}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -213,7 +228,7 @@ func TestSessionRecordsClientIP(t *testing.T) {
 			}
 
 			var ip string
-			if err := e.pool.QueryRow(context.Background(), "SELECT ip FROM sessions ORDER BY created_at DESC LIMIT 1").Scan(&ip); err != nil {
+			if err := e.owner.QueryRow(context.Background(), "SELECT ip FROM sessions ORDER BY created_at DESC LIMIT 1").Scan(&ip); err != nil {
 				t.Fatal(err)
 			}
 			if ip != tt.want {
@@ -228,48 +243,48 @@ func TestContributorFlowAndAreaSeparation(t *testing.T) {
 	admin := setupAdmin(t, e)
 
 	var clubA, clubB api.Area
-	admin.mustDo(http.StatusCreated, "POST", "/api/areas", api.AreaInput{Name: "TTV Musterhausen", Kind: api.Club}, &clubA)
-	admin.mustDo(http.StatusCreated, "POST", "/api/areas", api.AreaInput{Name: "TTC Nachbardorf", Kind: api.Club}, &clubB)
-	admin.expectError(http.StatusConflict, "conflict", "POST", "/api/areas", api.AreaInput{Name: "ttv musterhausen", Kind: api.Club})
-	admin.mustDo(http.StatusCreated, "POST", fmt.Sprintf("/api/areas/%d/offices", clubB.Id), api.OfficeInput{Name: "Kassenwart"}, nil)
+	admin.mustDo(http.StatusCreated, "POST", "/t/areas", api.AreaInput{Name: "TTV Musterhausen"}, &clubA)
+	admin.mustDo(http.StatusCreated, "POST", "/t/areas", api.AreaInput{Name: "TTC Nachbardorf"}, &clubB)
+	admin.expectError(http.StatusConflict, "conflict", "POST", "/t/areas", api.AreaInput{Name: "ttv musterhausen"})
+	admin.mustDo(http.StatusCreated, "POST", fmt.Sprintf("/t/areas/%d/offices", clubB.Id), api.OfficeInput{Name: "Kassenwart"}, nil)
 
 	var created api.UserWithTemporaryPassword
-	admin.mustDo(http.StatusCreated, "POST", "/api/users", api.CreateUserRequest{
-		Username: "berta", DisplayName: "Berta Beispiel", Role: api.Contributor, AreaIds: []int64{clubA.Id},
+	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
+		Username: "berta@example.org", DisplayName: "Berta Beispiel", Role: api.Contributor, AreaIds: []int64{clubA.Id},
 	}, &created)
-	if !created.User.MustChangePassword || created.TemporaryPassword == "" {
+	if !created.User.MustChangePassword || created.TemporaryPassword == nil {
 		t.Fatalf("new user should get a temporary password: %+v", created)
 	}
 
 	berta := e.client()
 	var me api.Me
-	berta.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "berta", Password: created.TemporaryPassword}, &me)
+	berta.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "berta@example.org", Password: *created.TemporaryPassword}, &me)
 	if !me.User.MustChangePassword {
 		t.Fatal("login with temporary password should require a change")
 	}
-	berta.expectError(http.StatusForbidden, "password_change_required", "GET", "/api/areas", nil)
+	berta.expectError(http.StatusForbidden, "password_change_required", "GET", "/t/areas", nil)
 	berta.mustDo(http.StatusNoContent, "PUT", "/api/auth/password", api.ChangePasswordRequest{
-		CurrentPassword: created.TemporaryPassword, NewPassword: "bertas-neues-passwort",
+		CurrentPassword: *created.TemporaryPassword, NewPassword: "bertas-neues-passwort",
 	}, nil)
 
 	var visible []api.Area
-	berta.mustDo(http.StatusOK, "GET", "/api/areas", nil, &visible)
+	berta.mustDo(http.StatusOK, "GET", "/t/areas", nil, &visible)
 	if len(visible) != 1 || visible[0].Id != clubA.Id {
 		t.Fatalf("contributor should only see club A, got %+v", visible)
 	}
-	berta.mustDo(http.StatusOK, "GET", fmt.Sprintf("/api/areas/%d/offices", clubA.Id), nil, nil)
-	berta.expectError(http.StatusForbidden, "forbidden", "GET", fmt.Sprintf("/api/areas/%d/offices", clubB.Id), nil)
-	berta.expectError(http.StatusForbidden, "forbidden", "POST", "/api/areas", api.AreaInput{Name: "Eigener Verein", Kind: api.Club})
-	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/api/users", nil)
-	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/api/audit", nil)
+	berta.mustDo(http.StatusOK, "GET", fmt.Sprintf("/t/areas/%d/offices", clubA.Id), nil, nil)
+	berta.expectError(http.StatusForbidden, "forbidden", "GET", fmt.Sprintf("/t/areas/%d/offices", clubB.Id), nil)
+	berta.expectError(http.StatusForbidden, "forbidden", "POST", "/t/areas", api.AreaInput{Name: "Eigener Verein"})
+	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/t/users", nil)
+	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/t/audit", nil)
 
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/api/areas/%d", clubA.Id), api.UpdateAreaRequest{Name: clubA.Name, Kind: api.Club, Active: false}, nil)
-	berta.mustDo(http.StatusOK, "GET", "/api/areas", nil, &visible)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/areas/%d", clubA.Id), api.UpdateAreaRequest{Name: clubA.Name, Active: false}, nil)
+	berta.mustDo(http.StatusOK, "GET", "/t/areas", nil, &visible)
 	if len(visible) != 0 {
 		t.Fatalf("inactive areas must disappear for contributors, got %+v", visible)
 	}
 
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/api/users/%d", created.User.Id), api.UpdateUserRequest{
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", created.User.Id), api.UpdateUserRequest{
 		DisplayName: "Berta Beispiel", Role: api.Contributor, Active: false, AreaIds: []int64{clubA.Id},
 	}, nil)
 	berta.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
@@ -280,11 +295,11 @@ func TestOffices(t *testing.T) {
 	admin := setupAdmin(t, e)
 
 	var area api.Area
-	admin.mustDo(http.StatusCreated, "POST", "/api/areas", api.AreaInput{Name: "Bezirk Mittelbaden", Kind: api.District}, &area)
+	admin.mustDo(http.StatusCreated, "POST", "/t/areas", api.AreaInput{Name: "Bezirk Mittelbaden"}, &area)
 	var me api.Me
 	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
 
-	path := fmt.Sprintf("/api/areas/%d/offices", area.Id)
+	path := fmt.Sprintf("/t/areas/%d/offices", area.Id)
 	var office api.Office
 	admin.mustDo(http.StatusCreated, "POST", path, api.OfficeInput{Name: "Spielleiter", HolderId: &me.User.Id}, &office)
 	if office.Holder == nil || office.Holder.DisplayName != "Ada Admin" {
@@ -296,11 +311,11 @@ func TestOffices(t *testing.T) {
 	admin.expectError(http.StatusBadRequest, "invalid", "POST", path, api.OfficeInput{Name: "Pressewart", HolderId: &missing})
 
 	var updated api.Office
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/api/offices/%d", office.Id), api.OfficeInput{Name: "Spielleiter Herren"}, &updated)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.OfficeInput{Name: "Spielleiter Herren"}, &updated)
 	if updated.Holder != nil || updated.Name != "Spielleiter Herren" {
 		t.Fatalf("holder should be cleared: %+v", updated)
 	}
-	admin.mustDo(http.StatusNoContent, "DELETE", fmt.Sprintf("/api/offices/%d", office.Id), nil, nil)
+	admin.mustDo(http.StatusNoContent, "DELETE", fmt.Sprintf("/t/offices/%d", office.Id), nil, nil)
 
 	var offices []api.Office
 	admin.mustDo(http.StatusOK, "GET", path, nil, &offices)
@@ -315,10 +330,10 @@ func TestLastAdminIsProtected(t *testing.T) {
 	var me api.Me
 	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
 
-	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/api/users/%d", me.User.Id), api.UpdateUserRequest{
+	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/t/users/%d", me.User.Id), api.UpdateUserRequest{
 		DisplayName: "Ada Admin", Role: api.Contributor, Active: true, AreaIds: []int64{},
 	})
-	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/api/users/%d", me.User.Id), api.UpdateUserRequest{
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/t/users/%d", me.User.Id), api.UpdateUserRequest{
 		DisplayName: "Ada Admin", Role: api.Admin, Active: false, AreaIds: []int64{},
 	})
 }
@@ -328,43 +343,43 @@ func TestPasswordResetEndsSessions(t *testing.T) {
 	admin := setupAdmin(t, e)
 
 	var created api.UserWithTemporaryPassword
-	admin.mustDo(http.StatusCreated, "POST", "/api/users", api.CreateUserRequest{
-		Username: "carl", DisplayName: "Carl", Role: api.Admin, AreaIds: []int64{},
+	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
+		Username: "carl@example.org", DisplayName: "Carl", Role: api.Admin, AreaIds: []int64{},
 	}, &created)
 	carl := e.client()
-	carl.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "carl", Password: created.TemporaryPassword}, nil)
+	carl.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "carl@example.org", Password: *created.TemporaryPassword}, nil)
 
 	var reset api.UserWithTemporaryPassword
-	admin.mustDo(http.StatusOK, "POST", fmt.Sprintf("/api/users/%d/password-reset", created.User.Id), nil, &reset)
+	admin.mustDo(http.StatusOK, "POST", fmt.Sprintf("/t/users/%d/password-reset", created.User.Id), nil, &reset)
 	carl.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
 	carl.expectError(http.StatusUnauthorized, "unauthenticated", "POST", "/api/auth/login",
-		api.LoginRequest{Username: "carl", Password: created.TemporaryPassword})
-	carl.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "carl", Password: reset.TemporaryPassword}, nil)
+		api.LoginRequest{Username: "carl@example.org", Password: *created.TemporaryPassword})
+	carl.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "carl@example.org", Password: *reset.TemporaryPassword}, nil)
 }
 
 func TestAuditLog(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	admin.mustDo(http.StatusCreated, "POST", "/api/areas", api.AreaInput{Name: "TTV Musterhausen", Kind: api.Club}, nil)
+	admin.mustDo(http.StatusCreated, "POST", "/t/areas", api.AreaInput{Name: "TTV Musterhausen"}, nil)
 
 	var page api.AuditPage
-	admin.mustDo(http.StatusOK, "GET", "/api/audit?limit=1", nil, &page)
+	admin.mustDo(http.StatusOK, "GET", "/t/audit?limit=1", nil, &page)
 	if len(page.Entries) != 1 || page.Entries[0].Action != "area.created" || page.NextBefore == nil {
 		t.Fatalf("unexpected first page: %+v", page)
 	}
 	if page.Entries[0].ActorName != "Ada Admin" {
 		t.Fatalf("actor not recorded: %+v", page.Entries[0])
 	}
-	admin.mustDo(http.StatusOK, "GET", fmt.Sprintf("/api/audit?limit=1&before=%d", *page.NextBefore), nil, &page)
+	admin.mustDo(http.StatusOK, "GET", fmt.Sprintf("/t/audit?limit=1&before=%d", *page.NextBefore), nil, &page)
 	if len(page.Entries) != 1 || page.Entries[0].Action != "setup.completed" {
 		t.Fatalf("unexpected second page: %+v", page)
 	}
 
 	ctx := context.Background()
-	if _, err := e.pool.Exec(ctx, "UPDATE audit_log SET summary = 'manipuliert'"); err == nil {
+	if _, err := e.owner.Exec(ctx, "UPDATE audit_log SET summary = 'manipuliert'"); err == nil {
 		t.Fatal("audit_log must reject UPDATE")
 	}
-	if _, err := e.pool.Exec(ctx, "DELETE FROM audit_log"); err == nil {
+	if _, err := e.owner.Exec(ctx, "DELETE FROM audit_log"); err == nil {
 		t.Fatal("audit_log must reject DELETE")
 	}
 }
@@ -380,7 +395,7 @@ func TestSetupCode(t *testing.T) {
 	}
 
 	wrong, right := "falsch", "geheimer-code"
-	req := api.SetupRequest{Username: "admin", DisplayName: "Ada Admin", Password: adminPassword}
+	req := setupRequest(adminPassword)
 	anon.expectError(http.StatusForbidden, "forbidden", "POST", "/api/setup", req)
 	req.SetupCode = &wrong
 	anon.expectError(http.StatusForbidden, "forbidden", "POST", "/api/setup", req)
@@ -401,7 +416,7 @@ func TestLoginLockoutHoldsForParallelRequests(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 25 {
 		wg.Go(func() {
-			res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"falsch"}`))
+			res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin@example.org","password":"falsch"}`))
 			if err != nil {
 				t.Error(err)
 				return
@@ -435,12 +450,12 @@ func TestLoginFailsIfPasswordChangesMeanwhile(t *testing.T) {
 	setupAdmin(t, e)
 	ctx := context.Background()
 
-	tx, err := e.pool.Begin(ctx)
+	tx, err := e.owner.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "UPDATE users SET password_hash = 'reset' WHERE username = 'admin'"); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE users SET password_hash = 'reset' WHERE username = 'admin@example.org'"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -457,7 +472,7 @@ func TestCrossOriginRequestsAreRejected(t *testing.T) {
 	e := newEnv(t)
 	setupAdmin(t, e)
 	for site, want := range map[string]int{"same-origin": http.StatusOK, "same-site": http.StatusForbidden, "cross-site": http.StatusForbidden} {
-		req, err := http.NewRequest("POST", e.url+"/api/auth/login", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+		req, err := http.NewRequest("POST", e.url+"/api/auth/login", strings.NewReader(`{"username":"admin@example.org","password":"`+adminPassword+`"}`))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -482,16 +497,16 @@ func TestLoginKeepsLaterAttempts(t *testing.T) {
 	setupAdmin(t, e)
 	ctx := context.Background()
 
-	tx, err := e.pool.Begin(ctx)
+	tx, err := e.owner.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin' FOR UPDATE"); err != nil {
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin@example.org' FOR UPDATE"); err != nil {
 		t.Fatal(err)
 	}
 	login := loginWaitingForLock(t, e)
-	if _, err := e.pool.Exec(ctx, "INSERT INTO login_failures (username, ip) VALUES ('admin', '203.0.113.7')"); err != nil {
+	if _, err := e.owner.Exec(ctx, "INSERT INTO login_failures (username, ip) VALUES ('admin@example.org', '203.0.113.7')"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -502,7 +517,7 @@ func TestLoginKeepsLaterAttempts(t *testing.T) {
 	}
 
 	var attempts int
-	if err := e.pool.QueryRow(ctx, "SELECT count(*) FROM login_failures WHERE username = 'admin'").Scan(&attempts); err != nil {
+	if err := e.owner.QueryRow(ctx, "SELECT count(*) FROM login_failures WHERE username = 'admin@example.org'").Scan(&attempts); err != nil {
 		t.Fatal(err)
 	}
 	if attempts != 1 {
@@ -515,12 +530,15 @@ func TestLoginReturnsCurrentRole(t *testing.T) {
 	setupAdmin(t, e)
 	ctx := context.Background()
 
-	tx, err := e.pool.Begin(ctx)
+	tx, err := e.owner.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, "UPDATE users SET role = 'contributor' WHERE username = 'admin'"); err != nil {
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin@example.org' FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "UPDATE memberships SET role = 'contributor'"); err != nil {
 		t.Fatal(err)
 	}
 	login := loginWaitingForLock(t, e)
@@ -528,8 +546,8 @@ func TestLoginReturnsCurrentRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := <-login
-	if got.status != http.StatusOK || got.me.User.Role != api.Contributor {
-		t.Fatalf("login: status %d, role %q, want 200 and contributor", got.status, got.me.User.Role)
+	if got.status != http.StatusOK || len(got.me.Tenants) != 1 || got.me.Tenants[0].Role != api.Contributor {
+		t.Fatalf("login: status %d, tenants %+v, want 200 and contributor", got.status, got.me.Tenants)
 	}
 }
 
@@ -543,7 +561,7 @@ func loginWaitingForLock(t *testing.T, e *env) <-chan loginResult {
 	t.Helper()
 	result := make(chan loginResult, 1)
 	go func() {
-		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin@example.org","password":"`+adminPassword+`"}`))
 		if err != nil {
 			result <- loginResult{}
 			return
@@ -563,7 +581,7 @@ func waitForBlocked(t *testing.T, e *env, n int) {
 	t.Helper()
 	blocked := 0
 	for range 200 {
-		if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity
+		if err := e.owner.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity
 			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}
