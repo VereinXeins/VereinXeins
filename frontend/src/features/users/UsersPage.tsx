@@ -158,7 +158,7 @@ export function UsersPage() {
           onCreated={setIssued}
         />
       )}
-      {issued && <TemporaryPasswordDialog result={issued} onClose={() => setIssued(null)} />}
+      {issued && <TemporaryPasswordDialog issued={{ ...issued.user, temporaryPassword: issued.temporaryPassword }} onClose={() => setIssued(null)} />}
     </>
   );
 }

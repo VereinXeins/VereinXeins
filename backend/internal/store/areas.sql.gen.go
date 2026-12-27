@@ -310,6 +310,51 @@ func (q *Queries) ListOffices(ctx context.Context, arg ListOfficesParams) ([]Lis
 	return items, nil
 }
 
+const listOfficesOfUser = `-- name: ListOfficesOfUser :many
+SELECT o.id, o.name, a.name AS area_name, COALESCE(o.deputy_id = $1::bigint, false)::boolean AS deputy
+FROM offices o
+JOIN areas a ON a.id = o.area_id
+WHERE o.tenant_id = $2 AND a.active AND (o.holder_id = $1::bigint OR o.deputy_id = $1::bigint)
+ORDER BY lower(a.name), lower(o.name), o.id
+`
+
+type ListOfficesOfUserParams struct {
+	UserID   int64
+	TenantID uuid.UUID
+}
+
+type ListOfficesOfUserRow struct {
+	ID       int64
+	Name     string
+	AreaName string
+	Deputy   bool
+}
+
+func (q *Queries) ListOfficesOfUser(ctx context.Context, arg ListOfficesOfUserParams) ([]ListOfficesOfUserRow, error) {
+	rows, err := q.db.Query(ctx, listOfficesOfUser, arg.UserID, arg.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOfficesOfUserRow
+	for rows.Next() {
+		var i ListOfficesOfUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.AreaName,
+			&i.Deputy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockArea = `-- name: LockArea :one
 SELECT id, name, kind, active, created_at, tenant_id FROM areas WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `

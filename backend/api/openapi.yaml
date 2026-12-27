@@ -13,6 +13,7 @@ tags:
   - name: users
   - name: areas
   - name: audit
+  - name: platform
 
 paths:
   /api/health:
@@ -321,13 +322,93 @@ paths:
       tags: [audit]
       description: Newest first. Admins only.
       parameters:
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
-        - name: before
-          in: query
-          description: Return entries with an id lower than this (pagination cursor).
-          schema: { type: integer, format: int64 }
+        - $ref: "#/components/parameters/AuditLimit"
+        - $ref: "#/components/parameters/AuditBefore"
+      responses:
+        "200":
+          description: A page of audit entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditPage" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/platform/tenants:
+    get:
+      operationId: listTenants
+      tags: [platform]
+      description: All tenants. Operators only.
+      responses:
+        "200":
+          description: Tenants.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ManagedTenant" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createTenant
+      tags: [platform]
+      description: Creates a tenant with its first admin. An existing account keeps its name and password. Operators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTenantRequest" }
+      responses:
+        "201":
+          description: Created tenant and its admin.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedTenant" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/platform/tenants/{tenantId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    put:
+      operationId: updateTenant
+      tags: [platform]
+      description: Nobody can access a deactivated tenant; its data is kept. Operators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTenantRequest" }
+      responses:
+        "200":
+          description: Updated tenant.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ManagedTenant" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/platform/password-reset:
+    post:
+      operationId: resetAccountPassword
+      tags: [platform]
+      description: Sets a temporary password for any account and ends its sessions. Operators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetAccountPasswordRequest" }
+      responses:
+        "200":
+          description: New temporary password, shown once.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountPassword" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/platform/audit:
+    get:
+      operationId: listPlatformAuditEntries
+      tags: [platform]
+      description: Events that belong to no tenant, newest first. Operators only.
+      parameters:
+        - $ref: "#/components/parameters/AuditLimit"
+        - $ref: "#/components/parameters/AuditBefore"
       responses:
         "200":
           description: A page of audit entries.
@@ -344,6 +425,15 @@ components:
       name: ehrenamt_session
 
   parameters:
+    AuditLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    AuditBefore:
+      name: before
+      in: query
+      description: Return entries with an id lower than this (pagination cursor).
+      schema: { type: integer, format: int64 }
     TenantId:
       name: tenantId
       in: path
@@ -403,6 +493,11 @@ components:
       pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
       maxLength: 254
       description: E-mail address, unique across all tenants. Case-insensitive, stored in lower case.
+    LoginName:
+      type: string
+      minLength: 1
+      maxLength: 254
+      description: E-mail address; accounts created before that rule keep their old name.
     DisplayName:
       type: string
       minLength: 1
@@ -427,7 +522,7 @@ components:
       type: object
       required: [username, password]
       properties:
-        username: { type: string, minLength: 1, maxLength: 254, description: E-mail address; accounts created before that rule keep their old name. }
+        username: { $ref: "#/components/schemas/LoginName" }
         password: { type: string, minLength: 1, maxLength: 256 }
 
     ChangePasswordRequest:
@@ -462,12 +557,74 @@ components:
 
     TenantOverview:
       type: object
-      required: [tenant, areas]
+      required: [tenant, areas, offices]
       properties:
         tenant: { $ref: "#/components/schemas/Tenant" }
         areas:
           type: array
           items: { $ref: "#/components/schemas/Area" }
+        offices:
+          type: array
+          description: Offices the signed-in account holds or deputises.
+          items: { $ref: "#/components/schemas/OwnOffice" }
+
+    OwnOffice:
+      type: object
+      required: [id, name, areaName, deputy]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        areaName: { type: string }
+        deputy: { type: boolean, description: Whether the account is the deputy instead of the holder. }
+
+    ManagedTenant:
+      type: object
+      required: [id, name, kind, active, members, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { $ref: "#/components/schemas/TenantName" }
+        kind: { $ref: "#/components/schemas/TenantKind" }
+        active: { type: boolean }
+        members: { type: integer, format: int64, description: Accounts with access. }
+        createdAt: { type: string, format: date-time }
+
+    CreateTenantRequest:
+      type: object
+      required: [name, kind, adminUsername, adminDisplayName]
+      properties:
+        name: { $ref: "#/components/schemas/TenantName" }
+        kind: { $ref: "#/components/schemas/TenantKind" }
+        adminUsername: { $ref: "#/components/schemas/LoginName" }
+        adminDisplayName: { $ref: "#/components/schemas/DisplayName" }
+
+    CreatedTenant:
+      type: object
+      required: [tenant, admin]
+      properties:
+        tenant: { $ref: "#/components/schemas/ManagedTenant" }
+        admin: { $ref: "#/components/schemas/UserWithTemporaryPassword" }
+
+    UpdateTenantRequest:
+      type: object
+      required: [name, kind, active]
+      properties:
+        name: { $ref: "#/components/schemas/TenantName" }
+        kind: { $ref: "#/components/schemas/TenantKind" }
+        active: { type: boolean }
+
+    ResetAccountPasswordRequest:
+      type: object
+      required: [username]
+      properties:
+        username: { $ref: "#/components/schemas/LoginName" }
+
+    AccountPassword:
+      type: object
+      required: [user, username, temporaryPassword]
+      properties:
+        user: { $ref: "#/components/schemas/UserRef" }
+        username: { type: string }
+        temporaryPassword: { type: string }
 
     CurrentUser:
       type: object
@@ -518,7 +675,7 @@ components:
       type: object
       required: [username, displayName, role, areaIds]
       properties:
-        username: { $ref: "#/components/schemas/Username" }
+        username: { $ref: "#/components/schemas/LoginName" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
         role: { $ref: "#/components/schemas/Role" }
         areaIds:

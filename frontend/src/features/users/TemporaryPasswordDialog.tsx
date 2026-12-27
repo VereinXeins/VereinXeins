@@ -10,12 +10,13 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import type { UserWithTemporaryPassword } from "../../api/gen";
+// Without a password the account existed before and keeps its own.
+export type IssuedPassword = { displayName: string; username: string; temporaryPassword?: string };
 
-export function TemporaryPasswordDialog({ result, onClose }: { result: UserWithTemporaryPassword; onClose: () => void }) {
+export function TemporaryPasswordDialog({ issued, onClose }: { issued: IssuedPassword; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
 
-  const password = result.temporaryPassword;
+  const password = issued.temporaryPassword;
 
   if (password === undefined) {
     return (
@@ -23,7 +24,7 @@ export function TemporaryPasswordDialog({ result, onClose }: { result: UserWithT
         <DialogTitle>Konto aufgenommen</DialogTitle>
         <DialogContent>
           <Typography>
-            <strong>{result.user.displayName}</strong> hatte schon ein Konto und meldet sich mit dem bisherigen Passwort an. Der Verein erscheint dort beim nächsten Laden der App.
+            <strong>{issued.displayName}</strong> hatte schon ein Konto und meldet sich mit dem bisherigen Passwort an. Der Verein erscheint dort beim nächsten Laden der App.
           </Typography>
         </DialogContent>
         <DialogActions>
@@ -46,7 +47,7 @@ export function TemporaryPasswordDialog({ result, onClose }: { result: UserWithT
       <DialogContent>
         <Stack spacing={2}>
           <Typography>
-            Gib dieses Passwort an <strong>{result.user.displayName}</strong> (Anmeldename <strong>{result.user.username}</strong>) weiter.
+            Gib dieses Passwort an <strong>{issued.displayName}</strong> (Anmeldename <strong>{issued.username}</strong>) weiter.
             Bei der ersten Anmeldung muss ein eigenes Passwort gesetzt werden.
           </Typography>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>

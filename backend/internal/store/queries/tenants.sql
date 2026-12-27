@@ -4,6 +4,22 @@ SELECT set_config('app.tenant_id', @tenant_id::text, true);
 -- name: CreateTenant :one
 INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING *;
 
+-- name: ListTenants :many
+SELECT sqlc.embed(t), (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+FROM tenants t
+ORDER BY lower(t.name), t.id;
+
+-- name: GetTenant :one
+SELECT sqlc.embed(t), (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+FROM tenants t
+WHERE t.id = $1;
+
+-- name: LockTenant :one
+SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
+
+-- name: UpdateTenant :exec
+UPDATE tenants SET name = $2, kind = $3, active = $4 WHERE id = $1;
+
 -- name: ListAccessibleTenants :many
 SELECT t.id, t.name, t.kind, m.role
 FROM memberships m

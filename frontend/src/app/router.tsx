@@ -10,8 +10,11 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
 import { HomePage } from "../features/home/HomePage";
+import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
+import { TenantsPage } from "../features/platform/TenantsPage";
 import { UsersPage } from "../features/users/UsersPage";
 import { AppShell } from "./AppShell";
+import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };
 
@@ -72,6 +75,17 @@ const tenantRoute = createRoute({
     }
     return { tenant };
   },
+  component: TenantOutlet,
+});
+
+const platformRoute = createRoute({
+  getParentRoute: () => authedRoute,
+  path: "/betrieb",
+  beforeLoad: ({ context }) => {
+    if (!context.me.user.operator) {
+      throw redirect({ to: "/" });
+    }
+  },
 });
 
 const adminOnly = ({ context }: { context: { tenant: Tenant } }) => {
@@ -90,6 +104,10 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
+    ]),
+    platformRoute.addChildren([
+      createRoute({ getParentRoute: () => platformRoute, path: "/vereine", component: TenantsPage }),
+      createRoute({ getParentRoute: () => platformRoute, path: "/protokoll", component: PlatformAuditPage }),
     ]),
   ]),
 ]);

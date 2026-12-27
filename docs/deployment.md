@@ -75,7 +75,7 @@ Das Präfix liefert `gh api repos/<Owner>/<Repo>/actions/oidc/customization/sub`
 
 ### Testkonten
 
-Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment die Demokonten `admin@example.org`, `zuarbeit@example.org` und `bezirk@example.org` samt Beispielbereichen an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr.
+Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment die Demokonten `admin@example.org`, `zuarbeit@example.org` und `bezirk@example.org` samt drei Beispielvereinen an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr.
 
 Alle drei Konten haben dasselbe Passwort: Wer es kennt, kann sich auch als Admin anmelden. Deshalb ein langes, zufälliges Passwort wählen und nur an Personen geben, die Admin sein dürfen.
 

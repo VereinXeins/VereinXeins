@@ -11,7 +11,7 @@ import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
-import type { TenantOverview } from "../../api/gen";
+import type { OwnOffice, Tenant, TenantOverview } from "../../api/gen";
 import { getOverviewOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { roleLabel, tenantKindLabel } from "../../shared/format";
@@ -30,6 +30,7 @@ const today = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric"
 export function HomePage() {
   const me = useMe();
   const overview = useQuery(getOverviewOptions());
+  const offices = overview.data?.flatMap(({ tenant, offices }) => offices.map((office) => ({ office, tenant }))) ?? [];
 
   return (
     <Stack spacing={4}>
@@ -44,6 +45,17 @@ export function HomePage() {
             Schön, dass du da bist. Hier entsteht dein Überblick über Aufgaben, Abläufe und Ablage.
           </Typography>
       </Box>
+
+      {offices.length > 0 && (
+        <section>
+          <SectionTitle title="Deine Ämter" />
+          <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", md: "repeat(3, 1fr)" } }}>
+            {offices.map(({ office, tenant }) => (
+              <OfficeCard key={office.id} office={office} tenant={tenant} />
+            ))}
+          </Box>
+        </section>
+      )}
 
       <section>
         <SectionTitle title="Deine Vereine" />
@@ -80,6 +92,27 @@ export function HomePage() {
 
       <StatusCard />
     </Stack>
+  );
+}
+
+function OfficeCard({ office, tenant }: { office: OwnOffice; tenant: Tenant }) {
+  return (
+    <Card>
+      <CardActionArea component={Link} to={`/vereine/${tenant.id}/bereiche`} sx={{ p: 2.5, height: "100%" }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+          <Typography sx={{ fontWeight: 600 }} noWrap>
+            {office.name}
+          </Typography>
+          {office.deputy && <Chip size="small" variant="outlined" label="Vertretung" />}
+        </Stack>
+        <Typography variant="body2" color="textSecondary">
+          {office.areaName}
+        </Typography>
+        <Typography variant="body2" color="textSecondary">
+          {tenant.name}
+        </Typography>
+      </CardActionArea>
+    </Card>
   );
 }
 

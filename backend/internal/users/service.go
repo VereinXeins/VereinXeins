@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
+
+var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
 // User is an account as seen from one tenant: Role, Active and AreaIDs describe its membership there.
 type User struct {
@@ -79,78 +82,108 @@ type CreateInput struct {
 	AreaIDs     []int64
 }
 
-// Create adds a person to the tenant. If the login name already has an account, that account becomes a member and
-// keeps its name and password; the returned password is then empty.
+// NewMember is a validated person who has not been added to a tenant yet. Preparing is separate from adding
+// because hashing the password is too slow to do inside a transaction.
+type NewMember struct {
+	in                              CreateInput
+	displayName                     string
+	temporaryPassword, passwordHash string
+}
+
+func PrepareMember(ctx context.Context, in CreateInput) (NewMember, error) {
+	displayName := strings.TrimSpace(in.DisplayName)
+	if displayName == "" {
+		return NewMember{}, apperr.Invalid("Bitte einen Namen angeben.")
+	}
+	if !in.Role.Valid() {
+		return NewMember{}, apperr.Invalid("Unbekannte Rolle.")
+	}
+	password, hash, err := newTemporaryPassword(ctx)
+	if err != nil {
+		return NewMember{}, err
+	}
+	return NewMember{in: in, displayName: displayName, temporaryPassword: password, passwordHash: hash}, nil
+}
+
+// Add adds the person to the tenant of p. If the login name already has an account, that account becomes a member
+// and keeps its name and password; the returned password is then empty.
+func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal) (User, string, error) {
+	if err := q.LockAccounts(ctx); err != nil {
+		return User{}, "", fmt.Errorf("lock accounts: %w", err)
+	}
+	areaIDs, err := validAreaIDs(ctx, q, p, m.in.AreaIDs)
+	if err != nil {
+		return User{}, "", err
+	}
+	username := auth.NormalizeUsername(m.in.Username)
+	account, err := q.GetUserByUsername(ctx, username)
+	exists := err == nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		if !emailPattern.MatchString(username) {
+			return User{}, "", apperr.Invalid("Bitte eine gültige E-Mail-Adresse angeben.")
+		}
+		account, err = q.CreateUser(ctx, store.CreateUserParams{
+			Username:           username,
+			DisplayName:        m.displayName,
+			PasswordHash:       m.passwordHash,
+			MustChangePassword: true,
+		})
+	}
+	if err != nil {
+		return User{}, "", fmt.Errorf("find or create account: %w", err)
+	}
+	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(m.in.Role)})
+	if database.IsUniqueViolation(err) {
+		return User{}, "", apperr.Conflict("Diese Person hat hier bereits ein Konto.")
+	}
+	if err != nil {
+		return User{}, "", fmt.Errorf("create membership: %w", err)
+	}
+	if err := setAreas(ctx, q, p, account.ID, areaIDs); err != nil {
+		return User{}, "", err
+	}
+	password := m.temporaryPassword
+	summary := "Konto angelegt"
+	if exists {
+		password = ""
+		summary = "Bestehendes Konto aufgenommen"
+	}
+	member, err := getMember(ctx, q, p, account.ID)
+	if err != nil {
+		return User{}, "", err
+	}
+	err = audit.Record(ctx, q, p, audit.Entry{
+		Action:     "user.created",
+		EntityType: "user",
+		EntityID:   audit.ID(account.ID),
+		Summary:    summary,
+		Details:    map[string]any{"role": m.in.Role, "areaIds": areaIDs, "existingAccount": exists},
+	})
+	if err != nil {
+		return User{}, "", err
+	}
+	return fromRow(member, areaIDs), password, nil
+}
+
 func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput) (User, string, error) {
 	if err := access.RequireAdmin(p); err != nil {
 		return User{}, "", err
 	}
-	displayName := strings.TrimSpace(in.DisplayName)
-	if displayName == "" {
-		return User{}, "", apperr.Invalid("Bitte einen Namen angeben.")
-	}
-	if !in.Role.Valid() {
-		return User{}, "", apperr.Invalid("Unbekannte Rolle.")
-	}
-	tempPassword, hash, err := newTemporaryPassword(ctx)
+	member, err := PrepareMember(ctx, in)
 	if err != nil {
 		return User{}, "", err
 	}
 
 	var user User
+	var password string
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
-		if err := q.LockAccounts(ctx); err != nil {
-			return fmt.Errorf("lock accounts: %w", err)
-		}
-		areaIDs, err := validAreaIDs(ctx, q, p, in.AreaIDs)
-		if err != nil {
-			return err
-		}
-		account, err := q.GetUserByUsername(ctx, auth.NormalizeUsername(in.Username))
-		exists := err == nil
-		if errors.Is(err, pgx.ErrNoRows) {
-			account, err = q.CreateUser(ctx, store.CreateUserParams{
-				Username:           auth.NormalizeUsername(in.Username),
-				DisplayName:        displayName,
-				PasswordHash:       hash,
-				MustChangePassword: true,
-			})
-		}
-		if err != nil {
-			return fmt.Errorf("find or create account: %w", err)
-		}
-		err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(in.Role)})
-		if database.IsUniqueViolation(err) {
-			return apperr.Conflict("Diese Person hat hier bereits ein Konto.")
-		}
-		if err != nil {
-			return fmt.Errorf("create membership: %w", err)
-		}
-		if err := setAreas(ctx, q, p, account.ID, areaIDs); err != nil {
-			return err
-		}
-		summary := "Konto angelegt"
-		if exists {
-			tempPassword = ""
-			summary = "Bestehendes Konto aufgenommen"
-		}
-		member, err := getMember(ctx, q, p, account.ID)
-		if err != nil {
-			return err
-		}
-		user = fromRow(member, areaIDs)
-		return audit.Record(ctx, q, p, audit.Entry{
-			Action:     "user.created",
-			EntityType: "user",
-			EntityID:   audit.ID(account.ID),
-			Summary:    summary,
-			Details:    map[string]any{"role": in.Role, "areaIds": areaIDs, "existingAccount": exists},
-		})
+		user, password, err = member.Add(ctx, q, p)
+		return err
 	})
 	if err != nil {
 		return User{}, "", err
 	}
-	return user, tempPassword, nil
+	return user, password, nil
 }
 
 type UpdateInput struct {
@@ -275,29 +308,63 @@ func (s *Service) ResetPassword(ctx context.Context, p access.Principal, id int6
 		if err := requireControl(p, row); err != nil {
 			return err
 		}
-		if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: id, PasswordHash: hash, MustChangePassword: true}); err != nil {
-			return fmt.Errorf("set password: %w", err)
-		}
-		if err := q.DeleteUserSessions(ctx, id); err != nil {
-			return fmt.Errorf("end sessions: %w", err)
-		}
 		areaIDs, err := q.ListUserAreaIDs(ctx, store.ListUserAreaIDsParams{TenantID: p.TenantID, UserID: id})
 		if err != nil {
 			return fmt.Errorf("list user areas: %w", err)
 		}
 		row.User.MustChangePassword = true
 		user = fromRow(row, areaIDs)
-		return audit.Record(ctx, q, p, audit.Entry{
-			Action:     "user.password_reset",
-			EntityType: "user",
-			EntityID:   audit.ID(id),
-			Summary:    "Passwort zurückgesetzt",
-		})
+		return resetPassword(ctx, q, p, id, hash)
 	})
 	if err != nil {
 		return User{}, "", err
 	}
 	return user, tempPassword, nil
+}
+
+// ResetAnyPassword is the way for operators to help people whose account is used in several tenants.
+func (s *Service) ResetAnyPassword(ctx context.Context, a access.Account, username string) (store.User, string, error) {
+	if err := access.RequireOperator(a); err != nil {
+		return store.User{}, "", err
+	}
+	password, hash, err := newTemporaryPassword(ctx)
+	if err != nil {
+		return store.User{}, "", err
+	}
+
+	var user store.User
+	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
+		user, err = q.GetUserByUsername(ctx, auth.NormalizeUsername(username))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound("Zu diesem Anmeldenamen gibt es kein Konto.")
+		}
+		if err != nil {
+			return fmt.Errorf("get user: %w", err)
+		}
+		if user.ID == a.ID {
+			return apperr.Invalid("Dein eigenes Passwort änderst du unter „Passwort ändern“.")
+		}
+		return resetPassword(ctx, q, access.Principal{Account: a}, user.ID, hash)
+	})
+	if err != nil {
+		return store.User{}, "", err
+	}
+	return user, password, nil
+}
+
+func resetPassword(ctx context.Context, q *store.Queries, p access.Principal, id int64, hash string) error {
+	if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: id, PasswordHash: hash, MustChangePassword: true}); err != nil {
+		return fmt.Errorf("set password: %w", err)
+	}
+	if err := q.DeleteUserSessions(ctx, id); err != nil {
+		return fmt.Errorf("end sessions: %w", err)
+	}
+	return audit.Record(ctx, q, p, audit.Entry{
+		Action:     "user.password_reset",
+		EntityType: "user",
+		EntityID:   audit.ID(id),
+		Summary:    "Passwort zurückgesetzt",
+	})
 }
 
 func newTemporaryPassword(ctx context.Context) (plain, hash string, err error) {

@@ -1,10 +1,9 @@
-import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
+import DomainOutlinedIcon from "@mui/icons-material/DomainOutlined";
 import HistoryIcon from "@mui/icons-material/History";
 import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
-import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import UnfoldMoreIcon from "@mui/icons-material/UnfoldMore";
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
@@ -22,7 +21,7 @@ import MenuItem from "@mui/material/MenuItem";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
@@ -31,6 +30,9 @@ import { useMe } from "../features/auth/session";
 import { BrandMark } from "../shared/BrandMark";
 import { ColorModeToggle } from "../shared/ColorModeToggle";
 import { UserAvatar } from "../shared/UserAvatar";
+import { useCurrentTenant } from "./currentTenant";
+import { tenantPages } from "./tenantPages";
+import { TenantSwitcher } from "./TenantSwitcher";
 
 const drawerWidth = 264;
 
@@ -38,32 +40,31 @@ type NavItem = { to: string; label: string; icon: ReactNode };
 
 const homeItems: NavItem[] = [{ to: "/", label: "Start", icon: <DashboardOutlinedIcon /> }];
 
-function tenantItems({ id, role }: Tenant): NavItem[] {
-  const base = `/vereine/${id}`;
-  const items: NavItem[] = [{ to: `${base}/bereiche`, label: "Bereiche & Ämter", icon: <AccountTreeOutlinedIcon /> }];
-  if (role === "admin") {
-    items.push(
-      { to: `${base}/konten`, label: "Konten", icon: <PeopleOutlinedIcon /> },
-      { to: `${base}/protokoll`, label: "Protokoll", icon: <HistoryIcon /> },
-    );
-  }
-  return items;
+const platformItems: NavItem[] = [
+  { to: "/betrieb/vereine", label: "Vereine", icon: <DomainOutlinedIcon /> },
+  { to: "/betrieb/protokoll", label: "Betriebsprotokoll", icon: <HistoryIcon /> },
+];
+
+function tenantItems(tenant: Tenant): NavItem[] {
+  return tenantPages(tenant).map(({ path, ...page }) => ({ ...page, to: `/vereine/${tenant.id}/${path}` }));
 }
 
 export function AppShell() {
   const me = useMe();
   const [mobileOpen, setMobileOpen] = useState(false);
   const hideNav = me.user.mustChangePassword;
-  const { tenantId } = useParams({ strict: false });
-  const tenant = me.tenants.find((t) => t.id === tenantId) ?? me.tenants[0];
+  const tenant = useCurrentTenant();
+  const closeMenu = () => setMobileOpen(false);
 
   const sidebar = (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", p: 2 }}>
       <Box sx={{ px: 1, py: 1.5, mb: 2 }}>
         <BrandMark />
       </Box>
-      <NavList items={homeItems} onNavigate={() => setMobileOpen(false)} />
-      {tenant && <NavList title={tenant.name} items={tenantItems(tenant)} onNavigate={() => setMobileOpen(false)} />}
+      <NavList items={homeItems} onNavigate={closeMenu} />
+      {tenant && me.tenants.length > 1 && <TenantSwitcher current={tenant} tenants={me.tenants} onNavigate={closeMenu} />}
+      {tenant && <NavList title={me.tenants.length > 1 ? undefined : tenant.name} items={tenantItems(tenant)} onNavigate={closeMenu} />}
+      {me.user.operator && <NavList title="Betrieb" items={platformItems} onNavigate={closeMenu} />}
       <Box sx={{ flexGrow: 1 }} />
       <Box sx={{ mb: 1.5 }}>
         <ColorModeToggle fullWidth />

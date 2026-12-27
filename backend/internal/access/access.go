@@ -117,6 +117,13 @@ func RequireAdmin(p Principal) error {
 	return nil
 }
 
+func RequireOperator(a Account) error {
+	if !a.Operator {
+		return apperr.Forbidden("Nur Betreiber dürfen das.")
+	}
+	return nil
+}
+
 // VisibleAreas returns the areas p works in: all active areas for admins, assigned active areas otherwise.
 func VisibleAreas(ctx context.Context, q *store.Queries, p Principal) ([]store.Area, error) {
 	if p.IsAdmin() {

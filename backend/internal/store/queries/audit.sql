@@ -14,3 +14,16 @@ WHERE a.tenant_id = @tenant_id::uuid
   AND (sqlc.narg(before)::bigint IS NULL OR a.id < sqlc.narg(before)::bigint)
 ORDER BY a.id DESC
 LIMIT @max_rows;
+
+-- name: ListPlatformAuditEntries :many
+SELECT a.id, a.occurred_at, a.actor_id, a.action, a.entity_type, a.area_id, a.summary, a.details,
+       COALESCE(actor.display_name, a.actor_name)::text AS actor_name,
+       COALESCE(a.entity_ref, a.entity_id::text, '')::text AS entity_id,
+       subject.display_name AS subject_name
+FROM audit_log a
+LEFT JOIN users actor ON actor.id = a.actor_id
+LEFT JOIN users subject ON a.entity_type = 'user' AND subject.id::text = a.entity_ref
+WHERE a.tenant_id IS NULL
+  AND (sqlc.narg(before)::bigint IS NULL OR a.id < sqlc.narg(before)::bigint)
+ORDER BY a.id DESC
+LIMIT @max_rows;

@@ -11,7 +11,13 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 | Admin | `admin` | alle Bereiche des Vereins, auch inaktive | im Verein alles: Konten, Bereiche, Ämter, Protokoll |
 | Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; Fachfunktionen folgen |
 
-Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins.
+Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen.
+
+| Aktion | Betreiber | Alle anderen |
+| --- | --- | --- |
+| Vereine auflisten (Name, Art, Anzahl Konten), anlegen, umbenennen, sperren, entsperren (`/api/platform/tenants`) | ✓ | – |
+| Passwort eines beliebigen anderen Kontos zurücksetzen (`/api/platform/password-reset`) | ✓ | – |
+| Betriebsprotokoll lesen (`/api/platform/audit`) | ✓ | – |
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat.
 
@@ -34,11 +40,13 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 
 ## Regeln
 
+- Ein neuer Verein bekommt beim Anlegen sein erstes Admin-Konto. Der Betreiber wird dadurch nicht Mitglied.
+- Ein gesperrter Verein ist für alle Mitglieder unzugänglich, bis ein Betreiber ihn entsperrt.
 - Jeder Verein hat immer mindestens ein aktives Admin-Konto. Das letzte kann weder herabgestuft noch deaktiviert werden.
 - Niemand kann den eigenen Zugang deaktivieren.
 - Der Anmeldename ist die E-Mail-Adresse und gilt für alle Vereine. Konten von vor dieser Regel behalten ihren alten Namen.
 - Legt ein Admin ein Konto mit einer schon bekannten Adresse an, wird das vorhandene Konto aufgenommen. Name und Passwort bleiben, wie sie sind.
-- Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann nur ein Betreiber, der Admin des Vereins ist, Namen und Passwort ändern. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
+- Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.
 - „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat.
 - Ein deaktivierter Bereich verschwindet für Zuarbeitende sofort; Admins sehen ihn weiter und können ihn reaktivieren.

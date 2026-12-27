@@ -25,29 +25,29 @@ func TestRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	areaSvc := areas.NewService(pool)
-	client := auth.Client{IP: "127.0.0.1"}
-	for _, acc := range devseed.Accounts {
-		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, client)
+	want := []struct {
+		operator              bool
+		tenants, areas, posts int
+	}{{true, 2, 4, 3}, {false, 1, 1, 1}, {false, 2, 2, 2}}
+	for i, acc := range devseed.Accounts {
+		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, auth.Client{IP: "127.0.0.1"})
 		if err != nil {
 			t.Fatalf("login %s: %v", acc.Username, err)
 		}
-		if account.MustChangePassword {
-			t.Errorf("%s must change password", acc.Username)
+		if account.MustChangePassword || account.Operator != want[i].operator {
+			t.Errorf("unexpected account: %+v", account)
 		}
-		p, err := account.In(account.Memberships[0].TenantID)
+		overview, err := areaSvc.Overview(ctx, account)
 		if err != nil {
 			t.Fatal(err)
 		}
-		visible, err := areaSvc.List(ctx, p)
-		if err != nil {
-			t.Fatal(err)
+		visible, offices := 0, 0
+		for _, o := range overview {
+			visible += len(o.Areas)
+			offices += len(o.Offices)
 		}
-		want := len(acc.Areas)
-		if acc.Areas == nil {
-			want = 3
-		}
-		if len(visible) != want {
-			t.Errorf("%s sees %d areas, want %d", acc.Username, len(visible), want)
+		if len(overview) != want[i].tenants || visible != want[i].areas || offices != want[i].posts {
+			t.Errorf("%s: %d tenants, %d areas, %d offices, want %+v", acc.Username, len(overview), visible, offices, want[i])
 		}
 	}
 

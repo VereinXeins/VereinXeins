@@ -139,10 +139,12 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | --- | --- | --- | --- |
 | Ersteinrichtung | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
-| Start | `/api/overview`, `/api/health` | `areas`, `system` | `areas`, `user_areas`, über alle eigenen Mandanten |
+| Start | `/api/overview`, `/api/health` | `areas`, `system` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Protokoll | `…/audit` | `audit` | `audit_log` |
+| Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
+| Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 
 `…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
@@ -187,8 +189,9 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Row-Level Security** ist die zweite Schutzschicht: Vergisst eine Abfrage den Filter, liefert die Datenbank trotzdem nur Zeilen des gesetzten Mandanten, ohne Mandant gar keine. Fremdschlüssel zwischen Mandantentabellen enthalten `tenant_id`, Verweise über Mandanten hinweg lehnt die Datenbank ab.
 - Row-Level Security gilt nicht für den Eigentümer der Tabellen und Superuser. Auf dem Server und in den Integrationstests verbindet sich die Anwendung mit einer eingeschränkten Rolle; lokal mit `make up` ist sie Superuser, dort greift nur der Filter im Code.
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
+- **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein geändertes eigenes Passwort.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant oder ein geändertes eigenes Passwort. Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -210,9 +213,10 @@ backend/
     audit/                  Protokoll schreiben (in der Transaktion) und lesen
     auth/                   Passwörter, Sessions, Login, Ersteinrichtung, Middleware
     users/                  Kontoverwaltung (Admins)
+    tenants/                Mandanten anlegen und sperren (Betreiber)
     areas/                  Bereiche und Ämter
     system/                 Health-Check
-    devseed/                Demokonten und -bereiche über die regulären Services
+    devseed/                Demovereine und -konten über die regulären Services
     testsupport/            frische Testdatenbank je Test
 ```
 
@@ -228,11 +232,12 @@ flowchart TB
     end
 
     subgraph domain["Fachpakete: Handler + Service"]
+        tenants["tenants<br/>Mandanten"]
         users["users<br/>Konten"]
         auth["auth<br/>Anmeldung · Sessions"]
         areas["areas<br/>Bereiche · Ämter"]
         system["system<br/>Health-Check"]
-        users --> auth --> areas
+        tenants --> users --> auth --> areas
     end
 
     subgraph core["Gemeinsamer Kern"]
@@ -250,8 +255,8 @@ flowchart TB
     pg[("PostgreSQL")]
 
     app --> domain
-    users & auth & areas --> core
-    users & auth & areas --> database
+    tenants & users & auth & areas --> core
+    tenants & users & auth & areas --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -260,7 +265,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class users,auth,areas,system navy
+    class tenants,users,auth,areas,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -431,11 +436,13 @@ frontend/src/
 | --- | --- | --- |
 | `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
-| `/` | Start: alle eigenen Vereine mit Rolle und Bereichen, Systemstatus | angemeldet |
+| `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen, Systemstatus | angemeldet |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
+| `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
+| `/betrieb/protokoll` | Betriebsprotokoll | Betreiber |
 
 Regeln:
 
@@ -443,10 +450,10 @@ Regeln:
 - Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `TenantIcon`, `PageHeader`).
 - Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions({ path: { tenantId } })`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
 - Das eigene Konto liegt unter dem Query-Key `["me"]` und wird bei Anmeldung, Abmeldung und Kontoänderungen aktualisiert. Den Verein der aktuellen Seite liefert `useTenant()`.
+- Wer in mehreren Vereinen ist, wechselt in der Seitenleiste und bleibt dabei auf derselben Seite, sofern die Rolle sie dort erlaubt. Seiten ohne Verein in der URL zeigen den zuletzt geöffneten; gemerkt wird er je Browser-Tab (`sessionStorage`).
 
 ## Offene Architekturthemen
 
-- **Mandanten verwalten:** Weitere Mandanten lassen sich noch nicht in der App anlegen.
 - **Kern und Module** ([ADR-0014](adr/0014-modularer-monolith.md), vorgeschlagen): Die heutigen Pakete unter `internal/` sind alle Kern. Zuschaltbare Module entstehen unter `internal/modules/` und `frontend/src/modules/`, jeweils mit eigenem Datenbankschema.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).

@@ -40,7 +40,10 @@ const health = { status: 200, body: { status: "ok", database: "ok" } };
 // Node's Request rejects relative URLs; the browser resolves them against the page origin.
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 describe("routing", () => {
   it("sends visitors to the first-time setup while no account exists", async () => {
@@ -88,7 +91,7 @@ describe("routing", () => {
           tenants: [club],
         },
       },
-      "/api/overview": { status: 200, body: [{ tenant: club, areas: [{ id: 1, name: "Jugend", active: true }] }] },
+      "/api/overview": { status: 200, body: [{ tenant: club, areas: [{ id: 1, name: "Jugend", active: true }], offices: [] }] },
       "/api/health": health,
     });
     renderAt("/");
@@ -122,6 +125,73 @@ describe("routing", () => {
     });
     renderAt("/vereine/fremd/bereiche");
     expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
+  });
+
+  describe("with several tenants", () => {
+    const district = { id: "t2", name: "Bezirk Nord", kind: "district", role: "contributor" };
+    const berta = { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false };
+    const area = (id: number, name: string) => ({ status: 200, body: [{ id, name, active: true }] });
+    const routes: Routes = {
+      "/api/auth/me": { status: 200, body: { user: berta, tenants: [club, district] } },
+      "/api/overview": {
+        status: 200,
+        body: [
+          { tenant: club, areas: [], offices: [{ id: 1, name: "Kasse", areaName: "Jugend", deputy: false }] },
+          { tenant: district, areas: [], offices: [{ id: 2, name: "Spielleitung", areaName: "Spielbetrieb", deputy: true }] },
+        ],
+      },
+      "/api/tenants/t1/areas": area(1, "Jugend"),
+      "/api/tenants/t2/areas": area(2, "Spielbetrieb"),
+      "/api/tenants/t1/users": { status: 200, body: [] },
+      "/api/tenants/t1/areas/1/offices": { status: 200, body: [] },
+      "/api/tenants/t2/areas/2/offices": { status: 200, body: [] },
+      "/api/health": health,
+    };
+
+    const switchTo = async (name: RegExp) => {
+      fireEvent.click(await screen.findByRole("button", { name: /Verein wechseln/ }));
+      fireEvent.click(await screen.findByRole("menuitem", { name }));
+    };
+
+    it("keeps the page when switching", async () => {
+      mockApi(routes);
+      const { router } = renderAt("/vereine/t1/bereiche");
+      expect(await screen.findByRole("heading", { name: "Jugend" })).toBeInTheDocument();
+      await switchTo(/Bezirk Nord/);
+      expect(await screen.findByRole("heading", { name: "Spielbetrieb" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Jugend" })).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/vereine/t2/bereiche");
+    });
+
+    it("falls back to a page the role may see", async () => {
+      mockApi(routes);
+      const { router } = renderAt("/vereine/t1/konten");
+      await switchTo(/Bezirk Nord/);
+      await waitFor(() => expect(router.state.location.pathname).toBe("/vereine/t2/bereiche"));
+    });
+
+    it("remembers the last tenant on pages without one", async () => {
+      mockApi(routes);
+      const { router } = renderAt("/vereine/t2/bereiche");
+      await screen.findByRole("heading", { name: "Spielbetrieb" });
+      await router.navigate({ to: "/" });
+      await screen.findByRole("heading", { name: "Hallo Berta" });
+      expect(screen.getByRole("button", { name: /Verein wechseln/ })).toHaveTextContent("Bezirk Nord");
+    });
+
+    it("lists the own offices of all tenants", async () => {
+      mockApi(routes);
+      renderAt("/");
+      expect(await screen.findByRole("link", { name: /Kasse.*TTV Musterhausen/ })).toHaveAttribute("href", "/vereine/t1/bereiche");
+      expect(screen.getByRole("link", { name: /Spielleitung.*Vertretung.*Bezirk Nord/ })).toBeInTheDocument();
+    });
+
+    it("keeps the operator area from everyone else", async () => {
+      mockApi(routes);
+      renderAt("/betrieb/vereine");
+      expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
+      expect(screen.queryByText("Betrieb")).not.toBeInTheDocument();
+    });
   });
 
   it("forces a password change for temporary passwords", async () => {

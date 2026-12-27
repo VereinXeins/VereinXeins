@@ -43,6 +43,7 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Area, e
 type TenantOverview struct {
 	Membership access.Membership
 	Areas      []store.Area
+	Offices    []store.ListOfficesOfUserRow
 }
 
 // Overview reads one tenant after the other, because a transaction can only see one.
@@ -55,7 +56,10 @@ func (s *Service) Overview(ctx context.Context, a access.Account) ([]TenantOverv
 		}
 		entry := TenantOverview{Membership: m}
 		err = database.InTenant(ctx, s.pool, m.TenantID, func(q *store.Queries) (err error) {
-			entry.Areas, err = access.VisibleAreas(ctx, q, p)
+			if entry.Areas, err = access.VisibleAreas(ctx, q, p); err != nil {
+				return err
+			}
+			entry.Offices, err = q.ListOfficesOfUser(ctx, store.ListOfficesOfUserParams{TenantID: m.TenantID, UserID: a.ID})
 			return err
 		})
 		if err != nil {

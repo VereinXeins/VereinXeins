@@ -33,6 +33,11 @@ export type SetupStatus = {
  */
 export type Username = string;
 
+/**
+ * E-mail address; accounts created before that rule keep their old name.
+ */
+export type LoginName = string;
+
 export type DisplayName = string;
 
 export type Password = string;
@@ -50,10 +55,7 @@ export type SetupRequest = {
 };
 
 export type LoginRequest = {
-    /**
-     * E-mail address; accounts created before that rule keep their old name.
-     */
-    username: string;
+    username: LoginName;
     password: string;
 };
 
@@ -84,6 +86,60 @@ export type Tenant = {
 export type TenantOverview = {
     tenant: Tenant;
     areas: Array<Area>;
+    /**
+     * Offices the signed-in account holds or deputises.
+     */
+    offices: Array<OwnOffice>;
+};
+
+export type OwnOffice = {
+    id: number;
+    name: string;
+    areaName: string;
+    /**
+     * Whether the account is the deputy instead of the holder.
+     */
+    deputy: boolean;
+};
+
+export type ManagedTenant = {
+    id: string;
+    name: TenantName;
+    kind: TenantKind;
+    active: boolean;
+    /**
+     * Accounts with access.
+     */
+    members: number;
+    createdAt: string;
+};
+
+export type CreateTenantRequest = {
+    name: TenantName;
+    kind: TenantKind;
+    adminUsername: LoginName;
+    adminDisplayName: DisplayName;
+};
+
+export type CreatedTenant = {
+    tenant: ManagedTenant;
+    admin: UserWithTemporaryPassword;
+};
+
+export type UpdateTenantRequest = {
+    name: TenantName;
+    kind: TenantKind;
+    active: boolean;
+};
+
+export type ResetAccountPasswordRequest = {
+    username: LoginName;
+};
+
+export type AccountPassword = {
+    user: UserRef;
+    username: string;
+    temporaryPassword: string;
 };
 
 export type CurrentUser = {
@@ -127,7 +183,7 @@ export type User = {
 };
 
 export type CreateUserRequest = {
-    username: Username;
+    username: LoginName;
     displayName: DisplayName;
     role: Role;
     areaIds: Array<number>;
@@ -209,6 +265,13 @@ export type AuditPage = {
      */
     nextBefore?: number;
 };
+
+export type AuditLimit = number;
+
+/**
+ * Return entries with an id lower than this (pagination cursor).
+ */
+export type AuditBefore = number;
 
 export type TenantId = string;
 
@@ -745,3 +808,136 @@ export type ListAuditEntriesResponses = {
 };
 
 export type ListAuditEntriesResponse = ListAuditEntriesResponses[keyof ListAuditEntriesResponses];
+
+export type ListTenantsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/platform/tenants';
+};
+
+export type ListTenantsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTenantsError = ListTenantsErrors[keyof ListTenantsErrors];
+
+export type ListTenantsResponses = {
+    /**
+     * Tenants.
+     */
+    200: Array<ManagedTenant>;
+};
+
+export type ListTenantsResponse = ListTenantsResponses[keyof ListTenantsResponses];
+
+export type CreateTenantData = {
+    body: CreateTenantRequest;
+    path?: never;
+    query?: never;
+    url: '/api/platform/tenants';
+};
+
+export type CreateTenantErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateTenantError = CreateTenantErrors[keyof CreateTenantErrors];
+
+export type CreateTenantResponses = {
+    /**
+     * Created tenant and its admin.
+     */
+    201: CreatedTenant;
+};
+
+export type CreateTenantResponse = CreateTenantResponses[keyof CreateTenantResponses];
+
+export type UpdateTenantData = {
+    body: UpdateTenantRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/platform/tenants/{tenantId}';
+};
+
+export type UpdateTenantErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTenantError = UpdateTenantErrors[keyof UpdateTenantErrors];
+
+export type UpdateTenantResponses = {
+    /**
+     * Updated tenant.
+     */
+    200: ManagedTenant;
+};
+
+export type UpdateTenantResponse = UpdateTenantResponses[keyof UpdateTenantResponses];
+
+export type ResetAccountPasswordData = {
+    body: ResetAccountPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/api/platform/password-reset';
+};
+
+export type ResetAccountPasswordErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ResetAccountPasswordError = ResetAccountPasswordErrors[keyof ResetAccountPasswordErrors];
+
+export type ResetAccountPasswordResponses = {
+    /**
+     * New temporary password, shown once.
+     */
+    200: AccountPassword;
+};
+
+export type ResetAccountPasswordResponse = ResetAccountPasswordResponses[keyof ResetAccountPasswordResponses];
+
+export type ListPlatformAuditEntriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+        /**
+         * Return entries with an id lower than this (pagination cursor).
+         */
+        before?: number;
+    };
+    url: '/api/platform/audit';
+};
+
+export type ListPlatformAuditEntriesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListPlatformAuditEntriesError = ListPlatformAuditEntriesErrors[keyof ListPlatformAuditEntriesErrors];
+
+export type ListPlatformAuditEntriesResponses = {
+    /**
+     * A page of audit entries.
+     */
+    200: AuditPage;
+};
+
+export type ListPlatformAuditEntriesResponse = ListPlatformAuditEntriesResponses[keyof ListPlatformAuditEntriesResponses];

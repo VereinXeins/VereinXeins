@@ -37,7 +37,11 @@ func (h *Handler) GetOverview(ctx context.Context, _ api.GetOverviewRequestObjec
 	}
 	out := make(api.GetOverview200JSONResponse, 0, len(list))
 	for _, o := range list {
-		out = append(out, api.TenantOverview{Tenant: access.MembershipToAPI(o.Membership), Areas: AreasToAPI(o.Areas)})
+		offices := make([]api.OwnOffice, 0, len(o.Offices))
+		for _, office := range o.Offices {
+			offices = append(offices, api.OwnOffice{Id: office.ID, Name: office.Name, AreaName: office.AreaName, Deputy: office.Deputy})
+		}
+		out = append(out, api.TenantOverview{Tenant: access.MembershipToAPI(o.Membership), Areas: AreasToAPI(o.Areas), Offices: offices})
 	}
 	return out, nil
 }

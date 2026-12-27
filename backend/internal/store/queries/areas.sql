@@ -36,6 +36,13 @@ LEFT JOIN users d ON d.id = o.deputy_id
 WHERE o.tenant_id = $1 AND o.area_id = $2
 ORDER BY lower(o.name), o.id;
 
+-- name: ListOfficesOfUser :many
+SELECT o.id, o.name, a.name AS area_name, COALESCE(o.deputy_id = @user_id::bigint, false)::boolean AS deputy
+FROM offices o
+JOIN areas a ON a.id = o.area_id
+WHERE o.tenant_id = @tenant_id AND a.active AND (o.holder_id = @user_id::bigint OR o.deputy_id = @user_id::bigint)
+ORDER BY lower(a.name), lower(o.name), o.id;
+
 -- name: GetOffice :one
 SELECT o.id, o.area_id, o.name,
        o.holder_id, h.display_name AS holder_name,
