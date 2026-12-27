@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyErrors, GetSurveyResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateModuleData, UpdateModuleErrors, UpdateModuleResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -184,6 +184,143 @@ export const updateMember = <ThrowOnError extends boolean = false>(options: Opti
             type: 'apiKey'
         }],
     url: '/api/tenants/{tenantId}/members/{memberId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins.
+ */
+export const listModules = <ThrowOnError extends boolean = false>(options: Options<ListModulesData, ThrowOnError>): RequestResult<ListModulesResponses, ListModulesErrors, ThrowOnError> => (options.client ?? client).get<ListModulesResponses, ListModulesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/modules',
+    ...options
+});
+
+/**
+ * For admins. Endpoints of a module that is switched off answer 404; its data is kept.
+ */
+export const updateModule = <ThrowOnError extends boolean = false>(options: Options<UpdateModuleData, ThrowOnError>): RequestResult<UpdateModuleResponses, UpdateModuleErrors, ThrowOnError> => (options.client ?? client).put<UpdateModuleResponses, UpdateModuleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/modules/{moduleKey}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Surveys the caller is responsible for or was given access to. Being an admin is not enough.
+ */
+export const listSurveys = <ThrowOnError extends boolean = false>(options: Options<ListSurveysData, ThrowOnError>): RequestResult<ListSurveysResponses, ListSurveysErrors, ThrowOnError> => (options.client ?? client).get<ListSurveysResponses, ListSurveysErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys',
+    ...options
+});
+
+/**
+ * Creates a draft. Needs the department it is created for; the caller becomes responsible.
+ */
+export const createSurvey = <ThrowOnError extends boolean = false>(options: Options<CreateSurveyData, ThrowOnError>): RequestResult<CreateSurveyResponses, CreateSurveyErrors, ThrowOnError> => (options.client ?? client).post<CreateSurveyResponses, CreateSurveyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Surveys without access answer 404.
+ */
+export const getSurvey = <ThrowOnError extends boolean = false>(options: Options<GetSurveyData, ThrowOnError>): RequestResult<GetSurveyResponses, GetSurveyErrors, ThrowOnError> => (options.client ?? client).get<GetSurveyResponses, GetSurveyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}',
+    ...options
+});
+
+/**
+ * For the responsible person, only before the start.
+ */
+export const updateSurvey = <ThrowOnError extends boolean = false>(options: Options<UpdateSurveyData, ThrowOnError>): RequestResult<UpdateSurveyResponses, UpdateSurveyErrors, ThrowOnError> => (options.client ?? client).put<UpdateSurveyResponses, UpdateSurveyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For the responsible person. Fixes the participants and locks the survey.
+ */
+export const startSurvey = <ThrowOnError extends boolean = false>(options: Options<StartSurveyData, ThrowOnError>): RequestResult<StartSurveyResponses, StartSurveyErrors, ThrowOnError> => (options.client ?? client).post<StartSurveyResponses, StartSurveyErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/start',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For the responsible person. Active accounts of the tenant who can be given access, by name only.
+ */
+export const listSurveyViewerCandidates = <ThrowOnError extends boolean = false>(options: Options<ListSurveyViewerCandidatesData, ThrowOnError>): RequestResult<ListSurveyViewerCandidatesResponses, ListSurveyViewerCandidatesErrors, ThrowOnError> => (options.client ?? client).get<ListSurveyViewerCandidatesResponses, ListSurveyViewerCandidatesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/viewer-candidates',
+    ...options
+});
+
+/**
+ * For the responsible person, also after the start.
+ */
+export const updateSurveyViewers = <ThrowOnError extends boolean = false>(options: Options<UpdateSurveyViewersData, ThrowOnError>): RequestResult<UpdateSurveyViewersResponses, UpdateSurveyViewersErrors, ThrowOnError> => (options.client ?? client).put<UpdateSurveyViewersResponses, UpdateSurveyViewersErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/viewers',
     ...options,
     headers: {
         'Content-Type': 'application/json',

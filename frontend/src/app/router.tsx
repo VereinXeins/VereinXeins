@@ -11,10 +11,13 @@ import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
 import { canSeeMembers } from "../features/members/access";
 import { MembersPage } from "../features/members/MembersPage";
+import { ModulesPage } from "../features/modules/ModulesPage";
 import { HomePage } from "../features/home/HomePage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
 import { UsersPage } from "../features/users/UsersPage";
+import { canSeeSurveys } from "../modules/surveys/access";
+import { SurveysPage } from "../modules/surveys/SurveysPage";
 import { AppShell } from "./AppShell";
 import { TenantOutlet } from "./TenantOutlet";
 
@@ -90,17 +93,15 @@ const platformRoute = createRoute({
   },
 });
 
-const adminOnly = ({ context }: { context: { tenant: Tenant } }) => {
-  if (context.tenant.role !== "admin") {
-    throw redirect({ to: "/" });
-  }
-};
+const onlyIf =
+  (allowed: (tenant: Tenant) => boolean) =>
+  ({ context }: { context: { tenant: Tenant } }) => {
+    if (!allowed(context.tenant)) {
+      throw redirect({ to: "/" });
+    }
+  };
 
-const memberReaders = ({ context }: { context: { tenant: Tenant } }) => {
-  if (!canSeeMembers(context.tenant)) {
-    throw redirect({ to: "/" });
-  }
-};
+const adminOnly = onlyIf((tenant) => tenant.role === "admin");
 
 const routeTree = rootRoute.addChildren([
   setupRoute,
@@ -110,8 +111,10 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
     tenantRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/mitglieder", component: MembersPage, beforeLoad: memberReaders }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/mitglieder", component: MembersPage, beforeLoad: onlyIf(canSeeMembers) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen", component: SurveysPage, beforeLoad: onlyIf(canSeeSurveys) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/module", component: ModulesPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),
     platformRoute.addChildren([

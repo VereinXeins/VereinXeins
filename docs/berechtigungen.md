@@ -15,7 +15,18 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 
 Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Die Liste ist fest (`access.Department`), Admins ordnen sie unter „Konten“ zu.
 
-Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Heute regeln sie den Zugriff auf Mitglieder; künftig auch, wer welchen Prozess anstoßen darf, zuerst bei [Umfragen](superpowers/plans/2026-12-27-s01-umfrage.md). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
+Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie regeln den Zugriff auf Mitglieder und wer einen Prozess anstoßen darf, bisher bei [Umfragen](#umfragen). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
+
+### Umfragen
+
+Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+
+- Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft. Admin allein genügt nicht.
+- Wer sie anlegt, ist verantwortlich: Nur diese Person ändert den Entwurf, startet und vergibt Zugriff an aktive Konten des Vereins.
+- Sehen können sie die verantwortliche Person und alle mit Zugriff. Für alle anderen, auch Admins und Personen im selben Ressort, gibt es sie nicht (404).
+- Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen und Zugriff vergeben.
+- Namen sind je Verein eindeutig. Wer einen vergebenen Namen wählt, erfährt dadurch, dass es eine solche Umfrage gibt, sonst nichts.
+- Nach dem Start ist nur noch der Zugriff änderbar.
 
 ### Betreiber
 
@@ -46,6 +57,9 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
 | Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
+| Module ein- und ausschalten | ✓ | – | – | – |
+| Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
+| Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |
 
 ## Regeln

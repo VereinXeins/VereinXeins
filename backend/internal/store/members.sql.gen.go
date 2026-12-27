@@ -56,6 +56,47 @@ func (q *Queries) CreateClubMember(ctx context.Context, arg CreateClubMemberPara
 	return i, err
 }
 
+const listActiveMembersInGroups = `-- name: ListActiveMembersInGroups :many
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 AND active AND target_groups && $2::text[] ORDER BY id
+`
+
+type ListActiveMembersInGroupsParams struct {
+	TenantID     uuid.UUID
+	TargetGroups []string
+}
+
+func (q *Queries) ListActiveMembersInGroups(ctx context.Context, arg ListActiveMembersInGroupsParams) ([]Member, error) {
+	rows, err := q.db.Query(ctx, listActiveMembersInGroups, arg.TenantID, arg.TargetGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Member
+	for rows.Next() {
+		var i Member
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.FirstName,
+			&i.LastName,
+			&i.Email,
+			&i.Phone,
+			&i.GuardianName,
+			&i.TargetGroups,
+			&i.Active,
+			&i.Version,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listClubMembers = `-- name: ListClubMembers :many
 SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 ORDER BY lower(last_name), lower(first_name), id
 `

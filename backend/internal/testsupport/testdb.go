@@ -58,15 +58,17 @@ func NewDatabase(t *testing.T) (app, owner *pgxpool.Pool) {
 	u.Path = "/" + name
 	dbURL := u.String()
 
-	if err := database.Migrate(dbURL); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
 	if owner, err = database.Connect(ctx, dbURL); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(owner.Close)
-	if _, err := owner.Exec(ctx, "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "+appRole); err != nil {
+	// Like deploy/postgres/10-roles.sh, so a migration that needs further grants fails here as well.
+	if _, err := owner.Exec(ctx, "ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO "+appRole+
+		"; ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "+appRole); err != nil {
 		t.Fatalf("grant: %v", err)
+	}
+	if err := database.Migrate(dbURL); err != nil {
+		t.Fatalf("migrate: %v", err)
 	}
 
 	config, err := pgxpool.ParseConfig(dbURL)

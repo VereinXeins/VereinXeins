@@ -36,6 +36,13 @@ export function formatDateTime(iso: string | undefined): string {
   return iso ? dateTime.format(new Date(iso)) : "–";
 }
 
+const date = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "UTC" });
+
+// Takes a calendar day (YYYY-MM-DD), which must not shift with the time zone of the browser.
+export function formatDate(day: string): string {
+  return date.format(new Date(day));
+}
+
 export function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }

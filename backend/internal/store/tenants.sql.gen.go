@@ -142,7 +142,8 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 }
 
 const listAccessibleTenants = `-- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, m.role, m.departments
+SELECT t.id, t.name, t.kind, m.role, m.departments,
+       ARRAY(SELECT tm.module FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.module)::text[] AS modules
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
 WHERE m.user_id = $1 AND m.active AND t.active
@@ -155,6 +156,7 @@ type ListAccessibleTenantsRow struct {
 	Kind        string
 	Role        string
 	Departments []string
+	Modules     []string
 }
 
 func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]ListAccessibleTenantsRow, error) {
@@ -172,7 +174,42 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 			&i.Kind,
 			&i.Role,
 			&i.Departments,
+			&i.Modules,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMemberNames = `-- name: ListMemberNames :many
+SELECT u.id, u.display_name, m.active
+FROM memberships m
+JOIN users u ON u.id = m.user_id
+WHERE m.tenant_id = $1
+ORDER BY lower(u.display_name), u.id
+`
+
+type ListMemberNamesRow struct {
+	ID          int64
+	DisplayName string
+	Active      bool
+}
+
+func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]ListMemberNamesRow, error) {
+	rows, err := q.db.Query(ctx, listMemberNames, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMemberNamesRow
+	for rows.Next() {
+		var i ListMemberNamesRow
+		if err := rows.Scan(&i.ID, &i.DisplayName, &i.Active); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

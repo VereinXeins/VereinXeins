@@ -77,6 +77,27 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]User, error) 
 	return out, nil
 }
 
+// Colleague is what everyone who works on a process may know about the other accounts of the tenant.
+type Colleague struct {
+	ID          int64
+	DisplayName string
+	Active      bool
+}
+
+// Directory lists all accounts of the tenant by name, including deactivated ones. It takes part in the
+// transaction of the caller, who has to check whether the names may be shown.
+func Directory(ctx context.Context, q *store.Queries, p access.Principal) ([]Colleague, error) {
+	rows, err := q.ListMemberNames(ctx, p.TenantID)
+	if err != nil {
+		return nil, fmt.Errorf("list member names: %w", err)
+	}
+	out := make([]Colleague, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active})
+	}
+	return out, nil
+}
+
 type CreateInput struct {
 	Username    string
 	DisplayName string

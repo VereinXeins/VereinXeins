@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -40,6 +41,8 @@ type Membership struct {
 	Role     Role
 	// Departments of the account in this tenant.
 	Departments []Department
+	// Modules that are switched on in this tenant.
+	Modules []string
 }
 
 // Principal is an account acting in one tenant. Without a tenant it stands for a platform action.
@@ -48,6 +51,7 @@ type Principal struct {
 	TenantID    uuid.UUID
 	Role        Role
 	Departments []Department
+	Modules     []string
 }
 
 func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, error) {
@@ -64,7 +68,7 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 		Memberships:        make([]Membership, 0, len(rows)),
 	}
 	for _, r := range rows {
-		a.Memberships = append(a.Memberships, Membership{TenantID: r.ID, Name: r.Name, Kind: r.Kind, Role: Role(r.Role), Departments: DepartmentsFromStrings(r.Departments)})
+		a.Memberships = append(a.Memberships, Membership{TenantID: r.ID, Name: r.Name, Kind: r.Kind, Role: Role(r.Role), Departments: DepartmentsFromStrings(r.Departments), Modules: r.Modules})
 	}
 	return a, nil
 }
@@ -76,7 +80,7 @@ func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 
 func (a Account) In(tenantID uuid.UUID) (Principal, error) {
 	for _, m := range a.Memberships {
 		if m.TenantID == tenantID {
-			return Principal{Account: a, TenantID: tenantID, Role: m.Role, Departments: m.Departments}, nil
+			return Principal{Account: a, TenantID: tenantID, Role: m.Role, Departments: m.Departments, Modules: m.Modules}, nil
 		}
 	}
 	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")
@@ -111,6 +115,14 @@ func MustPrincipal(ctx context.Context, tenantID uuid.UUID) (Principal, error) {
 		return Principal{}, err
 	}
 	return a.In(tenantID)
+}
+
+// RequireModule fails like an unknown address if the tenant has not switched the module on.
+func RequireModule(p Principal, module string) error {
+	if !slices.Contains(p.Modules, module) {
+		return apperr.NotFound("Nicht gefunden.")
+	}
+	return nil
 }
 
 func RequireAdmin(p Principal) error {

@@ -1,6 +1,6 @@
 # 0014: Modularer Monolith mit Kern und zuschaltbaren Modulen
 
-- **Status:** angenommen; Regeln werden geprüft, Module und ihre Freischaltung folgen mit dem ersten Modul
+- **Status:** angenommen; umgesetzt mit dem Modul `surveys`, Ereignisse folgen bei Bedarf
 - **Datum:** 2026-12-21
 
 ## Kontext

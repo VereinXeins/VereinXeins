@@ -13,7 +13,7 @@ import (
 )
 
 // Tables that hold platform data although they mention a tenant.
-var platformTables = []string{"memberships"}
+var platformTables = []string{"memberships", "tenant_modules"}
 
 func TestEveryTenantTableHasRowLevelSecurity(t *testing.T) {
 	e := newEnv(t)
