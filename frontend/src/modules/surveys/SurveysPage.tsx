@@ -70,7 +70,8 @@ function SurveyCard({ survey, tenantId, responsible, onAction }: SurveyCardProps
     `Ressort ${departmentLabel[survey.department]}`,
     `Verantwortlich: ${survey.responsible.displayName}`,
     survey.deadline && `Frist: ${formatDate(survey.deadline)}`,
-    survey.status !== "draft" && `${survey.responded} von ${survey.participants} haben geantwortet`,
+    survey.status !== "draft" && `Antworten: ${survey.responded}`,
+    survey.status !== "draft" && `Eingeladen: ${survey.participants}`,
     survey.viewers.length > 0 && `Zugriff: ${survey.viewers.map((v) => v.displayName).join(", ")}`,
   ].filter(Boolean);
 
@@ -84,6 +85,7 @@ function SurveyCard({ survey, tenantId, responsible, onAction }: SurveyCardProps
             </Typography>
             <Chip size="small" variant="outlined" color={survey.status === "running" ? "primary" : "default"} label={statusLabel[survey.status]} />
             {survey.mandatory && <Chip size="small" variant="outlined" label="Pflicht" />}
+            {survey.anonymous && <Chip size="small" variant="outlined" label="Anonym" />}
             {responsible && survey.dueReminder && <Chip size="small" color="secondary" label={`${survey.dueReminder}. Erinnerung fällig`} />}
           </Stack>
           <Typography variant="body2" sx={{ whiteSpace: "pre-line" }}>

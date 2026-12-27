@@ -10,7 +10,7 @@ import { dayFromToday } from "./deadline";
 
 const draft: Survey = {
   id: "s1", version: 3, name: "Weihnachtsfeier", description: "Wir planen das Essen.", department: "sports",
-  options: [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }], multipleChoice: false, mandatory: true, targetGroups: ["passive"],
+  options: [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }], multipleChoice: false, mandatory: true, anonymous: false, targetGroups: ["passive"],
   status: "draft", responsible: { id: 1, displayName: "Sven" }, viewers: [], participants: 0, responded: 0,
 };
 
@@ -63,10 +63,12 @@ describe("SurveysPage", () => {
     const save = screen.getByRole("button", { name: "Speichern" });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/^Antwortoption 2 \*|^Antwortoption 2$/), { target: { value: "Nein" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Anonym" }));
+    expect(screen.getByRole("switch", { name: "Teilnahme ist Pflicht" })).toBeDisabled();
     fireEvent.click(save);
     await dialogClosed();
     expect(await sent("POST")).toEqual({
-      name: "Sommerfest", description: "Wer kommt?", department: "sports", options: ["Ja", "Nein"], multipleChoice: false, mandatory: false, targetGroups: ["passive"],
+      name: "Sommerfest", description: "Wer kommt?", department: "sports", options: ["Ja", "Nein"], multipleChoice: false, mandatory: false, anonymous: true, targetGroups: ["passive"],
     });
   });
 
@@ -85,7 +87,7 @@ describe("SurveysPage", () => {
 
   it("only lets the access of a started survey be changed", async () => {
     open([{ ...draft, status: "running", deadline: "2027-01-20", participants: 12, responded: 5 }]);
-    expect(await screen.findByText(/5 von 12 haben geantwortet/)).toBeInTheDocument();
+    expect(await screen.findByText(/Antworten: 5 · Eingeladen: 12/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Starten" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bearbeiten" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zugriff" }));

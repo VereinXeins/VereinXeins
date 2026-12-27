@@ -78,5 +78,6 @@ Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatza
 | Pilotdaten | Werden vorerst nicht importiert | 2026-12-17 |
 | Deployment | Eine Azure-VM mit Docker Compose, jeder Merge geht live; ersetzt den Pilot ([ADR-0015](adr/0015-deployment-auf-eine-vm.md)) | 2026-12-27 |
 | Umfragen | Zuschaltbares Modul je Verein | 2026-12-27 |
+| Link bei Umfragen | Ein allgemeiner Link je Umfrage statt persönlicher Links. Name und E-Mail-Adresse sind Pflicht, außer die Umfrage ist anonym | 2026-12-27 |
 | Mails bei Umfragen | Die App soll Einladungen und Erinnerungen selbst verschicken; Umsetzung später, bis dahin von Hand | 2026-12-27 |
 | Abrechnung im Datenmodell | Noch nicht; erst mit feststehendem Preismodell | 2026-12-21 |

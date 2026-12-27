@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,33 +14,46 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 )
 
-type Invitation struct {
-	Member store.Member
-	Token  string
+type Recipient struct {
+	ParticipantID uuid.UUID
+	Member        store.Member
+	Answered      bool
 }
 
-// Invitations returns the personal links of everyone who has not answered. Whoever has a link can answer
-// for that person, so people with mere access to the survey do not get them.
-func (s *Service) Invitations(ctx context.Context, p access.Principal, id uuid.UUID) ([]Invitation, error) {
-	var out []Invitation
+type Distribution struct {
+	// Token is empty once the survey is closed.
+	Token      string
+	Recipients []Recipient
+}
+
+// Distribution returns the general link and contact data, which people with mere access to the survey do not get.
+func (s *Service) Distribution(ctx context.Context, p access.Principal, id uuid.UUID) (Distribution, error) {
+	var out Distribution
 	err := s.read(ctx, p, id, func(q *store.Queries, survey Survey) error {
 		if err := requireResponsible(p, survey); err != nil {
 			return err
 		}
-		if err := requireRunning(survey); err != nil {
+		if err := requireStarted(survey); err != nil {
 			return err
 		}
-		return eachParticipant(ctx, q, survey, func(participant store.SurveysParticipant, m store.Member) {
-			if participant.RespondedAt == nil {
-				out = append(out, Invitation{Member: m, Token: base64.RawURLEncoding.EncodeToString(participant.Token)})
-			}
-		})
+		if survey.Status == Running {
+			out.Token = base64.RawURLEncoding.EncodeToString(survey.Token)
+		}
+		answers, err := answersOf(ctx, q, survey.SurveysSurvey)
+		if err != nil {
+			return err
+		}
+		answered := answeredParticipants(answers)
+		people, err := participantsOf(ctx, q, survey.SurveysSurvey)
+		for _, person := range people {
+			out.Recipients = append(out.Recipients, Recipient{ParticipantID: person.id, Member: person.member, Answered: answered[person.id]})
+		}
+		return err
 	})
 	return out, err
 }
@@ -63,51 +77,74 @@ func (s *Service) RecordReminder(ctx context.Context, p access.Principal, id uui
 }
 
 type Answer struct {
-	Name        string
-	RespondedAt time.Time
-	OptionIDs   []uuid.UUID
+	store.SurveysAnswer
+	// MemberName is empty if no member is assigned.
+	MemberName string
+	OptionIDs  []uuid.UUID
+	Counted    bool
 }
 
 type Results struct {
-	Survey  Survey
-	Counts  map[uuid.UUID]int
+	Survey Survey
+	Counts map[uuid.UUID]int
+	// Answers is empty for anonymous surveys, so that time and combination of options identify nobody.
 	Answers []Answer
 	// Missing is nil unless people without an answer are to be listed.
 	Missing []string
 }
 
 func (s *Service) Results(ctx context.Context, p access.Principal, id uuid.UUID) (Results, error) {
-	out := Results{Counts: map[uuid.UUID]int{}, Answers: []Answer{}}
+	out := Results{Counts: map[uuid.UUID]int{}}
 	err := s.read(ctx, p, id, func(q *store.Queries, survey Survey) error {
-		if survey.Status == Draft {
-			return apperr.Conflict("Die Umfrage ist noch nicht gestartet.")
+		if err := requireStarted(survey); err != nil {
+			return err
 		}
-		out.Survey = survey
-		if missingListed(survey.Mandatory, *survey.Deadline, time.Now()) {
-			out.Missing = []string{}
-		}
-		answered := map[uuid.UUID]int{}
-		err := eachParticipant(ctx, q, survey, func(participant store.SurveysParticipant, m store.Member) {
-			name := m.FirstName + " " + m.LastName
-			if participant.RespondedAt != nil {
-				answered[participant.ID] = len(out.Answers)
-				out.Answers = append(out.Answers, Answer{Name: name, RespondedAt: *participant.RespondedAt})
-			} else if out.Missing != nil {
-				out.Missing = append(out.Missing, name)
-			}
-		})
+		answers, err := answersOf(ctx, q, survey.SurveysSurvey)
 		if err != nil {
 			return err
 		}
-		// Read after the participants: an answer that arrives in between still counts as missing, but never gets lost.
-		rows, err := q.ListSurveyResponseOptions(ctx, store.ListSurveyResponseOptionsParams{TenantID: p.TenantID, SurveyID: id})
+		// Read after the answers, so that every answer has its options.
+		rows, err := q.ListSurveyAnswerOptions(ctx, store.ListSurveyAnswerOptionsParams{TenantID: p.TenantID, SurveyID: id})
 		if err != nil {
-			return fmt.Errorf("list answers: %w", err)
+			return fmt.Errorf("list answer options: %w", err)
 		}
+		chosen := map[uuid.UUID][]uuid.UUID{}
 		for _, r := range rows {
-			if i, ok := answered[r.ParticipantID]; ok {
-				out.Answers[i].OptionIDs = append(out.Answers[i].OptionIDs, r.OptionID)
-				out.Counts[r.OptionID]++
+			chosen[r.AnswerID] = append(chosen[r.AnswerID], r.OptionID)
+		}
+		people, err := participantsOf(ctx, q, survey.SurveysSurvey)
+		if err != nil {
+			return err
+		}
+		names := make(map[uuid.UUID]string, len(people))
+		for _, person := range people {
+			names[person.id] = memberName(person.member)
+		}
+
+		counts := counted(answers)
+		survey.Responded = int64(len(counts))
+		out.Survey = survey
+		for _, a := range answers {
+			if counts[a.ID] {
+				for _, option := range chosen[a.ID] {
+					out.Counts[option]++
+				}
+			}
+			if !survey.Anonymous {
+				answer := Answer{SurveysAnswer: a, OptionIDs: chosen[a.ID], Counted: counts[a.ID]}
+				if a.ParticipantID != nil {
+					answer.MemberName = names[*a.ParticipantID]
+				}
+				out.Answers = append(out.Answers, answer)
+			}
+		}
+		if missingListed(survey.Mandatory, *survey.Deadline, time.Now()) {
+			out.Missing = []string{}
+			answered := answeredParticipants(answers)
+			for _, person := range people {
+				if !answered[person.id] {
+					out.Missing = append(out.Missing, names[person.id])
+				}
 			}
 		}
 		return nil
@@ -115,66 +152,113 @@ func (s *Service) Results(ctx context.Context, p access.Principal, id uuid.UUID)
 	return out, err
 }
 
-// PublicSurvey is what a participant sees through the personal link.
+// AssignAnswer corrects who an answer belongs to. All answers with the same name and e-mail address move together.
+// Without a participant the assignment is removed.
+func (s *Service) AssignAnswer(ctx context.Context, p access.Principal, id, answerID uuid.UUID, version int64, participantID *uuid.UUID) (Survey, error) {
+	return s.change(ctx, p, id, func(q *store.Queries, before Survey) error {
+		answers, err := answersOf(ctx, q, before.SurveysSurvey)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(answers, func(a store.SurveysAnswer) bool { return a.ID == answerID })
+		if i < 0 {
+			return apperr.NotFound("Antwort nicht gefunden.")
+		}
+		answer := answers[i]
+		if answer.Name == nil {
+			return apperr.Conflict("Antworten einer anonymen Umfrage lassen sich nicht zuordnen.")
+		}
+		if equalID(answer.ParticipantID, participantID) {
+			return nil
+		}
+		if err := apperr.CheckVersion(before.Version, version); err != nil {
+			return err
+		}
+		if participantID != nil {
+			people, err := participantsOf(ctx, q, before.SurveysSurvey)
+			if err != nil {
+				return err
+			}
+			if !slices.ContainsFunc(people, func(person participant) bool { return person.id == *participantID }) {
+				return apperr.Invalid("Diese Person gehört nicht zur Umfrage.")
+			}
+		}
+		var ids []uuid.UUID
+		for _, a := range answers {
+			if identityOf(a) == identityOf(answer) {
+				ids = append(ids, a.ID)
+			}
+		}
+		if err := q.AssignSurveyAnswers(ctx, store.AssignSurveyAnswersParams{TenantID: p.TenantID, ParticipantID: participantID, ByHand: true, Ids: ids}); err != nil {
+			return fmt.Errorf("assign answers: %w", err)
+		}
+		if _, err := q.TouchSurvey(ctx, store.TouchSurveyParams{TenantID: p.TenantID, ID: id}); err != nil {
+			return fmt.Errorf("raise version: %w", err)
+		}
+		return record(ctx, q, p, id, "survey.answer_assigned", "Zuordnung einer Antwort geändert", nil)
+	})
+}
+
+// PublicSurvey is what everyone with the general link sees.
 type PublicSurvey struct {
 	store.SurveysSurvey
 	Options []store.SurveysOption
 	Closed  bool
-	// OwnOptionIDs is nil until the participant has answered.
-	OwnOptionIDs []uuid.UUID
 }
 
 func (s *Service) OpenPublic(ctx context.Context, tenantID uuid.UUID, token string) (PublicSurvey, error) {
 	var out PublicSurvey
-	err := s.public(ctx, tenantID, token, func(q *store.Queries, secret []byte) error {
-		participant, err := q.GetSurveyParticipantByToken(ctx, store.GetSurveyParticipantByTokenParams{TenantID: tenantID, Token: secret})
-		if err != nil {
-			return linkNotFound(err)
-		}
-		out, err = publicSurvey(ctx, q, participant)
-		return err
+	err := s.public(ctx, tenantID, token, func(_ *store.Queries, survey PublicSurvey) error {
+		out = survey
+		return nil
 	})
 	return out, err
 }
 
-// Answer stores the answer of a participant. It is final.
-func (s *Service) Answer(ctx context.Context, tenantID uuid.UUID, token string, optionIDs []uuid.UUID) (PublicSurvey, error) {
-	var out PublicSurvey
-	err := s.public(ctx, tenantID, token, func(q *store.Queries, secret []byte) error {
-		participant, err := q.LockSurveyParticipantByToken(ctx, store.LockSurveyParticipantByTokenParams{TenantID: tenantID, Token: secret})
-		if err != nil {
-			return linkNotFound(err)
-		}
-		survey, err := publicSurvey(ctx, q, participant)
-		if err != nil {
-			return err
-		}
-		if participant.RespondedAt != nil {
-			return apperr.Conflict("Über diesen Link wurde schon geantwortet. Eine Antwort lässt sich nicht mehr ändern.")
-		}
+type AnswerInput struct {
+	Name, Email string
+	OptionIDs   []uuid.UUID
+}
+
+// Answer stores an answer. It is final. The caller must not learn whether the person is a member or has answered
+// before, so a repeated answer is kept as well and only sorted out in the results.
+func (s *Service) Answer(ctx context.Context, tenantID uuid.UUID, token string, in AnswerInput) error {
+	return s.public(ctx, tenantID, token, func(q *store.Queries, survey PublicSurvey) error {
 		if survey.Closed {
 			return apperr.Conflict("Die Frist ist abgelaufen. Deine Antwort wurde nicht gespeichert.")
 		}
-		chosen, err := choose(survey, optionIDs)
+		chosen, err := choose(survey, in.OptionIDs)
 		if err != nil {
 			return err
 		}
-		if err := q.AddSurveyResponseOptions(ctx, store.AddSurveyResponseOptionsParams{
-			TenantID: tenantID, SurveyID: survey.ID, ParticipantID: participant.ID, OptionIds: chosen,
-		}); err != nil {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("generate id: %w", err)
+		}
+		answer := store.AddSurveyAnswerParams{ID: id, TenantID: tenantID, SurveyID: survey.ID, ReceivedAt: time.Now()}
+		name, email := strings.TrimSpace(in.Name), strings.TrimSpace(in.Email)
+		switch {
+		case survey.Anonymous && (name != "" || email != ""):
+			return apperr.Invalid("Diese Umfrage ist anonym. Name und E-Mail-Adresse werden nicht gespeichert.")
+		case !survey.Anonymous && (name == "" || email == ""):
+			return apperr.Invalid("Bitte Name und E-Mail-Adresse angeben.")
+		case !survey.Anonymous:
+			answer.Name, answer.Email = &name, &email
+			if answer.ParticipantID, answer.AssignedByHand, err = match(ctx, q, survey.SurveysSurvey, newIdentity(name, email)); err != nil {
+				return err
+			}
+		}
+		if err := q.AddSurveyAnswer(ctx, answer); err != nil {
 			return fmt.Errorf("add answer: %w", err)
 		}
-		if err := q.MarkSurveyParticipantResponded(ctx, store.MarkSurveyParticipantRespondedParams{
-			TenantID: tenantID, ID: participant.ID, RespondedAt: time.Now(),
+		if err := q.AddSurveyAnswerOptions(ctx, store.AddSurveyAnswerOptionsParams{
+			TenantID: tenantID, SurveyID: survey.ID, AnswerID: id, OptionIds: chosen,
 		}); err != nil {
-			return fmt.Errorf("mark participant: %w", err)
+			return fmt.Errorf("add answer options: %w", err)
 		}
-		survey.OwnOptionIDs = chosen
-		out = survey
-		// Neither the member nor the answer may be traceable in the audit log.
+		// Neither the person nor the answer may be traceable in the audit log.
 		return record(ctx, q, access.Principal{TenantID: tenantID}, survey.ID, "survey.answered", "Antwort auf Umfrage eingegangen", nil)
 	})
-	return out, err
 }
 
 // choose returns the wanted options once each, in the order of the survey.
@@ -217,8 +301,9 @@ func (s *Service) read(ctx context.Context, p access.Principal, id uuid.UUID, fn
 	})
 }
 
-// public runs fn for a personal link. Every reason why a link does not work looks the same from outside.
-func (s *Service) public(ctx context.Context, tenantID uuid.UUID, token string, fn func(q *store.Queries, secret []byte) error) error {
+// public runs fn for the general link. Every reason why a link does not work looks the same from outside.
+// The shared lock makes answers wait for a changed assignment, which also applies to later answers of that person.
+func (s *Service) public(ctx context.Context, tenantID uuid.UUID, token string, fn func(q *store.Queries, survey PublicSurvey) error) error {
 	secret, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
 		return linkNotFound(pgx.ErrNoRows)
@@ -231,49 +316,16 @@ func (s *Service) public(ctx context.Context, tenantID uuid.UUID, token string, 
 		if !available {
 			return linkNotFound(pgx.ErrNoRows)
 		}
-		return fn(q, secret)
-	})
-}
-
-func publicSurvey(ctx context.Context, q *store.Queries, participant store.SurveysParticipant) (PublicSurvey, error) {
-	row, err := q.GetSurvey(ctx, store.GetSurveyParams{TenantID: participant.TenantID, ID: participant.SurveyID})
-	if err != nil {
-		return PublicSurvey{}, fmt.Errorf("get survey: %w", err)
-	}
-	out := PublicSurvey{SurveysSurvey: row, Closed: statusAt(time.Now(), row.Deadline) == Closed}
-	out.Options, err = q.ListSurveyOptions(ctx, store.ListSurveyOptionsParams{TenantID: row.TenantID, SurveyIds: []uuid.UUID{row.ID}})
-	if err != nil {
-		return PublicSurvey{}, fmt.Errorf("list options: %w", err)
-	}
-	if participant.RespondedAt != nil {
-		out.OwnOptionIDs, err = q.ListOwnSurveyResponseOptions(ctx, store.ListOwnSurveyResponseOptionsParams{TenantID: row.TenantID, ParticipantID: participant.ID})
+		row, err := q.ShareSurveyByToken(ctx, store.ShareSurveyByTokenParams{TenantID: tenantID, Token: secret})
 		if err != nil {
-			return PublicSurvey{}, fmt.Errorf("list own answer: %w", err)
+			return linkNotFound(err)
 		}
-	}
-	return out, nil
-}
-
-// eachParticipant calls fn for all participants, sorted by the name of the member.
-func eachParticipant(ctx context.Context, q *store.Queries, survey Survey, fn func(store.SurveysParticipant, store.Member)) error {
-	participants, err := q.ListSurveyParticipants(ctx, store.ListSurveyParticipantsParams{TenantID: survey.TenantID, SurveyID: survey.ID})
-	if err != nil {
-		return fmt.Errorf("list participants: %w", err)
-	}
-	byMember := make(map[uuid.UUID]store.SurveysParticipant, len(participants))
-	ids := make([]uuid.UUID, 0, len(participants))
-	for _, participant := range participants {
-		byMember[participant.MemberID] = participant
-		ids = append(ids, participant.MemberID)
-	}
-	list, err := members.ByID(ctx, q, survey.TenantID, ids)
-	if err != nil {
-		return err
-	}
-	for _, m := range list {
-		fn(byMember[m.ID], m)
-	}
-	return nil
+		options, err := q.ListSurveyOptions(ctx, store.ListSurveyOptionsParams{TenantID: tenantID, SurveyIds: []uuid.UUID{row.ID}})
+		if err != nil {
+			return fmt.Errorf("list options: %w", err)
+		}
+		return fn(q, PublicSurvey{SurveysSurvey: row, Options: options, Closed: statusAt(time.Now(), row.Deadline) == Closed})
+	})
 }
 
 func sentDays(reminders []store.SurveysReminder) []time.Time {
@@ -291,9 +343,16 @@ func requireRunning(s Survey) error {
 	return apperr.Conflict("Die Umfrage läuft nicht.")
 }
 
+func requireStarted(s Survey) error {
+	if s.Status != Draft {
+		return nil
+	}
+	return apperr.Conflict("Die Umfrage ist noch nicht gestartet.")
+}
+
 func linkNotFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return apperr.NotFound("Dieser Link ist nicht gültig.")
 	}
-	return fmt.Errorf("get participant: %w", err)
+	return fmt.Errorf("get survey by token: %w", err)
 }

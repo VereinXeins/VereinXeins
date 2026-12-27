@@ -16,18 +16,18 @@ SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE;
 SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 
 -- name: CreateSurvey :one
-INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, anonymous)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: UpdateSurvey :one
 UPDATE surveys.surveys
-SET department = $3, name = $4, description = $5, multiple_choice = $6, mandatory = $7, target_groups = $8, version = version + 1
+SET department = $3, name = $4, description = $5, multiple_choice = $6, mandatory = $7, target_groups = $8, anonymous = $9, version = version + 1
 WHERE tenant_id = $1 AND id = $2
 RETURNING *;
 
 -- name: StartSurvey :one
-UPDATE surveys.surveys SET started_at = @started_at::timestamptz, deadline = @deadline::date, version = version + 1
+UPDATE surveys.surveys SET started_at = @started_at::timestamptz, deadline = @deadline::date, token = @token, version = version + 1
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
 
@@ -54,10 +54,10 @@ INSERT INTO surveys.viewers (tenant_id, survey_id, user_id)
 SELECT @tenant_id, @survey_id, unnest(@user_ids::bigint[]);
 
 -- name: AddSurveyParticipant :exec
-INSERT INTO surveys.participants (id, tenant_id, survey_id, member_id, target_groups, token) VALUES ($1, $2, $3, $4, $5, $6);
+INSERT INTO surveys.participants (id, tenant_id, survey_id, member_id, target_groups) VALUES ($1, $2, $3, $4, $5);
 
 -- name: CountSurveyParticipants :many
-SELECT survey_id, count(*) AS participants, count(responded_at) AS responded
+SELECT survey_id, count(*) AS participants
 FROM surveys.participants
 WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[])
 GROUP BY survey_id;
@@ -71,21 +71,26 @@ INSERT INTO surveys.reminders (tenant_id, survey_id, number, sent_at, sent_by) V
 -- name: ListSurveyParticipants :many
 SELECT * FROM surveys.participants WHERE tenant_id = $1 AND survey_id = $2 ORDER BY id;
 
--- name: GetSurveyParticipantByToken :one
-SELECT * FROM surveys.participants WHERE tenant_id = $1 AND token = $2;
+-- name: ShareSurveyByToken :one
+SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE;
 
--- name: LockSurveyParticipantByToken :one
-SELECT * FROM surveys.participants WHERE tenant_id = $1 AND token = $2 FOR NO KEY UPDATE;
+-- name: AddSurveyAnswer :exec
+INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
--- name: MarkSurveyParticipantResponded :exec
-UPDATE surveys.participants SET responded_at = @responded_at::timestamptz WHERE tenant_id = @tenant_id AND id = @id;
+-- name: AddSurveyAnswerOptions :exec
+INSERT INTO surveys.answer_options (tenant_id, survey_id, answer_id, option_id)
+SELECT @tenant_id, @survey_id, @answer_id, unnest(@option_ids::uuid[]);
 
--- name: AddSurveyResponseOptions :exec
-INSERT INTO surveys.response_options (tenant_id, survey_id, participant_id, option_id)
-SELECT @tenant_id, @survey_id, @participant_id, unnest(@option_ids::uuid[]);
+-- name: ListSurveyAnswers :many
+SELECT * FROM surveys.answers WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[]) ORDER BY received_at, id;
 
--- name: ListSurveyResponseOptions :many
-SELECT participant_id, option_id FROM surveys.response_options WHERE tenant_id = $1 AND survey_id = $2;
+-- name: ListSurveyAnswerOptions :many
+SELECT a.answer_id, a.option_id
+FROM surveys.answer_options a
+JOIN surveys.options o ON o.tenant_id = a.tenant_id AND o.id = a.option_id
+WHERE a.tenant_id = $1 AND a.survey_id = $2
+ORDER BY o.position;
 
--- name: ListOwnSurveyResponseOptions :many
-SELECT option_id FROM surveys.response_options WHERE tenant_id = $1 AND participant_id = $2;
+-- name: AssignSurveyAnswers :exec
+UPDATE surveys.answers SET participant_id = @participant_id, assigned_by_hand = @by_hand WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);

@@ -10,23 +10,38 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
-func (h *Handler) ListSurveyInvitations(ctx context.Context, req api.ListSurveyInvitationsRequestObject) (api.ListSurveyInvitationsResponseObject, error) {
+func (h *Handler) GetSurveyDistribution(ctx context.Context, req api.GetSurveyDistributionRequestObject) (api.GetSurveyDistributionResponseObject, error) {
 	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.svc.Invitations(ctx, p, req.SurveyId)
+	d, err := h.svc.Distribution(ctx, p, req.SurveyId)
 	if err != nil {
 		return nil, err
 	}
-	open := make([]api.SurveyInvitation, 0, len(list))
-	for _, i := range list {
-		open = append(open, api.SurveyInvitation{
-			Name: i.Member.FirstName + " " + i.Member.LastName, GuardianName: i.Member.GuardianName,
-			Email: i.Member.Email, Phone: i.Member.Phone, Token: i.Token,
+	out := api.GetSurveyDistribution200JSONResponse{Recipients: make([]api.SurveyRecipient, 0, len(d.Recipients))}
+	if d.Token != "" {
+		out.Token = &d.Token
+	}
+	for _, r := range d.Recipients {
+		out.Recipients = append(out.Recipients, api.SurveyRecipient{
+			ParticipantId: r.ParticipantID, Name: memberName(r.Member), GuardianName: r.Member.GuardianName,
+			Email: r.Member.Email, Phone: r.Member.Phone, Answered: r.Answered,
 		})
 	}
-	return api.ListSurveyInvitations200JSONResponse{Open: open}, nil
+	return out, nil
+}
+
+func (h *Handler) AssignSurveyAnswer(ctx context.Context, req api.AssignSurveyAnswerRequestObject) (api.AssignSurveyAnswerResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	s, err := h.svc.AssignAnswer(ctx, p, req.SurveyId, req.AnswerId, req.Body.Version, req.Body.ParticipantId)
+	if err != nil {
+		return nil, err
+	}
+	return api.AssignSurveyAnswer200JSONResponse(toAPI(s)), nil
 }
 
 func (h *Handler) RecordSurveyReminder(ctx context.Context, req api.RecordSurveyReminderRequestObject) (api.RecordSurveyReminderResponseObject, error) {
@@ -51,6 +66,8 @@ func (h *Handler) GetSurveyResults(ctx context.Context, req api.GetSurveyResults
 		return nil, err
 	}
 	out := api.GetSurveyResults200JSONResponse{
+		Version: r.Survey.Version,
+		Counted: int(r.Survey.Responded),
 		Options: make([]api.SurveyOptionResult, 0, len(r.Survey.Options)),
 		Answers: make([]api.SurveyAnswer, 0, len(r.Answers)),
 	}
@@ -58,7 +75,14 @@ func (h *Handler) GetSurveyResults(ctx context.Context, req api.GetSurveyResults
 		out.Options = append(out.Options, api.SurveyOptionResult{Id: o.ID, Label: o.Label, Count: r.Counts[o.ID]})
 	}
 	for _, a := range r.Answers {
-		out.Answers = append(out.Answers, api.SurveyAnswer{Name: a.Name, RespondedAt: a.RespondedAt, OptionIds: a.OptionIDs})
+		answer := api.SurveyAnswer{Id: a.ID, Name: *a.Name, ReceivedAt: a.ReceivedAt, OptionIds: a.OptionIDs, Counted: a.Counted}
+		if r.Survey.ResponsibleID == p.ID {
+			answer.Email = a.Email
+		}
+		if a.ParticipantID != nil {
+			answer.Member = &api.SurveyAnswerMember{ParticipantId: *a.ParticipantID, Name: a.MemberName}
+		}
+		out.Answers = append(out.Answers, answer)
 	}
 	if r.Missing != nil {
 		out.Missing = &r.Missing
@@ -75,22 +99,24 @@ func (h *Handler) OpenPublicSurvey(ctx context.Context, req api.OpenPublicSurvey
 }
 
 func (h *Handler) AnswerPublicSurvey(ctx context.Context, req api.AnswerPublicSurveyRequestObject) (api.AnswerPublicSurveyResponseObject, error) {
-	s, err := h.svc.Answer(ctx, req.TenantId, req.Body.Token, req.Body.OptionIds)
-	if err != nil {
+	in := AnswerInput{OptionIDs: req.Body.OptionIds}
+	if req.Body.Name != nil {
+		in.Name = *req.Body.Name
+	}
+	if req.Body.Email != nil {
+		in.Email = *req.Body.Email
+	}
+	if err := h.svc.Answer(ctx, req.TenantId, req.Body.Token, in); err != nil {
 		return nil, err
 	}
-	return api.AnswerPublicSurvey200JSONResponse(publicToAPI(s)), nil
+	return api.AnswerPublicSurvey204Response{}, nil
 }
 
 func publicToAPI(s PublicSurvey) api.PublicSurvey {
-	out := api.PublicSurvey{
+	return api.PublicSurvey{
 		Name: s.Name, Description: s.Description, Options: optionsToAPI(s.Options), MultipleChoice: s.MultipleChoice,
-		Mandatory: s.Mandatory, Deadline: openapi_types.Date{Time: *s.Deadline}, Closed: s.Closed,
+		Mandatory: s.Mandatory, Anonymous: s.Anonymous, Deadline: openapi_types.Date{Time: *s.Deadline}, Closed: s.Closed,
 	}
-	if s.OwnOptionIDs != nil {
-		out.OwnOptionIds = &s.OwnOptionIDs
-	}
-	return out
 }
 
 func optionsToAPI(options []store.SurveysOption) []api.SurveyOption {

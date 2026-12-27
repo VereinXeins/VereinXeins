@@ -144,7 +144,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}` | `members` | `members` |
 | Module | `…/modules`, `…/modules/{key}` | `tenantmodules` | `tenant_modules` |
-| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/invitations`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
@@ -357,8 +357,10 @@ erDiagram
     memberships ||--o{ viewers : "sieht"
     surveys ||--o{ participants : "hat"
     members ||--o{ participants : "nimmt teil"
-    participants ||--o{ response_options : "antwortet"
-    options ||--o{ response_options : "gewählt"
+    surveys ||--o{ answers : "bekommt"
+    participants |o--o{ answers : "zugeordnet"
+    answers ||--o{ answer_options : "enthält"
+    options ||--o{ answer_options : "gewählt"
     surveys ||--o{ reminders : "erinnert"
     memberships ||--o{ reminders : "verschickt"
     tenants |o--o{ audit_log : "gehört zu"
@@ -444,9 +446,11 @@ erDiagram
         text description "mit Ziel"
         boolean multiple_choice
         boolean mandatory
+        boolean anonymous "nicht zusammen mit mandatory"
         text[] target_groups
         timestamptz started_at "leer: Entwurf"
         date deadline "letzter Tag, leer: Entwurf"
+        bytea token UK "32 Zufallsbytes, leer: Entwurf"
         bigint version
         timestamptz created_at
     }
@@ -468,13 +472,21 @@ erDiagram
         uuid survey_id FK
         uuid member_id FK "eindeutig je Umfrage"
         text[] target_groups "Stand beim Start"
-        bytea token UK "32 Zufallsbytes"
-        timestamptz responded_at "optional"
     }
-    response_options {
+    answers {
+        uuid id PK
         uuid tenant_id FK
         uuid survey_id FK
-        uuid participant_id PK, FK
+        uuid participant_id FK "leer: nicht zugeordnet"
+        boolean assigned_by_hand "auch: Zuordnung entfernt"
+        text name "selbst angegeben, leer: anonym"
+        text email "selbst angegeben, leer: anonym"
+        timestamptz received_at
+    }
+    answer_options {
+        uuid tenant_id FK
+        uuid survey_id FK
+        uuid answer_id PK, FK
         uuid option_id PK, FK
     }
     reminders {
@@ -530,11 +542,13 @@ erDiagram
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
-| `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`) |
+| `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.options` | Antwortoptionen in Reihenfolge |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
-| `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. Das Token steht im Klartext, damit derselbe Link für Erinnerungen wieder angezeigt werden kann |
-| `surveys.response_options` | Gewählte Optionen einer Person, endgültig. Die Fremdschlüssel verhindern Optionen einer anderen Umfrage |
+| `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. `token` und `responded_at` sind unbenutzt und entfallen mit einer späteren Migration |
+| `surveys.answers` | Jede eingegangene Antwort, auch mehrfache und nicht zugeordnete. Welche zählt, wird beim Lesen berechnet: die erste je Person. Geändert wird nur die Zuordnung zum Mitglied |
+| `surveys.answer_options` | Gewählte Optionen einer Antwort, endgültig. Die Fremdschlüssel verhindern Optionen einer anderen Umfrage |
+| `surveys.response_options` | Unbenutzt, entfällt mit einer späteren Migration |
 | `surveys.reminders` | Von Hand verschickte Erinnerungen, höchstens zwei je Umfrage |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
@@ -570,8 +584,8 @@ frontend/src/
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
 | `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
-| `/vereine/{id}/umfragen/{surveyId}` | Links verteilen, Erinnerungen, Ergebnis | verantwortliche Person; mit Zugriff nur das Ergebnis |
-| `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit persönlichem Link |
+| `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen | verantwortliche Person; mit Zugriff nur das Ergebnis |
+| `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/module` | Module ein- und ausschalten | Admin des Vereins |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
