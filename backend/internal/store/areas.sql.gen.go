@@ -271,6 +271,78 @@ func (q *Queries) ListOffices(ctx context.Context, areaID int64) ([]ListOfficesR
 	return items, nil
 }
 
+const lockArea = `-- name: LockArea :one
+SELECT id, name, kind, active, created_at FROM areas WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockArea(ctx context.Context, id int64) (Area, error) {
+	row := q.db.QueryRow(ctx, lockArea, id)
+	var i Area
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Active,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const lockOffice = `-- name: LockOffice :one
+SELECT id FROM offices WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockOffice(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockOffice, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const lockOfficesOfUser = `-- name: LockOfficesOfUser :many
+SELECT id FROM offices
+WHERE holder_id = $1::bigint OR deputy_id = $1::bigint
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) LockOfficesOfUser(ctx context.Context, userID int64) ([]int64, error) {
+	rows, err := q.db.Query(ctx, lockOfficesOfUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const removeUserFromOffice = `-- name: RemoveUserFromOffice :exec
+UPDATE offices
+SET holder_id = NULLIF(holder_id, $1::bigint),
+    deputy_id = NULLIF(deputy_id, $1::bigint)
+WHERE id = $2
+`
+
+type RemoveUserFromOfficeParams struct {
+	UserID int64
+	ID     int64
+}
+
+func (q *Queries) RemoveUserFromOffice(ctx context.Context, arg RemoveUserFromOfficeParams) error {
+	_, err := q.db.Exec(ctx, removeUserFromOffice, arg.UserID, arg.ID)
+	return err
+}
+
 const updateArea = `-- name: UpdateArea :one
 UPDATE areas SET name = $2, kind = $3, active = $4 WHERE id = $1 RETURNING id, name, kind, active, created_at
 `

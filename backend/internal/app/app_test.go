@@ -541,7 +541,6 @@ type loginResult struct {
 // loginWaitingForLock signs in as admin in the background and returns once that login waits for a database lock.
 func loginWaitingForLock(t *testing.T, e *env) <-chan loginResult {
 	t.Helper()
-	ctx := context.Background()
 	result := make(chan loginResult, 1)
 	go func() {
 		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
@@ -555,19 +554,23 @@ func loginWaitingForLock(t *testing.T, e *env) <-chan loginResult {
 		result <- got
 	}()
 
-	waiting := false
+	waitForBlocked(t, e, 1)
+	return result
+}
+
+// waitForBlocked returns once n database sessions of the test wait for a lock.
+func waitForBlocked(t *testing.T, e *env, n int) {
+	t.Helper()
+	blocked := 0
 	for range 200 {
-		if err := e.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
+		if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&blocked); err != nil {
 			t.Fatal(err)
 		}
-		if waiting {
-			break
+		if blocked >= n {
+			return
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if !waiting {
-		t.Fatal("login should wait for the locked account")
-	}
-	return result
+	t.Fatalf("%d requests wait for a lock, want %d", blocked, n)
 }

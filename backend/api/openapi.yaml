@@ -155,7 +155,7 @@ paths:
     put:
       operationId: updateUser
       tags: [users]
-      description: Deactivating an account ends all its sessions.
+      description: Deactivating an account ends all its sessions and removes the person from all offices.
       requestBody:
         required: true
         content:

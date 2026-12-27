@@ -5,6 +5,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import FormHelperText from "@mui/material/FormHelperText";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
@@ -13,10 +14,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import type { Area, Role, User, UserWithTemporaryPassword } from "../../api/gen";
-import { createUserMutation, listUsersQueryKey, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { createUserMutation, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { roleLabel } from "../../shared/format";
-import { meQueryKey } from "../auth/session";
 
 type Props = {
   user?: User;
@@ -33,11 +33,8 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
   const [active, setActive] = useState(user?.active ?? true);
   const [areaIds, setAreaIds] = useState<number[]>(user?.areaIds ?? []);
 
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: listUsersQueryKey() }),
-      queryClient.invalidateQueries({ queryKey: meQueryKey }),
-    ]);
+  // Names and assignments of accounts also appear in offices, the audit log and the own session.
+  const refresh = () => queryClient.invalidateQueries();
   const create = useMutation({
     ...createUserMutation(),
     onSuccess: async (result) => {
@@ -100,7 +97,14 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
                 <TextField {...params} label="Bereiche" helperText={role === "admin" ? "Admins sehen alle Bereiche." : "Nur diese Bereiche sind sichtbar."} />
               )}
             />
-            {user && <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Konto aktiv" />}
+            {user && (
+              <div>
+                <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Konto aktiv" />
+                {user.active && !active && (
+                  <FormHelperText>Alle Anmeldungen enden, und die Person verliert ihre Ämter. Beim Reaktivieren kommen die Ämter nicht zurück.</FormHelperText>
+                )}
+              </div>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>

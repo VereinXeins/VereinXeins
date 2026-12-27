@@ -63,7 +63,7 @@ flowchart TB
     db -.->|"vor jedem Deployment"| backups
 
     dev -->|"Merge"| repo
-    deploy -->|"SSH 22: deploy.sh"| vm
+    deploy -->|"SSH 22, nur während des Laufs offen: deploy.sh"| vm
     ghcr -.->|"Images laden"| vm
 
     classDef navy fill:#14203a,stroke:#cbab6c,color:#ffffff
@@ -257,6 +257,8 @@ flowchart TB
 - `handler.go` – implementiert die generierten Operationen, übersetzt zwischen API-Typen und Service.
 - SQL liegt in `internal/store/queries/<fachgebiet>.sql`.
 
+**Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert. Zwei nacheinander gespeicherte Formulare überschreiben sich weiterhin ohne Warnung.
+
 **Ein neues Fachpaket anlegen:**
 
 1. Endpunkte in `api/openapi.yaml` beschreiben.
@@ -360,12 +362,12 @@ erDiagram
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Verein oder Bezirk. Wird deaktiviert statt gelöscht |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
-| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung |
+| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren eines Kontos wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_id` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
 
-Heute gibt es genau eine Organisation. Mandanten sind geplant ([ADR-0013](adr/0013-mandantenfaehigkeit.md)).
+Heute gibt es genau eine Organisation. Mandanten ([ADR-0013](adr/0013-mandantenfaehigkeit.md)) sowie Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
 
 ## Frontend (`frontend/`)
 

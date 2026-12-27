@@ -30,6 +30,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 - Es muss immer mindestens ein aktives Admin-Konto geben. Das letzte Admin-Konto kann weder herabgestuft noch deaktiviert werden.
 - Niemand kann das eigene Konto deaktivieren.
 - Inhaber und Vertretung eines Amts müssen aktive Konten und verschiedene Personen sein.
+- Wird ein Konto deaktiviert, enden seine Anmeldungen und es verliert alle Ämter. Beim Reaktivieren kommen die Ämter nicht zurück.
 - Ein deaktivierter Bereich verschwindet für Zuarbeitende sofort; Admins sehen ihn weiter und können ihn reaktivieren.
 
 ## Offen für die nächsten Fachbereiche
