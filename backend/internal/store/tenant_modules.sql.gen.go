@@ -45,3 +45,21 @@ func (q *Queries) EnableModule(ctx context.Context, arg EnableModuleParams) (int
 	}
 	return result.RowsAffected(), nil
 }
+
+const shareAvailableModule = `-- name: ShareAvailableModule :one
+SELECT tm.module FROM tenant_modules tm JOIN tenants t ON t.id = tm.tenant_id
+WHERE tm.tenant_id = $1 AND tm.module = $2 AND tm.enabled AND t.active
+FOR SHARE
+`
+
+type ShareAvailableModuleParams struct {
+	TenantID uuid.UUID
+	Module   string
+}
+
+func (q *Queries) ShareAvailableModule(ctx context.Context, arg ShareAvailableModuleParams) (string, error) {
+	row := q.db.QueryRow(ctx, shareAvailableModule, arg.TenantID, arg.Module)
+	var module string
+	err := row.Scan(&module)
+	return module, err
+}

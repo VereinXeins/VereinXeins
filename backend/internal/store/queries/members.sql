@@ -17,3 +17,6 @@ RETURNING *;
 
 -- name: ListActiveMembersInGroups :many
 SELECT * FROM members WHERE tenant_id = @tenant_id AND active AND target_groups && @target_groups::text[] ORDER BY id;
+
+-- name: ListClubMembersByID :many
+SELECT * FROM members WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) ORDER BY lower(last_name), lower(first_name), id;

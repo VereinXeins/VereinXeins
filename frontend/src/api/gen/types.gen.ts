@@ -326,6 +326,11 @@ export type Survey = {
      * Zero before the start.
      */
     participants: number;
+    /**
+     * Participants who have answered.
+     */
+    responded: number;
+    dueReminder?: ReminderNumber;
 };
 
 export type SurveyInput = {
@@ -366,6 +371,88 @@ export type StartSurveyRequest = {
 export type UpdateSurveyViewersRequest = {
     version: Version;
     userIds: Array<number>;
+};
+
+/**
+ * Secret part of a personal link. Has no length limits, so that every invalid token gets the same 404.
+ */
+export type SurveyToken = string;
+
+export type SurveyInvitation = {
+    /**
+     * Member who is asked.
+     */
+    name: string;
+    /**
+     * Parent who gets the message instead.
+     */
+    guardianName?: string;
+    email?: string;
+    phone?: string;
+    token: SurveyToken;
+};
+
+export type SurveyInvitations = {
+    open: Array<SurveyInvitation>;
+};
+
+export type ReminderNumber = number;
+
+export type RecordSurveyReminderRequest = {
+    number: ReminderNumber;
+};
+
+export type SurveyOptionResult = {
+    id: string;
+    label: string;
+    count: number;
+};
+
+export type SurveyAnswer = {
+    name: string;
+    respondedAt: string;
+    optionIds: Array<string>;
+};
+
+export type SurveyResults = {
+    options: Array<SurveyOptionResult>;
+    /**
+     * Only people who have answered.
+     */
+    answers: Array<SurveyAnswer>;
+    /**
+     * Names of people without an answer. Only for mandatory surveys, from the day before the deadline.
+     */
+    missing?: Array<string>;
+};
+
+export type SurveyTokenRequest = {
+    token: SurveyToken;
+};
+
+export type AnswerSurveyRequest = {
+    token: SurveyToken;
+    optionIds: Array<string>;
+};
+
+export type PublicSurvey = {
+    name: string;
+    description: string;
+    options: Array<SurveyOption>;
+    multipleChoice: boolean;
+    mandatory: boolean;
+    /**
+     * Last day for answers.
+     */
+    deadline: string;
+    /**
+     * The deadline has passed.
+     */
+    closed: boolean;
+    /**
+     * Own answer, missing until it was sent.
+     */
+    ownOptionIds?: Array<string>;
 };
 
 export type AreaInput = {
@@ -1085,6 +1172,144 @@ export type UpdateSurveyViewersResponses = {
 };
 
 export type UpdateSurveyViewersResponse = UpdateSurveyViewersResponses[keyof UpdateSurveyViewersResponses];
+
+export type ListSurveyInvitationsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/invitations';
+};
+
+export type ListSurveyInvitationsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListSurveyInvitationsError = ListSurveyInvitationsErrors[keyof ListSurveyInvitationsErrors];
+
+export type ListSurveyInvitationsResponses = {
+    /**
+     * SurveyInvitations.
+     */
+    200: SurveyInvitations;
+};
+
+export type ListSurveyInvitationsResponse = ListSurveyInvitationsResponses[keyof ListSurveyInvitationsResponses];
+
+export type RecordSurveyReminderData = {
+    body: RecordSurveyReminderRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/reminders';
+};
+
+export type RecordSurveyReminderErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type RecordSurveyReminderError = RecordSurveyReminderErrors[keyof RecordSurveyReminderErrors];
+
+export type RecordSurveyReminderResponses = {
+    /**
+     * Survey.
+     */
+    200: Survey;
+};
+
+export type RecordSurveyReminderResponse = RecordSurveyReminderResponses[keyof RecordSurveyReminderResponses];
+
+export type GetSurveyResultsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/results';
+};
+
+export type GetSurveyResultsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetSurveyResultsError = GetSurveyResultsErrors[keyof GetSurveyResultsErrors];
+
+export type GetSurveyResultsResponses = {
+    /**
+     * SurveyResults.
+     */
+    200: SurveyResults;
+};
+
+export type GetSurveyResultsResponse = GetSurveyResultsResponses[keyof GetSurveyResultsResponses];
+
+export type OpenPublicSurveyData = {
+    body: SurveyTokenRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/public/tenants/{tenantId}/survey';
+};
+
+export type OpenPublicSurveyErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type OpenPublicSurveyError = OpenPublicSurveyErrors[keyof OpenPublicSurveyErrors];
+
+export type OpenPublicSurveyResponses = {
+    /**
+     * PublicSurvey.
+     */
+    200: PublicSurvey;
+};
+
+export type OpenPublicSurveyResponse = OpenPublicSurveyResponses[keyof OpenPublicSurveyResponses];
+
+export type AnswerPublicSurveyData = {
+    body: AnswerSurveyRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/public/tenants/{tenantId}/survey/response';
+};
+
+export type AnswerPublicSurveyErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type AnswerPublicSurveyError = AnswerPublicSurveyErrors[keyof AnswerPublicSurveyErrors];
+
+export type AnswerPublicSurveyResponses = {
+    /**
+     * PublicSurvey.
+     */
+    200: PublicSurvey;
+};
+
+export type AnswerPublicSurveyResponse = AnswerPublicSurveyResponses[keyof AnswerPublicSurveyResponses];
 
 export type ListAreasData = {
     body?: never;

@@ -24,7 +24,7 @@ export function TenantSwitcher({ current, tenants, onNavigate }: Props) {
     setAnchor(null);
     onNavigate();
     const pages = tenantPages(tenant);
-    const page = pages.find((p) => pathname === `/vereine/${current.id}/${p.path}`) ?? pages[0];
+    const page = pages.find((p) => `${pathname}/`.startsWith(`/vereine/${current.id}/${p.path}/`)) ?? pages[0];
     void navigate({ to: `/vereine/${tenant.id}/${page.path}` });
   };
 

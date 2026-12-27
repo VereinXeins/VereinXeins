@@ -53,3 +53,28 @@ func statusAt(now time.Time, deadline *time.Time) Status {
 		return Running
 	}
 }
+
+const (
+	reminderInterval = 3
+	maxReminders     = 2
+)
+
+// dueReminder returns the number of the reminder that is due in a running survey, or 0. Reminders are due 3 and 6
+// days after the start. If the first one was late, the second does not follow on the same day.
+func dueReminder(startedAt time.Time, sent []time.Time, now time.Time) int {
+	number := len(sent) + 1
+	today := calendarDay(now)
+	if number > maxReminders || today.Before(calendarDay(startedAt).AddDate(0, 0, number*reminderInterval)) {
+		return 0
+	}
+	if len(sent) > 0 && !today.After(calendarDay(sent[len(sent)-1])) {
+		return 0
+	}
+	return number
+}
+
+// missingListed tells whether people without an answer are listed: only if they had to answer, and
+// from the day before the deadline.
+func missingListed(mandatory bool, deadline, now time.Time) bool {
+	return mandatory && !calendarDay(now).Before(deadline.AddDate(0, 0, -1))
+}

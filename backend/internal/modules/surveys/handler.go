@@ -128,19 +128,18 @@ func refs(people []Person) []api.UserRef {
 }
 
 func toAPI(s Survey) api.Survey {
-	options := make([]api.SurveyOption, 0, len(s.Options))
-	for _, o := range s.Options {
-		options = append(options, api.SurveyOption{Id: o.ID, Label: o.Label})
-	}
 	groups := make([]api.TargetGroup, 0, len(s.TargetGroups))
 	for _, g := range s.TargetGroups {
 		groups = append(groups, api.TargetGroup(g))
 	}
 	out := api.Survey{
 		Id: s.ID, Version: s.Version, Name: s.Name, Description: s.Description, Department: api.Department(s.Department),
-		Options: options, MultipleChoice: s.MultipleChoice, Mandatory: s.Mandatory, TargetGroups: groups,
-		Status: api.SurveyStatus(s.Status), StartedAt: s.StartedAt, Viewers: refs(s.Viewers), Participants: s.Participants,
+		Options: optionsToAPI(s.Options), MultipleChoice: s.MultipleChoice, Mandatory: s.Mandatory, TargetGroups: groups,
+		Status: api.SurveyStatus(s.Status), StartedAt: s.StartedAt, Viewers: refs(s.Viewers), Participants: s.Participants, Responded: s.Responded,
 		Responsible: api.UserRef{Id: s.Responsible.ID, DisplayName: s.Responsible.Name},
+	}
+	if s.DueReminder > 0 {
+		out.DueReminder = &s.DueReminder
 	}
 	if s.Deadline != nil {
 		out.Deadline = &openapi_types.Date{Time: *s.Deadline}

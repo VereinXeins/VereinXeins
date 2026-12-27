@@ -78,6 +78,16 @@ func InTargetGroups(ctx context.Context, q *store.Queries, p access.Principal, g
 	return list, nil
 }
 
+// ByID returns members including inactive ones. It takes part in the transaction of the caller, who has to
+// check whether the names and contact data may be shown.
+func ByID(ctx context.Context, q *store.Queries, tenantID uuid.UUID, ids []uuid.UUID) ([]store.Member, error) {
+	list, err := q.ListClubMembersByID(ctx, store.ListClubMembersByIDParams{TenantID: tenantID, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list members by id: %w", err)
+	}
+	return list, nil
+}
+
 // Input holds the details of a member. With a GuardianName, Email and Phone belong to that parent.
 type Input struct {
 	FirstName, LastName        string

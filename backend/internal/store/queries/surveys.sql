@@ -9,6 +9,9 @@ ORDER BY s.created_at DESC, s.id;
 -- name: GetSurvey :one
 SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2;
 
+-- name: ShareSurvey :one
+SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE;
+
 -- name: LockSurvey :one
 SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 
@@ -54,7 +57,35 @@ SELECT @tenant_id, @survey_id, unnest(@user_ids::bigint[]);
 INSERT INTO surveys.participants (id, tenant_id, survey_id, member_id, target_groups, token) VALUES ($1, $2, $3, $4, $5, $6);
 
 -- name: CountSurveyParticipants :many
-SELECT survey_id, count(*) AS participants
+SELECT survey_id, count(*) AS participants, count(responded_at) AS responded
 FROM surveys.participants
 WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[])
 GROUP BY survey_id;
+
+-- name: ListSurveyReminders :many
+SELECT * FROM surveys.reminders WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[]) ORDER BY survey_id, number;
+
+-- name: AddSurveyReminder :exec
+INSERT INTO surveys.reminders (tenant_id, survey_id, number, sent_at, sent_by) VALUES ($1, $2, $3, $4, $5);
+
+-- name: ListSurveyParticipants :many
+SELECT * FROM surveys.participants WHERE tenant_id = $1 AND survey_id = $2 ORDER BY id;
+
+-- name: GetSurveyParticipantByToken :one
+SELECT * FROM surveys.participants WHERE tenant_id = $1 AND token = $2;
+
+-- name: LockSurveyParticipantByToken :one
+SELECT * FROM surveys.participants WHERE tenant_id = $1 AND token = $2 FOR NO KEY UPDATE;
+
+-- name: MarkSurveyParticipantResponded :exec
+UPDATE surveys.participants SET responded_at = @responded_at::timestamptz WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: AddSurveyResponseOptions :exec
+INSERT INTO surveys.response_options (tenant_id, survey_id, participant_id, option_id)
+SELECT @tenant_id, @survey_id, @participant_id, unnest(@option_ids::uuid[]);
+
+-- name: ListSurveyResponseOptions :many
+SELECT participant_id, option_id FROM surveys.response_options WHERE tenant_id = $1 AND survey_id = $2;
+
+-- name: ListOwnSurveyResponseOptions :many
+SELECT option_id FROM surveys.response_options WHERE tenant_id = $1 AND participant_id = $2;

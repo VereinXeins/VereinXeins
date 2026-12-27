@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, getHealth, getMe, getOverview, getSetupStatus, getSurvey, listAreas, listAuditEntries, listMembers, listModules, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTenants, listUsers, login, logout, type Options, resetAccountPassword, resetUserPassword, startSurvey, updateArea, updateMember, updateModule, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateUser } from '../sdk.gen';
-import type { ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyError, GetSurveyResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListModulesData, ListModulesError, ListModulesResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateModuleData, UpdateModuleError, UpdateModuleResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { answerPublicSurvey, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, getHealth, getMe, getOverview, getSetupStatus, getSurvey, getSurveyResults, listAreas, listAuditEntries, listMembers, listModules, listOffices, listPlatformAuditEntries, listSurveyInvitations, listSurveys, listSurveyViewerCandidates, listTenants, listUsers, login, logout, openPublicSurvey, type Options, recordSurveyReminder, resetAccountPassword, resetUserPassword, startSurvey, updateArea, updateMember, updateModule, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateUser } from '../sdk.gen';
+import type { AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListModulesData, ListModulesError, ListModulesResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveyInvitationsData, ListSurveyInvitationsError, ListSurveyInvitationsResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateModuleData, UpdateModuleError, UpdateModuleResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -423,6 +423,93 @@ export const updateSurveyViewersMutation = (options?: Partial<Options<UpdateSurv
     const mutationOptions: UseMutationOptions<UpdateSurveyViewersResponse, UpdateSurveyViewersError, Options<UpdateSurveyViewersData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateSurveyViewers({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listSurveyInvitationsQueryKey = (options: Options<ListSurveyInvitationsData>) => createQueryKey('listSurveyInvitations', options);
+
+/**
+ * For the responsible person of a running survey. Personal links and contact data of everyone who has not answered yet.
+ */
+export const listSurveyInvitationsOptions = (options: Options<ListSurveyInvitationsData>) => queryOptions<ListSurveyInvitationsResponse, ListSurveyInvitationsError, ListSurveyInvitationsResponse, ReturnType<typeof listSurveyInvitationsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSurveyInvitations({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSurveyInvitationsQueryKey(options)
+});
+
+/**
+ * For the responsible person. Records that the reminder that is due was sent by hand.
+ */
+export const recordSurveyReminderMutation = (options?: Partial<Options<RecordSurveyReminderData>>): UseMutationOptions<RecordSurveyReminderResponse, RecordSurveyReminderError, Options<RecordSurveyReminderData>> => {
+    const mutationOptions: UseMutationOptions<RecordSurveyReminderResponse, RecordSurveyReminderError, Options<RecordSurveyReminderData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await recordSurveyReminder({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getSurveyResultsQueryKey = (options: Options<GetSurveyResultsData>) => createQueryKey('getSurveyResults', options);
+
+/**
+ * For the responsible person and people with access, once the survey has started.
+ */
+export const getSurveyResultsOptions = (options: Options<GetSurveyResultsData>) => queryOptions<GetSurveyResultsResponse, GetSurveyResultsError, GetSurveyResultsResponse, ReturnType<typeof getSurveyResultsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSurveyResults({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSurveyResultsQueryKey(options)
+});
+
+/**
+ * For members without an account. Unknown tokens, suspended tenants and switched-off modules all answer the same 404.
+ */
+export const openPublicSurveyMutation = (options?: Partial<Options<OpenPublicSurveyData>>): UseMutationOptions<OpenPublicSurveyResponse, OpenPublicSurveyError, Options<OpenPublicSurveyData>> => {
+    const mutationOptions: UseMutationOptions<OpenPublicSurveyResponse, OpenPublicSurveyError, Options<OpenPublicSurveyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await openPublicSurvey({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Answers are final. A second one and one after the deadline fail with 409.
+ */
+export const answerPublicSurveyMutation = (options?: Partial<Options<AnswerPublicSurveyData>>): UseMutationOptions<AnswerPublicSurveyResponse, AnswerPublicSurveyError, Options<AnswerPublicSurveyData>> => {
+    const mutationOptions: UseMutationOptions<AnswerPublicSurveyResponse, AnswerPublicSurveyError, Options<AnswerPublicSurveyData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await answerPublicSurvey({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

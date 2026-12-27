@@ -47,3 +47,36 @@ func TestSurveyClosesAtMidnightInGermany(t *testing.T) {
 		t.Errorf("without a deadline: %s", got)
 	}
 }
+
+// The survey runs from 1 to 15 March.
+func TestRemindersAndMissingListFollowTheCalendar(t *testing.T) {
+	started, deadline := at(t, "2027-03-01T22:30:00Z"), at(t, "2027-03-15T00:00:00Z")
+	day := func(d string) time.Time { return at(t, "2027-03-"+d+"T10:00:00Z") }
+	for name, tc := range map[string]struct {
+		now  time.Time
+		sent []time.Time
+		want int
+	}{
+		"day before the first":            {day("03"), nil, 0},
+		"first":                           {day("04"), nil, 1},
+		"first at midnight in Germany":    {at(t, "2027-03-03T23:00:00Z"), nil, 1},
+		"first is still open":             {day("08"), nil, 1},
+		"day before the second":           {day("06"), []time.Time{day("04")}, 0},
+		"second":                          {day("07"), []time.Time{day("04")}, 2},
+		"second not on the day of a late": {day("08"), []time.Time{day("08")}, 0},
+		"second after a late first":       {day("09"), []time.Time{day("08")}, 2},
+		"never a third":                   {day("14"), []time.Time{day("04"), day("07")}, 0},
+	} {
+		if got := dueReminder(started, tc.sent, tc.now); got != tc.want {
+			t.Errorf("%s: %d, want %d", name, got, tc.want)
+		}
+	}
+	for d, want := range map[string]bool{"13": false, "14": true, "20": true} {
+		if got := missingListed(true, deadline, day(d)); got != want {
+			t.Errorf("list on %s March: %v", d, got)
+		}
+		if missingListed(false, deadline, day(d)) {
+			t.Errorf("list of an optional survey on %s March", d)
+		}
+	}
+}

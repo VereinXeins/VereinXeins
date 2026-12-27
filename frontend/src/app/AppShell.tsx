@@ -147,7 +147,7 @@ function NavList({ title, items, onNavigate }: { title?: string; items: NavItem[
       sx={{ display: "grid", gap: 0.5 }}
     >
       {items.map((item) => {
-        const selected = pathname === item.to;
+        const selected = pathname === item.to || pathname.startsWith(`${item.to}/`);
         return (
           <ListItemButton
             key={item.to}

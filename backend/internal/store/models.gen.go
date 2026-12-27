@@ -104,6 +104,21 @@ type SurveysParticipant struct {
 	RespondedAt  *time.Time
 }
 
+type SurveysReminder struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+	Number   int32
+	SentAt   time.Time
+	SentBy   int64
+}
+
+type SurveysResponseOption struct {
+	TenantID      uuid.UUID
+	SurveyID      uuid.UUID
+	ParticipantID uuid.UUID
+	OptionID      uuid.UUID
+}
+
 type SurveysSurvey struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
