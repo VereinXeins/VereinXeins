@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -41,7 +42,7 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, display_name, password_hash, must_change_password, operator)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator
+RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version
 `
 
 type CreateUserParams struct {
@@ -72,6 +73,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.LastLoginAt,
 		&i.Operator,
+		&i.Version,
 	)
 	return i, err
 }
@@ -90,8 +92,20 @@ func (q *Queries) DeleteUserAreas(ctx context.Context, arg DeleteUserAreasParams
 	return err
 }
 
+const deleteUserPicture = `-- name: DeleteUserPicture :execrows
+DELETE FROM user_pictures WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserPicture(ctx context.Context, userID int64) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserPicture, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator FROM users WHERE id = $1
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -108,12 +122,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.CreatedAt,
 		&i.LastLoginAt,
 		&i.Operator,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator FROM users WHERE username = $1
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -130,8 +145,36 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.CreatedAt,
 		&i.LastLoginAt,
 		&i.Operator,
+		&i.Version,
 	)
 	return i, err
+}
+
+const getUserPicture = `-- name: GetUserPicture :one
+SELECT user_id, content_type, data, updated_at FROM user_pictures WHERE user_id = $1
+`
+
+func (q *Queries) GetUserPicture(ctx context.Context, userID int64) (UserPicture, error) {
+	row := q.db.QueryRow(ctx, getUserPicture, userID)
+	var i UserPicture
+	err := row.Scan(
+		&i.UserID,
+		&i.ContentType,
+		&i.Data,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserPictureTime = `-- name: GetUserPictureTime :one
+SELECT updated_at FROM user_pictures WHERE user_id = $1
+`
+
+func (q *Queries) GetUserPictureTime(ctx context.Context, userID int64) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getUserPictureTime, userID)
+	var updated_at time.Time
+	err := row.Scan(&updated_at)
+	return updated_at, err
 }
 
 const listAllUserAreas = `-- name: ListAllUserAreas :many
@@ -202,7 +245,7 @@ func (q *Queries) LockAccounts(ctx context.Context) error {
 }
 
 const lockUser = `-- name: LockUser :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator FROM users WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version FROM users WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
@@ -219,12 +262,30 @@ func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
 		&i.CreatedAt,
 		&i.LastLoginAt,
 		&i.Operator,
+		&i.Version,
 	)
 	return i, err
 }
 
+const saveUserPicture = `-- name: SaveUserPicture :exec
+INSERT INTO user_pictures (user_id, content_type, data)
+VALUES ($1, $2, $3)
+ON CONFLICT (user_id) DO UPDATE SET content_type = excluded.content_type, data = excluded.data, updated_at = now()
+`
+
+type SaveUserPictureParams struct {
+	UserID      int64
+	ContentType string
+	Data        []byte
+}
+
+func (q *Queries) SaveUserPicture(ctx context.Context, arg SaveUserPictureParams) error {
+	_, err := q.db.Exec(ctx, saveUserPicture, arg.UserID, arg.ContentType, arg.Data)
+	return err
+}
+
 const setUserDisplayName = `-- name: SetUserDisplayName :exec
-UPDATE users SET display_name = $2 WHERE id = $1
+UPDATE users SET display_name = $2, version = version + 1 WHERE id = $1
 `
 
 type SetUserDisplayNameParams struct {

@@ -16,6 +16,7 @@ import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { StatusPage } from "../features/platform/StatusPage";
 import { TenantModulesPage } from "../features/platform/TenantModulesPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
+import { ProfilePage } from "../features/profile/ProfilePage";
 import { UsersPage } from "../features/users/UsersPage";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
@@ -122,6 +123,7 @@ const routeTree = rootRoute.addChildren([
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: "/profil", component: ProfilePage }),
     tenantRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/uebersicht", component: DashboardPage }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),

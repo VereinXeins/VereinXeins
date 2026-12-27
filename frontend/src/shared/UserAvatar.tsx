@@ -5,9 +5,9 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toUpperCase() || "?";
 }
 
-export function UserAvatar({ name, size = 32 }: { name: string; size?: number }) {
+export function UserAvatar({ name, picture, size = 32 }: { name: string; picture?: string; size?: number }) {
   return (
-    <Avatar sx={{ width: size, height: size, fontSize: size * 0.38, fontWeight: 600, color: "text.primary", bgcolor: "highlight" }}>
+    <Avatar src={picture} alt={name} sx={{ width: size, height: size, fontSize: size * 0.38, fontWeight: 600, color: "text.primary", bgcolor: "highlight" }}>
       {initials(name)}
     </Avatar>
   );

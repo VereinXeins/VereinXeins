@@ -189,10 +189,18 @@ type User struct {
 	CreatedAt          time.Time
 	LastLoginAt        *time.Time
 	Operator           bool
+	Version            int64
 }
 
 type UserArea struct {
 	UserID   int64
 	AreaID   int64
 	TenantID uuid.UUID
+}
+
+type UserPicture struct {
+	UserID      int64
+	ContentType string
+	Data        []byte
+	UpdatedAt   time.Time
 }

@@ -25,6 +25,7 @@ func (r Role) Valid() bool { return r == RoleAdmin || r == RoleContributor }
 // Account is the signed-in person, independent of any tenant.
 type Account struct {
 	ID          int64
+	Version     int64
 	Username    string
 	DisplayName string
 	// Operator may manage tenants. It grants no access to their data.
@@ -61,6 +62,7 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 	}
 	a := Account{
 		ID:                 u.ID,
+		Version:            u.Version,
 		Username:           u.Username,
 		DisplayName:        u.DisplayName,
 		Operator:           u.Operator,
