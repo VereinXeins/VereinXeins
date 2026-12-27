@@ -28,13 +28,13 @@ export function HomePage() {
   return (
     <Stack spacing={4}>
       <Box>
-          <Typography variant="overline" color="text.secondary">
+          <Typography variant="overline" color="textSecondary">
             {today.format(new Date())}
           </Typography>
           <Typography variant="h4" component="h1" sx={{ mt: 0.5 }}>
             Hallo {me.user.displayName}
           </Typography>
-          <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 560 }}>
+          <Typography color="textSecondary" sx={{ mt: 1, maxWidth: 560 }}>
             Schön, dass du da bist. Hier entsteht dein Überblick über Aufgaben, Abläufe und Ablage.
           </Typography>
           <Stack direction="row" spacing={1} sx={{ mt: 2.5 }}>
@@ -47,7 +47,7 @@ export function HomePage() {
         <SectionTitle title="Deine Bereiche" />
         {me.areas.length === 0 ? (
           <Card sx={{ p: 3 }}>
-            <Typography color="text.secondary">
+            <Typography color="textSecondary">
               {me.user.role === "admin"
                 ? "Noch keine Bereiche angelegt. Lege unter „Bereiche & Ämter“ deinen Verein oder Bezirk an."
                 : "Dir ist noch kein Bereich zugeordnet. Wende dich an einen Admin."}
@@ -56,7 +56,7 @@ export function HomePage() {
         ) : (
           <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(3, 1fr)" } }}>
             {me.areas.map((a) => (
-              <Card key={a.id} sx={{ transition: "border-color .2s, transform .2s", "&:hover": { borderColor: "#3a3a3a", transform: "translateY(-1px)" } }}>
+              <Card key={a.id} sx={{ transition: "border-color .2s, transform .2s", "&:hover": { borderColor: "secondary.main", transform: "translateY(-1px)" } }}>
                 <CardActionArea component={Link} to="/bereiche" sx={{ p: 2.5 }}>
                   <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
                     <AreaIcon kind={a.kind} />
@@ -64,7 +64,7 @@ export function HomePage() {
                       <Typography sx={{ fontWeight: 600 }} noWrap>
                         {a.name}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" color="textSecondary">
                         {areaKindLabel[a.kind]}
                       </Typography>
                     </Box>
@@ -85,7 +85,7 @@ export function HomePage() {
                 {u.icon}
                 <Typography sx={{ fontWeight: 600, color: "text.primary" }}>{u.title}</Typography>
               </Stack>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" color="textSecondary">
                 {u.text}
               </Typography>
             </Card>
@@ -100,7 +100,7 @@ export function HomePage() {
 
 function SectionTitle({ title }: { title: string }) {
   return (
-    <Typography variant="overline" component="h2" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+    <Typography variant="overline" component="h2" color="textSecondary" sx={{ display: "block", mb: 1.5 }}>
       {title}
     </Typography>
   );

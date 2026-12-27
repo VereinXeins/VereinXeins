@@ -1,30 +1,21 @@
-import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
 import Box from "@mui/material/Box";
-import Stack from "@mui/material/Stack";
-import Typography from "@mui/material/Typography";
 
-export function BrandMark({ size = 36, withName = true }: { size?: number; withName?: boolean }) {
+import smallOnDark from "../assets/brand/logo-klein-dunkel.svg";
+import smallOnLight from "../assets/brand/logo-klein-hell.svg";
+import largeOnDark from "../assets/brand/logo-quer-dunkel.svg";
+import largeOnLight from "../assets/brand/logo-quer-hell.svg";
+
+const logos = {
+  small: { onLight: smallOnLight, onDark: smallOnDark, height: 30 },
+  large: { onLight: largeOnLight, onDark: largeOnDark, height: 48 },
+};
+
+export function BrandMark({ size = "small" }: { size?: keyof typeof logos }) {
+  const { onLight, onDark, height } = logos[size];
   return (
-    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-      <Box
-        sx={{
-          width: size,
-          height: size,
-          borderRadius: size / 3.5 + "px",
-          display: "grid",
-          placeItems: "center",
-          bgcolor: "primary.main",
-          color: "#000",
-          flexShrink: 0,
-        }}
-      >
-        <VolunteerActivismIcon sx={{ fontSize: size * 0.55 }} />
-      </Box>
-      {withName && (
-        <Typography variant="h6" component="span" sx={{ fontWeight: 700, letterSpacing: "-0.02em" }}>
-          Ehrenamt
-        </Typography>
-      )}
-    </Stack>
+    <>
+      <Box component="img" src={onLight} alt="VereinXeins" sx={[{ height, display: "block" }, (t) => t.applyStyles("dark", { display: "none" })]} />
+      <Box component="img" src={onDark} alt="VereinXeins" sx={[{ height, display: "none" }, (t) => t.applyStyles("dark", { display: "block" })]} />
+    </>
   );
 }

@@ -7,7 +7,7 @@ function initials(name: string) {
 
 export function UserAvatar({ name, size = 32 }: { name: string; size?: number }) {
   return (
-    <Avatar sx={{ width: size, height: size, fontSize: size * 0.38, fontWeight: 600, color: "#d4d4d4", bgcolor: "#1a1a1a", border: "1px solid #2a2a2a" }}>
+    <Avatar sx={{ width: size, height: size, fontSize: size * 0.38, fontWeight: 600, color: "text.primary", bgcolor: "action.selected", border: 1, borderColor: "divider" }}>
       {initials(name)}
     </Avatar>
   );

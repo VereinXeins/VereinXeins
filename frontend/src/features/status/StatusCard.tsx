@@ -21,7 +21,7 @@ export function StatusCard() {
   return (
     <Card sx={{ px: 2.5, py: 1.75 }}>
       <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 3 }} sx={{ alignItems: { sm: "center" } }}>
-        <Typography variant="overline" component="h3" color="text.secondary">
+        <Typography variant="overline" component="h3" color="textSecondary">
           Systemstatus
         </Typography>
         <StatusItem label="Backend" state={backend} />
@@ -32,7 +32,7 @@ export function StatusCard() {
 }
 
 const stateText: Record<State, string> = { pending: "prüfe …", ok: "erreichbar", error: "nicht erreichbar" };
-const stateColor: Record<State, string> = { pending: "text.disabled", ok: "success.main", error: "error.main" };
+const stateColor: Record<State, string> = { pending: "text.disabled", ok: "secondary.main", error: "transparent" };
 
 function StatusItem({ label, state }: { label: string; state: State }) {
   return (
@@ -43,7 +43,7 @@ function StatusItem({ label, state }: { label: string; state: State }) {
           height: 8,
           borderRadius: "50%",
           bgcolor: stateColor[state],
-          boxShadow: state === "ok" ? "0 0 0 4px rgba(74, 222, 128, 0.15)" : "none",
+          boxShadow: state === "error" ? (t) => `0 0 0 2px ${t.vars?.palette.error.main}` : "none",
         }}
       />
       <Typography variant="body2">{`${label}: ${stateText[state]}`}</Typography>

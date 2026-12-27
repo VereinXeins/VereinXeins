@@ -18,8 +18,9 @@ export function AreaIcon({ kind, size = 40 }: { kind: AreaKind; size?: number })
         display: "grid",
         placeItems: "center",
         color: tone[kind],
-        bgcolor: "#141414",
-        border: "1px solid #262626",
+        bgcolor: "action.hover",
+        border: 1,
+        borderColor: "divider",
       }}
     >
       <Icon sx={{ fontSize: size * 0.55 }} />

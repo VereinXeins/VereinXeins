@@ -19,7 +19,6 @@ import ListItemText from "@mui/material/ListItemText";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import { alpha } from "@mui/material/styles";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +28,7 @@ import { useState, type ReactNode } from "react";
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
 import { useMe } from "../features/auth/session";
 import { BrandMark } from "../shared/BrandMark";
+import { ColorModeToggle } from "../shared/ColorModeToggle";
 import { roleLabel } from "../shared/format";
 import { UserAvatar } from "../shared/UserAvatar";
 
@@ -60,6 +60,9 @@ export function AppShell() {
       <NavList items={navItems} onNavigate={() => setMobileOpen(false)} />
       {isAdmin && <NavList title="Verwaltung" items={adminItems} onNavigate={() => setMobileOpen(false)} />}
       <Box sx={{ flexGrow: 1 }} />
+      <Box sx={{ mb: 1.5 }}>
+        <ColorModeToggle fullWidth />
+      </Box>
       <UserMenu />
     </Box>
   );
@@ -68,10 +71,10 @@ export function AppShell() {
     <Box sx={{ display: "flex", minHeight: "100vh" }}>
       <AppBar
         position="fixed"
+        color="default"
         elevation={0}
         sx={{
           display: { md: hideNav ? "flex" : "none" },
-          bgcolor: "#000",
           borderBottom: 1,
           borderColor: "divider",
         }}
@@ -82,9 +85,14 @@ export function AppShell() {
               <MenuIcon />
             </IconButton>
           )}
-          <BrandMark size={30} />
+          <BrandMark />
           <Box sx={{ flexGrow: 1 }} />
-          {hideNav && <UserMenu compact />}
+          {hideNav && (
+            <>
+              <ColorModeToggle />
+              <UserMenu compact />
+            </>
+          )}
         </Toolbar>
       </AppBar>
 
@@ -141,20 +149,19 @@ function NavList({ title, items, onNavigate }: { title?: string; items: NavItem[
             to={item.to}
             selected={selected}
             onClick={onNavigate}
-            sx={(t) => ({
+            sx={{
               borderRadius: "10px",
               py: 1,
               color: "text.secondary",
               "& .MuiListItemIcon-root": { color: "inherit", minWidth: 38 },
-              "&:hover": { bgcolor: alpha(t.palette.common.white, 0.04), color: "text.primary" },
+              "&:hover": { bgcolor: "action.hover", color: "text.primary" },
               "&.Mui-selected": {
                 color: "text.primary",
-                bgcolor: "#141414",
-                boxShadow: "inset 0 0 0 1px #262626",
-                "& .MuiListItemIcon-root": { color: "primary.main" },
-                "&:hover": { bgcolor: "#181818" },
+                bgcolor: "action.selected",
+                "& .MuiListItemIcon-root": { color: "secondary.main" },
+                "&:hover": { bgcolor: "action.selected" },
               },
-            })}
+            }}
           >
             <ListItemIcon>{item.icon}</ListItemIcon>
             <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontWeight: selected ? 600 : 500, fontSize: "0.9rem" } } }} />
@@ -191,8 +198,8 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
           textAlign: "left",
           border: compact ? 0 : 1,
           borderColor: "divider",
-          bgcolor: compact ? "transparent" : "#0b0b0b",
-          "&:hover": { bgcolor: "rgba(255,255,255,0.05)" },
+          bgcolor: compact ? "transparent" : "background.paper",
+          "&:hover": { bgcolor: "action.hover" },
         }}
       >
         <UserAvatar name={me.user.displayName} size={compact ? 32 : 36} />
@@ -202,7 +209,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
               <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
                 {me.user.displayName}
               </Typography>
-              <Typography variant="caption" color="text.secondary" noWrap component="div">
+              <Typography variant="caption" color="textSecondary" noWrap component="div">
                 {roleLabel[me.user.role]} · {me.user.username}
               </Typography>
             </Box>
