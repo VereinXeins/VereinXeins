@@ -1,0 +1,8 @@
+-- Creates the database named by the variable "database". The extension keeps the Postgres image from running this file
+-- on its own; 10-roles.sh uses it for a new volume, deploy.sh for a reset.
+CREATE DATABASE :"database" OWNER vereinxeins_owner;
+\connect :"database"
+-- Everything a migration creates later is usable by the app without further grants.
+ALTER DEFAULT PRIVILEGES FOR ROLE vereinxeins_owner GRANT USAGE ON SCHEMAS TO vereinxeins_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE vereinxeins_owner GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vereinxeins_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE vereinxeins_owner GRANT USAGE, SELECT ON SEQUENCES TO vereinxeins_app;

@@ -3,7 +3,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 
-type Props = { overline: string; title: string; text?: string; children?: ReactNode };
+type Props = { overline?: string; title: string; text?: string; children?: ReactNode };
 
 export function HeroBanner({ overline, title, text, children }: Props) {
   return (
@@ -19,9 +19,11 @@ export function HeroBanner({ overline, title, text, children }: Props) {
           `linear-gradient(90deg, ${vars!.palette.AppBar.defaultBg} var(--rings-start), transparent), repeating-radial-gradient(circle at 100% 0%, transparent 0 34px, ${vars!.palette.secondary.main} 35px 36px)`,
       }}
     >
-      <Typography variant="overline" sx={{ color: "secondary.main" }}>
-        {overline}
-      </Typography>
+      {overline && (
+        <Typography variant="overline" sx={{ color: "secondary.main" }}>
+          {overline}
+        </Typography>
+      )}
       <Typography variant="h4" component="h1" sx={{ overflowWrap: "anywhere" }}>
         {title}
       </Typography>

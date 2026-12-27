@@ -21,7 +21,9 @@ Die Ports sind nur auf `127.0.0.1` gebunden, also nicht aus dem Netzwerk erreich
 
 **Erste Anmeldung:** Bei leerer Datenbank öffnet die App die **Ersteinrichtung**. Dort legst du den ersten Verein und sein Admin-Konto an. Danach unter „Bereiche & Ämter“ Abteilungen anlegen und unter „Konten“ weitere Personen. Neue Konten bekommen ein vorläufiges Passwort, das bei der ersten Anmeldung geändert werden muss.
 
-**Demodaten:** `make seed` legt in einer leeren Datenbank zwei Vereine und einen Bezirk, drei Konten (`admin@example.org`, `zuarbeit@example.org`, `bezirk@example.org`, Passwort jeweils `admin-passwort`, `zuarbeit-passwort`, `bezirk-passwort`), Bereiche und Ämter an, im Sportverein auch Mitglieder und einen Umfrage-Entwurf von `bezirk@example.org`. `admin@example.org` ist Betreiber und in zwei Vereinen Admin; `bezirk@example.org` hat in jedem seiner Vereine eine andere Rolle. Der Seed läuft über die regulären Services, die Einträge erscheinen also auch im Protokoll. Ist die Datenbank nicht leer, bricht er ab; vorher `make reset` und `make up`. Die Konten und Daten stehen in `backend/internal/devseed/devseed.go`. Auf einem Testserver entstehen dieselben Konten mit eigenem Passwort, siehe [deployment.md](deployment.md#testkonten).
+**Demodaten:** `make seed` legt in einer leeren Datenbank den Verein „Sportverein Beispieldorf“ an: Bereiche und Ämter (auch unbesetzte), 30 Mitglieder aller Zielgruppen, Umfragen als Entwurf und laufend mit Antworten sowie drei Konten. `admin@example.org` ist Betreiber und Admin, `zuarbeit@example.org` (Jugend) und `bezirk@example.org` (Sport) sind Zuarbeit mit verschiedenen Ressorts und Bereichen; das Passwort ist jeweils `admin-passwort`, `zuarbeit-passwort`, `bezirk-passwort`. Weitere Vereine legt der Betreiber in der App an. Der Seed läuft über die regulären Services, die Einträge erscheinen also auch im Protokoll. Ist die Datenbank nicht leer, bricht er ab; vorher `make reset` und `make up`. Auf einem Testserver entstehen dieselben Daten mit eigenem Passwort, siehe [deployment.md](deployment.md#testkonten).
+
+Der Code liegt in `backend/internal/devseed`: Konten und Ablauf in `devseed.go`, Bereiche, Ämter und Mitglieder in `club.go`, Umfragen in `surveys.go`. Ein neues Modul bekommt eine eigene Datei und einen Schritt am Ende der Liste in `Run`; `principals` liefert die Konten mit ihren echten Rechten.
 
 **Vorausgefüllte Anmeldung:** Wer sich lokal nicht jedes Mal neu eintippen möchte, setzt in `.env` die Werte `DEV_LOGIN_USERNAME` und `DEV_LOGIN_PASSWORD` (Beispiel in `.env.example`) und startet das Frontend neu (`docker compose up -d frontend`). Das Anmeldeformular ist dann vorausgefüllt, die Anmeldung selbst bleibt ein Klick. Das greift nur im Vite-Entwicklungsserver und nur unter `localhost` bzw. `127.0.0.1`; Produktions-Builds enthalten die Werte nicht. Ohne Docker heißen die Variablen `VITE_DEV_LOGIN_USERNAME` und `VITE_DEV_LOGIN_PASSWORD` (z. B. in `frontend/.env.local`).
 
@@ -41,7 +43,7 @@ Beide Anwendungen laden Codeänderungen automatisch neu:
 | `make logs` | Logs aller Dienste verfolgen |
 | `make psql` | psql in der laufenden Datenbank |
 | `make reset` | Stoppen und **alle lokalen Daten löschen** (Datenbank-Volume) |
-| `make seed` | Demovereine, Konten, Bereiche und Ämter in eine leere Datenbank schreiben (nur Entwicklung) |
+| `make seed` | Demoverein mit Konten, Mitgliedern und Umfragen in eine leere Datenbank schreiben (nur Entwicklung) |
 | `make gen` | Code aus OpenAPI und SQL neu erzeugen |
 | `make test` | Backend-Tests (gegen Postgres) und Frontend-Tests |
 | `make lint` | `go vet`, `gofmt`, ESLint, TypeScript |
