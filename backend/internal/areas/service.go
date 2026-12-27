@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -87,12 +88,16 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in A
 
 	var area store.Area
 	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		before, err := q.GetArea(ctx, id)
+		before, err := q.LockArea(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apperr.NotFound("Bereich nicht gefunden.")
 		}
 		if err != nil {
-			return fmt.Errorf("get area: %w", err)
+			return fmt.Errorf("lock area: %w", err)
+		}
+		if before.Name == name && before.Kind == string(in.Kind) && before.Active == in.Active {
+			area = before
+			return nil
 		}
 
 		area, err = q.UpdateArea(ctx, store.UpdateAreaParams{ID: id, Name: name, Kind: string(in.Kind), Active: in.Active})
@@ -208,12 +213,16 @@ func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64
 
 	var office Office
 	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		before, err := getOffice(ctx, q, id)
+		if err := validateOffice(ctx, q, name, in); err != nil {
+			return err
+		}
+		before, err := lockOffice(ctx, q, id)
 		if err != nil {
 			return err
 		}
-		if err := validateOffice(ctx, q, name, in); err != nil {
-			return err
+		if before.Name == name && samePerson(before.Holder, in.HolderID) && samePerson(before.Deputy, in.DeputyID) {
+			office = before
+			return nil
 		}
 		err = q.UpdateOffice(ctx, store.UpdateOfficeParams{ID: id, Name: name, HolderID: in.HolderID, DeputyID: in.DeputyID})
 		if database.IsUniqueViolation(err) {
@@ -242,7 +251,7 @@ func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64
 		return err
 	}
 	return database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		office, err := getOffice(ctx, q, id)
+		office, err := lockOffice(ctx, q, id)
 		if err != nil {
 			return err
 		}
@@ -260,6 +269,42 @@ func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64
 	})
 }
 
+// RemoveFromOffices vacates every office the account holds or deputises. It runs in the caller's transaction,
+// which must already have locked the account; otherwise a parallel assignment could slip through.
+func RemoveFromOffices(ctx context.Context, q *store.Queries, p access.Principal, userID int64) error {
+	ids, err := q.LockOfficesOfUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("lock offices of user: %w", err)
+	}
+	for _, id := range ids {
+		before, err := getOffice(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		if err := q.RemoveUserFromOffice(ctx, store.RemoveUserFromOfficeParams{ID: id, UserID: userID}); err != nil {
+			return fmt.Errorf("remove user from office: %w", err)
+		}
+		after, err := getOffice(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		err = audit.Record(ctx, q, p, audit.Entry{
+			Action:     "office.updated",
+			EntityType: "office",
+			EntityID:   &id,
+			AreaID:     &after.AreaID,
+			Summary:    fmt.Sprintf("Amt %q geändert, weil ein Konto deaktiviert wurde", after.Name),
+			Details:    map[string]any{"before": officeDetails(before), "after": officeDetails(after)},
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateOffice locks the assigned accounts so that they cannot be deactivated before the assignment is committed.
+// Accounts are always locked before offices, and in ascending order, to avoid deadlocks.
 func validateOffice(ctx context.Context, q *store.Queries, name string, in OfficeInput) error {
 	if name == "" {
 		return apperr.Invalid("Bitte einen Namen für das Amt angeben.")
@@ -267,19 +312,40 @@ func validateOffice(ctx context.Context, q *store.Queries, name string, in Offic
 	if in.HolderID != nil && in.DeputyID != nil && *in.HolderID == *in.DeputyID {
 		return apperr.Invalid("Inhaber und Vertretung müssen verschiedene Personen sein.")
 	}
+	var personIDs []int64
 	for _, id := range []*int64{in.HolderID, in.DeputyID} {
-		if id == nil {
-			continue
+		if id != nil {
+			personIDs = append(personIDs, *id)
 		}
-		u, err := q.GetUserByID(ctx, *id)
+	}
+	slices.Sort(personIDs)
+	for _, id := range personIDs {
+		u, err := q.LockUser(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !u.Active) {
 			return apperr.Invalid("Inhaber oder Vertretung ist kein aktives Konto.")
 		}
 		if err != nil {
-			return fmt.Errorf("get user: %w", err)
+			return fmt.Errorf("lock user: %w", err)
 		}
 	}
 	return nil
+}
+
+func samePerson(p *Person, id *int64) bool {
+	if p == nil || id == nil {
+		return p == nil && id == nil
+	}
+	return p.ID == *id
+}
+
+// lockOffice reads the office only after the lock is granted, so changes committed while waiting are included.
+func lockOffice(ctx context.Context, q *store.Queries, id int64) (Office, error) {
+	if _, err := q.LockOffice(ctx, id); errors.Is(err, pgx.ErrNoRows) {
+		return Office{}, apperr.NotFound("Amt nicht gefunden.")
+	} else if err != nil {
+		return Office{}, fmt.Errorf("lock office: %w", err)
+	}
+	return getOffice(ctx, q, id)
 }
 
 func getOffice(ctx context.Context, q *store.Queries, id int64) (Office, error) {

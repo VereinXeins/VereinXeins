@@ -12,31 +12,33 @@ Vorschlag: [ADR-0013](adr/0013-mandantenfaehigkeit.md), eine Anwendung und eine 
 - Wer kauft: einzelne Vereine, Bezirke oder Verbände, die ihre Vereine mitbringen?
 - Ist der Bezirk ein eigener Mandant?
 
-**Antwort:**
+**Antwort:** Ja. Jeder Verein und jeder Bezirk ist ein eigener Mandant.
 
 ### F2: Brauchen Personen mit mehreren Ämtern eine gemeinsame Übersicht?
 
 Im Pilot war das eine Abnahmebedingung (ABN-8). Mit Mandanten gibt es zwei Stufen: Vereinswechsel nach der Anmeldung (einfach) oder eine Startseite über alle eigenen Vereine (mehr Aufwand, prägt die Datenbank-Policy).
 
-**Antwort:**
+**Antwort:** Ja, wie im Pilot: eine Startseite über alle eigenen Vereine, dazu ein Wechsel zwischen ihnen.
 
 ### F3: Welche Rollen gibt es?
 
 Heute Admin und Zuarbeit, im Pilot ebenso. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je Modul?
 
-**Antwort:**
+**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone.
 
 ### F4: Womit meldet man sich an?
 
 Mit einem Konto über mehrere Vereine muss der Anmeldename plattformweit eindeutig sein. Vorschlag: E-Mail-Adresse, das passt auch zur späteren Anmeldung über Microsoft 365 / Entra ID. Haben alle Ehrenamtlichen eine Adresse, die sie dafür nutzen wollen?
 
-**Antwort:**
+**Antwort:** Mit der E-Mail-Adresse.
 
 ### F5: Was muss beim Ausscheiden eines Vereins möglich sein?
 
 Export aller Daten, vollständige Löschung, Fristen. Bestimmt, wie früh das Werkzeug für Export und Löschung je Mandant gebaut wird.
 
-**Antwort:**
+[ADR-0016](adr/0016-lebenszyklus-und-loeschung.md): Sperren, 30 Tage Export, dann alles einschließlich Protokoll löschen; es bleibt nur ein Nachweis ohne Inhalte.
+
+**Antwort:** Regeln nach ADR-0016. Fristen vor echten Daten rechtlich prüfen.
 
 ## Fachlicher Umfang und Module
 
@@ -52,7 +54,7 @@ Im Pilot waren Aufgaben, Vorgangsvorlagen, Jahreskalender, Eingang, Ablage, Entw
 
 Vorschlag: Aufgaben mit Vorgangsvorlagen, Jahreskalender, Ablage und Entwürfe, Eingang und Automatisierungen mit Freigabe, danach die zuschaltbaren Module einzeln, zuletzt Microsoft 365 und Entra ID. Was braucht der erste echte Verein zuerst?
 
-**Antwort:**
+**Antwort:** Aufgaben zuerst; Beginn noch offen.
 
 ### F8: Was aus dem Pilot wird nicht übernommen?
 

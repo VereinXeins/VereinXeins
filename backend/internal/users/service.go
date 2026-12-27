@@ -13,6 +13,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
@@ -178,15 +179,21 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 		if err != nil {
 			return fmt.Errorf("update user: %w", err)
 		}
-		if err := setAreas(ctx, q, id, areaIDs); err != nil {
-			return err
-		}
+		user = fromRow(row, areaIDs)
 		if !in.Active {
 			if err := q.DeleteUserSessions(ctx, id); err != nil {
 				return fmt.Errorf("end sessions: %w", err)
 			}
+			if err := areas.RemoveFromOffices(ctx, q, p, id); err != nil {
+				return err
+			}
 		}
-		user = fromRow(row, areaIDs)
+		if before.DisplayName == row.DisplayName && before.Role == row.Role && before.Active == row.Active && slices.Equal(beforeAreas, areaIDs) {
+			return nil
+		}
+		if err := setAreas(ctx, q, id, areaIDs); err != nil {
+			return err
+		}
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.updated",
 			EntityType: "user",

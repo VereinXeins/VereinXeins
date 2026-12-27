@@ -19,6 +19,7 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0013](0013-mandantenfaehigkeit.md) | Mandantenfähigkeit mit gemeinsamer Datenbank und Row-Level Security | vorgeschlagen |
 | [0014](0014-modularer-monolith.md) | Modularer Monolith mit Kern und zuschaltbaren Modulen | vorgeschlagen |
 | [0015](0015-deployment-auf-eine-vm.md) | Deployment auf eine Azure-VM mit Docker Compose | angenommen |
+| [0016](0016-lebenszyklus-und-loeschung.md) | Lebenszyklus, Löschung und personenbezogene Daten im Protokoll | angenommen, teilweise umgesetzt |
 
 ## Ablauf
 

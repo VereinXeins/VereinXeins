@@ -14,6 +14,9 @@ ORDER BY lower(a.name), a.id;
 -- name: GetArea :one
 SELECT * FROM areas WHERE id = $1;
 
+-- name: LockArea :one
+SELECT * FROM areas WHERE id = $1 FOR NO KEY UPDATE;
+
 -- name: CountAreasByIDs :one
 SELECT count(*) FROM areas WHERE id = ANY(@ids::bigint[]);
 
@@ -41,6 +44,21 @@ FROM offices o
 LEFT JOIN users h ON h.id = o.holder_id
 LEFT JOIN users d ON d.id = o.deputy_id
 WHERE o.id = $1;
+
+-- name: LockOffice :one
+SELECT id FROM offices WHERE id = $1 FOR UPDATE;
+
+-- name: LockOfficesOfUser :many
+SELECT id FROM offices
+WHERE holder_id = @user_id::bigint OR deputy_id = @user_id::bigint
+ORDER BY id
+FOR UPDATE;
+
+-- name: RemoveUserFromOffice :exec
+UPDATE offices
+SET holder_id = NULLIF(holder_id, @user_id::bigint),
+    deputy_id = NULLIF(deputy_id, @user_id::bigint)
+WHERE id = @id;
 
 -- name: CreateOffice :one
 INSERT INTO offices (area_id, name, holder_id, deputy_id)

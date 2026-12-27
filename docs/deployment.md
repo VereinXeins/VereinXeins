@@ -86,7 +86,7 @@ sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
 ```
 
 - `secrets.env` enthält die Datenbankpasswörter und den Einrichtungscode und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
-- Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sie liegen **nur auf der VM**.
+- Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sie liegen **nur auf der VM** ([offen](#offen-sicherung-und-wiederherstellung)).
 - `restore.sh` sichert den aktuellen Stand, ersetzt die Datenbank und wendet fehlende Migrationen an.
 
 **Migration fehlgeschlagen (`Dirty database version N`):** Die alte Version läuft weiter, aber weitere Deployments scheitern. Postgres verwirft eine fehlgeschlagene Migrationsdatei als Ganzes, sofern sie keine eigenen `COMMIT`-Anweisungen enthält. Migration korrigieren, dann auf der VM den Stand auf die Vorgängerversion setzen und neu deployen:
@@ -103,9 +103,21 @@ sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins \
 - **Actions** sind auf Commits festgelegt. Postgres und Caddy stehen mit genauer Version in `deploy/compose.yml`, damit eine Rückkehr zur vorherigen Version auch deren Images zurückholt. Dependabot (`.github/dependabot.yml`) schlägt monatlich neue Versionen von Actions, Paketen und Images als PR vor.
 - **Rechte im Workflow:** Der SSH-Schlüssel ist nur im Job `deploy` verfügbar. Das Token, das auf die VM geht, darf Images nur lesen.
 
+## Offen: Sicherung und Wiederherstellung
+
+Bewusst zurückgestellt, solange nur Testdaten vorhanden sind. Vor echten Daten zu lösen:
+
+- **Ort:** Alle Sicherungen liegen auf derselben VM. Geht sie verloren, sind auch die Sicherungen weg.
+- **Zeitplan:** Eine Sicherung entsteht nur bei einem Deployment. Ohne Merge gibt es keine neue, und bei vielen Merges reichen 14 Stück nur wenige Tage zurück.
+- **Alte Rechte kommen zurück:** `restore.sh` spielt auch Sessions, Passwörter und Rollen von damals ein. Nach der Sicherung gesperrte Zugänge können wieder gelten. Mindestens die Sessions sind vor dem Start zu verwerfen.
+- **Gelöschtes kommt zurück:** Nach dem Einspielen müssen spätere Löschungen erneut ausgeführt werden ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)).
+- **Einzelner Verein:** Es lässt sich nur die ganze Datenbank zurückspielen.
+
+Zu entscheiden: Wie viel Datenverlust und wie viel Ausfallzeit sind höchstens hinnehmbar, wo liegen die externen Kopien, wie lange werden sie aufbewahrt, und wer probt die Wiederherstellung wie oft?
+
 ## Offen, vor echten Daten zu erledigen
 
-- Sicherungen außerhalb der VM und nach Zeitplan, Wiederherstellung auf einer zweiten Maschine geprobt
+- Sicherung und Wiederherstellung, siehe oben
 - SSH nicht mehr für das ganze Internet offen
 - Automatische Sicherheitsupdates der VM, Überwachung mit Benachrichtigung
 - Mindestens 2 GB RAM
