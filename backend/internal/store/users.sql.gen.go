@@ -225,6 +225,27 @@ func (q *Queries) LockAccounts(ctx context.Context) error {
 	return err
 }
 
+const lockUser = `-- name: LockUser :one
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at FROM users WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
+	row := q.db.QueryRow(ctx, lockUser, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.DisplayName,
+		&i.PasswordHash,
+		&i.Role,
+		&i.Active,
+		&i.MustChangePassword,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
+}
+
 const setUserPassword = `-- name: SetUserPassword :exec
 UPDATE users SET password_hash = $2, must_change_password = $3 WHERE id = $1
 `

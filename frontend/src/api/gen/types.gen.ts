@@ -22,6 +22,10 @@ export type Health = {
 
 export type SetupStatus = {
     required: boolean;
+    /**
+     * Whether the server asks for its setup code.
+     */
+    codeRequired: boolean;
 };
 
 /**
@@ -37,6 +41,10 @@ export type SetupRequest = {
     username: Username;
     displayName: DisplayName;
     password: Password;
+    /**
+     * Required if codeRequired is true.
+     */
+    setupCode?: string;
 };
 
 export type LoginRequest = {

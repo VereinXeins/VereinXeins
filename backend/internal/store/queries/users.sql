@@ -12,6 +12,9 @@ RETURNING *;
 -- name: GetUserByID :one
 SELECT * FROM users WHERE id = $1;
 
+-- name: LockUser :one
+SELECT * FROM users WHERE id = $1 FOR NO KEY UPDATE;
+
 -- name: GetUserByUsername :one
 SELECT * FROM users WHERE username = $1;
 

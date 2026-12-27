@@ -2,16 +2,18 @@ name: vereinxeins
 
 x-service: &service
   restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
   logging:
     driver: json-file
     options:
       max-size: 10m
       max-file: "5"
 
+# Exact versions, so that returning to the previous release also returns to its images.
 services:
   caddy:
     <<: *service
-    image: caddy:2.10-alpine
+    image: caddy:2.11.9-alpine
     environment:
       DOMAIN: ${DOMAIN:?}
       REDIRECT_DOMAINS: ${REDIRECT_DOMAINS:-http://redirect.invalid}
@@ -36,7 +38,12 @@ services:
   backend:
     <<: *service
     image: ${IMAGE_PREFIX:?}-backend:${IMAGE_TAG:?}
+    cap_drop: [ALL]
+    read_only: true
+    mem_limit: 256m
     environment:
+      GOMEMLIMIT: 200MiB
+      SETUP_CODE: ${SETUP_CODE:?}
       DATABASE_URL: postgres://vereinxeins_app:${DB_APP_PASSWORD:?}@db:5432/vereinxeins?sslmode=disable
       MIGRATE_ON_START: "false"
       TRUSTED_PROXIES: 172.30.10.0/24
@@ -48,6 +55,9 @@ services:
   migrate:
     image: ${IMAGE_PREFIX:?}-backend:${IMAGE_TAG:?}
     command: ["migrate"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
     profiles: [tools]
     environment:
       DATABASE_URL: postgres://vereinxeins_owner:${DB_OWNER_PASSWORD:?}@db:5432/vereinxeins?sslmode=disable
@@ -58,7 +68,7 @@ services:
 
   db:
     <<: *service
-    image: postgres:17-alpine
+    image: postgres:17.12-alpine
     environment:
       POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD:?}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}

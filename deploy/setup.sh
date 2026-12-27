@@ -22,19 +22,22 @@ fi
 
 install -d -m 700 "$ROOT" "$ROOT/app" "$ROOT/backups"
 
+secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 if [[ ! -f $ROOT/secrets.env ]]; then
   # New passwords would not match an existing database.
   if docker volume inspect vereinxeins_db-data >/dev/null 2>&1; then
     echo "ERROR: $ROOT/secrets.env is missing but the database volume exists. Restore the file." >&2
     exit 1
   fi
-  secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
   (
     umask 077
     printf 'DB_SUPERUSER_PASSWORD=%s\nDB_OWNER_PASSWORD=%s\nDB_APP_PASSWORD=%s\n' \
       "$(secret)" "$(secret)" "$(secret)" >"$ROOT/secrets.env.new"
   )
   mv "$ROOT/secrets.env.new" "$ROOT/secrets.env"
+fi
+if ! grep -q '^SETUP_CODE=' "$ROOT/secrets.env"; then
+  printf 'SETUP_CODE=%s\n' "$(secret)" >>"$ROOT/secrets.env"
 fi
 
 # Another web server (such as the pilot) must be stopped deliberately, after saving its data.

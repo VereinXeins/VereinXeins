@@ -84,7 +84,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer pool.Close()
 
 	handler, err := app.NewHTTPHandler(pool, logger, app.Options{
-		SessionTTL: cfg.SessionTTL, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
+		SessionTTL: cfg.SessionTTL, SetupCode: cfg.SetupCode, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
 	})
 	if err != nil {
 		return err
@@ -93,6 +93,9 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	errCh := make(chan error, 1)

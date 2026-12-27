@@ -125,7 +125,7 @@ func setOwnPassword(ctx context.Context, authSvc *auth.Service, username, tempPa
 	if err != nil {
 		return fmt.Errorf("login %q: %w", username, err)
 	}
-	if err := authSvc.ChangePassword(ctx, p, session.Token, tempPassword, password); err != nil {
+	if err := authSvc.ChangePassword(ctx, p, seedClient, session.Token, tempPassword, password); err != nil {
 		return fmt.Errorf("set password %q: %w", username, err)
 	}
 	return authSvc.Logout(ctx, session.Token)

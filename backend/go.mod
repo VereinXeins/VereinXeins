@@ -1,6 +1,6 @@
 module github.com/albrecfa05/ehrenamt-app-0/backend
 
-go 1.26.4
+go 1.26.12
 
 require (
 	github.com/getkin/kin-openapi v0.154.0

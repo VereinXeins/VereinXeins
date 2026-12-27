@@ -12,6 +12,10 @@ source /dev/stdin
 exec 9>"$ROOT/.lock"
 flock -n 9 || { echo "ERROR: another deployment is running." >&2; exit 1; }
 
+# The output of this script ends up in public GitHub logs; details that may contain data stay on the VM.
+details="$ROOT/deploy.log"
+(umask 077; : >"$details")
+
 dc() { "$ROOT/app/compose.sh" "$@" </dev/null; }
 
 activate() {
@@ -21,7 +25,7 @@ activate() {
 }
 
 start() {
-  dc up -d --no-build --remove-orphans || return 1
+  dc up -d --no-build --remove-orphans >>"$details" 2>&1 || return 1
   local _
   for _ in $(seq 30); do
     if dc exec -T caddy wget -qO /dev/null -T 3 http://backend:8080/api/health 2>/dev/null &&
@@ -53,6 +57,9 @@ if [[ -f $ROOT/release.env ]]; then
   cp -R "$ROOT/app" "$ROOT/release.env" "$previous/"
 fi
 
+# Left over from a failed first deployment.
+existing_data=$(docker volume ls -q --filter name=^vereinxeins_db-data$)
+
 next="$ROOT/next"
 rm -rf "$next"
 mkdir -p "$next"
@@ -67,6 +74,9 @@ cp -R "$SOURCE" "$next/app"
 rollback() {
   if [[ -z $previous ]]; then
     echo "ERROR: $1 There is no previous release to return to." >&2
+    # Keeps the volumes. Without release.env the next deployment does not treat this one as a release to return to.
+    dc down --remove-orphans >>"$details" 2>&1 || true
+    rm -f "$ROOT/release.env"
     exit 1
   fi
   echo "ERROR: $1 Returning to the previous release." >&2
@@ -75,24 +85,34 @@ rollback() {
   exit 1
 }
 
-activate "$next"
-dc up -d --wait db || rollback "The database did not start."
+back_up() {
+  local file
+  file=$("$ROOT/app/backup.sh" </dev/null 2>>"$details") || rollback "The backup failed. Details on the VM: $details."
+  echo "Backup: $file"
+}
+
+# Before the new release is activated, because that may replace the database container.
 if [[ -n $previous ]]; then
-  backup=$("$ROOT/app/backup.sh" </dev/null) || rollback "The backup failed."
-  echo "Backup: $backup"
+  dc up -d --wait db >>"$details" 2>&1 || rollback "The database of the previous release did not start. Details on the VM: $details."
+  back_up
+fi
+activate "$next"
+dc up -d --wait db >>"$details" 2>&1 || rollback "The database did not start. Details on the VM: $details."
+if [[ -z $previous && -n $existing_data ]]; then
+  back_up
 fi
 
 echo "Applying migrations"
-dc run --rm -T migrate || rollback "A migration failed."
+dc run --rm -T migrate >>"$details" 2>&1 || rollback "A migration failed. Details on the VM: $details."
 if [[ -n $SEED_PASSWORD ]]; then
   export SEED_PASSWORD
-  dc run --rm -T -e SEED_PASSWORD backend seed || rollback "Creating the test accounts failed."
+  dc run --rm -T -e SEED_PASSWORD backend seed >>"$details" 2>&1 || rollback "Creating the test accounts failed. Details on the VM: $details."
 fi
 
 echo "Starting"
 if ! start; then
-  dc logs --tail 40 backend frontend caddy >&2 || true
-  rollback "The new release is not healthy."
+  dc logs --tail 200 backend frontend caddy >>"$details" 2>&1 || true
+  rollback "The new release is not healthy. Details on the VM: $details."
 fi
 
 keep=$(sed -n 's/^IMAGE_TAG=/:/p' "$ROOT/release.env" ${previous:+"$previous/release.env"})

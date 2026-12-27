@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -28,7 +30,14 @@ const (
 
 type Options struct {
 	SessionTTL time.Duration
+	// SetupCode protects the first-time setup of a public server; empty means anyone may complete it.
+	SetupCode string
 }
+
+var (
+	errSetupDone        = apperr.Conflict("Die Ersteinrichtung ist bereits abgeschlossen.")
+	errWrongCredentials = apperr.New(apperr.CodeUnauthenticated, "Anmeldename oder Passwort ist falsch.")
+)
 
 type Service struct {
 	pool      *pgxpool.Pool
@@ -37,7 +46,7 @@ type Service struct {
 }
 
 func NewService(pool *pgxpool.Pool, opts Options) (*Service, error) {
-	dummy, err := HashPassword("timing-equalizer")
+	dummy, err := HashPassword(context.Background(), "timing-equalizer")
 	if err != nil {
 		return nil, err
 	}
@@ -66,14 +75,28 @@ func (s *Service) SetupRequired(ctx context.Context) (bool, error) {
 	return n == 0, nil
 }
 
+func (s *Service) SetupCodeRequired() bool { return s.opts.SetupCode != "" }
+
 type SetupInput struct {
+	Code        string
 	Username    string
 	DisplayName string
 	Password    string
 }
 
 func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (access.Principal, Session, error) {
-	hash, err := HashPassword(in.Password)
+	// Checked again under the lock below; here it keeps finished servers from hashing for anonymous callers.
+	required, err := s.SetupRequired(ctx)
+	if err != nil {
+		return access.Principal{}, Session{}, err
+	}
+	if !required {
+		return access.Principal{}, Session{}, errSetupDone
+	}
+	if s.SetupCodeRequired() && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Code)), []byte(s.opts.SetupCode)) != 1 {
+		return access.Principal{}, Session{}, apperr.Forbidden("Der Einrichtungscode stimmt nicht.")
+	}
+	hash, err := HashPassword(ctx, in.Password)
 	if err != nil {
 		return access.Principal{}, Session{}, err
 	}
@@ -89,7 +112,7 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 			return fmt.Errorf("count users: %w", err)
 		}
 		if n > 0 {
-			return apperr.Conflict("Die Ersteinrichtung ist bereits abgeschlossen.")
+			return errSetupDone
 		}
 
 		user, err := q.CreateUser(ctx, store.CreateUserParams{
@@ -120,17 +143,9 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 	username = NormalizeUsername(username)
 	q := store.New(s.pool)
 
-	failures, err := q.CountRecentLoginFailures(ctx, store.CountRecentLoginFailuresParams{
-		Username: username,
-		Ip:       client.IP,
-		Since:    time.Now().Add(-failureWindow),
-	})
+	attempt, err := s.reserveAttempt(ctx, username, client.IP)
 	if err != nil {
-		return access.Principal{}, Session{}, fmt.Errorf("count login failures: %w", err)
-	}
-	if failures.ByUsername >= maxFailuresPerUsername || failures.ByIp >= maxFailuresPerIP {
-		return access.Principal{}, Session{}, apperr.New(apperr.CodeRateLimited,
-			"Zu viele fehlgeschlagene Anmeldungen. Bitte warte 15 Minuten.")
+		return access.Principal{}, Session{}, err
 	}
 
 	user, err := q.GetUserByUsername(ctx, username)
@@ -143,25 +158,26 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 	if found {
 		hash = user.PasswordHash
 	}
-	ok, err := VerifyPassword(hash, password)
+	ok, err := VerifyPassword(ctx, hash, password)
 	if err != nil {
 		return access.Principal{}, Session{}, fmt.Errorf("verify password: %w", err)
 	}
 	if !found || !ok || !user.Active {
-		if err := q.RecordLoginFailure(ctx, store.RecordLoginFailureParams{Username: username, Ip: client.IP}); err != nil {
-			return access.Principal{}, Session{}, fmt.Errorf("record login failure: %w", err)
-		}
-		return access.Principal{}, Session{}, apperr.New(apperr.CodeUnauthenticated,
-			"Anmeldename oder Passwort ist falsch.")
+		return access.Principal{}, Session{}, errWrongCredentials
 	}
 
 	var session Session
 	err = database.InTx(ctx, s.pool, func(q *store.Queries) error {
-		if err := q.ClearLoginFailures(ctx, username); err != nil {
-			return fmt.Errorf("clear login failures: %w", err)
+		current, unchanged, err := lockUnchanged(ctx, q, user)
+		if err != nil {
+			return err
 		}
-		if err := q.DeleteLoginFailuresBefore(ctx, time.Now().Add(-failureWindow)); err != nil {
-			return fmt.Errorf("prune login failures: %w", err)
+		if !unchanged {
+			return errWrongCredentials
+		}
+		user = current
+		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: username, UpToID: attempt}); err != nil {
+			return fmt.Errorf("clear login failures: %w", err)
 		}
 		if err := q.DeleteExpiredSessions(ctx); err != nil {
 			return fmt.Errorf("prune sessions: %w", err)
@@ -176,6 +192,58 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 		return access.Principal{}, Session{}, err
 	}
 	return access.PrincipalFromUser(user), session, nil
+}
+
+// reserveAttempt counts an attempt as failed before the password is checked; a successful check clears it again.
+// Counting afterwards would let parallel requests all pass the limit. A success clears attempts only up to
+// the returned id, so later ones that are still being checked keep counting.
+func (s *Service) reserveAttempt(ctx context.Context, username, ip string) (int64, error) {
+	var id int64
+	ip = rateLimitIP(ip)
+	since := time.Now().Add(-failureWindow)
+	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
+		if err := q.LockLoginFailures(ctx); err != nil {
+			return fmt.Errorf("lock login failures: %w", err)
+		}
+		if err := q.DeleteLoginFailuresBefore(ctx, since); err != nil {
+			return fmt.Errorf("prune login failures: %w", err)
+		}
+		failures, err := q.CountRecentLoginFailures(ctx, store.CountRecentLoginFailuresParams{Username: username, Ip: ip, Since: since})
+		if err != nil {
+			return fmt.Errorf("count login failures: %w", err)
+		}
+		if failures.ByUsername >= maxFailuresPerUsername || failures.ByIp >= maxFailuresPerIP {
+			return apperr.New(apperr.CodeRateLimited, "Zu viele fehlgeschlagene Anmeldungen. Bitte warte 15 Minuten.")
+		}
+		if id, err = q.RecordLoginFailure(ctx, store.RecordLoginFailureParams{Username: username, Ip: ip}); err != nil {
+			return fmt.Errorf("record login attempt: %w", err)
+		}
+		return nil
+	})
+	return id, err
+}
+
+// rateLimitIP groups IPv6 addresses by /64, the range a single connection usually controls.
+func rateLimitIP(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Unmap().Is4() {
+		return ip
+	}
+	prefix, err := addr.WithZone("").Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return prefix.String()
+}
+
+// lockUnchanged locks the account, returns its current state and reports whether it is still active with the password that was verified.
+// A reset or deactivation may have finished while the password was being hashed.
+func lockUnchanged(ctx context.Context, q *store.Queries, verified store.User) (store.User, bool, error) {
+	current, err := q.LockUser(ctx, verified.ID)
+	if err != nil {
+		return store.User{}, false, fmt.Errorf("lock user: %w", err)
+	}
+	return current, current.Active && current.PasswordHash == verified.PasswordHash, nil
 }
 
 func (s *Service) Logout(ctx context.Context, token string) error {
@@ -196,7 +264,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Princi
 	return access.PrincipalFromUser(row.User), nil
 }
 
-func (s *Service) ChangePassword(ctx context.Context, p access.Principal, currentToken, currentPassword, newPassword string) error {
+func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client Client, currentToken, currentPassword, newPassword string) error {
 	if currentPassword == newPassword {
 		return apperr.Invalid("Das neue Passwort muss sich vom bisherigen unterscheiden.")
 	}
@@ -204,19 +272,33 @@ func (s *Service) ChangePassword(ctx context.Context, p access.Principal, curren
 	if err != nil {
 		return fmt.Errorf("get user: %w", err)
 	}
-	ok, err := VerifyPassword(user.PasswordHash, currentPassword)
+	attempt, err := s.reserveAttempt(ctx, user.Username, client.IP)
+	if err != nil {
+		return err
+	}
+	ok, err := VerifyPassword(ctx, user.PasswordHash, currentPassword)
 	if err != nil {
 		return fmt.Errorf("verify password: %w", err)
 	}
 	if !ok {
 		return apperr.Invalid("Das bisherige Passwort stimmt nicht.")
 	}
-	hash, err := HashPassword(newPassword)
+	hash, err := HashPassword(ctx, newPassword)
 	if err != nil {
 		return err
 	}
 
 	return database.InTx(ctx, s.pool, func(q *store.Queries) error {
+		_, unchanged, err := lockUnchanged(ctx, q, user)
+		if err != nil {
+			return err
+		}
+		if !unchanged {
+			return apperr.Unauthenticated()
+		}
+		if err := q.ClearLoginFailures(ctx, store.ClearLoginFailuresParams{Username: user.Username, UpToID: attempt}); err != nil {
+			return fmt.Errorf("clear login failures: %w", err)
+		}
 		if err := q.SetUserPassword(ctx, store.SetUserPasswordParams{ID: p.ID, PasswordHash: hash, MustChangePassword: false}); err != nil {
 			return fmt.Errorf("set password: %w", err)
 		}
@@ -260,7 +342,7 @@ func hashToken(token string) []byte {
 
 func truncate(s string, n int) string {
 	if len(s) <= n {
-		return s
+		return strings.ToValidUTF8(s, "")
 	}
-	return s[:n]
+	return strings.ToValidUTF8(s[:n], "")
 }
