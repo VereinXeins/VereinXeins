@@ -3,6 +3,12 @@ name: Deploy
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      reset_confirmation:
+        description: "DELETES ALL DATA on the server and creates the demo club. To confirm, enter the domain (APP_DOMAIN). Leave empty for a normal deployment."
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -64,6 +70,28 @@ jobs:
       - name: Image name
         run: echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
+      # Only a run started by hand can carry a confirmation. Running it again does not count as confirming again.
+      - name: Check the confirmation of the reset
+        if: github.event_name == 'workflow_dispatch' && inputs.reset_confirmation != ''
+        env:
+          RESET_CONFIRMATION: ${{ inputs.reset_confirmation }}
+          DOMAIN: ${{ vars.APP_DOMAIN }}
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [ "$RUN_ATTEMPT" != 1 ]; then
+            echo "::error::A reset cannot be repeated with 'Re-run'. Start the workflow again and confirm the reset there."
+            exit 1
+          fi
+          if [ -z "$DOMAIN" ] || [ "$RESET_CONFIRMATION" != "$DOMAIN" ]; then
+            echo "::error::The confirmation is not the domain of the server. Nothing was deployed or deleted."
+            exit 1
+          fi
+          if [ -z "$SEED_PASSWORD" ]; then
+            echo "::error::A reset needs the secret SEED_PASSWORD. Nothing was deployed or deleted."
+            exit 1
+          fi
+
       - name: Prepare SSH
         env:
           VM_KNOWN_HOSTS: ${{ vars.VM_KNOWN_HOSTS }}
@@ -118,6 +146,7 @@ jobs:
           DOMAIN: ${{ vars.APP_DOMAIN }}
           REDIRECT_DOMAINS: ${{ vars.APP_REDIRECT_DOMAINS }}
           SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          RESET_CONFIRMATION: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_confirmation || '' }}
           IMAGE_TAG: ${{ github.sha }}
           REGISTRY: ghcr.io
           REGISTRY_USER: ${{ github.actor }}
@@ -126,7 +155,7 @@ jobs:
           remote() { ssh -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 "$TARGET" "$@"; }
           tar -C deploy -cz . | remote 'rm -rf ~/vereinxeins-release && mkdir ~/vereinxeins-release && tar -xz -C ~/vereinxeins-release'
           remote 'sudo -n bash ~/vereinxeins-release/setup.sh' < /dev/null
-          for name in IMAGE_PREFIX IMAGE_TAG DOMAIN REDIRECT_DOMAINS SEED_PASSWORD REGISTRY REGISTRY_USER REGISTRY_TOKEN; do
+          for name in IMAGE_PREFIX IMAGE_TAG DOMAIN REDIRECT_DOMAINS SEED_PASSWORD RESET_CONFIRMATION REGISTRY REGISTRY_USER REGISTRY_TOKEN; do
             printf '%s=%q\n' "$name" "${!name}"
           done | remote 'sudo -n bash ~/vereinxeins-release/deploy.sh'
 

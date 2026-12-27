@@ -52,7 +52,7 @@ Unter *Settings → Secrets and variables → Actions* eintragen. Wer Admin-Rech
 | Secret | `VM_SSH_KEY` | Inhalt der Datei `vereinxeins-deploy` |
 | Secret | `SEED_PASSWORD` | Passwort der Testkonten (optional, siehe unten) |
 
-Zum Einschalten unter *Settings → Secrets and variables → Actions* die **Repository**-Variable `DEPLOY_ENABLED` auf `true` setzen. Ohne sie läuft nur die CI. Von Hand starten: *Actions → Deploy → Run workflow*.
+Zum Einschalten unter *Settings → Secrets and variables → Actions* die **Repository**-Variable `DEPLOY_ENABLED` auf `true` setzen. Ohne sie läuft nur die CI. Von Hand starten: *Actions → Deploy → Run workflow*, das Feld zum Zurücksetzen leer lassen.
 
 ### Port 22 nur während des Deployments
 
@@ -75,11 +75,19 @@ Das Präfix liefert `gh api repos/<Owner>/<Repo>/actions/oidc/customization/sub`
 
 ### Testkonten
 
-Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment die Demokonten `admin@example.org`, `zuarbeit@example.org` und `bezirk@example.org` samt drei Beispielvereinen an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr.
+Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment den Demoverein „Sportverein Beispieldorf“ mit drei Konten an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr, außer bei einem [Zurücksetzen](#testserver-zurücksetzen).
+
+| Konto | Rolle | Ressorts | Bereiche |
+| --- | --- | --- | --- |
+| `admin@example.org` | Betreiber und Admin | Vorstand | alle |
+| `zuarbeit@example.org` | Zuarbeit | Jugend, Mitgliederverwaltung | Jugend, Turnen |
+| `bezirk@example.org` | Zuarbeit | Sport, Veranstaltungen | Tischtennis, Fußball, Festausschuss |
+
+Dazu kommen Ämter, 30 erfundene Mitglieder und Umfragen als Entwurf und laufend. Alle E-Mail-Adressen enden auf `example.org`.
 
 Alle drei Konten haben dasselbe Passwort: Wer es kennt, kann sich auch als Admin anmelden. Deshalb ein langes, zufälliges Passwort wählen und nur an Personen geben, die Admin sein dürfen.
 
-Vor dem Betrieb mit echten Daten: das GitHub-Secret `SEED_PASSWORD` löschen und die Testkonten deaktivieren oder die Datenbank neu anlegen.
+Vor dem Betrieb mit echten Daten: das GitHub-Secret `SEED_PASSWORD` löschen (ohne es lässt sich der Server auch nicht mehr zurücksetzen) und die Testkonten deaktivieren oder die Datenbank neu anlegen.
 
 ### Ersteinrichtung
 
@@ -97,6 +105,48 @@ sudo grep SETUP_CODE /opt/vereinxeins/secrets.env
 
 Im Code steht die Domain nirgends. Angemeldete Personen müssen sich auf der neuen Domain neu anmelden.
 
+## Testserver zurücksetzen
+
+Löscht **alle Daten auf dem Server** und legt den Demoverein neu an. Nur für Testserver.
+
+```bash
+gh workflow run deploy.yml --ref main -f reset_confirmation=<APP_DOMAIN>
+```
+
+Oder *Actions → Deploy → Run workflow* und dort die Domain eintragen. Ein leeres Feld ist ein normales Deployment, eine falsche Eingabe bricht ab, ohne etwas zu ändern. Ein Merge kann nichts zurücksetzen, und *Re-run* wiederholt einen solchen Lauf nicht. `SEED_PASSWORD` muss gesetzt sein und 8 bis 256 Zeichen haben. Die Domain muss auch die sein, unter der der Server gerade läuft; nach einem Wechsel zuerst normal deployen.
+
+Der Workflow installiert dabei auch den aktuellen Stand von `main`. Auf der VM läuft unter der üblichen Sperre:
+
+1. App stoppen, Daten sichern, die Sicherung probeweise einspielen und die Zeilen jeder Tabelle vergleichen. Stimmt etwas nicht, endet der Lauf hier.
+2. Eine neue Datenbank neben der alten anlegen, Migrationen und Demodaten hineinschreiben.
+3. Beide Datenbanken in einer Transaktion tauschen, neue Version starten, Health-Check.
+4. Erst danach die alte Datenbank löschen.
+
+Schlägt vor Schritt 4 etwas fehl, laufen die vorherige Version und die vorherigen Daten wieder. Alle Anmeldungen, Konten, Passwörter und das Protokoll sind nach dem Zurücksetzen weg; Zertifikate und `secrets.env` bleiben.
+
+Die geprüfte Sicherung liegt in `/opt/vereinxeins/reset-backups/` und wird nie automatisch gelöscht. Auch in `backups/` liegen noch alte Stände, bis spätere Deployments sie verdrängen. Wer die alten Daten endgültig loswerden will, löscht beides von Hand.
+
+**Alten Stand zurückholen:**
+
+```bash
+sudo ls /opt/vereinxeins/reset-backups
+sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/reset-backups/<datei>.dump
+```
+
+**Zurücksetzen nicht zu Ende geführt** (etwa nach einem Neustart der VM; Deployments melden dann „an earlier reset did not finish“):
+
+```bash
+sudo /opt/vereinxeins/undo-reset.sh
+```
+
+Das holt die vorherige Version und die vorherigen Daten zurück; danach lässt sich das Zurücksetzen neu starten. Das Skript gibt es nur, solange ein Zurücksetzen offen ist. Bis dahin sind Deployments und `restore.sh` gesperrt. Schlägt es fehl, Ursache beheben (Meldungen stehen in `deploy.log`) und erneut ausführen; die Daten liegen außerdem in `reset-backups/`.
+
+Ein abgebrochener Workflow oder eine getrennte Verbindung beendet den Lauf auf der VM nicht: Er läuft dort bis zum Ende weiter, solange meldet das Skript „a deployment is still running“. Container in dieser Zeit nicht von Hand starten.
+
+Solange das Zurücksetzen offen ist, keine älteren Workflow-Läufe von vor dieser Funktion per *Re-run* starten: Sie kennen die Sperre nicht.
+
+**Meldung „could not be deleted“:** Das Zurücksetzen hat geklappt, nur die alte Datenbank ist noch da. Das nächste Deployment löscht sie. Nicht von Hand löschen, sie könnte zu einem neuen Zurücksetzen gehören.
+
 ## Betrieb
 
 Auf der VM, Dateien unter `/opt/vereinxeins`:
@@ -110,8 +160,8 @@ sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
 ```
 
 - `secrets.env` enthält die Datenbankpasswörter und den Einrichtungscode und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
-- Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sie liegen **nur auf der VM** ([offen](#offen-sicherung-und-wiederherstellung)).
-- `restore.sh` sichert den aktuellen Stand, ersetzt die Datenbank und wendet fehlende Migrationen an.
+- Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sicherungen vor einem [Zurücksetzen](#testserver-zurücksetzen) bleiben zusätzlich in `reset-backups/`. Alle liegen **nur auf der VM** ([offen](#offen-sicherung-und-wiederherstellung)).
+- `restore.sh` bereitet die Sicherung samt fehlender Migrationen in einer eigenen Datenbank vor, sichert den aktuellen Stand und tauscht dann beide.
 
 **Migration fehlgeschlagen (`Dirty database version N`):** Die alte Version läuft weiter, aber weitere Deployments scheitern. Postgres verwirft eine fehlgeschlagene Migrationsdatei als Ganzes, sofern sie keine eigenen `COMMIT`-Anweisungen enthält. Migration korrigieren, dann auf der VM den Stand auf die Vorgängerversion setzen und neu deployen:
 

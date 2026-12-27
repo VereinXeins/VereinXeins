@@ -44,7 +44,7 @@ services:
     environment:
       GOMEMLIMIT: 200MiB
       SETUP_CODE: ${SETUP_CODE:?}
-      DATABASE_URL: postgres://vereinxeins_app:${DB_APP_PASSWORD:?}@db:5432/vereinxeins?sslmode=disable
+      DATABASE_URL: postgres://vereinxeins_app:${DB_APP_PASSWORD:?}@db:5432/${DB_NAME:-vereinxeins}?sslmode=disable
       MIGRATE_ON_START: "false"
       TRUSTED_PROXIES: 172.30.10.0/24
     networks: [web, data]
@@ -60,7 +60,7 @@ services:
     read_only: true
     profiles: [tools]
     environment:
-      DATABASE_URL: postgres://vereinxeins_owner:${DB_OWNER_PASSWORD:?}@db:5432/vereinxeins?sslmode=disable
+      DATABASE_URL: postgres://vereinxeins_owner:${DB_OWNER_PASSWORD:?}@db:5432/${DB_NAME:-vereinxeins}?sslmode=disable
     networks: [data]
     depends_on:
       db:

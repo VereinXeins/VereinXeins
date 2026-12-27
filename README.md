@@ -31,9 +31,9 @@ Für feste Testkonten bei leerer Datenbank `make seed` ausführen (nur für die 
 
 | Benutzer | Passwort | Rolle |
 | --- | --- | --- |
-| `admin@example.org` | `admin-passwort` | Betreiber, Admin (Musikverein Beispielstadt, Sportverein Beispieldorf) |
-| `zuarbeit@example.org` | `zuarbeit-passwort` | Zuarbeit (Musikverein Beispielstadt) |
-| `bezirk@example.org` | `bezirk-passwort` | Admin (Bezirk Beispielland), Zuarbeit (Sportverein Beispieldorf) |
+| `admin@example.org` | `admin-passwort` | Betreiber und Admin, Ressort Vorstand |
+| `zuarbeit@example.org` | `zuarbeit-passwort` | Zuarbeit, Ressorts Jugend und Mitgliederverwaltung |
+| `bezirk@example.org` | `bezirk-passwort` | Zuarbeit, Ressorts Sport und Veranstaltungen |
 
 Ohne Seed führt die App beim ersten Aufruf durch die **Ersteinrichtung** (erster Verein mit Admin-Konto). Danach legst du unter „Bereiche & Ämter“ Abteilungen an und unter „Konten“ weitere Personen. Code in `backend/` und `frontend/` wird bei Änderungen automatisch neu geladen.
 
@@ -46,7 +46,7 @@ make help     # alle Befehle
 make up       # starten
 make down     # stoppen, Daten bleiben
 make logs     # Logs verfolgen
-make seed     # Demovereine und -konten anlegen (leere DB, nur Entwicklung)
+make seed     # Demoverein mit Konten anlegen (leere DB, nur Entwicklung)
 make psql     # Datenbank-Shell
 make reset    # stoppen und lokale Daten löschen
 make gen      # Code aus OpenAPI-Spezifikation und SQL neu erzeugen
