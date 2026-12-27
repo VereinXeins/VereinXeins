@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { AddTaskCommentData, AddTaskCommentErrors, AddTaskCommentResponses, AddTaskStepData, AddTaskStepErrors, AddTaskStepResponses, AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, DeleteTaskStepData, DeleteTaskStepErrors, DeleteTaskStepResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, GetTaskData, GetTaskErrors, GetTaskResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyTasksData, ListMyTasksErrors, ListMyTasksResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, OrderTaskStepsData, OrderTaskStepsErrors, OrderTaskStepsResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTaskStatusData, UpdateTaskStatusErrors, UpdateTaskStatusResponses, UpdateTaskStepData, UpdateTaskStepErrors, UpdateTaskStepResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -434,6 +434,190 @@ export const getSurveyResults = <ThrowOnError extends boolean = false>(options: 
         }],
     url: '/api/tenants/{tenantId}/surveys/{surveyId}/results',
     ...options
+});
+
+/**
+ * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the module switched on. Tasks in deactivated areas are left out.
+ */
+export const listMyTasks = <ThrowOnError extends boolean = false>(options?: Options<ListMyTasksData, ThrowOnError>): RequestResult<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/my-tasks',
+    ...options
+});
+
+/**
+ * All tasks in the areas the caller can access.
+ */
+export const listTasks = <ThrowOnError extends boolean = false>(options: Options<ListTasksData, ThrowOnError>): RequestResult<ListTasksResponses, ListTasksErrors, ThrowOnError> => (options.client ?? client).get<ListTasksResponses, ListTasksErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks',
+    ...options
+});
+
+/**
+ * Needs access to the area.
+ */
+export const createTask = <ThrowOnError extends boolean = false>(options: Options<CreateTaskData, ThrowOnError>): RequestResult<CreateTaskResponses, CreateTaskErrors, ThrowOnError> => (options.client ?? client).post<CreateTaskResponses, CreateTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ */
+export const listTaskAssignees = <ThrowOnError extends boolean = false>(options: Options<ListTaskAssigneesData, ThrowOnError>): RequestResult<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError> => (options.client ?? client).get<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-assignees',
+    ...options
+});
+
+/**
+ * Tasks in areas without access answer 404.
+ */
+export const getTask = <ThrowOnError extends boolean = false>(options: Options<GetTaskData, ThrowOnError>): RequestResult<GetTaskResponses, GetTaskErrors, ThrowOnError> => (options.client ?? client).get<GetTaskResponses, GetTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}',
+    ...options
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const updateTask = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskData, ThrowOnError>): RequestResult<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskResponses, UpdateTaskErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const updateTaskStatus = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStatusData, ThrowOnError>): RequestResult<UpdateTaskStatusResponses, UpdateTaskStatusErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStatusResponses, UpdateTaskStatusErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/status',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task. Adds the step at the end.
+ */
+export const addTaskStep = <ThrowOnError extends boolean = false>(options: Options<AddTaskStepData, ThrowOnError>): RequestResult<AddTaskStepResponses, AddTaskStepErrors, ThrowOnError> => (options.client ?? client).post<AddTaskStepResponses, AddTaskStepErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const orderTaskSteps = <ThrowOnError extends boolean = false>(options: Options<OrderTaskStepsData, ThrowOnError>): RequestResult<OrderTaskStepsResponses, OrderTaskStepsErrors, ThrowOnError> => (options.client ?? client).put<OrderTaskStepsResponses, OrderTaskStepsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/step-order',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const deleteTaskStep = <ThrowOnError extends boolean = false>(options: Options<DeleteTaskStepData, ThrowOnError>): RequestResult<DeleteTaskStepResponses, DeleteTaskStepErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTaskStepResponses, DeleteTaskStepErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps/{stepId}',
+    ...options
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ */
+export const updateTaskStep = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStepData, ThrowOnError>): RequestResult<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/steps/{stepId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * For everyone who can see the task.
+ */
+export const addTaskComment = <ThrowOnError extends boolean = false>(options: Options<AddTaskCommentData, ThrowOnError>): RequestResult<AddTaskCommentResponses, AddTaskCommentErrors, ThrowOnError> => (options.client ?? client).post<AddTaskCommentResponses, AddTaskCommentErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/tasks/{taskId}/comments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

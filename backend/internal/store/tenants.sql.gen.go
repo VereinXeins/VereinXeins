@@ -188,7 +188,8 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 }
 
 const listMemberNames = `-- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active
+SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+       ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1
@@ -199,6 +200,8 @@ type ListMemberNamesRow struct {
 	ID          int64
 	DisplayName string
 	Active      bool
+	Admin       bool
+	AreaIds     []int64
 }
 
 func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]ListMemberNamesRow, error) {
@@ -210,7 +213,13 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 	var items []ListMemberNamesRow
 	for rows.Next() {
 		var i ListMemberNamesRow
-		if err := rows.Scan(&i.ID, &i.DisplayName, &i.Active); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.Active,
+			&i.Admin,
+			&i.AreaIds,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

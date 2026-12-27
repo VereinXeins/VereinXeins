@@ -23,6 +23,10 @@ import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
 import { EditSurveyPage, NewSurveyPage } from "../modules/surveys/SurveyEditorPage";
 import { SurveyPage } from "../modules/surveys/SurveyPage";
 import { SurveysPage } from "../modules/surveys/SurveysPage";
+import { canSeeTasks } from "../modules/tasks/access";
+import { parseTaskFilters } from "../modules/tasks/filters";
+import { TaskPage } from "../modules/tasks/TaskPage";
+import { AllTasksPage, MyTasksPage } from "../modules/tasks/TasksPage";
 import { AppShell } from "./AppShell";
 import { DashboardPage } from "./DashboardPage";
 import { TenantOutlet } from "./TenantOutlet";
@@ -132,6 +136,9 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/neu", component: NewSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),

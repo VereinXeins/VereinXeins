@@ -1,0 +1,67 @@
+-- name: ListTasks :many
+SELECT * FROM tasks.tasks
+WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[])
+  AND (@include_closed::boolean OR closed_at IS NULL)
+ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
+
+-- name: ListOpenTasksOfPerson :many
+SELECT * FROM tasks.tasks
+WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[]) AND closed_at IS NULL
+  AND (responsible_id = @user_id::bigint OR deputy_id = @user_id::bigint)
+  AND (sqlc.narg('due_from')::date IS NULL OR due_date >= sqlc.narg('due_from')::date)
+  AND (sqlc.narg('due_to')::date IS NULL OR due_date <= sqlc.narg('due_to')::date)
+ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
+
+-- name: GetTask :one
+SELECT * FROM tasks.tasks WHERE tenant_id = $1 AND id = $2;
+
+-- name: LockTask :one
+SELECT * FROM tasks.tasks WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
+
+-- name: CreateTask :one
+INSERT INTO tasks.tasks (id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING *;
+
+-- name: UpdateTask :exec
+UPDATE tasks.tasks
+SET area_id = $3, office_id = $4, title = $5, description = $6, responsible_id = $7, deputy_id = $8, due_date = $9, priority = $10,
+    version = version + 1
+WHERE tenant_id = $1 AND id = $2;
+
+-- name: SetTaskStatus :exec
+UPDATE tasks.tasks SET status = $3, waiting_for = $4, waiting_what = $5, closed_at = $6, version = version + 1
+WHERE tenant_id = $1 AND id = $2;
+
+-- name: TouchTask :exec
+UPDATE tasks.tasks SET version = version + 1 WHERE tenant_id = $1 AND id = $2;
+
+-- name: ListTaskSteps :many
+SELECT * FROM tasks.steps WHERE tenant_id = @tenant_id AND task_id = ANY(@task_ids::uuid[]) ORDER BY task_id, position;
+
+-- name: AddTaskStep :exec
+INSERT INTO tasks.steps (id, tenant_id, task_id, title, position)
+SELECT @id, @tenant_id, @task_id, @title, COALESCE(max(s.position), 0) + 1
+FROM tasks.steps s WHERE s.tenant_id = @tenant_id AND s.task_id = @task_id;
+
+-- name: UpdateTaskStep :exec
+UPDATE tasks.steps SET title = $3, done_at = $4, done_by = $5 WHERE tenant_id = $1 AND id = $2;
+
+-- name: OrderTaskSteps :exec
+UPDATE tasks.steps SET position = array_position(@step_ids::uuid[], id)
+WHERE tenant_id = @tenant_id AND task_id = @task_id;
+
+-- name: DeleteTaskStep :exec
+DELETE FROM tasks.steps WHERE tenant_id = $1 AND id = $2;
+
+-- name: CountTaskComments :many
+SELECT task_id, count(*) AS comments
+FROM tasks.comments
+WHERE tenant_id = @tenant_id AND task_id = ANY(@task_ids::uuid[])
+GROUP BY task_id;
+
+-- name: ListTaskComments :many
+SELECT * FROM tasks.comments WHERE tenant_id = $1 AND task_id = $2 ORDER BY created_at, id;
+
+-- name: AddTaskComment :exec
+INSERT INTO tasks.comments (id, tenant_id, task_id, author_id, text) VALUES ($1, $2, $3, $4, $5);
