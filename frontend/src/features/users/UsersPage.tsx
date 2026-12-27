@@ -25,6 +25,8 @@ import { listAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswor
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { departmentLabel, formatDateTime, roleLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { TablePager } from "../../shared/TablePager";
+import { usePages } from "../../shared/usePages";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { useMe, useTenant } from "../auth/session";
 import { canControl, sharedAccountHint } from "./control";
@@ -38,6 +40,7 @@ export function UsersPage() {
   const users = useQuery(listUsersOptions({ path: { tenantId } }));
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
   const [editing, setEditing] = useState<User | "new" | null>(null);
+  const pages = usePages(users.data);
   const [issued, setIssued] = useState<UserWithTemporaryPassword | null>(null);
 
   const reset = useMutation({
@@ -85,7 +88,7 @@ export function UsersPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {users.data.map((user) => (
+                  {pages.rows.map((user) => (
                     <TableRow key={user.id} hover sx={{ opacity: user.active ? 1 : 0.6 }}>
                       <TableCell sx={{ py: 1.5 }}>
                         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
@@ -162,6 +165,7 @@ export function UsersPage() {
                 </TableBody>
               </Table>
             </TableContainer>
+            <TablePager {...pages.pager} />
           </Card>
         )}
       </Stack>

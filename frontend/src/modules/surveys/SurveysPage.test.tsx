@@ -54,7 +54,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("SurveysPage", () => {
   it("creates a survey", async () => {
     open([]);
-    fireEvent.click(await screen.findByRole("link", { name: "Umfrage anlegen" }));
+    fireEvent.click(await within(await screen.findByRole("main")).findByRole("link", { name: "Umfrage anlegen" }));
     fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Sommerfest" } });
     fireEvent.change(screen.getByLabelText(/Beschreibung/), { target: { value: "Wer kommt?" } });
     fireEvent.change(screen.getByLabelText(/^Antwortoption 1 \*|^Antwortoption 1$/), { target: { value: "Ja" } });
@@ -67,7 +67,7 @@ describe("SurveysPage", () => {
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: /^Frage/ }), { target: { value: "Kommst du?" } });
     fireEvent.click(save);
-    expect(await screen.findByRole("link", { name: "Umfrage anlegen" })).toBeInTheDocument();
+    expect(await within(await screen.findByRole("main")).findByRole("link", { name: "Umfrage anlegen" })).toBeInTheDocument();
     expect(await sent("POST")).toMatchObject({
       name: "Sommerfest", description: "Wer kommt?", department: "sports", 
       items: [{ type: "choice", title: "Kommst du?", options: [{ label: "Ja" }, { label: "Nein" }] }], mandatory: false, anonymous: true, targetGroups: ["passive"],

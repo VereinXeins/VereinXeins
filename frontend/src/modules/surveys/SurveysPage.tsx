@@ -25,6 +25,8 @@ import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { departmentLabel, formatDate, targetGroupLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { TablePager } from "../../shared/TablePager";
+import { usePages } from "../../shared/usePages";
 import { canCreateSurveys, canStartSurvey } from "./access";
 import { daysLeftLabel } from "./deadline";
 import { ResponseCounts } from "./ResponseCounts";
@@ -41,6 +43,7 @@ export function SurveysPage() {
   const tenant = useTenant();
   const surveys = useQuery(listSurveysOptions({ path: { tenantId: tenant.id } }));
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const pages = usePages(surveys.data, 10);
   const close = () => setDialog(null);
 
   return (
@@ -63,9 +66,10 @@ export function SurveysPage() {
         {surveys.data?.length === 0 && (
           <EmptyState icon={<PollOutlinedIcon />} title="Noch keine Umfragen" text="Frag deine Mitglieder nach Zusagen, Terminen oder ihrer Meinung. Sie antworten über einen Link, ganz ohne Konto." />
         )}
-        {surveys.data?.map((s) => (
+        {pages.rows.map((s) => (
           <SurveyCard key={s.id} survey={s} tenant={tenant} responsible={s.responsible.id === me.user.id} onAction={(action) => setDialog({ action, survey: s })} />
         ))}
+        <TablePager {...pages.pager} />
       </Stack>
       {dialog?.action === "start" && <StartDialog survey={dialog.survey} onClose={close} />}
       {dialog?.action === "viewers" && <ViewersDialog survey={dialog.survey} onClose={close} />}

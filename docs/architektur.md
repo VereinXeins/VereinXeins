@@ -557,7 +557,8 @@ frontend/src/
   main.tsx                  Query-Client, Router, zentrale Behandlung von 401 / Passwortwechsel
   app/
     router.tsx              Routen, Auth-Gating in beforeLoad
-    AppShell.tsx            AppBar, Navigation (Drawer), Benutzermenü
+    AppShell.tsx            AppBar, Seitenleiste (Drawer), Benutzermenü
+    Navigation.tsx          Kategorien mit Unterpunkten; die Seiten eines Vereins stehen in tenantPages.tsx
     DashboardPage.tsx       Übersicht eines Vereins; liegt hier, weil sie Kern und Module zusammensetzt
     Providers.tsx, theme.ts
   api/

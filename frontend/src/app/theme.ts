@@ -1,3 +1,4 @@
+import { deDE } from "@mui/material/locale";
 import { alpha, createTheme, darken, lighten } from "@mui/material/styles";
 
 declare module "@mui/material/styles" {
@@ -72,6 +73,7 @@ export const theme = createTheme({
     overline: { fontWeight: 600, letterSpacing: "0.08em" },
   },
   components: {
+    ...deDE.components,
     MuiPaper: {
       styleOverrides: { root: { backgroundImage: "none" } },
     },

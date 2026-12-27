@@ -11,7 +11,7 @@ import { useState } from "react";
 import type { Tenant } from "../api/gen";
 import { roleLabel } from "../shared/format";
 import { TenantIcon } from "../shared/TenantIcon";
-import { tenantPages } from "./tenantPages";
+import { dashboardPage, tenantPages } from "./tenantPages";
 
 type Props = { current: Tenant; tenants: Tenant[]; onNavigate: () => void };
 
@@ -24,7 +24,7 @@ export function TenantSwitcher({ current, tenants, onNavigate }: Props) {
     setAnchor(null);
     onNavigate();
     const pages = tenantPages(tenant);
-    const page = pages.find((p) => `${pathname}/`.startsWith(`/vereine/${current.id}/${p.path}/`)) ?? pages[0];
+    const page = pages.find((p) => `${pathname}/`.startsWith(`/vereine/${current.id}/${p.path}/`)) ?? dashboardPage;
     void navigate({ to: `/vereine/${tenant.id}/${page.path}` });
   };
 

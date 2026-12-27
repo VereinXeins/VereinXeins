@@ -48,7 +48,7 @@ Vor „fertig“: `make check` ausführen und das Ergebnis berichten. Was nicht 
 - **Farben:** in der ganzen App nur die drei Logofarben Navy `#14203a`, Weiß `#ffffff` und Gold (`#b8934f` auf hell, `#cbab6c` auf dunkel) sowie Mischungen daraus. Keine weiteren Farben, auch nicht für Fehler oder Erfolg. Hexwerte nur in `src/app/theme.ts`, sonst Theme-Tokens. Alles muss in Hell und Dunkel funktionieren.
 - **Logo:** immer über `BrandMark` aus `src/shared/`, nie nachbauen, umfärben oder durch ein anderes Icon ersetzen. Regeln und Dateien: [docs/gestaltung.md](docs/gestaltung.md).
 - API-Zugriffe nur über die generierten Optionen aus `src/api/gen/@tanstack/react-query.gen` bzw. das SDK. Nach Mutationen die betroffenen Query-Keys invalidieren.
-- Neue Seiten in `src/features/<feature>/`, Route in `src/app/router.tsx`, Navigation in `src/app/AppShell.tsx`. Tests daneben (`*.test.tsx`).
+- Neue Seiten in `src/features/<feature>/`, Route in `src/app/router.tsx`, Navigation in `src/app/tenantPages.tsx`. Tests daneben (`*.test.tsx`).
 - TypeScript strict; kein `any`, kein `@ts-ignore` ohne Begründung.
 
 ## Grenzen

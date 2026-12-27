@@ -40,7 +40,8 @@ Die Navigation, die mobile Kopfleiste, Dialogköpfe, Banner und die linke Fläch
 
 ## Navigation und Karten
 
-- Der aktive Navigationspunkt hat einen goldenen Balken am linken Rand und ein goldenes Icon.
+- Die Navigation besteht aus Start, Übersicht und aufklappbaren Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. Neue Seiten kommen als Unterpunkt in eine Kategorie (`app/tenantPages.tsx`).
+- Icons haben nur Start, Übersicht und die Kategorien. Der aktive Punkt hat einen goldenen Balken am linken Rand, seine Kategorie ein goldenes Icon.
 - Inhalte liegen auf `Card`: ohne Rahmen, auf hell mit weichem Schatten, auf dunkel nur durch die hellere Fläche abgesetzt. Beides kommt aus dem Theme.
 - Ein gestrichelter Rahmen ohne Schatten steht für noch nicht Verfügbares.
 
@@ -51,11 +52,12 @@ Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt
 | Baustein | Verwendung |
 | --- | --- |
 | `HeroBanner` | Kopf von Start, Übersicht eines Vereins und öffentlicher Umfrage: Navy mit goldenen Ringen |
-| `PageHeader` | Kopf aller übrigen Seiten, mit demselben Icon wie in der Navigation |
+| `PageHeader` | Kopf aller übrigen Seiten, mit eigenem Icon |
 | `DialogHeader` | Kopf von Dialogen mit Formular: Navy mit goldenem Icon |
 | `Panel`, `StatTile` | Karte mit Titel, Karte mit Kennzahl |
 | `Meter` | Anteil als goldener Balken, Zahl immer als Text daneben. Nicht für die Beteiligung an Umfragen: Mehrfache und nicht zugeordnete Antworten zählen mit |
 | `IconBadge`, `EmptyState` | Icon auf goldener Fläche, leere Liste mit nächstem Schritt |
+| `TablePager` | Seitenwechsel unter jeder Liste, die wachsen kann; bis 10 Einträge ausgeblendet. Mit `usePages` für vollständig geladene Listen, beim Protokoll mit dem Cursor der API |
 | `TargetGroupPicker` | Auswahl von Zielgruppen als Chips |
 
 Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder reiner Text.
