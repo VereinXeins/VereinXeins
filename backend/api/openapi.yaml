@@ -184,6 +184,26 @@ paths:
                 items: { $ref: "#/components/schemas/TenantOverview" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/setup:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    put:
+      operationId: updateTenantSetup
+      tags: [setup]
+      description: Remembers which steps of the club setup were skipped and whether it is finished. Admins only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TenantSetup" }
+      responses:
+        "200":
+          description: Updated setup.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantSetup" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/users:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1240,6 +1260,25 @@ components:
           type: array
           description: Modules that are switched on.
           items: { $ref: "#/components/schemas/ModuleKey" }
+        setup: { $ref: "#/components/schemas/TenantSetup" }
+
+    TenantSetup:
+      type: object
+      description: How far the guided setup of a tenant is. Only admins get it.
+      required: [version, skippedSteps, finished]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        skippedSteps:
+          type: array
+          description: Steps left out on purpose. Whether a step is done follows from the data of the tenant.
+          uniqueItems: true
+          maxItems: 3
+          items: { $ref: "#/components/schemas/SetupStep" }
+        finished: { type: boolean }
+
+    SetupStep:
+      type: string
+      enum: [areas, people, members]
 
     TenantOverview:
       type: object

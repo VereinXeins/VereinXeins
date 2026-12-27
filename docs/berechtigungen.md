@@ -67,10 +67,11 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 
 | Aktion | Admin | Zuarbeit | Ohne Mitgliedschaft | Ohne Anmeldung |
 | --- | --- | --- | --- | --- |
-| Ersteinrichtung (`POST /api/setup`) | – | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
+| Ersteinrichtung der App (`POST /api/setup`) | – | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
 | Anmelden, Abmelden, eigenes Passwort ändern | ✓ | ✓ | nur Betreiber | Anmelden |
 | Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | ✓ | ✓ | nur Betreiber | – |
 | Eigenes Konto (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | ✓ | ✓ | leer | – |
+| Ersteinrichtung des Vereins: Stand sehen, Schritte überspringen, abschließen (`/api/tenants/{tenantId}/setup`) | ✓ | – | – | – |
 | Bereiche auflisten | alle | zugeordnete aktive | – | – |
 | Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |

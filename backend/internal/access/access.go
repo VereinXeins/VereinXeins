@@ -44,6 +44,14 @@ type Membership struct {
 	Departments []Department
 	// Modules that are switched on in this tenant.
 	Modules []string
+	Setup   Setup
+}
+
+// Setup is how far the guided setup of a tenant is.
+type Setup struct {
+	Version      int64
+	SkippedSteps []string
+	Finished     bool
 }
 
 // Principal is an account acting in one tenant. Without a tenant it stands for a platform action.
@@ -70,7 +78,15 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 		Memberships:        make([]Membership, 0, len(rows)),
 	}
 	for _, r := range rows {
-		a.Memberships = append(a.Memberships, Membership{TenantID: r.ID, Name: r.Name, Kind: r.Kind, Role: Role(r.Role), Departments: DepartmentsFromStrings(r.Departments), Modules: r.Modules})
+		a.Memberships = append(a.Memberships, Membership{
+			TenantID:    r.ID,
+			Name:        r.Name,
+			Kind:        r.Kind,
+			Role:        Role(r.Role),
+			Departments: DepartmentsFromStrings(r.Departments),
+			Modules:     r.Modules,
+			Setup:       Setup{Version: r.SetupVersion, SkippedSteps: r.SetupSkippedSteps, Finished: r.SetupFinished},
+		})
 	}
 	return a, nil
 }

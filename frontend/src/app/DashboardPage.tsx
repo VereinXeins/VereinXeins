@@ -16,10 +16,11 @@ import { AreaDialog } from "../features/areas/AreaDialog";
 import { useMe, useTenant } from "../features/auth/session";
 import { AttentionPanel, type AttentionItem } from "../features/dashboard/AttentionPanel";
 import { RecentChangesPanel } from "../features/dashboard/RecentChangesPanel";
-import { SetupPanel, type SetupStep } from "../features/dashboard/SetupPanel";
 import { TargetGroupsPanel } from "../features/dashboard/TargetGroupsPanel";
 import { canEditMembers, canSeeMembers } from "../features/members/access";
 import { MemberDialog } from "../features/members/MemberDialog";
+import { isSetupOpen, setupPath } from "../features/setup/access";
+import { SetupCard } from "../features/setup/SetupCard";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { surveyAttention } from "../modules/surveys/attention";
 import { RunningSurveysPanel } from "../modules/surveys/RunningSurveysPanel";
@@ -70,17 +71,13 @@ export function DashboardPage() {
     });
   }
 
-  const steps: SetupStep[] = [
-    { label: "Bereiche anlegen", done: activeAreas.length > 0, to: `${base}/bereiche` },
-    { label: "Ein Amt besetzen", done: offices.some((o) => o.holder), to: `${base}/bereiche` },
-    { label: "Mitglieder anlegen", done: !!activeMembers?.length, to: `${base}/mitglieder` },
-  ];
+  const setupOpen = isSetupOpen(tenant);
 
   return (
     <Stack spacing={3}>
       <HeroBanner overline={`${tenantKindLabel[tenant.kind]} · ${roleLabel[tenant.role]}`} title={tenant.name}>
         {seesSurveys && canCreateSurveys(tenant) && (
-          <Button variant="contained" startIcon={<AddIcon />} component={Link} to={`${base}/umfragen/neu`}>
+          <Button variant={setupOpen ? "outlined" : "contained"} startIcon={<AddIcon />} component={Link} to={`${base}/umfragen/neu`}>
             Umfrage anlegen
           </Button>
         )}
@@ -97,6 +94,8 @@ export function DashboardPage() {
       </HeroBanner>
 
       <ErrorAlert error={queries.find((q) => q.error)?.error} />
+
+      {setupOpen && <SetupCard />}
 
       <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(auto-fit, minmax(210px, 1fr))" } }}>
         {seesMembers && <StatTile icon={<GroupsOutlinedIcon />} label="Mitglieder" hint="aktiv" value={activeMembers?.length} to={`${base}/mitglieder`} />}
@@ -119,8 +118,6 @@ export function DashboardPage() {
         <StatTile icon={<AccountTreeOutlinedIcon />} label="Bereiche" hint="aktiv" value={areas.isSuccess ? activeAreas.length : undefined} to={`${base}/bereiche`} />
       </Box>
 
-      {isAdmin && officesLoaded && members.isSuccess && steps.some((s) => !s.done) && <SetupPanel steps={steps} />}
-
       <Box sx={{ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" } }}>
         <Stack spacing={3}>
           {canSeeTasks(tenant) && <MyTasksPanel />}
@@ -132,6 +129,12 @@ export function DashboardPage() {
           {isAdmin && <RecentChangesPanel tenantId={tenant.id} />}
         </Stack>
       </Box>
+
+      {isAdmin && !setupOpen && (
+        <Button component={Link} to={`${base}/${setupPath}`} sx={{ alignSelf: "flex-start" }}>
+          Ersteinrichtung noch einmal öffnen
+        </Button>
+      )}
 
       {dialog === "member" && <MemberDialog onClose={close} />}
       {dialog === "area" && <AreaDialog onClose={close} />}

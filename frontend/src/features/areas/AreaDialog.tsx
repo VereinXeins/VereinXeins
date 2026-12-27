@@ -18,10 +18,10 @@ import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
 import { useTenant } from "../auth/session";
 
-export function AreaDialog({ area, onClose }: { area?: Area; onClose: () => void }) {
+export function AreaDialog({ area, suggestedName = "", onClose }: { area?: Area; suggestedName?: string; onClose: () => void }) {
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
-  const [name, setName] = useState(area?.name ?? "");
+  const [name, setName] = useState(area?.name ?? suggestedName);
   const [active, setActive] = useState(area?.active ?? true);
 
   const { version, latest, onError } = useEditBase(area, async () => {
