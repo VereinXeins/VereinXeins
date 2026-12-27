@@ -20,11 +20,61 @@ flowchart LR
 ```
 
 - **Frontend** – Single-Page-App. Spricht ausschließlich über `/api/*` mit dem Backend. Zugriffsregeln im Frontend dienen nur der Bedienbarkeit.
-- **Backend** – ein Go-Binary, ein „modularer Monolith“: jedes Fachgebiet ist ein eigenes Paket. Hält alle Geschäftsregeln, Berechtigungen und Validierung. Migriert die Datenbank beim Start.
+- **Backend** – ein Go-Binary, ein „modularer Monolith“: jedes Fachgebiet ist ein eigenes Paket. Hält alle Geschäftsregeln, Berechtigungen und Validierung. Migriert die Datenbank lokal beim Start, im Deployment in einem eigenen Schritt.
 - **PostgreSQL** – einzige Datenhaltung. Schema nur über Migrationen.
 - **API-Vertrag** – [`backend/api/openapi.yaml`](../backend/api/openapi.yaml). Backend-Interfaces und Frontend-Client werden daraus generiert ([ADR-0009](adr/0009-openapi-spec-first.md)).
 
-Frontend und Backend erscheinen dem Browser unter **einem Origin**: lokal leitet Vite `/api` an das Backend weiter, in Produktion das nginx im Frontend-Image oder ein vorgeschalteter Reverse Proxy. Dadurch kein CORS, und das Session-Cookie kann `SameSite=Strict` sein.
+Frontend und Backend erscheinen dem Browser unter **einem Origin**: lokal leitet Vite `/api` an das Backend weiter, in Produktion Caddy. Dadurch kein CORS, und das Session-Cookie kann `SameSite=Strict` sein.
+
+## Produktion
+
+```mermaid
+flowchart TB
+    user(["Ehrenamtliche<br/>im Browser"])
+    dev(["Entwickler"])
+
+    subgraph github["GitHub"]
+        direction LR
+        repo["Repository<br/>main"]
+        ci["CI<br/>Lint · Tests · Builds"]
+        deploy["Deploy-Workflow"]
+        ghcr[("Container Registry<br/>Images je Commit")]
+        repo --> ci -->|grün| deploy -->|baut| ghcr
+    end
+
+    subgraph vm["Azure-VM · Docker"]
+        subgraph web["Netz web"]
+            caddy["Caddy<br/>HTTPS · Zertifikate · Header"]
+            fe["Frontend<br/>nginx · React + MUI"]
+            be["Backend<br/>Go · Echo"]
+        end
+        subgraph data["Netz data · ohne Internet"]
+            migrate["migrate<br/>nur beim Deployment"]
+            db[("PostgreSQL 17")]
+        end
+        backups[/"Sicherungen<br/>letzte 14, nur auf der VM"/]
+    end
+
+    user ==>|"HTTPS 443"| caddy
+    caddy -->|"Seiten"| fe
+    caddy -->|"/api/*"| be
+    be -->|"Rolle app"| db
+    migrate -->|"Rolle owner"| db
+    db -.->|"vor jedem Deployment"| backups
+
+    dev -->|"Merge"| repo
+    deploy -->|"SSH 22: deploy.sh"| vm
+    ghcr -.->|"Images laden"| vm
+
+    classDef navy fill:#14203a,stroke:#cbab6c,color:#ffffff
+    classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
+    classDef light fill:#ffffff,stroke:#14203a,color:#14203a
+    class caddy,fe,be,db navy
+    class user,dev gold
+    class repo,ci,deploy,ghcr,migrate,backups light
+```
+
+Einrichtung, Ablauf und Betrieb: [deployment.md](deployment.md).
 
 ## Lokale Laufzeit
 
@@ -43,6 +93,58 @@ flowchart LR
 ```
 
 Details: [lokale-entwicklung.md](lokale-entwicklung.md).
+
+## Frontend und Backend
+
+Der API-Vertrag ist die gemeinsame Quelle: Aus ihm entstehen der Client im Frontend und die Schnittstellen im Backend. Passt eine Seite nicht mehr zum Vertrag, schlagen Typprüfung oder CI fehl.
+
+```mermaid
+flowchart LR
+    subgraph fe["Frontend"]
+        page["Seite<br/>features/*"]
+        cache["TanStack Query<br/>Cache"]
+        client["API-Client<br/>api/gen"]
+        page <-->|"useQuery · useMutation"| cache
+        cache <--> client
+    end
+
+    spec[/"openapi.yaml<br/>API-Vertrag"/]
+
+    subgraph be["Backend"]
+        validator["Validator<br/>Schema · Anmeldung"]
+        handler["Handler<br/>internal/*"]
+        service["Service<br/>Regeln · Rechte"]
+        validator --> handler --> service
+    end
+
+    db[("PostgreSQL")]
+
+    client <==>|"JSON über /api/*<br/>Session-Cookie"| validator
+    service <--> db
+    spec -.->|"generiert"| client
+    spec -.->|"generiert"| handler
+    spec -.->|"prüft gegen"| validator
+
+    classDef navy fill:#14203a,stroke:#cbab6c,color:#ffffff
+    classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
+    classDef light fill:#ffffff,stroke:#14203a,color:#14203a
+    class page,cache,validator,handler,service,db navy
+    class spec gold
+    class client light
+```
+
+Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die Daten werden neu geladen. Welche Seite welche Endpunkte und Tabellen nutzt:
+
+| Seite | Endpunkte | Paket | Tabellen (ohne Protokoll) |
+| --- | --- | --- | --- |
+| Ersteinrichtung | `/api/setup` | `auth` | `users`, `sessions` |
+| Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
+| Start | `/api/auth/me`, `/api/health` | `auth`, `system` | `users`, `sessions`, `areas`, `user_areas` |
+| Bereiche & Ämter | `/api/areas`, `/api/areas/{id}/offices`, `/api/offices/{id}`; für Admins zusätzlich `/api/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
+| Konten | `/api/users`, `/api/areas` | `users`, `areas` | `users`, `user_areas`, `areas`, `sessions` |
+| Protokoll | `/api/audit` | `audit` | `audit_log` |
+
+Jede Anfrage mit Anmeldung liest außerdem `sessions` und `users`; jede fachliche Änderung schreibt `audit_log`.
 
 ## Ablauf einer Anfrage
 
@@ -100,6 +202,55 @@ backend/
     testsupport/            frische Testdatenbank je Test
 ```
 
+**Schichten und Abhängigkeiten.** Ein Pfeil bedeutet „nutzt“. Der Übersicht halber fehlen `apperr` und `api`, die Hilfspakete `config`, `devseed` und `testsupport` sowie die direkten Zugriffe der Fachpakete auf `store`.
+
+```mermaid
+flowchart TB
+    subgraph entry["Einstieg"]
+        cmd["cmd/server<br/>serve · migrate · seed"]
+        app["app<br/>Verdrahtung"]
+        http["platform/httpapi<br/>Middleware · Fehlerformat"]
+        cmd --> app --> http
+    end
+
+    subgraph domain["Fachpakete: Handler + Service"]
+        users["users<br/>Konten"]
+        auth["auth<br/>Anmeldung · Sessions"]
+        areas["areas<br/>Bereiche · Ämter"]
+        system["system<br/>Health-Check"]
+        users --> auth --> areas
+    end
+
+    subgraph core["Gemeinsamer Kern"]
+        audit["audit<br/>Protokoll"]
+        access["access<br/>Principal · Rollen · Bereiche"]
+        audit --> access
+    end
+
+    subgraph persistence["Datenzugriff"]
+        database["platform/database<br/>Transaktion · Migrationen"]
+        store["store<br/>sqlc, generiert"]
+        database --> store
+    end
+
+    pg[("PostgreSQL")]
+
+    app --> domain
+    users & auth & areas --> core
+    users & auth & areas --> database
+    core --> store
+    store --> pg
+    system -->|"Ping"| pg
+
+    classDef navy fill:#14203a,stroke:#cbab6c,color:#ffffff
+    classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
+    classDef light fill:#ffffff,stroke:#14203a,color:#14203a
+    class cmd,app,http light
+    class users,auth,areas,system navy
+    class audit,access gold
+    class database,store,pg navy
+```
+
 **Aufbau eines Fachpakets** (z. B. `areas`):
 
 - `service.go` – Fachlogik. Erhält den `access.Principal`, prüft Berechtigungen, validiert fachlich, schreibt über `database.InTx` und `audit.Record`.
@@ -136,11 +287,12 @@ Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
 
 ```mermaid
 erDiagram
-    users ||--o{ sessions : "hat"
+    users ||--o{ sessions : "ist angemeldet mit"
     users ||--o{ user_areas : "ist zugeordnet"
-    areas ||--o{ user_areas : ""
+    areas ||--o{ user_areas : "hat Mitwirkende"
     areas ||--o{ offices : "hat"
-    users |o--o{ offices : "Inhaber / Vertretung"
+    users |o--o{ offices : "Inhaber"
+    users |o--o{ offices : "Vertretung"
     users |o--o{ audit_log : "handelt"
     areas |o--o{ audit_log : "betrifft"
 
@@ -150,41 +302,70 @@ erDiagram
         text display_name
         text password_hash "argon2id"
         text role "admin | contributor"
-        bool active
-        bool must_change_password
+        boolean active
+        boolean must_change_password
+        timestamptz created_at
+        timestamptz last_login_at "optional"
     }
     sessions {
         bytea token_hash PK "sha256"
         bigint user_id FK
+        timestamptz created_at
         timestamptz expires_at
+        text user_agent
+        text ip
     }
     areas {
         bigint id PK
-        text name UK
+        text name UK "ohne Groß/Klein"
         text kind "club | district"
-        bool active
+        boolean active
+        timestamptz created_at
+    }
+    user_areas {
+        bigint user_id PK, FK
+        bigint area_id PK, FK
     }
     offices {
         bigint id PK
         bigint area_id FK
         text name "eindeutig je Bereich"
-        bigint holder_id FK
-        bigint deputy_id FK
+        bigint holder_id FK "optional"
+        bigint deputy_id FK "optional"
+        timestamptz created_at
     }
     audit_log {
         bigint id PK
         timestamptz occurred_at
-        bigint actor_id FK
-        text action
+        bigint actor_id FK "optional"
+        text actor_name
+        text action "z. B. area.updated"
         text entity_type
-        bigint entity_id
-        bigint area_id FK
+        bigint entity_id "ohne Fremdschlüssel"
+        bigint area_id FK "optional"
         text summary
-        jsonb details
+        jsonb details "z. B. vorher / nachher"
+    }
+    login_failures {
+        bigint id PK
+        text username "ohne Fremdschlüssel"
+        text ip
+        timestamptz occurred_at
     }
 ```
 
-Dazu `login_failures` (Fehlversuche für die Anmeldesperre) und `schema_migrations` (golang-migrate). `audit_log` ist per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). Konten werden nie gelöscht, nur deaktiviert.
+| Tabelle | Bedeutung |
+| --- | --- |
+| `users` | Konto einer Person. Wird nie gelöscht, nur deaktiviert |
+| `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
+| `areas` | Verein oder Bezirk. Wird deaktiviert statt gelöscht |
+| `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
+| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung |
+| `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_id` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
+| `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
+| `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
+
+Heute gibt es genau eine Organisation. Mandanten sind geplant ([ADR-0013](adr/0013-mandantenfaehigkeit.md)).
 
 ## Frontend (`frontend/`)
 

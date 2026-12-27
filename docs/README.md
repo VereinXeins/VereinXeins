@@ -4,7 +4,7 @@ Einstieg für Menschen und Agents. Regeln für die Arbeit im Repository stehen i
 
 | Dokument | Inhalt |
 | --- | --- |
-| [architektur.md](architektur.md) | Systemüberblick, Diagramme, Aufbau von Backend und Frontend, Datenmodell, neues Fachpaket anlegen |
+| [architektur.md](architektur.md) | Systemüberblick, Diagramme (Produktion, Frontend und Backend, Schichten, Datenmodell), neues Fachpaket anlegen |
 | [gestaltung.md](gestaltung.md) | Verbindliche Farben, Logos, Hell/Dunkel |
 | [berechtigungen.md](berechtigungen.md) | Rollen, Berechtigungsmatrix, Schutzregeln |
 | [../backend/api/openapi.yaml](../backend/api/openapi.yaml) | API-Vertrag |
