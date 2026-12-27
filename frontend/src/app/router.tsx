@@ -16,8 +16,9 @@ import { HomePage } from "../features/home/HomePage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
 import { UsersPage } from "../features/users/UsersPage";
-import { canSeeSurveys } from "../modules/surveys/access";
+import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
+import { EditSurveyPage, NewSurveyPage } from "../modules/surveys/SurveyEditorPage";
 import { SurveyPage } from "../modules/surveys/SurveyPage";
 import { SurveysPage } from "../modules/surveys/SurveysPage";
 import { AppShell } from "./AppShell";
@@ -116,6 +117,8 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/mitglieder", component: MembersPage, beforeLoad: onlyIf(canSeeMembers) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen", component: SurveysPage, beforeLoad: onlyIf(canSeeSurveys) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/neu", component: NewSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/module", component: ModulesPage, beforeLoad: adminOnly }),

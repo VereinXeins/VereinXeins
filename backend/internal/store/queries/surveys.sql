@@ -16,13 +16,13 @@ SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE;
 SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 
 -- name: CreateSurvey :one
-INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, anonymous)
+INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, form, mandatory, target_groups, anonymous)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: UpdateSurvey :one
 UPDATE surveys.surveys
-SET department = $3, name = $4, description = $5, multiple_choice = $6, mandatory = $7, target_groups = $8, anonymous = $9, version = version + 1
+SET department = $3, name = $4, description = $5, form = $6, mandatory = $7, target_groups = $8, anonymous = $9, version = version + 1
 WHERE tenant_id = $1 AND id = $2
 RETURNING *;
 
@@ -33,15 +33,6 @@ RETURNING *;
 
 -- name: TouchSurvey :one
 UPDATE surveys.surveys SET version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING *;
-
--- name: ListSurveyOptions :many
-SELECT * FROM surveys.options WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[]) ORDER BY survey_id, position;
-
--- name: DeleteSurveyOptions :exec
-DELETE FROM surveys.options WHERE tenant_id = $1 AND survey_id = $2;
-
--- name: AddSurveyOption :exec
-INSERT INTO surveys.options (id, tenant_id, survey_id, position, label) VALUES ($1, $2, $3, $4, $5);
 
 -- name: ListSurveyViewers :many
 SELECT survey_id, user_id FROM surveys.viewers WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[]) ORDER BY survey_id, user_id;
@@ -75,22 +66,11 @@ SELECT * FROM surveys.participants WHERE tenant_id = $1 AND survey_id = $2 ORDER
 SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE;
 
 -- name: AddSurveyAnswer :exec
-INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
-
--- name: AddSurveyAnswerOptions :exec
-INSERT INTO surveys.answer_options (tenant_id, survey_id, answer_id, option_id)
-SELECT @tenant_id, @survey_id, @answer_id, unnest(@option_ids::uuid[]);
+INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, content, received_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- name: ListSurveyAnswers :many
 SELECT * FROM surveys.answers WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[]) ORDER BY received_at, id;
-
--- name: ListSurveyAnswerOptions :many
-SELECT a.answer_id, a.option_id
-FROM surveys.answer_options a
-JOIN surveys.options o ON o.tenant_id = a.tenant_id AND o.id = a.option_id
-WHERE a.tenant_id = $1 AND a.survey_id = $2
-ORDER BY o.position;
 
 -- name: AssignSurveyAnswers :exec
 UPDATE surveys.answers SET participant_id = @participant_id, assigned_by_hand = @by_hand WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);

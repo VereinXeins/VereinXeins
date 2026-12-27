@@ -20,7 +20,9 @@ import { assignSurveyAnswerMutation, getSurveyDistributionOptions, getSurveyResu
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
+import { itemNumber, valueText } from "./form";
 import { useReloadSurvey } from "./queries";
+import { QuestionResults } from "./QuestionResults";
 
 export function ResultsCard({ survey, responsible }: { survey: Survey; responsible: boolean }) {
   const { id: tenantId } = useTenant();
@@ -47,24 +49,11 @@ export function ResultsCard({ survey, responsible }: { survey: Survey; responsib
                   ? "Die Umfrage ist anonym. Mehrfache Antworten derselben Person lassen sich nicht erkennen."
                   : "Name und E-Mail-Adresse sind selbst angegeben und nicht geprüft. Antwortet jemand mehrmals, zählt die erste Antwort. Antworten ohne Zuordnung zählen mit."}
               </Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Antwortoption</TableCell>
-                      <TableCell align="right">Anzahl</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {results.options.map((o) => (
-                      <TableRow key={o.id}>
-                        <TableCell>{o.label}</TableCell>
-                        <TableCell align="right">{o.count}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              {results.questions.map((q) => {
+                const index = survey.items.findIndex((i) => i.id === q.questionId);
+                const item = survey.items[index];
+                return item && <QuestionResults key={q.questionId} item={item} number={itemNumber(survey.items, index)} result={q} />;
+              })}
               {results.answers.length > 0 && <AnswerTable survey={survey} results={results} responsible={responsible} />}
               {results.missing && (
                 <div>
@@ -103,7 +92,7 @@ function AnswerTable({ survey, results, responsible }: { survey: Survey; results
   const people = dataWhileAllowed(distribution)?.recipients;
   const reload = useReloadSurvey(path);
   const assign = useMutation({ ...assignSurveyAnswerMutation(), onSuccess: reload, onError: reload });
-  const label = (id: string) => survey.options.find((o) => o.id === id)?.label;
+  const questions = survey.items.filter((i) => i.type !== "section");
 
   return (
     <>
@@ -158,7 +147,18 @@ function AnswerTable({ survey, results, responsible }: { survey: Survey; results
                   )}
                 </TableCell>
                 <TableCell>
-                  {a.optionIds.map(label).join(", ")} {!a.counted && <Chip size="small" variant="outlined" label="zählt nicht" />}
+                  {questions.map((item) => {
+                    const value = a.values.find((v) => v.questionId === item.id);
+                    return (
+                      value && (
+                        <Typography key={item.id} variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                          {questions.length > 1 && `${item.title} `}
+                          {questions.length > 1 ? <strong>{valueText(item, value)}</strong> : valueText(item, value)}
+                        </Typography>
+                      )
+                    );
+                  })}
+                  {!a.counted && <Chip size="small" variant="outlined" label="zählt nicht" />}
                 </TableCell>
                 <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{formatDateTime(a.receivedAt)}</TableCell>
               </TableRow>

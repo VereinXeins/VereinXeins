@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Me, Survey, Tenant } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
@@ -10,11 +10,11 @@ import { dayFromToday } from "./deadline";
 
 const draft: Survey = {
   id: "s1", version: 3, name: "Weihnachtsfeier", description: "Wir planen das Essen.", department: "sports",
-  options: [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }], multipleChoice: false, mandatory: true, anonymous: false, targetGroups: ["passive"],
+  items: [{ id: "q1", type: "choice", title: "Kommst du?", required: true, options: [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }] }], mandatory: true, anonymous: false, targetGroups: ["passive"],
   status: "draft", responsible: { id: 1, displayName: "Sven" }, viewers: [], participants: 0, responded: 0,
 };
 
-function open(surveys: Survey[], access: Partial<Tenant> = {}) {
+function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1/umfragen") {
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["sports"], modules: ["surveys"], ...access };
   const me: Me = { user: { id: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
@@ -38,7 +38,7 @@ function open(surveys: Survey[], access: Partial<Tenant> = {}) {
   const queryClient = new QueryClient();
   render(
     <Providers queryClient={queryClient}>
-      <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/vereine/t1/umfragen"] }))} />
+      <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }))} />
     </Providers>,
   );
 }
@@ -54,8 +54,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("SurveysPage", () => {
   it("creates a survey", async () => {
     open([]);
-    fireEvent.click(await screen.findByRole("button", { name: "Umfrage anlegen" }));
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Sommerfest" } });
+    fireEvent.click(await screen.findByRole("link", { name: "Umfrage anlegen" }));
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Sommerfest" } });
     fireEvent.change(screen.getByLabelText(/Beschreibung/), { target: { value: "Wer kommt?" } });
     fireEvent.change(screen.getByLabelText(/^Antwortoption 1 \*|^Antwortoption 1$/), { target: { value: "Ja" } });
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Zielgruppen" }));
@@ -65,11 +65,45 @@ describe("SurveysPage", () => {
     fireEvent.change(screen.getByLabelText(/^Antwortoption 2 \*|^Antwortoption 2$/), { target: { value: "Nein" } });
     fireEvent.click(screen.getByRole("switch", { name: "Anonym" }));
     expect(screen.getByRole("switch", { name: "Teilnahme ist Pflicht" })).toBeDisabled();
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByRole("textbox", { name: /^Frage/ }), { target: { value: "Kommst du?" } });
     fireEvent.click(save);
-    await dialogClosed();
-    expect(await sent("POST")).toEqual({
-      name: "Sommerfest", description: "Wer kommt?", department: "sports", options: ["Ja", "Nein"], multipleChoice: false, mandatory: false, anonymous: true, targetGroups: ["passive"],
+    expect(await screen.findByRole("link", { name: "Umfrage anlegen" })).toBeInTheDocument();
+    expect(await sent("POST")).toMatchObject({
+      name: "Sommerfest", description: "Wer kommt?", department: "sports", 
+      items: [{ type: "choice", title: "Kommst du?", options: [{ label: "Ja" }, { label: "Nein" }] }], mandatory: false, anonymous: true, targetGroups: ["passive"],
     });
+  });
+
+  it("builds a branch and removes it when it would lead backwards", async () => {
+    open([draft], {}, "/vereine/t1/umfragen/s1/bearbeiten");
+    fireEvent.click(await screen.findByRole("button", { name: "Frage oder Abschnitt hinzufügen" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Text oder Zahl" }));
+    const second = within(screen.getByRole("region", { name: "Frage 2" }));
+    fireEvent.change(second.getByRole("textbox", { name: /^Frage/ }), { target: { value: "Was bringst du mit?" } });
+    fireEvent.click(within(screen.getByRole("region", { name: "Frage 1" })).getByRole("switch", { name: "Verzweigung" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Bei Antwortoption 1 weiter mit" }));
+    fireEvent.click(screen.getByRole("option", { name: "Frage 2: Was bringst du mit?" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Bei Antwortoption 2 weiter mit" }));
+    fireEvent.click(screen.getByRole("option", { name: "Ende der Umfrage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Frage 1 nach unten" }));
+    expect(screen.getByText(/wurden entfernt/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(async () => expect(await sent("PUT")).toBeDefined());
+    const body = (await sent("PUT")) as Survey;
+    expect(body.version).toBe(3);
+    expect(body.items.map((i) => i.title)).toEqual(["Was bringst du mit?", "Kommst du?"]);
+    expect(body.items[1]?.options).toEqual([{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein", goTo: "end" }]);
+  });
+
+  it("shows a preview", async () => {
+    open([draft], {}, "/vereine/t1/umfragen/s1/bearbeiten");
+    fireEvent.click(await screen.findByRole("button", { name: "Vorschau" }));
+    expect(screen.getByRole("radio", { name: "Ja" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Ja" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vorschau beenden" }));
+    await dialogClosed();
+    expect(await sent("PUT")).toBeUndefined();
   });
 
   it("starts with 14 days and refuses less than 8 for mandatory surveys", async () => {
@@ -89,7 +123,7 @@ describe("SurveysPage", () => {
     open([{ ...draft, status: "running", deadline: "2027-01-20", participants: 12, responded: 5 }]);
     expect(await screen.findByText(/Antworten: 5 · Eingeladen: 12/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Starten" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Bearbeiten" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Bearbeiten" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zugriff" }));
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Personen" }));
     fireEvent.click(await screen.findByRole("option", { name: "Zoe" }));
@@ -103,6 +137,7 @@ describe("SurveysPage", () => {
     expect(await screen.findByText("Weihnachtsfeier")).toBeInTheDocument();
     for (const name of ["Umfrage anlegen", "Starten", "Bearbeiten", "Zugriff"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
     }
   });
 

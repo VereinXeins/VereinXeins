@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
@@ -21,10 +22,29 @@ func switchSurveys(admin *client, enabled bool) {
 
 func surveyInput(name string, department api.Department) api.SurveyInput {
 	return api.SurveyInput{
-		Name: name, Description: "Wir planen das Essen.", Department: department, Options: []string{"Ja", "Nein"},
+		Name: name, Description: "Wir planen das Essen.", Department: department, Items: []api.SurveyItem{choice("Kommst du?", "Ja", "Nein")},
 		TargetGroups: []api.TargetGroup{"active_adult", "passive"},
 	}
 }
+
+func question(kind api.SurveyItemType, title string) api.SurveyItem {
+	return api.SurveyItem{Id: uuid.New(), Type: kind, Title: title, Required: true}
+}
+
+func choice(title string, labels ...string) api.SurveyItem {
+	return withOptions(question("choice", title), labels...)
+}
+
+func withOptions(item api.SurveyItem, labels ...string) api.SurveyItem {
+	options := make([]api.SurveyOption, 0, len(labels))
+	for _, l := range labels {
+		options = append(options, api.SurveyOption{Id: uuid.New(), Label: l})
+	}
+	item.Options = &options
+	return item
+}
+
+func ptr[T any](v T) *T { return &v }
 
 func createSurvey(c *client, in api.SurveyInput) api.Survey {
 	c.env.t.Helper()
@@ -37,8 +57,8 @@ func surveyPath(s api.Survey, rest string) string { return "/t/surveys/" + s.Id.
 
 func updateOfSurvey(version int64, in api.SurveyInput) api.UpdateSurveyRequest {
 	return api.UpdateSurveyRequest{
-		Version: version, Name: in.Name, Description: in.Description, Department: in.Department, Options: in.Options,
-		MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: in.TargetGroups,
+		Version: version, Name: in.Name, Description: in.Description, Department: in.Department, Items: in.Items,
+		Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: in.TargetGroups,
 	}
 }
 
@@ -209,11 +229,32 @@ func TestSurveyInputIsValidated(t *testing.T) {
 	switchSurveys(admin, true)
 	sven := signInWith(admin, "sven", "sports")
 	for name, change := range map[string]func(*api.SurveyInput){
-		"blank name":              func(in *api.SurveyInput) { in.Name = " " },
-		"blank description":       func(in *api.SurveyInput) { in.Description = " " },
-		"one option":              func(in *api.SurveyInput) { in.Options = []string{"Ja"} },
-		"blank option":            func(in *api.SurveyInput) { in.Options = []string{"Ja", " "} },
-		"same option twice":       func(in *api.SurveyInput) { in.Options = []string{"Ja", "ja "} },
+		"blank name":        func(in *api.SurveyInput) { in.Name = " " },
+		"blank description": func(in *api.SurveyInput) { in.Description = " " },
+		"no items":          func(in *api.SurveyInput) { in.Items = nil },
+		"only a section":    func(in *api.SurveyInput) { in.Items = []api.SurveyItem{question("section", "Teil")} },
+		"unknown type":      func(in *api.SurveyInput) { in.Items[0].Type = "file" },
+		"blank title":       func(in *api.SurveyInput) { in.Items[0].Title = " " },
+		"same item twice":   func(in *api.SurveyInput) { in.Items = append(in.Items, in.Items[0]) },
+		"one option":        func(in *api.SurveyInput) { in.Items[0] = choice("Kommst du?", "Ja") },
+		"blank option":      func(in *api.SurveyInput) { in.Items[0] = choice("Kommst du?", "Ja", " ") },
+		"same option twice": func(in *api.SurveyInput) { in.Items[0] = choice("Kommst du?", "Ja", "ja ") },
+		"likert without statement": func(in *api.SurveyInput) {
+			in.Items[0] = withOptions(question("likert", "Wie war es?"), "gut", "schlecht")
+		},
+		"rating without levels":   func(in *api.SurveyInput) { in.Items[0] = question("rating", "Wie war es?") },
+		"jump to itself":          func(in *api.SurveyInput) { in.Items[0].GoTo = ptr(in.Items[0].Id.String()) },
+		"option jumps to nowhere": func(in *api.SurveyInput) { (*in.Items[0].Options)[0].GoTo = ptr(uuid.NewString()) },
+		"jump back": func(in *api.SurveyInput) {
+			back := question("text", "Warum?")
+			back.GoTo = ptr(in.Items[0].Id.String())
+			in.Items = append(in.Items, back)
+		},
+		"section jumps into itself": func(in *api.SurveyInput) {
+			section, inside := question("section", "Teil"), question("text", "Warum?")
+			section.GoTo = ptr(inside.Id.String())
+			in.Items = append(in.Items, section, inside)
+		},
 		"mandatory and anonymous": func(in *api.SurveyInput) { in.Mandatory, in.Anonymous = true, true },
 		"no target group":         func(in *api.SurveyInput) { in.TargetGroups = []api.TargetGroup{} },
 	} {
@@ -239,9 +280,10 @@ func TestSurveyDraftIsEditedAndRecordedWithoutTexts(t *testing.T) {
 	if n := auditCount(e, "survey.updated"); n != 0 {
 		t.Errorf("saving without a change was recorded %d times", n)
 	}
-	in.Options, in.MultipleChoice = []string{"Vielleicht", "Nein", "Ja"}, true
+	in.Items = []api.SurveyItem{question("section", "Teil eins"), choice("Vielleicht?", "Vielleicht", "Nein")}
+	in.Items[1].Multiple = ptr(true)
 	sven.mustDo(http.StatusOK, "PUT", surveyPath(survey, ""), updateOfSurvey(1, in), &survey)
-	if len(survey.Options) != 3 || survey.Options[0].Label != "Vielleicht" || !survey.MultipleChoice || survey.Version != 2 {
+	if len(survey.Items) != 2 || (*survey.Items[1].Options)[0].Label != "Vielleicht" || !*survey.Items[1].Multiple || survey.Version != 2 {
 		t.Errorf("unexpected survey: %+v", survey)
 	}
 	in.Name = "Andere"
@@ -257,7 +299,7 @@ func TestSurveyDraftIsEditedAndRecordedWithoutTexts(t *testing.T) {
 			t.Errorf("audit log contains %q: %s", text, stored)
 		}
 	}
-	if !strings.Contains(stored, `["options", "multipleChoice"]`) {
+	if !strings.Contains(stored, `["items"]`) {
 		t.Errorf("changed fields are missing: %s", stored)
 	}
 }

@@ -13,8 +13,8 @@ import (
 )
 
 const addSurveyAnswer = `-- name: AddSurveyAnswer :exec
-INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, content, received_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type AddSurveyAnswerParams struct {
@@ -25,6 +25,7 @@ type AddSurveyAnswerParams struct {
 	AssignedByHand bool
 	Name           *string
 	Email          *string
+	Content        []byte
 	ReceivedAt     time.Time
 }
 
@@ -37,52 +38,8 @@ func (q *Queries) AddSurveyAnswer(ctx context.Context, arg AddSurveyAnswerParams
 		arg.AssignedByHand,
 		arg.Name,
 		arg.Email,
+		arg.Content,
 		arg.ReceivedAt,
-	)
-	return err
-}
-
-const addSurveyAnswerOptions = `-- name: AddSurveyAnswerOptions :exec
-INSERT INTO surveys.answer_options (tenant_id, survey_id, answer_id, option_id)
-SELECT $1, $2, $3, unnest($4::uuid[])
-`
-
-type AddSurveyAnswerOptionsParams struct {
-	TenantID  uuid.UUID
-	SurveyID  uuid.UUID
-	AnswerID  uuid.UUID
-	OptionIds []uuid.UUID
-}
-
-func (q *Queries) AddSurveyAnswerOptions(ctx context.Context, arg AddSurveyAnswerOptionsParams) error {
-	_, err := q.db.Exec(ctx, addSurveyAnswerOptions,
-		arg.TenantID,
-		arg.SurveyID,
-		arg.AnswerID,
-		arg.OptionIds,
-	)
-	return err
-}
-
-const addSurveyOption = `-- name: AddSurveyOption :exec
-INSERT INTO surveys.options (id, tenant_id, survey_id, position, label) VALUES ($1, $2, $3, $4, $5)
-`
-
-type AddSurveyOptionParams struct {
-	ID       uuid.UUID
-	TenantID uuid.UUID
-	SurveyID uuid.UUID
-	Position int32
-	Label    string
-}
-
-func (q *Queries) AddSurveyOption(ctx context.Context, arg AddSurveyOptionParams) error {
-	_, err := q.db.Exec(ctx, addSurveyOption,
-		arg.ID,
-		arg.TenantID,
-		arg.SurveyID,
-		arg.Position,
-		arg.Label,
 	)
 	return err
 }
@@ -208,22 +165,22 @@ func (q *Queries) CountSurveyParticipants(ctx context.Context, arg CountSurveyPa
 }
 
 const createSurvey = `-- name: CreateSurvey :one
-INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, anonymous)
+INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, form, mandatory, target_groups, anonymous)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token
+RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
 `
 
 type CreateSurveyParams struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	ResponsibleID  int64
-	Department     string
-	Name           string
-	Description    string
-	MultipleChoice bool
-	Mandatory      bool
-	TargetGroups   []string
-	Anonymous      bool
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	ResponsibleID int64
+	Department    string
+	Name          string
+	Description   string
+	Form          []byte
+	Mandatory     bool
+	TargetGroups  []string
+	Anonymous     bool
 }
 
 func (q *Queries) CreateSurvey(ctx context.Context, arg CreateSurveyParams) (SurveysSurvey, error) {
@@ -234,7 +191,7 @@ func (q *Queries) CreateSurvey(ctx context.Context, arg CreateSurveyParams) (Sur
 		arg.Department,
 		arg.Name,
 		arg.Description,
-		arg.MultipleChoice,
+		arg.Form,
 		arg.Mandatory,
 		arg.TargetGroups,
 		arg.Anonymous,
@@ -256,22 +213,9 @@ func (q *Queries) CreateSurvey(ctx context.Context, arg CreateSurveyParams) (Sur
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
-}
-
-const deleteSurveyOptions = `-- name: DeleteSurveyOptions :exec
-DELETE FROM surveys.options WHERE tenant_id = $1 AND survey_id = $2
-`
-
-type DeleteSurveyOptionsParams struct {
-	TenantID uuid.UUID
-	SurveyID uuid.UUID
-}
-
-func (q *Queries) DeleteSurveyOptions(ctx context.Context, arg DeleteSurveyOptionsParams) error {
-	_, err := q.db.Exec(ctx, deleteSurveyOptions, arg.TenantID, arg.SurveyID)
-	return err
 }
 
 const deleteSurveyViewers = `-- name: DeleteSurveyViewers :exec
@@ -289,7 +233,7 @@ func (q *Queries) DeleteSurveyViewers(ctx context.Context, arg DeleteSurveyViewe
 }
 
 const getSurvey = `-- name: GetSurvey :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token FROM surveys.surveys WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND id = $2
 `
 
 type GetSurveyParams struct {
@@ -316,50 +260,13 @@ func (q *Queries) GetSurvey(ctx context.Context, arg GetSurveyParams) (SurveysSu
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }
 
-const listSurveyAnswerOptions = `-- name: ListSurveyAnswerOptions :many
-SELECT a.answer_id, a.option_id
-FROM surveys.answer_options a
-JOIN surveys.options o ON o.tenant_id = a.tenant_id AND o.id = a.option_id
-WHERE a.tenant_id = $1 AND a.survey_id = $2
-ORDER BY o.position
-`
-
-type ListSurveyAnswerOptionsParams struct {
-	TenantID uuid.UUID
-	SurveyID uuid.UUID
-}
-
-type ListSurveyAnswerOptionsRow struct {
-	AnswerID uuid.UUID
-	OptionID uuid.UUID
-}
-
-func (q *Queries) ListSurveyAnswerOptions(ctx context.Context, arg ListSurveyAnswerOptionsParams) ([]ListSurveyAnswerOptionsRow, error) {
-	rows, err := q.db.Query(ctx, listSurveyAnswerOptions, arg.TenantID, arg.SurveyID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListSurveyAnswerOptionsRow
-	for rows.Next() {
-		var i ListSurveyAnswerOptionsRow
-		if err := rows.Scan(&i.AnswerID, &i.OptionID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listSurveyAnswers = `-- name: ListSurveyAnswers :many
-SELECT id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at FROM surveys.answers WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY received_at, id
+SELECT id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at, content FROM surveys.answers WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY received_at, id
 `
 
 type ListSurveyAnswersParams struct {
@@ -385,41 +292,7 @@ func (q *Queries) ListSurveyAnswers(ctx context.Context, arg ListSurveyAnswersPa
 			&i.Name,
 			&i.Email,
 			&i.ReceivedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSurveyOptions = `-- name: ListSurveyOptions :many
-SELECT id, tenant_id, survey_id, position, label FROM surveys.options WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY survey_id, position
-`
-
-type ListSurveyOptionsParams struct {
-	TenantID  uuid.UUID
-	SurveyIds []uuid.UUID
-}
-
-func (q *Queries) ListSurveyOptions(ctx context.Context, arg ListSurveyOptionsParams) ([]SurveysOption, error) {
-	rows, err := q.db.Query(ctx, listSurveyOptions, arg.TenantID, arg.SurveyIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SurveysOption
-	for rows.Next() {
-		var i SurveysOption
-		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.SurveyID,
-			&i.Position,
-			&i.Label,
+			&i.Content,
 		); err != nil {
 			return nil, err
 		}
@@ -538,7 +411,7 @@ func (q *Queries) ListSurveyViewers(ctx context.Context, arg ListSurveyViewersPa
 }
 
 const listSurveys = `-- name: ListSurveys :many
-SELECT s.id, s.tenant_id, s.responsible_id, s.department, s.name, s.description, s.multiple_choice, s.mandatory, s.target_groups, s.started_at, s.deadline, s.version, s.created_at, s.anonymous, s.token
+SELECT s.id, s.tenant_id, s.responsible_id, s.department, s.name, s.description, s.multiple_choice, s.mandatory, s.target_groups, s.started_at, s.deadline, s.version, s.created_at, s.anonymous, s.token, s.form
 FROM surveys.surveys s
 WHERE s.tenant_id = $1
   AND (s.responsible_id = $2::bigint
@@ -576,6 +449,7 @@ func (q *Queries) ListSurveys(ctx context.Context, arg ListSurveysParams) ([]Sur
 			&i.CreatedAt,
 			&i.Anonymous,
 			&i.Token,
+			&i.Form,
 		); err != nil {
 			return nil, err
 		}
@@ -588,7 +462,7 @@ func (q *Queries) ListSurveys(ctx context.Context, arg ListSurveysParams) ([]Sur
 }
 
 const lockSurvey = `-- name: LockSurvey :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type LockSurveyParams struct {
@@ -615,12 +489,13 @@ func (q *Queries) LockSurvey(ctx context.Context, arg LockSurveyParams) (Surveys
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }
 
 const shareSurvey = `-- name: ShareSurvey :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `
 
 type ShareSurveyParams struct {
@@ -647,12 +522,13 @@ func (q *Queries) ShareSurvey(ctx context.Context, arg ShareSurveyParams) (Surve
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }
 
 const shareSurveyByToken = `-- name: ShareSurveyByToken :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE
 `
 
 type ShareSurveyByTokenParams struct {
@@ -679,6 +555,7 @@ func (q *Queries) ShareSurveyByToken(ctx context.Context, arg ShareSurveyByToken
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }
@@ -686,7 +563,7 @@ func (q *Queries) ShareSurveyByToken(ctx context.Context, arg ShareSurveyByToken
 const startSurvey = `-- name: StartSurvey :one
 UPDATE surveys.surveys SET started_at = $1::timestamptz, deadline = $2::date, token = $3, version = version + 1
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token
+RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
 `
 
 type StartSurveyParams struct {
@@ -722,12 +599,13 @@ func (q *Queries) StartSurvey(ctx context.Context, arg StartSurveyParams) (Surve
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }
 
 const touchSurvey = `-- name: TouchSurvey :one
-UPDATE surveys.surveys SET version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token
+UPDATE surveys.surveys SET version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
 `
 
 type TouchSurveyParams struct {
@@ -754,27 +632,28 @@ func (q *Queries) TouchSurvey(ctx context.Context, arg TouchSurveyParams) (Surve
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }
 
 const updateSurvey = `-- name: UpdateSurvey :one
 UPDATE surveys.surveys
-SET department = $3, name = $4, description = $5, multiple_choice = $6, mandatory = $7, target_groups = $8, anonymous = $9, version = version + 1
+SET department = $3, name = $4, description = $5, form = $6, mandatory = $7, target_groups = $8, anonymous = $9, version = version + 1
 WHERE tenant_id = $1 AND id = $2
-RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token
+RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
 `
 
 type UpdateSurveyParams struct {
-	TenantID       uuid.UUID
-	ID             uuid.UUID
-	Department     string
-	Name           string
-	Description    string
-	MultipleChoice bool
-	Mandatory      bool
-	TargetGroups   []string
-	Anonymous      bool
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+	Department   string
+	Name         string
+	Description  string
+	Form         []byte
+	Mandatory    bool
+	TargetGroups []string
+	Anonymous    bool
 }
 
 func (q *Queries) UpdateSurvey(ctx context.Context, arg UpdateSurveyParams) (SurveysSurvey, error) {
@@ -784,7 +663,7 @@ func (q *Queries) UpdateSurvey(ctx context.Context, arg UpdateSurveyParams) (Sur
 		arg.Department,
 		arg.Name,
 		arg.Description,
-		arg.MultipleChoice,
+		arg.Form,
 		arg.Mandatory,
 		arg.TargetGroups,
 		arg.Anonymous,
@@ -806,6 +685,7 @@ func (q *Queries) UpdateSurvey(ctx context.Context, arg UpdateSurveyParams) (Sur
 		&i.CreatedAt,
 		&i.Anonymous,
 		&i.Token,
+		&i.Form,
 	)
 	return i, err
 }

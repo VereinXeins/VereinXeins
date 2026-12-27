@@ -299,9 +299,92 @@ export type SurveyName = string;
  */
 export type SurveyStatus = 'draft' | 'running' | 'closed';
 
+export type SurveyItems = Array<SurveyItem>;
+
+export type SurveyItemType = 'section' | 'choice' | 'text' | 'rating' | 'date' | 'ranking' | 'likert' | 'nps';
+
+export type SurveyTextFormat = 'short' | 'long' | 'number';
+
+/**
+ * A question or the heading of a section. Questions belong to the last section before them. Settings that do not fit the type are ignored.
+ */
+export type SurveyItem = {
+    /**
+     * Chosen by the client.
+     */
+    id: string;
+    type: SurveyItemType;
+    title: string;
+    description?: string;
+    required: boolean;
+    /**
+     * For choice, ranking and likert. In likert the possible answers to every statement.
+     */
+    options?: Array<SurveyOption>;
+    /**
+     * For likert.
+     */
+    statements?: Array<SurveyStatement>;
+    /**
+     * For choice.
+     */
+    multiple?: boolean;
+    /**
+     * For choice. Adds a free text as another option.
+     */
+    allowOther?: boolean;
+    format?: SurveyTextFormat;
+    /**
+     * For rating.
+     */
+    levels?: number;
+    goTo?: SurveyTarget;
+};
+
+/**
+ * What comes next instead of the following item. Either the ID of a later item or "end". For sections it applies after their last question.
+ */
+export type SurveyTarget = string;
+
 export type SurveyOption = {
+    /**
+     * Chosen by the client.
+     */
     id: string;
     label: string;
+    goTo?: SurveyTarget;
+};
+
+export type SurveyStatement = {
+    /**
+     * Chosen by the client.
+     */
+    id: string;
+    label: string;
+};
+
+/**
+ * Answer to one question. The type of the question decides which field is used.
+ */
+export type SurveyValue = {
+    questionId: string;
+    /**
+     * Chosen options. For ranking all options, best first.
+     */
+    optionIds?: Array<string>;
+    other?: string;
+    text?: string;
+    number?: number;
+    /**
+     * YYYY-MM-DD
+     */
+    date?: string;
+    statements?: Array<SurveyStatementValue>;
+};
+
+export type SurveyStatementValue = {
+    statementId: string;
+    optionId: string;
 };
 
 export type Survey = {
@@ -310,8 +393,7 @@ export type Survey = {
     name: string;
     description: string;
     department: Department;
-    options: Array<SurveyOption>;
-    multipleChoice: boolean;
+    items: SurveyItems;
     mandatory: boolean;
     /**
      * Not possible for mandatory surveys.
@@ -344,8 +426,7 @@ export type SurveyInput = {
      */
     description: string;
     department: Department;
-    options: Array<string>;
-    multipleChoice: boolean;
+    items: SurveyItems;
     mandatory: boolean;
     /**
      * Not possible for mandatory surveys.
@@ -362,8 +443,7 @@ export type UpdateSurveyRequest = {
      */
     description: string;
     department: Department;
-    options: Array<string>;
-    multipleChoice: boolean;
+    items: SurveyItems;
     mandatory: boolean;
     /**
      * Not possible for mandatory surveys.
@@ -427,10 +507,46 @@ export type RecordSurveyReminderRequest = {
     number: ReminderNumber;
 };
 
-export type SurveyOptionResult = {
-    id: string;
+export type SurveyQuestionResult = {
+    questionId: string;
+    /**
+     * Counted answers to this question.
+     */
+    answered: number;
+    counts: Array<SurveyCount>;
+    /**
+     * Only for likert.
+     */
+    statements: Array<SurveyStatementResult>;
+    /**
+     * Free texts in alphabetical order.
+     */
+    texts: Array<string>;
+    average?: number;
+    sum?: number;
+    /**
+     * Net Promoter Score from -100 to 100.
+     */
+    score?: number;
+};
+
+export type SurveyCount = {
+    /**
+     * ID of the option
+     */
+    key: string;
     label: string;
     count: number;
+    /**
+     * Only for ranking
+     */
+    averageRank?: number;
+};
+
+export type SurveyStatementResult = {
+    id: string;
+    label: string;
+    counts: Array<SurveyCount>;
 };
 
 export type SurveyAnswer = {
@@ -445,7 +561,7 @@ export type SurveyAnswer = {
     email?: string;
     member?: SurveyAnswerMember;
     receivedAt: string;
-    optionIds: Array<string>;
+    values: Array<SurveyValue>;
     /**
      * False if an earlier answer of the same person counts.
      */
@@ -466,7 +582,7 @@ export type SurveyResults = {
      * Number of answers that count.
      */
     counted: number;
-    options: Array<SurveyOptionResult>;
+    questions: Array<SurveyQuestionResult>;
     /**
      * All answers, oldest first. Empty for anonymous surveys.
      */
@@ -488,14 +604,13 @@ export type AnswerSurveyRequest = {
     token: SurveyToken;
     name?: string;
     email?: ContactEmail;
-    optionIds: Array<string>;
+    values: Array<SurveyValue>;
 };
 
 export type PublicSurvey = {
     name: string;
     description: string;
-    options: Array<SurveyOption>;
-    multipleChoice: boolean;
+    items: SurveyItems;
     mandatory: boolean;
     /**
      * Last day for answers.

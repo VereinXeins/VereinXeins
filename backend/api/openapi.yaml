@@ -1174,25 +1174,94 @@ components:
       type: string
       enum: [draft, running, closed]
       description: closed as soon as the deadline has passed.
+    SurveyItems:
+      type: array
+      minItems: 1
+      maxItems: 100
+      items: { $ref: "#/components/schemas/SurveyItem" }
+    SurveyItemType:
+      type: string
+      enum: [section, choice, text, rating, date, ranking, likert, nps]
+    SurveyTextFormat:
+      type: string
+      enum: [short, long, number]
+    SurveyItem:
+      type: object
+      description: A question or the heading of a section. Questions belong to the last section before them. Settings that do not fit the type are ignored.
+      required: [id, type, title, required]
+      properties:
+        id: { type: string, format: uuid, description: Chosen by the client. }
+        type: { $ref: "#/components/schemas/SurveyItemType" }
+        title: { type: string, minLength: 1, maxLength: 500 }
+        description: { type: string, maxLength: 2000 }
+        required: { type: boolean }
+        options:
+          type: array
+          description: For choice, ranking and likert. In likert the possible answers to every statement.
+          maxItems: 50
+          items: { $ref: "#/components/schemas/SurveyOption" }
+        statements:
+          type: array
+          description: For likert.
+          maxItems: 50
+          items: { $ref: "#/components/schemas/SurveyStatement" }
+        multiple: { type: boolean, description: For choice. }
+        allowOther: { type: boolean, description: For choice. Adds a free text as another option. }
+        format: { $ref: "#/components/schemas/SurveyTextFormat" }
+        levels: { type: integer, minimum: 2, maximum: 10, description: For rating. }
+        goTo: { $ref: "#/components/schemas/SurveyTarget" }
+    SurveyTarget:
+      type: string
+      description: What comes next instead of the following item. Either the ID of a later item or "end". For sections it applies after their last question.
+      maxLength: 36
     SurveyOption:
       type: object
       required: [id, label]
       properties:
-        id: { type: string, format: uuid }
-        label: { type: string }
+        id: { type: string, format: uuid, description: Chosen by the client. }
+        label: { type: string, minLength: 1, maxLength: 200 }
+        goTo: { $ref: "#/components/schemas/SurveyTarget" }
+    SurveyStatement:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string, format: uuid, description: Chosen by the client. }
+        label: { type: string, minLength: 1, maxLength: 200 }
+    SurveyValue:
+      type: object
+      description: Answer to one question. The type of the question decides which field is used.
+      required: [questionId]
+      properties:
+        questionId: { type: string, format: uuid }
+        optionIds:
+          type: array
+          description: Chosen options. For ranking all options, best first.
+          maxItems: 50
+          items: { type: string, format: uuid }
+        other: { type: string, maxLength: 500 }
+        text: { type: string, maxLength: 4000 }
+        number: { type: number, format: double, minimum: -1000000000, maximum: 1000000000 }
+        date: { type: string, maxLength: 10, description: YYYY-MM-DD }
+        statements:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/SurveyStatementValue" }
+    SurveyStatementValue:
+      type: object
+      required: [statementId, optionId]
+      properties:
+        statementId: { type: string, format: uuid }
+        optionId: { type: string, format: uuid }
     Survey:
       type: object
-      required: [id, version, name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups, status, responsible, viewers, participants, responded]
+      required: [id, version, name, description, department, items, mandatory, anonymous, targetGroups, status, responsible, viewers, participants, responded]
       properties:
         id: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/Version" }
         name: { type: string }
         description: { type: string }
         department: { $ref: "#/components/schemas/Department" }
-        options:
-          type: array
-          items: { $ref: "#/components/schemas/SurveyOption" }
-        multipleChoice: { type: boolean }
+        items: { $ref: "#/components/schemas/SurveyItems" }
         mandatory: { type: boolean }
         anonymous: { type: boolean, description: Not possible for mandatory surveys. }
         targetGroups:
@@ -1210,17 +1279,12 @@ components:
         dueReminder: { $ref: "#/components/schemas/ReminderNumber" }
     SurveyInput:
       type: object
-      required: [name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups]
+      required: [name, description, department, items, mandatory, anonymous, targetGroups]
       properties:
         name: { $ref: "#/components/schemas/SurveyName" }
         description: { type: string, minLength: 1, maxLength: 4000, description: Has to state the goal of the survey. }
         department: { $ref: "#/components/schemas/Department" }
-        options:
-          type: array
-          minItems: 2
-          maxItems: 50
-          items: { type: string, minLength: 1, maxLength: 200 }
-        multipleChoice: { type: boolean }
+        items: { $ref: "#/components/schemas/SurveyItems" }
         mandatory: { type: boolean }
         anonymous: { type: boolean, description: Not possible for mandatory surveys. }
         targetGroups:
@@ -1229,18 +1293,13 @@ components:
           items: { $ref: "#/components/schemas/TargetGroup" }
     UpdateSurveyRequest:
       type: object
-      required: [version, name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups]
+      required: [version, name, description, department, items, mandatory, anonymous, targetGroups]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         name: { $ref: "#/components/schemas/SurveyName" }
         description: { type: string, minLength: 1, maxLength: 4000, description: Has to state the goal of the survey. }
         department: { $ref: "#/components/schemas/Department" }
-        options:
-          type: array
-          minItems: 2
-          maxItems: 50
-          items: { type: string, minLength: 1, maxLength: 200 }
-        multipleChoice: { type: boolean }
+        items: { $ref: "#/components/schemas/SurveyItems" }
         mandatory: { type: boolean }
         anonymous: { type: boolean, description: Not possible for mandatory surveys. }
         targetGroups:
@@ -1298,25 +1357,55 @@ components:
       required: [number]
       properties:
         number: { $ref: "#/components/schemas/ReminderNumber" }
-    SurveyOptionResult:
+    SurveyQuestionResult:
       type: object
-      required: [id, label, count]
+      required: [questionId, answered, counts, statements, texts]
+      properties:
+        questionId: { type: string, format: uuid }
+        answered: { type: integer, description: Counted answers to this question. }
+        counts:
+          type: array
+          items: { $ref: "#/components/schemas/SurveyCount" }
+        statements:
+          type: array
+          description: Only for likert.
+          items: { $ref: "#/components/schemas/SurveyStatementResult" }
+        texts:
+          type: array
+          description: Free texts in alphabetical order.
+          items: { type: string }
+        average: { type: number, format: double }
+        sum: { type: number, format: double }
+        score: { type: number, format: double, description: Net Promoter Score from -100 to 100. }
+    SurveyCount:
+      type: object
+      required: [key, label, count]
+      properties:
+        key: { type: string, description: ID of the option, "other", or the value itself. }
+        label: { type: string }
+        count: { type: integer }
+        averageRank: { type: number, format: double, description: Only for ranking, 1 is best. }
+    SurveyStatementResult:
+      type: object
+      required: [id, label, counts]
       properties:
         id: { type: string, format: uuid }
         label: { type: string }
-        count: { type: integer }
+        counts:
+          type: array
+          items: { $ref: "#/components/schemas/SurveyCount" }
     SurveyAnswer:
       type: object
-      required: [id, name, receivedAt, optionIds, counted]
+      required: [id, name, receivedAt, values, counted]
       properties:
         id: { type: string, format: uuid }
         name: { type: string, description: As typed in, not verified. }
         email: { type: string, description: As typed in, only for the responsible person. }
         member: { $ref: "#/components/schemas/SurveyAnswerMember" }
         receivedAt: { type: string, format: date-time }
-        optionIds:
+        values:
           type: array
-          items: { type: string, format: uuid }
+          items: { $ref: "#/components/schemas/SurveyValue" }
         counted: { type: boolean, description: False if an earlier answer of the same person counts. }
     SurveyAnswerMember:
       type: object
@@ -1326,13 +1415,13 @@ components:
         name: { type: string }
     SurveyResults:
       type: object
-      required: [version, counted, options, answers]
+      required: [version, counted, questions, answers]
       properties:
         version: { type: integer, format: int64, description: Version of the survey these assignments belong to. }
         counted: { type: integer, description: Number of answers that count. }
-        options:
+        questions:
           type: array
-          items: { $ref: "#/components/schemas/SurveyOptionResult" }
+          items: { $ref: "#/components/schemas/SurveyQuestionResult" }
         answers:
           type: array
           description: All answers, oldest first. Empty for anonymous surveys.
@@ -1349,26 +1438,22 @@ components:
     AnswerSurveyRequest:
       type: object
       description: Name and e-mail address are required unless the survey is anonymous.
-      required: [token, optionIds]
+      required: [token, values]
       properties:
         token: { $ref: "#/components/schemas/SurveyToken" }
         name: { type: string, maxLength: 200 }
         email: { $ref: "#/components/schemas/ContactEmail" }
-        optionIds:
+        values:
           type: array
-          minItems: 1
-          maxItems: 50
-          items: { type: string, format: uuid }
+          maxItems: 100
+          items: { $ref: "#/components/schemas/SurveyValue" }
     PublicSurvey:
       type: object
-      required: [name, description, options, multipleChoice, mandatory, anonymous, deadline, closed]
+      required: [name, description, items, mandatory, anonymous, deadline, closed]
       properties:
         name: { type: string }
         description: { type: string }
-        options:
-          type: array
-          items: { $ref: "#/components/schemas/SurveyOption" }
-        multipleChoice: { type: boolean }
+        items: { $ref: "#/components/schemas/SurveyItems" }
         mandatory: { type: boolean }
         deadline: { type: string, format: date, description: Last day for answers. }
         closed: { type: boolean, description: The deadline has passed. }

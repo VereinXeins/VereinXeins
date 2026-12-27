@@ -2,15 +2,17 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import type { Me, PublicSurvey, Survey, SurveyDistribution, SurveyResults } from "../../api/gen";
+import type { Me, PublicSurvey, Survey, SurveyDistribution, SurveyItem, SurveyResults } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { surveyMessage } from "./message";
 
 const options = [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }];
+const items: SurveyItem[] = [{ id: "q1", type: "choice", title: "Kommst du?", required: true, options }];
+const chose = (id: string) => [{ questionId: "q1", optionIds: [id] }];
 const survey: Survey = {
-  id: "s1", version: 2, name: "Sommerfest", description: "Wir planen das Essen.", department: "sports", options, multipleChoice: false,
+  id: "s1", version: 2, name: "Sommerfest", description: "Wir planen das Essen.", department: "sports", items,
   mandatory: true, anonymous: false, targetGroups: ["passive"], status: "running", deadline: "2027-03-15", responsible: { id: 1, displayName: "Sven" },
   viewers: [], participants: 2, responded: 1,
 };
@@ -24,11 +26,16 @@ const distribution: SurveyDistribution = {
 const results: SurveyResults = {
   version: 4,
   counted: 2,
-  options: [{ id: "o1", label: "Ja", count: 1 }, { id: "o2", label: "Nein", count: 1 }],
+  questions: [
+    {
+      questionId: "q1", answered: 2, statements: [], texts: [],
+      counts: [{ key: "o1", label: "Ja", count: 1 }, { key: "o2", label: "Nein", count: 1 }],
+    },
+  ],
   answers: [
-    { id: "a1", name: "Mia Fantasie", member: { participantId: "p2", name: "Mia Fantasie" }, receivedAt: "2027-03-02T10:00:00Z", optionIds: ["o1"], counted: true },
-    { id: "a2", name: "mia fantasie", member: { participantId: "p2", name: "Mia Fantasie" }, receivedAt: "2027-03-02T11:00:00Z", optionIds: ["o2"], counted: false },
-    { id: "a3", name: "Joni Jung", receivedAt: "2027-03-02T12:00:00Z", optionIds: ["o2"], counted: true },
+    { id: "a1", name: "Mia Fantasie", member: { participantId: "p2", name: "Mia Fantasie" }, receivedAt: "2027-03-02T10:00:00Z", values: chose("o1"), counted: true },
+    { id: "a2", name: "mia fantasie", member: { participantId: "p2", name: "Mia Fantasie" }, receivedAt: "2027-03-02T11:00:00Z", values: chose("o2"), counted: false },
+    { id: "a3", name: "Joni Jung", receivedAt: "2027-03-02T12:00:00Z", values: chose("o2"), counted: true },
   ],
 };
 const me: Me = {
@@ -61,7 +68,10 @@ function open(at: string, routes: Record<string, unknown>) {
 
 const requests = () => vi.mocked(fetch).mock.calls.map(([input]) => input as Request);
 
-beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
+beforeAll(() => {
+  client.setConfig({ baseUrl: "http://localhost" });
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
@@ -162,7 +172,7 @@ describe("SurveyPage", () => {
 describe("PublicSurveyPage", () => {
   const api = "/api/public/tenants/t1/survey";
   const shown: PublicSurvey = {
-    name: "Sommerfest", description: "Wir planen das Essen.", options, multipleChoice: false, mandatory: false, anonymous: false, deadline: "2027-03-15", closed: false,
+    name: "Sommerfest", description: "Wir planen das Essen.", items, mandatory: false, anonymous: false, deadline: "2027-03-15", closed: false,
   };
 
   it("answers without signing in", async () => {
@@ -172,24 +182,51 @@ describe("PublicSurveyPage", () => {
     expect(send).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Ja" }));
     fireEvent.click(screen.getByRole("radio", { name: "Nein" }));
-    expect(send).toBeDisabled();
+    // Without a name and an e-mail address the browser does not send the form.
+    fireEvent.click(send);
+    expect(requests().some((r) => r.url.endsWith("/response"))).toBe(false);
     fireEvent.change(screen.getByLabelText(/Name des Mitglieds/), { target: { value: "Jonas Jung" } });
     fireEvent.change(screen.getByLabelText(/E-Mail-Adresse/), { target: { value: "julia@example.org" } });
     fireEvent.click(send);
-    expect(await screen.findByText(/deine Antwort ist angekommen: Nein/)).toBeInTheDocument();
+    expect(await screen.findByText(/deine Antwort ist angekommen/)).toBeInTheDocument();
     expect(await requests().find((r) => r.url.endsWith("/response"))!.clone().json()).toEqual({
-      token: "geheim", name: "Jonas Jung", email: "julia@example.org", optionIds: ["o2"],
+      token: "geheim", name: "Jonas Jung", email: "julia@example.org", values: chose("o2"),
     });
     expect(requests().some((r) => r.url.includes("geheim") || r.url.endsWith("/auth/me"))).toBe(false);
   });
 
   it("takes anonymous answers with several options", async () => {
-    open("/umfrage/t1#geheim", { [`POST ${api}`]: { ...shown, multipleChoice: true, anonymous: true }, [`POST ${api}/response`]: null });
+    open("/umfrage/t1#geheim", { [`POST ${api}`]: { ...shown, anonymous: true, items: [{ ...items[0]!, multiple: true, allowOther: true }] }, [`POST ${api}/response`]: null });
     fireEvent.click(await screen.findByRole("checkbox", { name: "Ja" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Nein" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sonstiges" }));
     fireEvent.click(screen.getByRole("button", { name: "Absenden" }));
-    expect(await screen.findByText(/angekommen: Ja, Nein/)).toBeInTheDocument();
-    expect(await requests().find((r) => r.url.endsWith("/response"))!.clone().json()).toEqual({ token: "geheim", optionIds: ["o1", "o2"] });
+    expect(await screen.findByRole("alert")).toHaveTextContent("„Sonstiges“ ausfüllen");
+    fireEvent.change(screen.getByLabelText("Sonstiges zu Kommst du?"), { target: { value: "Später" } });
+    fireEvent.click(screen.getByRole("button", { name: "Absenden" }));
+    expect(await screen.findByText(/ist angekommen/)).toBeInTheDocument();
+    expect(await requests().find((r) => r.url.endsWith("/response"))!.clone().json()).toEqual({
+      token: "geheim", values: [{ questionId: "q1", optionIds: ["o1", "o2"], other: "Später" }],
+    });
+  });
+
+  it("shows only the pages the answers lead to", async () => {
+    const branching: SurveyItem[] = [
+      { ...items[0]!, options: [options[0]!, { ...options[1]!, goTo: "end" }] },
+      { id: "s1", type: "section", title: "Essen", required: false },
+      { id: "q2", type: "text", title: "Wie viele Gäste?", required: true, format: "number" },
+    ];
+    open("/umfrage/t1#geheim", { [`POST ${api}`]: { ...shown, anonymous: true, items: branching }, [`POST ${api}/response`]: null });
+    fireEvent.click(await screen.findByRole("radio", { name: "Ja" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(screen.getByRole("heading", { name: "Essen" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Wie viele Gäste?"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Zurück" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Nein" }));
+    fireEvent.click(screen.getByRole("button", { name: "Absenden" }));
+    expect(await screen.findByText(/ist angekommen/)).toBeInTheDocument();
+    // The number of guests was typed in, but is no longer asked for.
+    expect(await requests().find((r) => r.url.endsWith("/response"))!.clone().json()).toEqual({ token: "geheim", values: chose("o2") });
   });
 
   it("explains invalid links and closed surveys", async () => {

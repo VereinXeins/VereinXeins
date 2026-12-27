@@ -43,7 +43,7 @@ export function StartDialog({ survey, onClose }: { survey: Survey; onClose: () =
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={start.error} />
             <Alert severity="info">
-              Nach dem Start lassen sich Texte, Antwortoptionen, Teilnehmende und Frist nicht mehr ändern. Die Umfrage läuft bis zum Ende der Frist.
+              Nach dem Start lassen sich Texte, Fragen, Teilnehmende und Frist nicht mehr ändern. Die Umfrage läuft bis zum Ende der Frist.
             </Alert>
             <TextField
               label="Frist bis Rückmeldung"

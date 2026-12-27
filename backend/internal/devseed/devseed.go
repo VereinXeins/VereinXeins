@@ -107,10 +107,22 @@ var demoTenants = []demoTenant{
 		},
 		surveys: []demoSurvey{{bezirk, surveys.Input{
 			Name: "Anmeldung Sommerfest", Description: "Ziel: Wir planen Essen und Sitzplätze nach der Zahl der Zusagen.",
-			Department: access.DepartmentEvents, Options: []string{"Ich komme", "Ich komme nicht"},
+			Department: access.DepartmentEvents, Items: summerParty(),
 			TargetGroups: []members.TargetGroup{members.HobbyPlayer, members.ActiveAdult, members.Passive},
 		}}},
 	},
+}
+
+// summerParty asks for food and seats only if someone is coming.
+func summerParty() []surveys.Item {
+	option := func(label string) surveys.Option { return surveys.Option{ID: uuid.New(), Label: label} }
+	no := option("Ich komme nicht")
+	no.GoTo = "end"
+	return []surveys.Item{
+		{ID: uuid.New(), Type: surveys.Choice, Title: "Kommst du zum Sommerfest?", Required: true, Options: []surveys.Option{option("Ich komme"), no}},
+		{ID: uuid.New(), Type: surveys.Text, Title: "Wie viele Personen bringst du mit?", Required: true, Format: surveys.Number},
+		{ID: uuid.New(), Type: surveys.Choice, Title: "Was möchtest du essen?", AllowOther: true, Options: []surveys.Option{option("Mit Fleisch"), option("Vegetarisch")}},
+	}
 }
 
 var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
