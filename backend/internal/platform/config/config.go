@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -17,6 +18,9 @@ type Config struct {
 	LogLevel     slog.Level
 	SessionTTL   time.Duration
 	CookieSecure bool
+	// MigrateOnStart is off where migrations run as a separate step with their own database role.
+	MigrateOnStart bool
+	TrustedProxies []*net.IPNet
 }
 
 func Load() (Config, error) {
@@ -47,6 +51,22 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("COOKIE_SECURE: %w", err)
 	}
 	cfg.CookieSecure = secure
+
+	cfg.MigrateOnStart, err = strconv.ParseBool(getenv("MIGRATE_ON_START", "true"))
+	if err != nil {
+		return Config{}, fmt.Errorf("MIGRATE_ON_START: %w", err)
+	}
+
+	for cidr := range strings.SplitSeq(os.Getenv("TRUSTED_PROXIES"), ",") {
+		if cidr = strings.TrimSpace(cidr); cidr == "" {
+			continue
+		}
+		_, network, err := net.ParseCIDR(cidr)
+		if err != nil {
+			return Config{}, fmt.Errorf("TRUSTED_PROXIES: %w", err)
+		}
+		cfg.TrustedProxies = append(cfg.TrustedProxies, network)
+	}
 
 	return cfg, nil
 }

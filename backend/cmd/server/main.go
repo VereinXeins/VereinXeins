@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -11,18 +12,23 @@ import (
 	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/config"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 )
 
 func main() {
-	if err := run(); err != nil {
-		slog.Error("server stopped", "error", err)
+	command := "serve"
+	if len(os.Args) > 1 {
+		command = os.Args[1]
+	}
+	if err := run(command); err != nil {
+		slog.Error(command+" failed", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(command string) error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -33,8 +39,23 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := database.Migrate(cfg.DatabaseURL); err != nil {
-		return err
+	switch command {
+	case "serve":
+		return serve(ctx, cfg, logger)
+	case "migrate":
+		return database.Migrate(cfg.DatabaseURL)
+	case "seed":
+		return seed(ctx, cfg)
+	default:
+		return fmt.Errorf("unknown command %q, want serve, migrate or seed", command)
+	}
+}
+
+// seed creates the demo accounts on a test server; a database with accounts is left untouched.
+func seed(ctx context.Context, cfg config.Config) error {
+	password := os.Getenv("SEED_PASSWORD")
+	if password == "" {
+		return errors.New("SEED_PASSWORD is required")
 	}
 	pool, err := database.Connect(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -42,7 +63,29 @@ func run() error {
 	}
 	defer pool.Close()
 
-	handler, err := app.NewHTTPHandler(pool, logger, app.Options{SessionTTL: cfg.SessionTTL, SecureCookie: cfg.CookieSecure})
+	err = devseed.Run(ctx, pool, devseed.WithPassword(password))
+	if errors.Is(err, devseed.ErrNotEmpty) {
+		slog.Info("database already has accounts, nothing seeded")
+		return nil
+	}
+	return err
+}
+
+func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	if cfg.MigrateOnStart {
+		if err := database.Migrate(cfg.DatabaseURL); err != nil {
+			return err
+		}
+	}
+	pool, err := database.Connect(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	handler, err := app.NewHTTPHandler(pool, logger, app.Options{
+		SessionTTL: cfg.SessionTTL, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
+	})
 	if err != nil {
 		return err
 	}

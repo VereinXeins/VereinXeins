@@ -9,6 +9,7 @@ Einstieg für Menschen und Agents. Regeln für die Arbeit im Repository stehen i
 | [berechtigungen.md](berechtigungen.md) | Rollen, Berechtigungsmatrix, Schutzregeln |
 | [../backend/api/openapi.yaml](../backend/api/openapi.yaml) | API-Vertrag |
 | [lokale-entwicklung.md](lokale-entwicklung.md) | Starten, erste Anmeldung, Befehle, Codegenerierung, Tests, Fehlersuche |
+| [deployment.md](deployment.md) | Pipeline, Einrichtung von VM und GitHub, Domain wechseln, Sicherung |
 | [fachlicher-umfang.md](fachlicher-umfang.md) | Fachbereiche und Grundsätze aus dem Pilot |
 | [offene-fragen.md](offene-fragen.md) | Fragen, die mit Devs und PMs zu klären sind, und bereits getroffene Entscheidungen |
 | [adr/](adr/README.md) | Architecture Decision Records: warum etwas so ist, wie es ist |

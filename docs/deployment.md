@@ -1,0 +1,95 @@
+# Deployment
+
+Ein Merge auf `main` geht nach grüner CI automatisch live. Ziel ist eine einzelne Azure-VM mit Docker Compose. Warum so: [ADR-0015](adr/0015-deployment-auf-eine-vm.md).
+
+```
+Internet ─HTTPS─> Caddy ─┬─ /api/* ─> backend ─> db (nur intern erreichbar)
+                         └─ sonst ──> frontend (nginx)
+```
+
+## Ablauf
+
+`.github/workflows/deploy.yml` baut beide Images, legt sie mit dem Commit als Tag in der GitHub Container Registry ab, kopiert `deploy/` per SSH auf die VM und startet dort:
+
+1. `setup.sh` – installiert bei Bedarf Docker, erzeugt einmalig die Datenbankpasswörter, bricht ab, wenn ein fremder Webserver Port 80/443 belegt.
+2. `deploy.sh` – Images laden, Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
+
+Schlägt ein Schritt fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
+
+## Einrichtung
+
+### VM
+
+- Ubuntu 22.04 oder 24.04, x86_64, mindestens 2 GB RAM.
+- Benutzer mit SSH-Schlüssel und `sudo` ohne Passwort (Standard bei Azure).
+- Eingehend offen: 80 und 443 (TCP) für alle, 22 für GitHub Actions. Die Runner haben wechselnde IP-Adressen.
+- Port 80/443 frei. Läuft dort noch der Pilot, zuerst seine Daten sichern, dann seine Dienste stoppen und deaktivieren.
+
+Schlüssel nur für das Deployment erzeugen und den öffentlichen Teil auf der VM in `~/.ssh/authorized_keys` eintragen:
+
+```bash
+ssh-keygen -t ed25519 -N '' -C github-deploy -f vereinxeins-deploy
+```
+
+### GitHub
+
+Unter *Settings → Secrets and variables → Actions* eintragen. Wer Admin-Rechte hat, legt die Werte besser in der Umgebung `production` ab und erlaubt dort nur `main`: Repository-Secrets sind für Workflows auf allen Branches lesbar.
+
+| Art | Name | Wert |
+| --- | --- | --- |
+| Variable | `VM_HOST` | IP-Adresse der VM |
+| Variable | `VM_USER` | SSH-Benutzer |
+| Variable | `VM_KNOWN_HOSTS` | Ausgabe von `ssh-keyscan <IP>`; ohne sie wird der Server nicht geprüft |
+| Variable | `APP_DOMAIN` | `www.vereinmaleins.de` |
+| Variable | `APP_REDIRECT_DOMAINS` | `vereinmaleins.de` (optional, mehrere mit Komma und Leerzeichen trennen) |
+| Secret | `VM_SSH_KEY` | Inhalt der Datei `vereinxeins-deploy` |
+| Secret | `SEED_PASSWORD` | Passwort der Testkonten (optional, siehe unten) |
+
+Zum Einschalten unter *Settings → Secrets and variables → Actions* die **Repository**-Variable `DEPLOY_ENABLED` auf `true` setzen. Ohne sie läuft nur die CI. Von Hand starten: *Actions → Deploy → Run workflow*.
+
+### Testkonten
+
+Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment die Demokonten `admin`, `zuarbeit` und `bezirk` samt Beispielbereichen an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr.
+
+Ohne `SEED_PASSWORD` zeigt die App die Ersteinrichtung. **Bis dort das erste Konto angelegt ist, kann das jeder tun, der die Seite aufruft.**
+
+Vor dem Betrieb mit echten Daten: Secret löschen und die Testkonten deaktivieren oder die Datenbank neu anlegen.
+
+## Domain wechseln
+
+1. DNS-A-Eintrag der neuen Domain auf die IP der VM setzen.
+2. `APP_DOMAIN` ändern; soll die alte weiterleiten, sie in `APP_REDIRECT_DOMAINS` eintragen.
+3. Workflow *Deploy* starten. Caddy holt das Zertifikat selbst.
+
+Im Code steht die Domain nirgends. Angemeldete Personen müssen sich auf der neuen Domain neu anmelden.
+
+## Betrieb
+
+Auf der VM, Dateien unter `/opt/vereinxeins`:
+
+```bash
+sudo /opt/vereinxeins/app/compose.sh ps
+sudo /opt/vereinxeins/app/compose.sh logs -f backend
+sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins
+sudo /opt/vereinxeins/app/backup.sh
+sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
+```
+
+- `secrets.env` enthält die Datenbankpasswörter und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
+- Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sie liegen **nur auf der VM**.
+- `restore.sh` sichert den aktuellen Stand, ersetzt die Datenbank und wendet fehlende Migrationen an.
+
+**Migration fehlgeschlagen (`Dirty database version N`):** Die alte Version läuft weiter, aber weitere Deployments scheitern. Postgres verwirft eine fehlgeschlagene Migrationsdatei als Ganzes, sofern sie keine eigenen `COMMIT`-Anweisungen enthält. Migration korrigieren, dann auf der VM den Stand auf die Vorgängerversion setzen und neu deployen:
+
+```bash
+sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins \
+  -c 'UPDATE schema_migrations SET version = <N-1>, dirty = false'
+```
+
+## Offen, vor echten Daten zu erledigen
+
+- Sicherungen außerhalb der VM und nach Zeitplan, Wiederherstellung auf einer zweiten Maschine geprobt
+- SSH nicht mehr für das ganze Internet offen
+- Automatische Sicherheitsupdates der VM, Überwachung mit Benachrichtigung
+- Sicherheits-Header (CSP, HSTS)
+- Testkonten entfernen

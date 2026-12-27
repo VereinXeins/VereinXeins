@@ -2,6 +2,7 @@ package app
 
 import (
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
@@ -16,8 +17,9 @@ import (
 )
 
 type Options struct {
-	SessionTTL   time.Duration
-	SecureCookie bool
+	SessionTTL     time.Duration
+	SecureCookie   bool
+	TrustedProxies []*net.IPNet
 }
 
 // Aliases give each embedded handler a distinct field name.
@@ -53,7 +55,8 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 			areas.NewHandler(areas.NewService(pool)),
 			audit.NewHandler(audit.NewService(pool)),
 		},
-		Session:      auth.Middleware(authSvc),
-		Authenticate: auth.RequireSession,
+		Session:        auth.Middleware(authSvc),
+		Authenticate:   auth.RequireSession,
+		TrustedProxies: opts.TrustedProxies,
 	})
 }

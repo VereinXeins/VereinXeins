@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,8 +30,13 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvWith(t, app.Options{SessionTTL: time.Hour})
+}
+
+func newEnvWith(t *testing.T, opts app.Options) *env {
+	t.Helper()
 	pool := testsupport.NewDatabase(t)
-	handler, err := app.NewHTTPHandler(pool, slog.New(slog.NewTextHandler(io.Discard, nil)), app.Options{SessionTTL: time.Hour})
+	handler, err := app.NewHTTPHandler(pool, slog.New(slog.NewTextHandler(io.Discard, nil)), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,6 +179,46 @@ func TestLoginLockout(t *testing.T) {
 	}
 	c.expectError(http.StatusTooManyRequests, "rate_limited", "POST", "/api/auth/login",
 		api.LoginRequest{Username: "admin", Password: adminPassword})
+}
+
+func TestSessionRecordsClientIP(t *testing.T) {
+	tests := map[string]struct {
+		trusted []*net.IPNet
+		want    string
+	}{
+		"trusted proxy":   {trusted: []*net.IPNet{{IP: net.IPv4(127, 0, 0, 0).To4(), Mask: net.CIDRMask(8, 32)}}, want: "203.0.113.7"},
+		"no proxy set up": {want: "127.0.0.1"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			e := newEnvWith(t, app.Options{SessionTTL: time.Hour, TrustedProxies: tt.trusted})
+			setupAdmin(t, e)
+
+			req, err := http.NewRequest("POST", e.url+"/api/auth/login", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "application/json")
+			// The left entry is what a client could forge; only the entry added by the proxy counts.
+			req.Header.Set("X-Forwarded-For", "198.51.100.1, 203.0.113.7")
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = res.Body.Close()
+			if res.StatusCode != http.StatusOK {
+				t.Fatalf("login status %d", res.StatusCode)
+			}
+
+			var ip string
+			if err := e.pool.QueryRow(context.Background(), "SELECT ip FROM sessions ORDER BY created_at DESC LIMIT 1").Scan(&ip); err != nil {
+				t.Fatal(err)
+			}
+			if ip != tt.want {
+				t.Errorf("ip = %q, want %q", ip, tt.want)
+			}
+		})
+	}
 }
 
 func TestContributorFlowAndAreaSeparation(t *testing.T) {

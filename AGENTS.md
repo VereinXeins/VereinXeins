@@ -35,6 +35,7 @@ Vor „fertig“: `make check` ausführen und das Ergebnis berichten. Was nicht 
 - Jeder Service-Aufruf bekommt den `access.Principal` und prüft Berechtigung und Bereich selbst (`access.RequireAdmin`, `access.RequireArea`). Nie nur im Frontend.
 - Jede Änderung läuft in `database.InTx` und schreibt dort `audit.Record`. Kein Protokolleintrag ohne Änderung, keine Änderung ohne Protokolleintrag.
 - Fehler für Nutzer über `apperr` (stabiler Code, deutsche Meldung); alles andere mit `fmt.Errorf("...: %w", err)` umhüllen. Cleanup-Fehler explizit behandeln (`defer func() { _ = x.Close() }()`).
+- Merges auf `main` gehen automatisch live ([docs/deployment.md](docs/deployment.md)). Migrationen müssen auch mit der vorherigen Version funktionieren.
 - Schema nur über neue Migrationen. Gemergte Migrationen nie ändern. Keine Geschäftslogik in Triggern oder Stored Procedures.
 - Neue Endpunkte brauchen Integrationstests gegen Postgres, inklusive der Fälle „falsche Rolle“ und „fremder Bereich“.
 

@@ -1,4 +1,4 @@
-// Package devseed fills an empty local database with fixed demo accounts and areas.
+// Package devseed fills an empty local or test database with fixed demo accounts and areas.
 // It goes through the regular services so that validation and audit entries match real use.
 package devseed
 
@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,6 +35,16 @@ var Accounts = []Account{
 		Areas: []string{"Bezirk Beispielland", "Sportverein Beispieldorf"}},
 }
 
+// WithPassword returns the demo accounts with one shared password. Test servers need it
+// because the default passwords are public in this repository.
+func WithPassword(password string) []Account {
+	accounts := slices.Clone(Accounts)
+	for i := range accounts {
+		accounts[i].Password = password
+	}
+	return accounts
+}
+
 var demoAreas = []areas.AreaInput{
 	{Name: "Musikverein Beispielstadt", Kind: areas.KindClub, Active: true},
 	{Name: "Sportverein Beispieldorf", Kind: areas.KindClub, Active: true},
@@ -52,7 +63,7 @@ var demoOffices = []demoOffice{
 
 var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
 
-func Run(ctx context.Context, pool *pgxpool.Pool) error {
+func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: time.Minute})
 	if err != nil {
 		return err
@@ -65,7 +76,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 		return ErrNotEmpty
 	}
 
-	first := Accounts[0]
+	first := accounts[0]
 	admin, _, err := authSvc.Setup(ctx, auth.SetupInput{Username: first.Username, DisplayName: first.DisplayName, Password: first.Password}, seedClient)
 	if err != nil {
 		return fmt.Errorf("setup admin: %w", err)
@@ -83,7 +94,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 
 	userSvc := users.NewService(pool)
 	userIDs := map[string]int64{first.Username: admin.ID}
-	for _, acc := range Accounts[1:] {
+	for _, acc := range accounts[1:] {
 		ids := make([]int64, 0, len(acc.Areas))
 		for _, name := range acc.Areas {
 			ids = append(ids, areaIDs[name])

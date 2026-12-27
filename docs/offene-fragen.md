@@ -74,5 +74,5 @@ Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatza
 | --- | --- | --- |
 | Login | Vorerst eigene Konten; Microsoft 365 / Entra ID kommt später ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)) | 2026-12-17 |
 | Pilotdaten | Werden vorerst nicht importiert | 2026-12-17 |
-| Deployment | Kommt später | 2026-12-17 |
+| Deployment | Eine Azure-VM mit Docker Compose, jeder Merge geht live; ersetzt den Pilot ([ADR-0015](adr/0015-deployment-auf-eine-vm.md)) | 2026-12-27 |
 | Abrechnung im Datenmodell | Noch nicht; erst mit feststehendem Preismodell | 2026-12-21 |

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -19,8 +20,9 @@ type Options struct {
 	Logger *slog.Logger
 	Server api.StrictServerInterface
 	// Session resolves the caller before validation; Authenticate enforces the spec's security requirements.
-	Session      echo.MiddlewareFunc
-	Authenticate openapi3filter.AuthenticationFunc
+	Session        echo.MiddlewareFunc
+	Authenticate   openapi3filter.AuthenticationFunc
+	TrustedProxies []*net.IPNet
 }
 
 func New(opts Options) (*echo.Echo, error) {
@@ -33,8 +35,7 @@ func New(opts Options) (*echo.Echo, error) {
 	e := echo.New()
 	e.HideBanner = true
 	e.HidePort = true
-	// Ignore X-Forwarded-For until a trusted reverse proxy is configured, so clients cannot spoof their IP.
-	e.IPExtractor = echo.ExtractIPDirect()
+	e.IPExtractor = clientIP(opts.TrustedProxies)
 	e.HTTPErrorHandler = errorHandler(opts.Logger)
 
 	e.Use(middleware.Recover())
@@ -49,6 +50,18 @@ func New(opts Options) (*echo.Echo, error) {
 
 	api.RegisterHandlers(e, api.NewStrictHandler(opts.Server, nil))
 	return e, nil
+}
+
+// clientIP ignores X-Forwarded-For unless a trusted reverse proxy is configured, so clients cannot spoof their IP.
+func clientIP(trustedProxies []*net.IPNet) echo.IPExtractor {
+	if len(trustedProxies) == 0 {
+		return echo.ExtractIPDirect()
+	}
+	opts := []echo.TrustOption{echo.TrustLoopback(false), echo.TrustLinkLocal(false), echo.TrustPrivateNet(false)}
+	for _, network := range trustedProxies {
+		opts = append(opts, echo.TrustIPRange(network))
+	}
+	return echo.ExtractIPFromXFFHeader(opts...)
 }
 
 var statusByCode = map[apperr.Code]int{

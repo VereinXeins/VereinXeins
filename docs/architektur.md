@@ -120,6 +120,11 @@ backend/
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SESSION_TTL` | `720h` | Gültigkeit einer Anmeldung |
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
+| `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
+| `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
+| `SEED_PASSWORD` | – | nur für `/server seed`: Passwort der Demokonten auf einem Testserver |
+
+Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
 
 ## Datenmodell
 
@@ -212,6 +217,6 @@ Regeln:
 
 - **Mandantenfähigkeit** ([ADR-0013](adr/0013-mandantenfaehigkeit.md), vorgeschlagen): Der Code kennt heute eine Organisation. Vor dem nächsten Fachmodul kommen Mandanten, Mitgliedschaften, `tenant_id` und Row-Level Security.
 - **Kern und Module** ([ADR-0014](adr/0014-modularer-monolith.md), vorgeschlagen): Die heutigen Pakete unter `internal/` sind alle Kern. Zuschaltbare Module entstehen unter `internal/modules/` und `frontend/src/modules/`, jeweils mit eigenem Datenbankschema.
-- Deployment auf einen Server: Reverse Proxy mit HTTPS, vertrauenswürdige Proxy-IP für die Anmeldesperre, getrennte Migrations- und App-Rolle, Backups.
+- **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).
 - Code-Splitting im Frontend, sobald mehr Seiten dazukommen (aktuell ein Bundle von ca. 700 kB, 220 kB gzip).
