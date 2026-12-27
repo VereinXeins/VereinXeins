@@ -1,4 +1,3 @@
-import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CircularProgress from "@mui/material/CircularProgress";
 import Stack from "@mui/material/Stack";
@@ -9,14 +8,14 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import type { AuditPage } from "../../api/gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
+import { TablePager } from "../../shared/TablePager";
 import { UserAvatar } from "../../shared/UserAvatar";
-
-const PAGE_SIZE = 50;
 
 type Props = {
   // Separates the cached entries of the logs from each other.
@@ -25,20 +24,24 @@ type Props = {
 };
 
 export function AuditTable({ scope, load }: Props) {
-  const audit = useInfiniteQuery({
-    queryKey: ["audit", scope],
-    initialPageParam: undefined as number | undefined,
-    queryFn: ({ pageParam, signal }) => load({ limit: PAGE_SIZE, before: pageParam }, signal),
-    getNextPageParam: (last) => last.nextBefore,
+  const [size, setSize] = useState(25);
+  // One cursor per page up to the current one; the first page has none.
+  const [cursors, setCursors] = useState<(number | undefined)[]>([undefined]);
+  const page = cursors.length - 1;
+  const before = cursors[page];
+  const audit = useQuery({
+    queryKey: ["audit", scope, size, before],
+    queryFn: ({ signal }) => load({ limit: size, before }, signal),
+    placeholderData: keepPreviousData,
   });
-
-  const entries = audit.data?.pages.flatMap((p) => p.entries) ?? [];
+  const next = audit.data?.nextBefore;
+  const entries = audit.data?.entries ?? [];
 
   return (
     <Stack spacing={2}>
       <ErrorAlert error={audit.error} />
       {audit.isPending && <CircularProgress />}
-      {audit.data && (
+      {(audit.data || page > 0) && (
         <Card>
           <TableContainer>
             <Table size="small">
@@ -67,12 +70,18 @@ export function AuditTable({ scope, load }: Props) {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePager
+            count={audit.data && next === undefined ? page * size + entries.length : -1}
+            page={page}
+            size={size}
+            loading={audit.isPlaceholderData || !audit.data}
+            onPage={(wanted) => setCursors(wanted > page ? [...cursors, next] : cursors.slice(0, -1))}
+            onSize={(wanted) => {
+              setSize(wanted);
+              setCursors([undefined]);
+            }}
+          />
         </Card>
-      )}
-      {audit.hasNextPage && (
-        <Button onClick={() => void audit.fetchNextPage()} loading={audit.isFetchingNextPage} sx={{ alignSelf: "center" }}>
-          Ältere Einträge laden
-        </Button>
       )}
     </Stack>
   );

@@ -20,6 +20,8 @@ import { assignSurveyAnswerMutation, getSurveyDistributionOptions, getSurveyResu
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
+import { TablePager } from "../../shared/TablePager";
+import { usePages } from "../../shared/usePages";
 import { itemNumber, valueText } from "./form";
 import { useReloadSurvey } from "./queries";
 import { QuestionResults } from "./QuestionResults";
@@ -93,6 +95,7 @@ function AnswerTable({ survey, results, responsible }: { survey: Survey; results
   const reload = useReloadSurvey(path);
   const assign = useMutation({ ...assignSurveyAnswerMutation(), onSuccess: reload, onError: reload });
   const questions = survey.items.filter((i) => i.type !== "section");
+  const pages = usePages(results.answers);
 
   return (
     <>
@@ -108,7 +111,7 @@ function AnswerTable({ survey, results, responsible }: { survey: Survey; results
             </TableRow>
           </TableHead>
           <TableBody>
-            {results.answers.map((a) => (
+            {pages.rows.map((a) => (
               <TableRow key={a.id}>
                 <TableCell>
                   {a.name}
@@ -166,6 +169,7 @@ function AnswerTable({ survey, results, responsible }: { survey: Survey; results
           </TableBody>
         </Table>
       </TableContainer>
+      <TablePager {...pages.pager} />
     </>
   );
 }

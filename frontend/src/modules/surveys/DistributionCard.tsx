@@ -19,6 +19,8 @@ import type { Survey } from "../../api/gen";
 import { getSurveyDistributionOptions, recordSurveyReminderMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { TablePager } from "../../shared/TablePager";
+import { usePages } from "../../shared/usePages";
 import { surveyLink, surveyMessage } from "./message";
 import { useReloadSurvey } from "./queries";
 
@@ -34,6 +36,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
   const due = survey.dueReminder;
   const link = distribution?.token && surveyLink(tenantId, distribution.token);
   const recipients = distribution?.recipients.filter((r) => !r.answered);
+  const pages = usePages(recipients);
 
   const copy = async (what: "message" | "link", text: string) => {
     try {
@@ -113,7 +116,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {recipients.map((r) => (
+                    {pages.rows.map((r) => (
                       <TableRow key={r.participantId}>
                         <TableCell>{r.name}</TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>
@@ -127,6 +130,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                   </TableBody>
                 </Table>
               </TableContainer>
+              <TablePager {...pages.pager} />
             </>
           )}
         </Stack>

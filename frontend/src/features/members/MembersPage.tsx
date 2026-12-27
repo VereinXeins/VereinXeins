@@ -24,6 +24,8 @@ import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { targetGroupLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { TablePager } from "../../shared/TablePager";
+import { usePages } from "../../shared/usePages";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { useTenant } from "../auth/session";
 import { canEditMembers } from "./access";
@@ -34,6 +36,7 @@ export function MembersPage() {
   const editable = canEditMembers(tenant);
   const members = useQuery(listMembersOptions({ path: { tenantId: tenant.id } }));
   const [editing, setEditing] = useState<Member | "new" | null>(null);
+  const pages = usePages(members.data);
 
   return (
     <>
@@ -68,7 +71,7 @@ export function MembersPage() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {members.data.map((m) => (
+                  {pages.rows.map((m) => (
                     <TableRow key={m.id} hover sx={{ opacity: m.active ? 1 : 0.6 }}>
                       <TableCell>
                         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
@@ -106,6 +109,7 @@ export function MembersPage() {
                 </TableBody>
               </Table>
             </TableContainer>
+            <TablePager {...pages.pager} />
           </Card>
         )}
       </Stack>

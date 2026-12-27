@@ -96,7 +96,9 @@ describe("routing", () => {
     });
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "Hallo Ada Admin" })).toBeInTheDocument();
-    expect(screen.getAllByText("Konten").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "Konten" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Verwaltung" }));
+    expect(screen.getByRole("link", { name: "Konten" })).toBeInTheDocument();
     expect(await screen.findByText("Jugend")).toBeInTheDocument();
     expect(screen.getAllByText("TTV Musterhausen").length).toBeGreaterThan(0);
   });
@@ -112,6 +114,34 @@ describe("routing", () => {
     renderAt("/vereine/t1/konten");
     expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
     expect(screen.queryByText("Konten")).not.toBeInTheDocument();
+  });
+
+  it("opens the category of the page and only one at a time", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: {
+          user: { id: 1, username: "admin", displayName: "Ada Admin", operator: true, mustChangePassword: false },
+          tenants: [{ ...club, modules: ["surveys"], departments: ["events"] }],
+        },
+      },
+      "/api/tenants/t1/users": { status: 200, body: [] },
+      "/api/tenants/t1/areas": { status: 200, body: [] },
+      "/api/tenants/t1/surveys": { status: 200, body: [] },
+    });
+    renderAt("/vereine/t1/konten");
+    expect(await screen.findByRole("link", { name: "Protokoll" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Verwaltung" })).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Umfragen" }));
+    expect(screen.getByRole("button", { name: "Verwaltung" })).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Protokoll" })).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("link", { name: "Alle Umfragen" }));
+    expect(await screen.findByRole("heading", { name: "Umfragen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Umfragen" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Umfragen" }));
+    expect(screen.getByRole("button", { name: "Umfragen" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("leaves tenants the account does not belong to", async () => {

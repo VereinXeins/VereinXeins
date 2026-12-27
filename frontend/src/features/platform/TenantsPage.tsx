@@ -25,6 +25,8 @@ import { listTenantsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime, tenantKindLabel } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
+import { TablePager } from "../../shared/TablePager";
+import { usePages } from "../../shared/usePages";
 import { TenantIcon } from "../../shared/TenantIcon";
 import { TemporaryPasswordDialog, type IssuedPassword } from "../users/TemporaryPasswordDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
@@ -33,6 +35,7 @@ import { TenantDialog } from "./TenantDialog";
 export function TenantsPage() {
   const tenants = useQuery(listTenantsOptions());
   const [editing, setEditing] = useState<ManagedTenant | "new" | null>(null);
+  const pages = usePages(tenants.data);
   const [resetting, setResetting] = useState(false);
   const [issued, setIssued] = useState<IssuedPassword | null>(null);
 
@@ -68,7 +71,7 @@ export function TenantsPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {tenants.data.map((tenant) => (
+                {pages.rows.map((tenant) => (
                   <TableRow key={tenant.id} hover sx={{ opacity: tenant.active ? 1 : 0.6 }}>
                     <TableCell sx={{ py: 1.5 }}>
                       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
@@ -100,6 +103,7 @@ export function TenantsPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePager {...pages.pager} />
         </Card>
       )}
 
