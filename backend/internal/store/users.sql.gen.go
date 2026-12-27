@@ -39,8 +39,8 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (username, display_name, password_hash, role, must_change_password, operator)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO users (username, display_name, password_hash, must_change_password, operator)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator
 `
 
@@ -48,7 +48,6 @@ type CreateUserParams struct {
 	Username           string
 	DisplayName        string
 	PasswordHash       string
-	Role               string
 	MustChangePassword bool
 	Operator           bool
 }
@@ -58,7 +57,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Username,
 		arg.DisplayName,
 		arg.PasswordHash,
-		arg.Role,
 		arg.MustChangePassword,
 		arg.Operator,
 	)

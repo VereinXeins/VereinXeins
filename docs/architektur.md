@@ -184,6 +184,9 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Der Mandant steht in der URL**, in der API (`/api/tenants/{tenantId}/…`) und im Browser (`/vereine/{tenantId}/…`). So arbeitet jeder Browser-Tab in seinem Verein, und der Query-Cache ist je Verein getrennt.
 - `access.Account` ist die angemeldete Person mit ihren Mitgliedschaften, `access.Principal` diese Person in einem Mandanten. `access.MustPrincipal(ctx, req.TenantId)` lehnt fremde und unbekannte Mandanten gleich ab (403).
 - Jeder Zugriff auf Mandantendaten, auch lesend, läuft in `database.InTenant` und filtert zusätzlich selbst nach `tenant_id`.
+- **Row-Level Security** ist die zweite Schutzschicht: Vergisst eine Abfrage den Filter, liefert die Datenbank trotzdem nur Zeilen des gesetzten Mandanten, ohne Mandant gar keine. Fremdschlüssel zwischen Mandantentabellen enthalten `tenant_id`, Verweise über Mandanten hinweg lehnt die Datenbank ab.
+- Row-Level Security gilt nicht für den Eigentümer der Tabellen und Superuser. Auf dem Server und in den Integrationstests verbindet sich die Anwendung mit einer eingeschränkten Rolle; lokal mit `make up` ist sie Superuser, dort greift nur der Filter im Code.
+- **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
 - **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein geändertes eigenes Passwort.
 
@@ -321,7 +324,7 @@ erDiagram
         text display_name
         text password_hash "argon2id"
         boolean operator "Betreiber"
-        text role "nur für die Vorversion"
+        text role "ungenutzt"
         boolean active
         boolean must_change_password
         timestamptz created_at
@@ -406,7 +409,7 @@ erDiagram
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
 
-`users.role` und `areas.kind` liest die Anwendung nicht mehr. Sie bleiben, solange ein Rückfall auf die Version vor den Mandanten möglich sein soll, und können danach entfallen. Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
+`users.role` und `areas.kind` liest die Anwendung nicht mehr. Eine spätere Migration kann sie entfernen. Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
 
 ## Frontend (`frontend/`)
 
@@ -443,7 +446,7 @@ Regeln:
 
 ## Offene Architekturthemen
 
-- **Mandanten verwalten:** Weitere Mandanten lassen sich noch nicht in der App anlegen. Die Trennung durch Row-Level Security folgt ([ADR-0013](adr/0013-mandantenfaehigkeit.md)).
+- **Mandanten verwalten:** Weitere Mandanten lassen sich noch nicht in der App anlegen.
 - **Kern und Module** ([ADR-0014](adr/0014-modularer-monolith.md), vorgeschlagen): Die heutigen Pakete unter `internal/` sind alle Kern. Zuschaltbare Module entstehen unter `internal/modules/` und `frontend/src/modules/`, jeweils mit eigenem Datenbankschema.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).

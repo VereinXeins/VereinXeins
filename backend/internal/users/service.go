@@ -113,7 +113,6 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 				Username:           auth.NormalizeUsername(in.Username),
 				DisplayName:        displayName,
 				PasswordHash:       hash,
-				Role:               string(in.Role),
 				MustChangePassword: true,
 			})
 		}
@@ -126,9 +125,6 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 		}
 		if err != nil {
 			return fmt.Errorf("create membership: %w", err)
-		}
-		if err := syncLegacyAccount(ctx, q, account.ID, in.Role); err != nil {
-			return err
 		}
 		if err := setAreas(ctx, q, p, account.ID, areaIDs); err != nil {
 			return err
@@ -224,9 +220,6 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 		if err != nil {
 			return fmt.Errorf("update membership: %w", err)
 		}
-		if err := syncLegacyAccount(ctx, q, id, in.Role); err != nil {
-			return err
-		}
 		if !in.Active {
 			if err := q.DeleteSessionsWithoutAccess(ctx, id); err != nil {
 				return fmt.Errorf("end sessions: %w", err)
@@ -314,14 +307,6 @@ func newTemporaryPassword(ctx context.Context) (plain, hash string, err error) {
 	}
 	hash, err = auth.HashPassword(ctx, plain)
 	return plain, hash, err
-}
-
-// syncLegacyAccount keeps the account columns that the release before tenants reads, in case it has to be restarted.
-func syncLegacyAccount(ctx context.Context, q *store.Queries, id int64, role access.Role) error {
-	if err := q.SyncLegacyAccount(ctx, store.SyncLegacyAccountParams{ID: id, Role: string(role)}); err != nil {
-		return fmt.Errorf("sync legacy account: %w", err)
-	}
-	return nil
 }
 
 // requireControl protects accounts that are more than a member of this tenant, see User.Shared.

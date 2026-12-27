@@ -131,7 +131,6 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 			Username:     NormalizeUsername(in.Username),
 			DisplayName:  strings.TrimSpace(in.DisplayName),
 			PasswordHash: hash,
-			Role:         string(access.RoleAdmin),
 			Operator:     true,
 		})
 		if err != nil {
