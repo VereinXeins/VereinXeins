@@ -3,10 +3,12 @@ package tenantmodules
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
@@ -37,12 +39,16 @@ func NewService(pool *pgxpool.Pool, manifests ...Manifest) *Service {
 }
 
 // Available is for requests without an account. It is false for suspended and unknown tenants as well.
+// The answer holds until the transaction of the caller ends, because suspending and switching off wait for it.
 func Available(ctx context.Context, q *store.Queries, tenantID uuid.UUID, key string) (bool, error) {
-	ok, err := q.IsModuleAvailable(ctx, store.IsModuleAvailableParams{TenantID: tenantID, Module: key})
+	_, err := q.ShareAvailableModule(ctx, store.ShareAvailableModuleParams{TenantID: tenantID, Module: key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("check module: %w", err)
 	}
-	return ok, nil
+	return true, nil
 }
 
 func (s *Service) List(p access.Principal) ([]Module, error) {

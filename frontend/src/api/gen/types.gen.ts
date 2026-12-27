@@ -374,7 +374,7 @@ export type UpdateSurveyViewersRequest = {
 };
 
 /**
- * Secret part of a personal link.
+ * Secret part of a personal link. Has no length limits, so that every invalid token gets the same 404.
  */
 export type SurveyToken = string;
 

@@ -1239,9 +1239,7 @@ components:
 
     SurveyToken:
       type: string
-      minLength: 1
-      maxLength: 100
-      description: Secret part of a personal link.
+      description: Secret part of a personal link. Has no length limits, so that every invalid token gets the same 404.
     SurveyInvitation:
       type: object
       required: [name, token]

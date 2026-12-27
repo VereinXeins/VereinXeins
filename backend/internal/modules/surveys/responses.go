@@ -86,28 +86,31 @@ func (s *Service) Results(ctx context.Context, p access.Principal, id uuid.UUID)
 		if missingListed(survey.Mandatory, *survey.Deadline, time.Now()) {
 			out.Missing = []string{}
 		}
+		answered := map[uuid.UUID]int{}
+		err := eachParticipant(ctx, q, survey, func(participant store.SurveysParticipant, m store.Member) {
+			name := m.FirstName + " " + m.LastName
+			if participant.RespondedAt != nil {
+				answered[participant.ID] = len(out.Answers)
+				out.Answers = append(out.Answers, Answer{Name: name, RespondedAt: *participant.RespondedAt})
+			} else if out.Missing != nil {
+				out.Missing = append(out.Missing, name)
+			}
+		})
+		if err != nil {
+			return err
+		}
+		// Read after the participants: an answer that arrives in between still counts as missing, but never gets lost.
 		rows, err := q.ListSurveyResponseOptions(ctx, store.ListSurveyResponseOptionsParams{TenantID: p.TenantID, SurveyID: id})
 		if err != nil {
 			return fmt.Errorf("list answers: %w", err)
 		}
-		chosen := map[uuid.UUID][]uuid.UUID{}
 		for _, r := range rows {
-			chosen[r.ParticipantID] = append(chosen[r.ParticipantID], r.OptionID)
-		}
-		return eachParticipant(ctx, q, survey, func(participant store.SurveysParticipant, m store.Member) {
-			name := m.FirstName + " " + m.LastName
-			switch {
-			// An answer that arrives between the two reads shows up with the next request.
-			case len(chosen[participant.ID]) > 0:
-				out.Answers = append(out.Answers, Answer{Name: name, RespondedAt: *participant.RespondedAt, OptionIDs: chosen[participant.ID]})
-				for _, option := range chosen[participant.ID] {
-					out.Counts[option]++
-				}
-			case participant.RespondedAt != nil:
-			case out.Missing != nil:
-				out.Missing = append(out.Missing, name)
+			if i, ok := answered[r.ParticipantID]; ok {
+				out.Answers[i].OptionIDs = append(out.Answers[i].OptionIDs, r.OptionID)
+				out.Counts[r.OptionID]++
 			}
-		})
+		}
+		return nil
 	})
 	return out, err
 }

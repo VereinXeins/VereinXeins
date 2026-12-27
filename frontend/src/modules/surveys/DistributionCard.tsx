@@ -14,10 +14,13 @@ import Typography from "@mui/material/Typography";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { dataWhileAllowed } from "../../api/errors";
 import type { Survey } from "../../api/gen";
 import {
   getSurveyQueryKey,
+  getSurveyResultsQueryKey,
   listSurveyInvitationsOptions,
+  listSurveyInvitationsQueryKey,
   listSurveysQueryKey,
   recordSurveyReminderMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
@@ -30,11 +33,14 @@ export function DistributionCard({ survey }: { survey: Survey }) {
   const queryClient = useQueryClient();
   const path = { tenantId, surveyId: survey.id };
   const invitations = useQuery(listSurveyInvitationsOptions({ path }));
+  const open = dataWhileAllowed(invitations)?.open;
   const [copied, setCopied] = useState<string | null>(null);
   const [notCopied, setNotCopied] = useState<string | null>(null);
   const reload = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: getSurveyQueryKey({ path }) }),
+      queryClient.invalidateQueries({ queryKey: getSurveyResultsQueryKey({ path }) }),
+      queryClient.invalidateQueries({ queryKey: listSurveyInvitationsQueryKey({ path }) }),
       queryClient.invalidateQueries({ queryKey: listSurveysQueryKey({ path: { tenantId } }) }),
     ]);
   const remind = useMutation({ ...recordSurveyReminderMutation(), onSuccess: reload, onError: reload });
@@ -88,8 +94,8 @@ export function DistributionCard({ survey }: { survey: Survey }) {
             </Alert>
           )}
           {invitations.isPending && <CircularProgress />}
-          {invitations.data?.open.length === 0 && <Typography>Alle haben geantwortet.</Typography>}
-          {invitations.data && invitations.data.open.length > 0 && (
+          {open?.length === 0 && <Typography>Alle haben geantwortet.</Typography>}
+          {open && open.length > 0 && (
             <TableContainer>
               <Table size="small">
                 <TableHead>
@@ -100,7 +106,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {invitations.data.open.map((i) => {
+                  {open.map((i) => {
                     const link = surveyLink(tenantId, i.token);
                     return (
                       <TableRow key={i.token}>

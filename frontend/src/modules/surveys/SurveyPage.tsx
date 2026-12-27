@@ -6,6 +6,7 @@ import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 
+import { dataWhileAllowed } from "../../api/errors";
 import { getSurveyOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
@@ -18,15 +19,16 @@ export function SurveyPage() {
   const me = useMe();
   const { id: tenantId } = useTenant();
   const { surveyId } = useParams({ from: "/authed/vereine/$tenantId/umfragen/$surveyId" });
-  const { data: survey, error, isPending } = useQuery(getSurveyOptions({ path: { tenantId, surveyId } }));
+  const query = useQuery(getSurveyOptions({ path: { tenantId, surveyId } }));
+  const survey = dataWhileAllowed(query);
 
   return (
     <>
       <Button component={Link} to={`/vereine/${tenantId}/umfragen`} startIcon={<ArrowBackIcon />} sx={{ mb: 2 }}>
         Alle Umfragen
       </Button>
-      <ErrorAlert error={error} />
-      {isPending && <CircularProgress />}
+      <ErrorAlert error={query.error} />
+      {query.isPending && <CircularProgress />}
       {survey && (
         <>
           <PageHeader title={survey.name} description={survey.deadline && `Frist: ${formatDate(survey.deadline)}`} />

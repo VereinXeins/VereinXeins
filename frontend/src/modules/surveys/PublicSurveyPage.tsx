@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 
+import { dataWhileAllowed } from "../../api/errors";
 import { openPublicSurvey, type PublicSurvey } from "../../api/gen";
 import { answerPublicSurveyMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { BrandMark } from "../../shared/BrandMark";
@@ -43,15 +44,16 @@ export function PublicSurveyPage() {
 
 function Survey({ link }: { link: Link }) {
   const { tenantId, token } = link;
-  const survey = useQuery({
+  const query = useQuery({
     queryKey: publicSurveyKey(link),
     queryFn: async ({ signal }) => (await openPublicSurvey({ path: { tenantId }, body: { token }, signal, throwOnError: true })).data,
   });
+  const survey = dataWhileAllowed(query);
 
-  if (!survey.data) {
-    return survey.isPending ? <CircularProgress /> : <ErrorAlert error={survey.error} />;
+  if (!survey) {
+    return query.isPending ? <CircularProgress /> : <ErrorAlert error={query.error} />;
   }
-  const { name, description, deadline, mandatory, closed, ownOptionIds } = survey.data;
+  const { name, description, deadline, mandatory, closed, ownOptionIds } = survey;
   return (
     <Stack spacing={3}>
       <div>
@@ -64,11 +66,11 @@ function Survey({ link }: { link: Link }) {
       </div>
       <Typography sx={{ whiteSpace: "pre-line" }}>{description}</Typography>
       {ownOptionIds ? (
-        <OwnAnswer survey={survey.data} chosen={ownOptionIds} />
+        <OwnAnswer survey={survey} chosen={ownOptionIds} />
       ) : closed ? (
         <Alert severity="info">Die Frist ist abgelaufen. Antworten ist nicht mehr möglich.</Alert>
       ) : (
-        <AnswerForm survey={survey.data} link={link} />
+        <AnswerForm survey={survey} link={link} />
       )}
     </Stack>
   );

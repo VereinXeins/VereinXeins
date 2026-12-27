@@ -11,6 +11,7 @@ import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 
+import { dataWhileAllowed } from "../../api/errors";
 import type { Survey } from "../../api/gen";
 import { getSurveyResultsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
@@ -19,7 +20,8 @@ import { formatDateTime } from "../../shared/format";
 
 export function ResultsCard({ survey }: { survey: Survey }) {
   const { id: tenantId } = useTenant();
-  const results = useQuery(getSurveyResultsOptions({ path: { tenantId, surveyId: survey.id } }));
+  const query = useQuery(getSurveyResultsOptions({ path: { tenantId, surveyId: survey.id } }));
+  const results = dataWhileAllowed(query);
   const label = (id: string) => survey.options.find((o) => o.id === id)?.label;
 
   return (
@@ -29,12 +31,12 @@ export function ResultsCard({ survey }: { survey: Survey }) {
           <Typography variant="h6" component="h2">
             {survey.status === "closed" ? "Ergebnis" : "Zwischenstand"}
           </Typography>
-          <ErrorAlert error={results.error} />
-          {results.isPending && <CircularProgress />}
-          {results.data && (
+          <ErrorAlert error={query.error} />
+          {query.isPending && <CircularProgress />}
+          {results && (
             <>
               <Typography>
-                {results.data.answers.length} von {survey.participants} haben geantwortet.
+                {results.answers.length} von {survey.participants} haben geantwortet.
               </Typography>
               <TableContainer>
                 <Table size="small">
@@ -45,7 +47,7 @@ export function ResultsCard({ survey }: { survey: Survey }) {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {results.data.options.map((o) => (
+                    {results.options.map((o) => (
                       <TableRow key={o.id}>
                         <TableCell>{o.label}</TableCell>
                         <TableCell align="right">{o.count}</TableCell>
@@ -54,7 +56,7 @@ export function ResultsCard({ survey }: { survey: Survey }) {
                   </TableBody>
                 </Table>
               </TableContainer>
-              {results.data.answers.length > 0 && (
+              {results.answers.length > 0 && (
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -65,7 +67,7 @@ export function ResultsCard({ survey }: { survey: Survey }) {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {results.data.answers.map((a, i) => (
+                      {results.answers.map((a, i) => (
                         <TableRow key={i}>
                           <TableCell>{a.name}</TableCell>
                           <TableCell>{a.optionIds.map(label).join(", ")}</TableCell>
@@ -76,12 +78,12 @@ export function ResultsCard({ survey }: { survey: Survey }) {
                   </Table>
                 </TableContainer>
               )}
-              {results.data.missing && (
+              {results.missing && (
                 <div>
                   <Typography variant="subtitle1" component="h3">
                     Trotz Pflicht ohne Antwort
                   </Typography>
-                  <Typography variant="body2">{results.data.missing.join(", ") || "Niemand, alle haben geantwortet."}</Typography>
+                  <Typography variant="body2">{results.missing.join(", ") || "Niemand, alle haben geantwortet."}</Typography>
                 </div>
               )}
             </>

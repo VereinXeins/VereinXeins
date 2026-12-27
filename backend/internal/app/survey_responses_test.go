@@ -191,6 +191,8 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 	}
 	expectInvalid("wrong token", e.tenant, api.SurveyTokenRequest{Token: strings.Repeat("A", 43)})
 	expectInvalid("broken token", e.tenant, api.SurveyTokenRequest{Token: "%%%"})
+	expectInvalid("empty token", e.tenant, api.SurveyTokenRequest{})
+	expectInvalid("long token", e.tenant, api.SurveyTokenRequest{Token: strings.Repeat("A", 500)})
 	expectInvalid("other tenant", second, token)
 	expectInvalid("unknown tenant", uuid.New(), token)
 	switchSurveys(s.admin, false)
@@ -200,6 +202,31 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectInvalid("suspended tenant", e.tenant, token)
+}
+
+func TestAnswersWaitForASuspensionInProgress(t *testing.T) {
+	e := newEnv(t)
+	s := startSurvey(t, e, nil)
+	visitor := e.client()
+	for name, sql := range map[string]string{
+		"tenant suspended": "UPDATE tenants SET active = false WHERE id = (SELECT tenant_id FROM memberships WHERE user_id = $1)",
+		"module off":       "UPDATE tenant_modules SET enabled = false WHERE tenant_id = (SELECT tenant_id FROM memberships WHERE user_id = $1)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := e.owner.Exec(context.Background(), "WITH t AS (UPDATE tenants SET active = true) UPDATE tenant_modules SET enabled = true"); err != nil {
+				t.Fatal(err)
+			}
+			got := inParallel(e, sql, s.Responsible.Id, func() int {
+				return visitor.do("POST", publicPath(e.tenant, "/response"), answer(s.tokens["Mia"], s.Options[0].Id), nil)
+			})
+			if !slices.Equal(got, []int{http.StatusNotFound}) {
+				t.Errorf("status %v, want 404", got)
+			}
+		})
+	}
+	if n := auditCount(e, "survey.answered"); n != 0 {
+		t.Errorf("%d answers were stored", n)
+	}
 }
 
 func TestLinksAndResultsNeedAccess(t *testing.T) {

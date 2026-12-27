@@ -44,6 +44,7 @@ function open(at: string, routes: Record<string, unknown>) {
       <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }))} />
     </Providers>,
   );
+  return { queryClient, routes: all };
 }
 
 const requests = () => vi.mocked(fetch).mock.calls.map(([input]) => input as Request);
@@ -67,6 +68,12 @@ describe("SurveyPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Als erinnert markieren" }));
     await waitFor(() => expect(requests().some((r) => r.method === "POST")).toBe(true));
     expect(await requests().find((r) => r.method === "POST")!.clone().json()).toEqual({ number: 1 });
+    // Someone may have answered while the reminders were being sent.
+    await waitFor(() => {
+      for (const path of ["/invitations", "/results"]) {
+        expect(requests().filter((r) => r.url.endsWith(path))).toHaveLength(2);
+      }
+    });
   });
 
   it("shows results but no links to people with access", async () => {
@@ -78,6 +85,17 @@ describe("SurveyPage", () => {
     expect(screen.getByText("Paul Fantasie")).toBeInTheDocument();
     expect(screen.queryByText("Verteilen")).not.toBeInTheDocument();
     expect(requests().some((r) => r.url.endsWith("/invitations"))).toBe(false);
+  });
+
+  it("removes names and answers once access is withdrawn", async () => {
+    const { queryClient, routes } = open("/vereine/t1/umfragen/s1", { [`GET ${api}`]: { ...survey, status: "closed" }, [`GET ${api}/results`]: results });
+    expect(await screen.findByText("Mia Fantasie")).toBeInTheDocument();
+    delete routes[`GET ${api}/results`];
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.queryByText("Mia Fantasie")).not.toBeInTheDocument());
+    delete routes[`GET ${api}`];
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.queryByText("Sommerfest")).not.toBeInTheDocument());
   });
 
   it("addresses members directly in the invitation", () => {
@@ -118,6 +136,15 @@ describe("PublicSurveyPage", () => {
   it("explains invalid links and closed surveys", async () => {
     open("/umfrage/t1#falsch", {});
     expect(await screen.findByText("Dieser Link ist nicht gültig.")).toBeInTheDocument();
+  });
+
+  it("disappears once the link stops working", async () => {
+    const { queryClient, routes } = open("/umfrage/t1#geheim", { [`POST ${api}`]: shown });
+    expect(await screen.findByText("Wir planen das Essen.")).toBeInTheDocument();
+    delete routes[`POST ${api}`];
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText("Dieser Link ist nicht gültig.")).toBeInTheDocument();
+    expect(screen.queryByText("Wir planen das Essen.")).not.toBeInTheDocument();
   });
 
   it("takes no answers after the deadline", async () => {

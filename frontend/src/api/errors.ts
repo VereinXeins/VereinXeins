@@ -8,6 +8,11 @@ export function hasErrorCode(err: unknown, code: string): boolean {
   return isApiError(err) && err.code === code;
 }
 
+// Cached data survives a failed refetch. It must not once the server denies access to it.
+export function dataWhileAllowed<T>({ data, error }: { data: T | undefined; error: unknown }): T | undefined {
+  return hasErrorCode(error, "not_found") || hasErrorCode(error, "forbidden") ? undefined : data;
+}
+
 export function errorMessage(err: unknown): string {
   if (isApiError(err)) {
     return err.message;
