@@ -9,7 +9,7 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 | Rolle | Code | Sieht | Darf |
 | --- | --- | --- | --- |
 | Admin | `admin` | alle Bereiche des Vereins, auch inaktive | im Verein alles: Konten, Bereiche, Ämter, Protokoll |
-| Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; Fachfunktionen folgen |
+| Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; [Aufgaben](#aufgaben) anlegen und eigene bearbeiten |
 
 ### Ressorts
 
@@ -34,6 +34,19 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Anonyme Umfragen speichern weder Name noch E-Mail-Adresse und zeigen nur Summen. Wer fehlt oder mehrfach antwortet, ist nicht erkennbar. Mit Teilnahmepflicht geht das nicht.
 - Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
 - Das Protokoll hält fest, dass eine Antwort eingegangen ist, nicht von wem und nicht welche.
+
+### Aufgaben
+
+Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+
+- Zuarbeitende sehen alle Aufgaben in ihren aktiven Bereichen. Alle anderen gibt es für sie nicht (404).
+- Anlegen können sie Aufgaben in ihren Bereichen.
+- Bearbeiten, auch Status und Teilschritte, können sie nur Aufgaben, die sie verantworten, vertreten oder angelegt haben.
+- Kommentieren können sie jede Aufgabe, die sie sehen.
+- Admins dürfen alles im ganzen Verein.
+- Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet oder Admin ist. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
+- Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
+- Aufgaben eines deaktivierten Bereichs sehen und bearbeiten nur Admins; neue lassen sich dort nicht anlegen.
 
 ### Betreiber
 
@@ -66,6 +79,10 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Namen eines anderen Kontos ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
 | Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
+| Aufgaben lesen und kommentieren | ✓ | in zugeordneten aktiven Bereichen | – | – |
+| Aufgaben anlegen | ✓ | in zugeordneten aktiven Bereichen | – | – |
+| Aufgaben bearbeiten, Status und Teilschritte ändern | ✓ | nur verantwortete, vertretene oder selbst angelegte | – | – |
+| Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | ✓ | ✓ | leer | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
@@ -91,6 +108,6 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 
 Aus dem Pilot zu übernehmen und vor der Umsetzung zu bestätigen:
 
-- **Aufgaben:** Zuarbeitende bearbeiten nur Aufgaben, die sie verantworten, vertreten oder angelegt haben. Kommentare und Dateien dürfen sie auch zu anderen Aufgaben ihrer Bereiche beisteuern.
+- **Dateien an Aufgaben:** Zuarbeitende dürfen sie wie Kommentare auch zu fremden Aufgaben ihrer Bereiche beisteuern.
 - **Bereichsübergreifende Inhalte:** Vorlagen und Wissensbasis ohne Bereich sind für alle sichtbar, aber nur von Admins änderbar.
 - **Verlauf:** Der Verlauf einer Aufgabe (Ausschnitt aus dem Protokoll) ist für alle sichtbar, die die Aufgabe sehen.

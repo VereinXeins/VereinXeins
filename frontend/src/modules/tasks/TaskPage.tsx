@@ -1,0 +1,140 @@
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import CircularProgress from "@mui/material/CircularProgress";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useCanGoBack, useParams, useRouter } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
+
+import { dataWhileAllowed } from "../../api/errors";
+import type { TaskDetail, TaskPerson } from "../../api/gen";
+import { getTaskOptions } from "../../api/gen/@tanstack/react-query.gen";
+import { useTenant } from "../../features/auth/session";
+import { ErrorAlert } from "../../shared/ErrorAlert";
+import { formatDate, formatDateTime } from "../../shared/format";
+import { PageHeader } from "../../shared/PageHeader";
+import { Panel } from "../../shared/Panel";
+import { CommentsPanel } from "./CommentsPanel";
+import { DueDate } from "./DueDate";
+import { isOverdue, priorityLabel, statusLabel } from "./labels";
+import { StatusPanel } from "./StatusPanel";
+import { StepsPanel } from "./StepsPanel";
+import { TaskDialog } from "./TaskDialog";
+
+export function TaskPage() {
+  const { id: tenantId } = useTenant();
+  const { taskId } = useParams({ from: "/authed/vereine/$tenantId/aufgaben/$taskId" });
+  const query = useQuery(getTaskOptions({ path: { tenantId, taskId } }));
+  const detail = dataWhileAllowed(query);
+  const [editing, setEditing] = useState(false);
+
+  return (
+    <>
+      <BackButton fallback={`/vereine/${tenantId}/aufgaben`} />
+      <ErrorAlert error={query.error} />
+      {query.isPending && <CircularProgress />}
+      {detail && (
+        <>
+          <PageHeader
+            icon={<TaskAltOutlinedIcon />}
+            title={detail.task.title}
+            description={[detail.task.area.name, detail.task.office?.name].filter(Boolean).join(" · ")}
+            action={
+              detail.task.canEdit && (
+                <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(true)} sx={{ flexShrink: 0 }}>
+                  Bearbeiten
+                </Button>
+              )
+            }
+          />
+          <Stack spacing={2.5}>
+            {!detail.task.area.active && <Alert severity="info">Der Bereich ist deaktiviert. Nur Admins sehen diese Aufgabe noch.</Alert>}
+            {!detail.task.canEdit && (
+              <Alert severity="info">Bearbeiten können diese Aufgabe die Verantwortlichen, die Person, die sie angelegt hat, und Admins. Du kannst unten einen Kommentar schreiben.</Alert>
+            )}
+            <Box sx={{ display: "grid", gap: 2.5, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" } }}>
+              <Stack spacing={2.5}>
+                <StatusPanel task={detail.task} />
+                {detail.description && (
+                  <Panel title="Beschreibung">
+                    <Typography sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{detail.description}</Typography>
+                  </Panel>
+                )}
+                <StepsPanel detail={detail} />
+              </Stack>
+              <Facts detail={detail} />
+            </Box>
+            <CommentsPanel detail={detail} />
+          </Stack>
+          {editing && <TaskDialog detail={detail} onClose={() => setEditing(false)} />}
+        </>
+      )}
+    </>
+  );
+}
+
+function BackButton({ fallback }: { fallback: string }) {
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  const props = { startIcon: <ArrowBackIcon />, sx: { mb: 2 } };
+  return canGoBack ? (
+    <Button {...props} onClick={() => router.history.back()}>
+      Zurück
+    </Button>
+  ) : (
+    <Button {...props} component={Link} to={fallback}>
+      Meine Aufgaben
+    </Button>
+  );
+}
+
+function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: TaskDetail }) {
+  return (
+    <Panel title="Auf einen Blick">
+      <Stack component="dl" spacing={2} sx={{ m: 0 }}>
+        <Fact label="Fällig am">
+          <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            {task.dueDate ? formatDate(task.dueDate) : "ohne Frist"}
+            {isOverdue(task) && <DueDate task={task} />}
+          </Stack>
+        </Fact>
+        <Fact label="Verantwortlich">
+          <PersonName person={task.responsible} />
+        </Fact>
+        <Fact label="Vertretung">
+          <PersonName person={task.deputy} />
+        </Fact>
+        <Fact label="Priorität">{priorityLabel[task.priority]}</Fact>
+        <Fact label="Angelegt">
+          {createdBy.displayName}, {formatDateTime(createdAt)}
+        </Fact>
+        {closedAt && <Fact label={statusLabel[task.status]}>{formatDateTime(closedAt)}</Fact>}
+      </Stack>
+    </Panel>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <Typography component="dt" variant="body2" color="textSecondary">
+        {label}
+      </Typography>
+      <Box component="dd" sx={{ m: 0, overflowWrap: "anywhere" }}>
+        {children}
+      </Box>
+    </div>
+  );
+}
+
+function PersonName({ person }: { person?: TaskPerson }) {
+  if (!person) {
+    return "niemand";
+  }
+  return person.hasAccess ? person.displayName : `${person.displayName} (kein Zugang mehr zum Bereich)`;
+}

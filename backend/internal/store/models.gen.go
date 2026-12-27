@@ -163,6 +163,45 @@ type SurveysViewer struct {
 	UserID   int64
 }
 
+type TasksComment struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	TaskID    uuid.UUID
+	AuthorID  int64
+	Text      string
+	CreatedAt time.Time
+}
+
+type TasksStep struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	TaskID   uuid.UUID
+	Position int32
+	Title    string
+	DoneAt   *time.Time
+	DoneBy   *int64
+}
+
+type TasksTask struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	AreaID        int64
+	OfficeID      *int64
+	Title         string
+	Description   string
+	ResponsibleID *int64
+	DeputyID      *int64
+	DueDate       *time.Time
+	Priority      string
+	Status        string
+	WaitingFor    *string
+	WaitingWhat   *string
+	CreatedBy     int64
+	ClosedAt      *time.Time
+	Version       int64
+	CreatedAt     time.Time
+}
+
 type Tenant struct {
 	ID        uuid.UUID
 	Name      string
