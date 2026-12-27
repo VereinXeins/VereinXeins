@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, deleteOwnPicture, getHealth, getMe, getOverview, getOwnPicture, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, importMembers, listAreas, listAuditEntries, listMembers, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, recordSurveyReminder, resetAccountPassword, resetUserPassword, saveOwnPicture, startSurvey, updateArea, updateMember, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateTenantModule, updateTenantSetup, updateUser } from '../sdk.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateTenantSetupData, UpdateTenantSetupError, UpdateTenantSetupResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { addTaskComment, addTaskStep, answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTask, createTenant, createUser, deleteOffice, deleteOwnPicture, deleteTaskStep, getHealth, getMe, getOverview, getOwnPicture, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, getTask, importMembers, listAreas, listAuditEntries, listMembers, listMyTasks, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTaskAssignees, listTasks, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, orderTaskSteps, recordSurveyReminder, resetAccountPassword, resetUserPassword, saveOwnPicture, startSurvey, updateArea, updateMember, updateOffice, updateSurvey, updateSurveyViewers, updateTask, updateTaskStatus, updateTaskStep, updateTenant, updateTenantModule, updateTenantSetup, updateUser } from '../sdk.gen';
+import type { AddTaskCommentData, AddTaskCommentError, AddTaskCommentResponse, AddTaskStepData, AddTaskStepError, AddTaskStepResponse, AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, DeleteTaskStepData, DeleteTaskStepError, DeleteTaskStepResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, GetTaskData, GetTaskError, GetTaskResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListMyTasksData, ListMyTasksError, ListMyTasksResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTaskAssigneesData, ListTaskAssigneesError, ListTaskAssigneesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, OrderTaskStepsData, OrderTaskStepsError, OrderTaskStepsResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTaskData, UpdateTaskError, UpdateTaskResponse, UpdateTaskStatusData, UpdateTaskStatusError, UpdateTaskStatusResponse, UpdateTaskStepData, UpdateTaskStepError, UpdateTaskStepResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateTenantSetupData, UpdateTenantSetupError, UpdateTenantSetupResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -570,6 +570,214 @@ export const getSurveyResultsOptions = (options: Options<GetSurveyResultsData>) 
     },
     queryKey: getSurveyResultsQueryKey(options)
 });
+
+export const listMyTasksQueryKey = (options?: Options<ListMyTasksData>) => createQueryKey('listMyTasks', options);
+
+/**
+ * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the module switched on. Tasks in deactivated areas are left out.
+ */
+export const listMyTasksOptions = (options?: Options<ListMyTasksData>) => queryOptions<ListMyTasksResponse, ListMyTasksError, ListMyTasksResponse, ReturnType<typeof listMyTasksQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listMyTasks({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listMyTasksQueryKey(options)
+});
+
+export const listTasksQueryKey = (options: Options<ListTasksData>) => createQueryKey('listTasks', options);
+
+/**
+ * All tasks in the areas the caller can access.
+ */
+export const listTasksOptions = (options: Options<ListTasksData>) => queryOptions<ListTasksResponse, ListTasksError, ListTasksResponse, ReturnType<typeof listTasksQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTasks({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTasksQueryKey(options)
+});
+
+/**
+ * Needs access to the area.
+ */
+export const createTaskMutation = (options?: Partial<Options<CreateTaskData>>): UseMutationOptions<CreateTaskResponse, CreateTaskError, Options<CreateTaskData>> => {
+    const mutationOptions: UseMutationOptions<CreateTaskResponse, CreateTaskError, Options<CreateTaskData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createTask({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listTaskAssigneesQueryKey = (options: Options<ListTaskAssigneesData>) => createQueryKey('listTaskAssignees', options);
+
+/**
+ * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ */
+export const listTaskAssigneesOptions = (options: Options<ListTaskAssigneesData>) => queryOptions<ListTaskAssigneesResponse, ListTaskAssigneesError, ListTaskAssigneesResponse, ReturnType<typeof listTaskAssigneesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTaskAssignees({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTaskAssigneesQueryKey(options)
+});
+
+export const getTaskQueryKey = (options: Options<GetTaskData>) => createQueryKey('getTask', options);
+
+/**
+ * Tasks in areas without access answer 404.
+ */
+export const getTaskOptions = (options: Options<GetTaskData>) => queryOptions<GetTaskResponse, GetTaskError, GetTaskResponse, ReturnType<typeof getTaskQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getTask({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getTaskQueryKey(options)
+});
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const updateTaskMutation = (options?: Partial<Options<UpdateTaskData>>): UseMutationOptions<UpdateTaskResponse, UpdateTaskError, Options<UpdateTaskData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTaskResponse, UpdateTaskError, Options<UpdateTaskData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTask({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const updateTaskStatusMutation = (options?: Partial<Options<UpdateTaskStatusData>>): UseMutationOptions<UpdateTaskStatusResponse, UpdateTaskStatusError, Options<UpdateTaskStatusData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTaskStatusResponse, UpdateTaskStatusError, Options<UpdateTaskStatusData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTaskStatus({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task. Adds the step at the end.
+ */
+export const addTaskStepMutation = (options?: Partial<Options<AddTaskStepData>>): UseMutationOptions<AddTaskStepResponse, AddTaskStepError, Options<AddTaskStepData>> => {
+    const mutationOptions: UseMutationOptions<AddTaskStepResponse, AddTaskStepError, Options<AddTaskStepData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addTaskStep({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const orderTaskStepsMutation = (options?: Partial<Options<OrderTaskStepsData>>): UseMutationOptions<OrderTaskStepsResponse, OrderTaskStepsError, Options<OrderTaskStepsData>> => {
+    const mutationOptions: UseMutationOptions<OrderTaskStepsResponse, OrderTaskStepsError, Options<OrderTaskStepsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await orderTaskSteps({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task.
+ */
+export const deleteTaskStepMutation = (options?: Partial<Options<DeleteTaskStepData>>): UseMutationOptions<DeleteTaskStepResponse, DeleteTaskStepError, Options<DeleteTaskStepData>> => {
+    const mutationOptions: UseMutationOptions<DeleteTaskStepResponse, DeleteTaskStepError, Options<DeleteTaskStepData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteTaskStep({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ */
+export const updateTaskStepMutation = (options?: Partial<Options<UpdateTaskStepData>>): UseMutationOptions<UpdateTaskStepResponse, UpdateTaskStepError, Options<UpdateTaskStepData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTaskStepResponse, UpdateTaskStepError, Options<UpdateTaskStepData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTaskStep({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * For everyone who can see the task.
+ */
+export const addTaskCommentMutation = (options?: Partial<Options<AddTaskCommentData>>): UseMutationOptions<AddTaskCommentResponse, AddTaskCommentError, Options<AddTaskCommentData>> => {
+    const mutationOptions: UseMutationOptions<AddTaskCommentResponse, AddTaskCommentError, Options<AddTaskCommentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await addTaskComment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 /**
  * For members without an account. Unknown tokens, suspended tenants and switched-off modules all answer the same 404.

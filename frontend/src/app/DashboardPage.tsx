@@ -24,6 +24,8 @@ import { SetupCard } from "../features/setup/SetupCard";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { surveyAttention } from "../modules/surveys/attention";
 import { RunningSurveysPanel } from "../modules/surveys/RunningSurveysPanel";
+import { canSeeTasks } from "../modules/tasks/access";
+import { MyTasksPanel } from "../modules/tasks/MyTasksPanel";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { roleLabel, tenantKindLabel } from "../shared/format";
 import { HeroBanner } from "../shared/HeroBanner";
@@ -118,6 +120,7 @@ export function DashboardPage() {
 
       <Box sx={{ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" } }}>
         <Stack spacing={3}>
+          {canSeeTasks(tenant) && <MyTasksPanel />}
           <AttentionPanel items={attention} state={attentionState} />
           {surveys.data && seesSurveys && <RunningSurveysPanel tenantId={tenant.id} surveys={surveys.data} />}
         </Stack>

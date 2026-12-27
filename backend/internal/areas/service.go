@@ -27,15 +27,32 @@ func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Area, error) {
 	var list []store.Area
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
-		if p.IsAdmin() {
-			list, err = q.ListAreas(ctx, p.TenantID)
-		} else {
-			list, err = access.VisibleAreas(ctx, q, p)
-		}
+		list, err = Readable(ctx, q, p)
 		return err
 	})
+	return list, err
+}
+
+// Readable returns the areas whose content p may read, which for admins includes inactive ones.
+// It takes part in the transaction of the caller.
+func Readable(ctx context.Context, q *store.Queries, p access.Principal) (list []store.Area, err error) {
+	if p.IsAdmin() {
+		list, err = q.ListAreas(ctx, p.TenantID)
+	} else {
+		list, err = access.VisibleAreas(ctx, q, p)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("list areas: %w", err)
+	}
+	return list, nil
+}
+
+// OfficeNames lists the offices of all areas. It takes part in the transaction of the caller, who has to
+// check whether they may be shown.
+func OfficeNames(ctx context.Context, q *store.Queries, p access.Principal) ([]store.ListOfficeNamesRow, error) {
+	list, err := q.ListOfficeNames(ctx, p.TenantID)
+	if err != nil {
+		return nil, fmt.Errorf("list office names: %w", err)
 	}
 	return list, nil
 }
@@ -296,7 +313,11 @@ func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64
 		if err != nil {
 			return err
 		}
-		if err := q.DeleteOffice(ctx, store.DeleteOfficeParams{TenantID: p.TenantID, ID: id}); err != nil {
+		err = q.DeleteOffice(ctx, store.DeleteOfficeParams{TenantID: p.TenantID, ID: id})
+		if database.IsForeignKeyViolation(err) {
+			return apperr.Conflict("Das Amt wird noch verwendet, zum Beispiel in einer Aufgabe, und lässt sich deshalb nicht löschen.")
+		}
+		if err != nil {
 			return fmt.Errorf("delete office: %w", err)
 		}
 		return audit.Record(ctx, q, p, audit.Entry{

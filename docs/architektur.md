@@ -146,6 +146,8 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Eigene Aufgaben über alle Vereine (noch ohne Seite) | `/api/my-tasks` | `modules/tasks`, `areas`, `users` | wie „Aufgaben“, über alle eigenen Mandanten |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
@@ -192,12 +194,12 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 
 - **Der Mandant steht in der URL**, in der API (`/api/tenants/{tenantId}/…`) und im Browser (`/vereine/{tenantId}/…`). So arbeitet jeder Browser-Tab in seinem Verein, und der Query-Cache ist je Verein getrennt.
 - `access.Account` ist die angemeldete Person mit ihren Mitgliedschaften, `access.Principal` diese Person in einem Mandanten. `access.MustPrincipal(ctx, req.TenantId)` lehnt fremde und unbekannte Mandanten gleich ab (403).
-- Jeder Zugriff auf Mandantendaten, auch lesend, läuft in `database.InTenant` und filtert zusätzlich selbst nach `tenant_id`.
+- Jeder Zugriff auf Mandantendaten, auch lesend, läuft in `database.InTenant` und filtert zusätzlich selbst nach `tenant_id`. Lesen mit mehreren Abfragen, die denselben Stand sehen müssen, etwa Rechteprüfung und Daten, läuft in `database.InTenantSnapshot`.
 - **Row-Level Security** ist die zweite Schutzschicht: Vergisst eine Abfrage den Filter, liefert die Datenbank trotzdem nur Zeilen des gesetzten Mandanten, ohne Mandant gar keine. Fremdschlüssel zwischen Mandantentabellen enthalten `tenant_id`, Verweise über Mandanten hinweg lehnt die Datenbank ab.
 - Row-Level Security gilt nicht für den Eigentümer der Tabellen und Superuser. Auf dem Server und in den Integrationstests verbindet sich die Anwendung mit einer eingeschränkten Rolle; lokal mit `make up` ist sie Superuser, dort greift nur der Filter im Code.
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
-- Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
+- Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
 - **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
@@ -213,7 +215,7 @@ backend/
     store/                  generiert (sqlc): typisierte Queries; queries/*.sql von Hand
     platform/
       config/               Umgebungsvariablen
-      database/             Pool, Migrationen (go:embed), InTx, InTenant
+      database/             Pool, Migrationen (go:embed), InTx, InTenant, InTenantSnapshot
       httpapi/              Echo, Middleware-Kette, Validator, Fehlerformat
     apperr/                 Fehler mit stabilem Code und deutscher Meldung
     access/                 Principal, Rollen, Bereichssichtbarkeit
@@ -226,6 +228,7 @@ backend/
     tenantmodules/          Module je Verein ein- und ausschalten
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
     modules/surveys/        Modul Umfragen (Prozess S01)
+    modules/tasks/          Modul Aufgaben
     architecture/           Test für die Grenzen zwischen Kern und Modulen
     system/                 Health-Check
     devseed/                Demovereine und -konten über die regulären Services
@@ -257,6 +260,7 @@ flowchart TB
 
     subgraph modules["Module"]
         surveys["modules/surveys<br/>Umfragen"]
+        tasks["modules/tasks<br/>Aufgaben"]
     end
 
     subgraph core["Gemeinsamer Kern"]
@@ -276,8 +280,9 @@ flowchart TB
     app --> domain
     app --> modules
     surveys --> members & users & tenantmodules
-    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys --> core
-    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys --> database
+    tasks --> areas & users & tenantmodules
+    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks --> core
+    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -286,7 +291,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,tenantmodules,tenantsetup,surveys,system navy
+    class tenants,users,auth,areas,members,tenantmodules,tenantsetup,surveys,tasks,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -301,7 +306,7 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder und Umfragen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen und Aufgaben tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
@@ -309,12 +314,12 @@ flowchart TB
 
 ### Kern und Module
 
-Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys`. Alles andere ist Kern.
+Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Alles andere ist Kern.
 
 - **Steckbrief:** Jedes Modul hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
 - **Freischaltung:** Nur Betreiber schalten Module je Verein ein und aus (Admin-Bereich, „Module“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
 - **Prüfung:** Jeder Service-Aufruf eines Moduls beginnt mit `access.RequireModule`. Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
-- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
+- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups`, `areas.Readable` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
 
 Diese Regeln prüft `make check`:
 
@@ -369,6 +374,17 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - **Verzweigungen** (`goTo`) führen nur vorwärts oder zum Ende. Es gilt der Reihe nach: Ziel der gewählten Option (nur bei Einzelauswahl), Ziel der Frage, Ziel des Abschnitts nach seiner letzten Frage, sonst die nächste Frage.
 - Angenommen werden nur Antworten auf Fragen, die auf dem Weg durch das Formular lagen. Den Weg berechnen Backend und Frontend getrennt; `visited.testdata.json` prüft beide mit denselben Fällen.
 
+### Aufgaben
+
+- Teilschritte gehören zur Aufgabe und teilen deren `version`: Abhaken, Umbenennen und Umsortieren erhöhen sie. Kommentare lassen sich nur ergänzen und erhöhen sie nicht, damit sie niemandem beim Bearbeiten dazwischenkommen.
+- Der erste erledigte Teilschritt setzt eine offene Aufgabe auf „In Arbeit“. „Wartet auf Zulieferung“ verlangt, auf wen gewartet wird; beim Verlassen des Status entfällt die Angabe.
+- Aufgaben werden nicht gelöscht, sondern erledigt oder verworfen, und lassen sich wieder öffnen.
+- Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich. Verliert jemand ihn später, bleibt die Person eingetragen und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
+- Ein Amt, auf das eine Aufgabe verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
+- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschaltetem Modul, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
+- Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
+- Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
+
 ## Datenmodell
 
 ```mermaid
@@ -388,6 +404,12 @@ erDiagram
     participants |o--o{ answers : "zugeordnet"
     surveys ||--o{ reminders : "erinnert"
     memberships ||--o{ reminders : "verschickt"
+    areas ||--o{ tasks : "hat"
+    offices |o--o{ tasks : "betrifft"
+    memberships |o--o{ tasks : "verantwortet, vertritt, legt an"
+    tasks ||--o{ steps : "hat"
+    tasks ||--o{ comments : "hat"
+    memberships ||--o{ comments : "schreibt"
     tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
     users ||--o| user_pictures : "hat"
@@ -520,6 +542,42 @@ erDiagram
         timestamptz sent_at
         bigint sent_by FK
     }
+    tasks {
+        uuid id PK
+        uuid tenant_id FK
+        bigint area_id FK
+        bigint office_id FK "optional"
+        text title
+        text description
+        bigint responsible_id FK "optional"
+        bigint deputy_id FK "optional"
+        date due_date "optional"
+        text priority "normal | important | very_important"
+        text status "open | in_progress | waiting | done | discarded"
+        text waiting_for "nur bei waiting"
+        text waiting_what "nur bei waiting, optional"
+        bigint created_by FK
+        timestamptz closed_at "nur bei done und discarded"
+        bigint version
+        timestamptz created_at
+    }
+    steps {
+        uuid id PK
+        uuid tenant_id FK
+        uuid task_id FK
+        integer position "eindeutig je Aufgabe"
+        text title
+        timestamptz done_at "leer: offen"
+        bigint done_by FK "leer: offen"
+    }
+    comments {
+        uuid id PK
+        uuid tenant_id FK
+        uuid task_id FK
+        bigint author_id FK
+        text text
+        timestamptz created_at
+    }
     user_areas {
         uuid tenant_id FK
         bigint user_id PK, FK
@@ -573,8 +631,11 @@ erDiagram
 | `surveys.answers` | Jede eingegangene Antwort, auch mehrfache und nicht zugeordnete. Welche zählt, wird beim Lesen berechnet: die erste je Person. Geändert wird nur die Zuordnung zum Mitglied |
 | `surveys.options`, `surveys.answer_options`, `surveys.response_options` | Unbenutzt wie `surveys.surveys.multiple_choice`, entfallen mit einer späteren Migration |
 | `surveys.reminders` | Von Hand verschickte Erinnerungen, höchstens zwei je Umfrage |
+| `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
+| `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge. Werden gelöscht |
+| `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
-| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
+| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
@@ -606,12 +667,15 @@ frontend/src/
 | `/einrichtung` | Ersteinrichtung der App | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
-| `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
+| `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, eigene Aufgaben, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in vier Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Rolle, Ressorts und Ämtern, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
+| `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | Mitglied, wenn das Modul eingeschaltet ist |
+| `/vereine/{id}/aufgaben/alle` | Alle Aufgaben der eigenen Bereiche mit Filtern, die in der Adresse stehen | wie oben |
+| `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: Admin, Verantwortliche, Vertretung, wer sie angelegt hat) |
 | `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen | verantwortliche Person; mit Zugriff nur das Ergebnis |
@@ -633,7 +697,7 @@ Regeln:
 
 ## Offene Architekturthemen
 
-- **Ereignisse zwischen Modulen** ([ADR-0014](adr/0014-modularer-monolith.md)) entstehen, wenn ein zweites Modul sie braucht.
+- **Ereignisse zwischen Modulen** ([ADR-0014](adr/0014-modularer-monolith.md)) entstehen, wenn ein Modul sie braucht.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).
 - Code-Splitting im Frontend, sobald mehr Seiten dazukommen (aktuell ein Bundle von ca. 700 kB, 220 kB gzip).
