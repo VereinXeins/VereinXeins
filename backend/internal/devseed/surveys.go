@@ -4,14 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 )
 
 type demoSurvey struct {
@@ -28,10 +26,7 @@ func demoSurveys() []demoSurvey {
 }
 
 func (s *seeder) createSurveys(ctx context.Context) error {
-	if _, err := tenantmodules.NewService(s.pool, surveys.Manifest).SetEnabled(ctx, s.principals[admin].Account, s.tenantID, surveys.Manifest.Key, true); err != nil {
-		return fmt.Errorf("switch on: %w", err)
-	}
-	if err := s.signIn(ctx); err != nil {
+	if err := s.switchOn(ctx, surveys.Manifest); err != nil {
 		return err
 	}
 	svc := surveys.NewService(s.pool)
@@ -61,8 +56,7 @@ func (s *seeder) createSurvey(ctx context.Context, svc *surveys.Service, d demoS
 	if d.runsFor == 0 {
 		return nil
 	}
-	deadline := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, d.runsFor)
-	if survey, err = svc.Start(ctx, responsible, survey.ID, survey.Version, deadline); err != nil {
+	if survey, err = svc.Start(ctx, responsible, survey.ID, survey.Version, s.today.AddDate(0, 0, d.runsFor)); err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(survey.Token)

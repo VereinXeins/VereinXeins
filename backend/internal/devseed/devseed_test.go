@@ -12,6 +12,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/testsupport"
 )
 
@@ -30,7 +31,8 @@ func TestRun(t *testing.T) {
 	want := []struct {
 		operator                                   bool
 		areas, offices, surveys, running, answered int
-	}{{true, 6, 5, 3, 2, 1}, {false, 2, 2, 3, 2, 1}, {false, 3, 3, 3, 2, 1}}
+		tasks, ownTasks                            int
+	}{{true, 6, 5, 3, 2, 1, 10, 6}, {false, 2, 2, 3, 2, 1, 2, 2}, {false, 3, 3, 3, 2, 1, 4, 2}}
 	for i, acc := range devseed.Accounts {
 		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, auth.Client{IP: "127.0.0.1"})
 		if err != nil {
@@ -66,8 +68,21 @@ func TestRun(t *testing.T) {
 				got.answered++
 			}
 		}
+		all, err := tasks.NewService(pool).List(ctx, principal, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		own, err := tasks.NewService(pool).Mine(ctx, account, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got.tasks, got.ownTasks = len(all), len(own)
 		if got != want[i] {
 			t.Errorf("%s: got %+v, want %+v", acc.Username, got, want[i])
+		}
+
+		if !account.Memberships[0].Setup.Finished {
+			t.Errorf("%s: the demo club still asks for its setup", acc.Username)
 		}
 
 		people, err := members.NewService(pool).List(ctx, principal)

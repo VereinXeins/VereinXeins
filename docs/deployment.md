@@ -83,7 +83,7 @@ Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment den Demo
 | `zuarbeit@example.org` | Zuarbeit | Jugend, Mitgliederverwaltung | Jugend, Turnen |
 | `bezirk@example.org` | Zuarbeit | Sport, Veranstaltungen | Tischtennis, Fußball, Festausschuss |
 
-Dazu kommen Ämter, 30 erfundene Mitglieder und Umfragen als Entwurf und laufend. Alle E-Mail-Adressen enden auf `example.org`.
+Dazu kommen Ämter, 30 erfundene Mitglieder, Umfragen als Entwurf und laufend sowie Aufgaben in jedem Status. Alle E-Mail-Adressen enden auf `example.org`.
 
 Alle drei Konten haben dasselbe Passwort: Wer es kennt, kann sich auch als Admin anmelden. Deshalb ein langes, zufälliges Passwort wählen und nur an Personen geben, die Admin sein dürfen.
 

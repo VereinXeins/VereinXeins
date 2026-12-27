@@ -17,6 +17,8 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantsetup"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
@@ -67,7 +69,13 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		return ErrNotEmpty
 	}
 
-	s := &seeder{pool: pool, auth: authSvc, accounts: map[string]Account{}, areaIDs: map[string]int64{}, principals: map[string]access.Principal{}}
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		return fmt.Errorf("load time zone: %w", err)
+	}
+	y, m, d := time.Now().In(berlin).Date()
+
+	s := &seeder{pool: pool, today: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), auth: authSvc, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
 	for _, a := range accounts {
 		// The services leave this to the API, which would later refuse the login.
 		if n := utf8.RuneCountInString(a.Password); n < 8 || n > 256 {
@@ -86,6 +94,8 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		{"offices", s.createOffices},
 		{"members", s.createMembers},
 		{"surveys", s.createSurveys},
+		{"tasks", s.createTasks},
+		{"finished setup", s.finishSetup},
 	} {
 		if err := step.run(ctx); err != nil {
 			return fmt.Errorf("seed %s: %w", step.name, err)
@@ -94,12 +104,18 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 	return nil
 }
 
+type office struct{ area, name string }
+
 type seeder struct {
 	pool     *pgxpool.Pool
 	auth     *auth.Service
 	accounts map[string]Account
 	tenantID uuid.UUID
-	areaIDs  map[string]int64
+	// today is the day in Germany as midnight UTC, the form in which the services expect dates.
+	today   time.Time
+	areaIDs map[string]int64
+	// officeIDs needs the area as well, because several areas have an office with the same name.
+	officeIDs map[office]int64
 	// principals has the accounts with the rights they had when they last signed in.
 	principals map[string]access.Principal
 }
@@ -197,13 +213,22 @@ func (s *seeder) signIn(ctx context.Context) error {
 	return nil
 }
 
+func (s *seeder) switchOn(ctx context.Context, module tenantmodules.Manifest) error {
+	if _, err := tenantmodules.NewService(s.pool, module).SetEnabled(ctx, s.principals[admin].Account, s.tenantID, module.Key, true); err != nil {
+		return fmt.Errorf("switch on: %w", err)
+	}
+	return s.signIn(ctx)
+}
+
 func (s *seeder) createOffices(ctx context.Context) error {
 	svc := areas.NewService(s.pool)
 	for _, o := range demoOffices {
 		in := areas.OfficeInput{Name: o.name, HolderID: s.idOf(o.holder), DeputyID: s.idOf(o.deputy)}
-		if _, err := svc.CreateOffice(ctx, s.principals[admin], s.areaIDs[o.area], in); err != nil {
+		created, err := svc.CreateOffice(ctx, s.principals[admin], s.areaIDs[o.area], in)
+		if err != nil {
 			return fmt.Errorf("%q: %w", o.name, err)
 		}
+		s.officeIDs[office{o.area, o.name}] = created.ID
 	}
 	return nil
 }
@@ -228,5 +253,14 @@ func (s *seeder) createMembers(ctx context.Context) error {
 		return err
 	}
 	_, err = svc.Update(ctx, s.principals[zuarbeit], former.ID, members.UpdateInput{Input: formerMember, Active: false, Version: former.Version})
+	return err
+}
+
+// finishSetup spares the demo club the guided setup, which is meant for clubs without data.
+func (s *seeder) finishSetup(ctx context.Context) error {
+	p := s.principals[admin]
+	setup := p.Memberships[0].Setup
+	setup.Finished = true
+	_, err := tenantsetup.NewService(s.pool).Update(ctx, p, setup)
 	return err
 }
