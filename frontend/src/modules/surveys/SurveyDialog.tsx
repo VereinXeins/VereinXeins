@@ -7,6 +7,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import FormHelperText from "@mui/material/FormHelperText";
 import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
@@ -37,6 +38,7 @@ export function SurveyDialog({ survey, onClose }: { survey?: Survey; onClose: ()
   const [options, setOptions] = useState(survey?.options.map((o) => o.label) ?? ["", ""]);
   const [multipleChoice, setMultipleChoice] = useState(survey?.multipleChoice ?? false);
   const [mandatory, setMandatory] = useState(survey?.mandatory ?? false);
+  const [anonymous, setAnonymous] = useState(survey?.anonymous ?? false);
   const [targetGroups, setTargetGroups] = useState<TargetGroup[]>(survey?.targetGroups ?? []);
 
   const onSuccess = async () => {
@@ -55,7 +57,7 @@ export function SurveyDialog({ survey, onClose }: { survey?: Survey; onClose: ()
     if (!department) {
       return;
     }
-    const body = { name, description, department, options, multipleChoice, mandatory, targetGroups };
+    const body = { name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups };
     if (survey) {
       update.mutate({ path: { tenantId, surveyId: survey.id }, body: { ...body, version } });
     } else {
@@ -82,6 +84,7 @@ export function SurveyDialog({ survey, onClose }: { survey?: Survey; onClose: ()
                   Antwortoptionen: latest.options.map((o) => o.label).join(", "),
                   "Mehrere Antworten": latest.multipleChoice ? "ja" : "nein",
                   Teilnahmepflicht: latest.mandatory ? "ja" : "nein",
+                  Anonym: latest.anonymous ? "ja" : "nein",
                   Zielgruppen: latest.targetGroups.map((g) => targetGroupLabel[g]).join(", "),
                 }}
               />
@@ -146,7 +149,21 @@ export function SurveyDialog({ survey, onClose }: { survey?: Survey; onClose: ()
               control={<Switch checked={multipleChoice} onChange={(e) => setMultipleChoice(e.target.checked)} />}
               label="Mehrere Antworten möglich"
             />
-            <FormControlLabel control={<Switch checked={mandatory} onChange={(e) => setMandatory(e.target.checked)} />} label="Teilnahme ist Pflicht" />
+            <FormControlLabel
+              control={<Switch checked={mandatory} disabled={anonymous} onChange={(e) => setMandatory(e.target.checked)} />}
+              label="Teilnahme ist Pflicht"
+            />
+            <div>
+              <FormControlLabel
+                control={<Switch checked={anonymous} disabled={mandatory} onChange={(e) => setAnonymous(e.target.checked)} />}
+                label="Anonym"
+              />
+              <FormHelperText>
+                {anonymous
+                  ? "Ohne Namen lässt sich nicht erkennen, wer noch fehlt oder mehrfach antwortet. Erinnerungen gehen an alle."
+                  : "Wer antwortet, muss Name und E-Mail-Adresse angeben. Eine Umfrage mit Teilnahmepflicht kann nicht anonym sein."}
+              </FormHelperText>
+            </div>
           </Stack>
         </DialogContent>
         <DialogActions>

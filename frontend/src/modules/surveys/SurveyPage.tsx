@@ -21,6 +21,7 @@ export function SurveyPage() {
   const { surveyId } = useParams({ from: "/authed/vereine/$tenantId/umfragen/$surveyId" });
   const query = useQuery(getSurveyOptions({ path: { tenantId, surveyId } }));
   const survey = dataWhileAllowed(query);
+  const responsible = survey?.responsible.id === me.user.id;
 
   return (
     <>
@@ -35,8 +36,8 @@ export function SurveyPage() {
           <Stack spacing={2}>
             <Typography sx={{ whiteSpace: "pre-line" }}>{survey.description}</Typography>
             {survey.status === "draft" && <Typography color="textSecondary">Die Umfrage ist noch nicht gestartet.</Typography>}
-            {survey.status === "running" && survey.responsible.id === me.user.id && <DistributionCard survey={survey} />}
-            {survey.status !== "draft" && <ResultsCard survey={survey} />}
+            {survey.status === "running" && responsible && <DistributionCard survey={survey} />}
+            {survey.status !== "draft" && <ResultsCard survey={survey} responsible={responsible} />}
           </Stack>
         </>
       )}

@@ -50,8 +50,9 @@ type Survey struct {
 	Responsible  Person
 	Viewers      []Person
 	Participants int64
-	Responded    int64
-	Reminders    []store.SurveysReminder
+	// Responded is the number of answers that count.
+	Responded int64
+	Reminders []store.SurveysReminder
 	// DueReminder is 1 or 2, or 0 if none is due.
 	DueReminder int
 }
@@ -100,6 +101,7 @@ type Input struct {
 	Options           []string
 	MultipleChoice    bool
 	Mandatory         bool
+	Anonymous         bool
 	TargetGroups      []members.TargetGroup
 }
 
@@ -123,7 +125,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Sur
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		row, err := q.CreateSurvey(ctx, store.CreateSurveyParams{
 			ID: id, TenantID: p.TenantID, ResponsibleID: p.ID, Department: string(in.Department), Name: in.Name, Description: in.Description,
-			MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, TargetGroups: groupStrings(in.TargetGroups),
+			MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: groupStrings(in.TargetGroups),
 		})
 		if err != nil {
 			return nameTaken(err)
@@ -161,7 +163,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		}
 		if _, err := q.UpdateSurvey(ctx, store.UpdateSurveyParams{
 			TenantID: p.TenantID, ID: id, Department: string(in.Department), Name: in.Name, Description: in.Description,
-			MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, TargetGroups: groupStrings(in.TargetGroups),
+			MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: groupStrings(in.TargetGroups),
 		}); err != nil {
 			return nameTaken(err)
 		}
@@ -205,7 +207,11 @@ func (s *Service) Start(ctx context.Context, p access.Principal, id uuid.UUID, v
 				return err
 			}
 		}
-		if _, err := q.StartSurvey(ctx, store.StartSurveyParams{TenantID: p.TenantID, ID: id, StartedAt: now, Deadline: deadline}); err != nil {
+		token := make([]byte, tokenBytes)
+		if _, err := rand.Read(token); err != nil {
+			return fmt.Errorf("generate token: %w", err)
+		}
+		if _, err := q.StartSurvey(ctx, store.StartSurveyParams{TenantID: p.TenantID, ID: id, StartedAt: now, Deadline: deadline, Token: token}); err != nil {
 			return fmt.Errorf("start survey: %w", err)
 		}
 		return record(ctx, q, p, id, "survey.started", "Umfrage gestartet", nil)
@@ -339,6 +345,14 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 	if err != nil {
 		return nil, fmt.Errorf("count participants: %w", err)
 	}
+	answers, err := q.ListSurveyAnswers(ctx, store.ListSurveyAnswersParams{TenantID: p.TenantID, SurveyIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list answers: %w", err)
+	}
+	answersOf := map[uuid.UUID][]store.SurveysAnswer{}
+	for _, a := range answers {
+		answersOf[a.SurveyID] = append(answersOf[a.SurveyID], a)
+	}
 	reminders, err := q.ListSurveyReminders(ctx, store.ListSurveyRemindersParams{TenantID: p.TenantID, SurveyIds: ids})
 	if err != nil {
 		return nil, fmt.Errorf("list reminders: %w", err)
@@ -372,7 +386,7 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 		}
 		for _, c := range counts {
 			if c.SurveyID == r.ID {
-				survey.Participants, survey.Responded = c.Participants, c.Responded
+				survey.Participants = c.Participants
 			}
 		}
 		for _, sent := range reminders {
@@ -380,7 +394,8 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 				survey.Reminders = append(survey.Reminders, sent)
 			}
 		}
-		if survey.Status == Running && survey.Responded < survey.Participants {
+		survey.Responded = int64(len(counted(answersOf[r.ID])))
+		if survey.Status == Running && int64(len(answeredParticipants(answersOf[r.ID]))) < survey.Participants {
 			survey.DueReminder = dueReminder(*r.StartedAt, sentDays(survey.Reminders), now)
 		}
 		out = append(out, survey)
@@ -408,12 +423,8 @@ func addParticipant(ctx context.Context, q *store.Queries, p access.Principal, s
 	if err != nil {
 		return fmt.Errorf("generate id: %w", err)
 	}
-	token := make([]byte, tokenBytes)
-	if _, err := rand.Read(token); err != nil {
-		return fmt.Errorf("generate token: %w", err)
-	}
 	if err := q.AddSurveyParticipant(ctx, store.AddSurveyParticipantParams{
-		ID: id, TenantID: p.TenantID, SurveyID: surveyID, MemberID: m.ID, TargetGroups: m.TargetGroups, Token: token,
+		ID: id, TenantID: p.TenantID, SurveyID: surveyID, MemberID: m.ID, TargetGroups: m.TargetGroups,
 	}); err != nil {
 		return fmt.Errorf("add participant: %w", err)
 	}
@@ -474,6 +485,9 @@ func normalize(in Input) (Input, error) {
 		return Input{}, apperr.Invalid("Bitte mindestens eine Zielgruppe wählen.")
 	}
 	in.TargetGroups = groups
+	if in.Mandatory && in.Anonymous {
+		return Input{}, apperr.Invalid("Eine Umfrage mit Teilnahmepflicht kann nicht anonym sein.")
+	}
 	return in, nil
 }
 
@@ -493,6 +507,7 @@ func changedFields(before Survey, in Input) []string {
 		{"options", slices.Equal(labels, in.Options)},
 		{"multipleChoice", before.MultipleChoice == in.MultipleChoice},
 		{"mandatory", before.Mandatory == in.Mandatory},
+		{"anonymous", before.Anonymous == in.Anonymous},
 		{"targetGroups", slices.Equal(before.TargetGroups, groupStrings(in.TargetGroups))},
 	} {
 		if !f.same {

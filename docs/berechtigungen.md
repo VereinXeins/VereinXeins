@@ -27,8 +27,12 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen und Zugriff vergeben.
 - Namen sind je Verein eindeutig. Wer einen vergebenen Namen wählt, erfährt dadurch, dass es eine solche Umfrage gibt, sonst nichts.
 - Nach dem Start ist nur noch der Zugriff änderbar.
-- Persönliche Links, Kontaktdaten und das Vermerken von Erinnerungen gibt es nur für die verantwortliche Person, denn mit einem Link kann man für jemanden antworten. Das Ergebnis mit Namen sehen auch alle mit Zugriff.
-- Mitglieder antworten ohne Konto über ihren persönlichen Link, einmal und bis zum Ende der Frist. Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
+- Link, Kontaktdaten, angegebene E-Mail-Adressen, das Zuordnen von Antworten und das Vermerken von Erinnerungen gibt es nur für die verantwortliche Person. Das Ergebnis mit Namen sehen auch alle mit Zugriff.
+- Jede Umfrage hat einen allgemeinen Link. Wer ihn kennt, kann bis zum Ende der Frist ohne Konto antworten und gibt dabei Name und E-Mail-Adresse an. Beides ist nicht geprüft.
+- Passen Name und E-Mail-Adresse zu genau einer eingeladenen Person, wird die Antwort ihr zugeordnet. Alle anderen Antworten bleiben erhalten, zählen mit und können von Hand zugeordnet werden. Je Person zählt die erste Antwort, weitere sind als „zählt nicht“ sichtbar.
+- Das Formular verrät nicht, ob jemand Mitglied ist oder schon geantwortet hat: Die Bestätigung ist immer gleich.
+- Anonyme Umfragen speichern weder Name noch E-Mail-Adresse und zeigen nur Summen. Wer fehlt oder mehrfach antwortet, ist nicht erkennbar. Mit Teilnahmepflicht geht das nicht.
+- Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
 - Das Protokoll hält fest, dass eine Antwort eingegangen ist, nicht von wem und nicht welche.
 
 ### Betreiber
@@ -62,7 +66,7 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
 | Module ein- und ausschalten | ✓ | – | – | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
-| Umfrage beantworten | – | – | – | mit persönlichem Link |
+| Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |
 

@@ -313,6 +313,10 @@ export type Survey = {
     options: Array<SurveyOption>;
     multipleChoice: boolean;
     mandatory: boolean;
+    /**
+     * Not possible for mandatory surveys.
+     */
+    anonymous: boolean;
     targetGroups: Array<TargetGroup>;
     status: SurveyStatus;
     startedAt?: string;
@@ -327,7 +331,7 @@ export type Survey = {
      */
     participants: number;
     /**
-     * Participants who have answered.
+     * Answers that count.
      */
     responded: number;
     dueReminder?: ReminderNumber;
@@ -343,6 +347,10 @@ export type SurveyInput = {
     options: Array<string>;
     multipleChoice: boolean;
     mandatory: boolean;
+    /**
+     * Not possible for mandatory surveys.
+     */
+    anonymous: boolean;
     targetGroups: Array<TargetGroup>;
 };
 
@@ -357,6 +365,10 @@ export type UpdateSurveyRequest = {
     options: Array<string>;
     multipleChoice: boolean;
     mandatory: boolean;
+    /**
+     * Not possible for mandatory surveys.
+     */
+    anonymous: boolean;
     targetGroups: Array<TargetGroup>;
 };
 
@@ -374,11 +386,12 @@ export type UpdateSurveyViewersRequest = {
 };
 
 /**
- * Secret part of a personal link. Has no length limits, so that every invalid token gets the same 404.
+ * Secret part of the general link of a survey. Has no length limits, so that every invalid token gets the same 404.
  */
 export type SurveyToken = string;
 
-export type SurveyInvitation = {
+export type SurveyRecipient = {
+    participantId: string;
     /**
      * Member who is asked.
      */
@@ -389,11 +402,23 @@ export type SurveyInvitation = {
     guardianName?: string;
     email?: string;
     phone?: string;
-    token: SurveyToken;
+    /**
+     * An answer is assigned to the member. Always false in anonymous surveys.
+     */
+    answered: boolean;
 };
 
-export type SurveyInvitations = {
-    open: Array<SurveyInvitation>;
+export type SurveyDistribution = {
+    token?: SurveyToken;
+    recipients: Array<SurveyRecipient>;
+};
+
+export type AssignSurveyAnswerRequest = {
+    version: Version;
+    /**
+     * Missing removes the assignment.
+     */
+    participantId?: string;
 };
 
 export type ReminderNumber = number;
@@ -409,19 +434,41 @@ export type SurveyOptionResult = {
 };
 
 export type SurveyAnswer = {
+    id: string;
+    /**
+     * As typed in
+     */
     name: string;
-    respondedAt: string;
+    /**
+     * As typed in
+     */
+    email?: string;
+    member?: SurveyAnswerMember;
+    receivedAt: string;
     optionIds: Array<string>;
+    /**
+     * False if an earlier answer of the same person counts.
+     */
+    counted: boolean;
+};
+
+export type SurveyAnswerMember = {
+    participantId: string;
+    name: string;
 };
 
 export type SurveyResults = {
+    /**
+     * Number of answers that count.
+     */
+    counted: number;
     options: Array<SurveyOptionResult>;
     /**
-     * Only people who have answered.
+     * All answers, oldest first. Empty for anonymous surveys.
      */
     answers: Array<SurveyAnswer>;
     /**
-     * Names of people without an answer. Only for mandatory surveys, from the day before the deadline.
+     * Names of members without an assigned answer. Only for mandatory surveys, from the day before the deadline.
      */
     missing?: Array<string>;
 };
@@ -430,8 +477,13 @@ export type SurveyTokenRequest = {
     token: SurveyToken;
 };
 
+/**
+ * Name and e-mail address are required unless the survey is anonymous.
+ */
 export type AnswerSurveyRequest = {
     token: SurveyToken;
+    name?: string;
+    email?: ContactEmail;
     optionIds: Array<string>;
 };
 
@@ -449,10 +501,7 @@ export type PublicSurvey = {
      * The deadline has passed.
      */
     closed: boolean;
-    /**
-     * Own answer, missing until it was sent.
-     */
-    ownOptionIds?: Array<string>;
+    anonymous: boolean;
 };
 
 export type AreaInput = {
@@ -1173,33 +1222,62 @@ export type UpdateSurveyViewersResponses = {
 
 export type UpdateSurveyViewersResponse = UpdateSurveyViewersResponses[keyof UpdateSurveyViewersResponses];
 
-export type ListSurveyInvitationsData = {
+export type GetSurveyDistributionData = {
     body?: never;
     path: {
         tenantId: string;
         surveyId: string;
     };
     query?: never;
-    url: '/api/tenants/{tenantId}/surveys/{surveyId}/invitations';
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/distribution';
 };
 
-export type ListSurveyInvitationsErrors = {
+export type GetSurveyDistributionErrors = {
     /**
      * Error.
      */
     default: Error;
 };
 
-export type ListSurveyInvitationsError = ListSurveyInvitationsErrors[keyof ListSurveyInvitationsErrors];
+export type GetSurveyDistributionError = GetSurveyDistributionErrors[keyof GetSurveyDistributionErrors];
 
-export type ListSurveyInvitationsResponses = {
+export type GetSurveyDistributionResponses = {
     /**
-     * SurveyInvitations.
+     * Link and people.
      */
-    200: SurveyInvitations;
+    200: SurveyDistribution;
 };
 
-export type ListSurveyInvitationsResponse = ListSurveyInvitationsResponses[keyof ListSurveyInvitationsResponses];
+export type GetSurveyDistributionResponse = GetSurveyDistributionResponses[keyof GetSurveyDistributionResponses];
+
+export type AssignSurveyAnswerData = {
+    body: AssignSurveyAnswerRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+        answerId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/answers/{answerId}/member';
+};
+
+export type AssignSurveyAnswerErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type AssignSurveyAnswerError = AssignSurveyAnswerErrors[keyof AssignSurveyAnswerErrors];
+
+export type AssignSurveyAnswerResponses = {
+    /**
+     * Survey.
+     */
+    200: Survey;
+};
+
+export type AssignSurveyAnswerResponse = AssignSurveyAnswerResponses[keyof AssignSurveyAnswerResponses];
 
 export type RecordSurveyReminderData = {
     body: RecordSurveyReminderRequest;
@@ -1304,9 +1382,9 @@ export type AnswerPublicSurveyError = AnswerPublicSurveyErrors[keyof AnswerPubli
 
 export type AnswerPublicSurveyResponses = {
     /**
-     * PublicSurvey.
+     * Answer received.
      */
-    200: PublicSurvey;
+    204: void;
 };
 
 export type AnswerPublicSurveyResponse = AnswerPublicSurveyResponses[keyof AnswerPublicSurveyResponses];

@@ -38,7 +38,7 @@ func surveyPath(s api.Survey, rest string) string { return "/t/surveys/" + s.Id.
 func updateOfSurvey(version int64, in api.SurveyInput) api.UpdateSurveyRequest {
 	return api.UpdateSurveyRequest{
 		Version: version, Name: in.Name, Description: in.Description, Department: in.Department, Options: in.Options,
-		MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, TargetGroups: in.TargetGroups,
+		MultipleChoice: in.MultipleChoice, Mandatory: in.Mandatory, Anonymous: in.Anonymous, TargetGroups: in.TargetGroups,
 	}
 }
 
@@ -209,12 +209,13 @@ func TestSurveyInputIsValidated(t *testing.T) {
 	switchSurveys(admin, true)
 	sven := signInWith(admin, "sven", "sports")
 	for name, change := range map[string]func(*api.SurveyInput){
-		"blank name":        func(in *api.SurveyInput) { in.Name = " " },
-		"blank description": func(in *api.SurveyInput) { in.Description = " " },
-		"one option":        func(in *api.SurveyInput) { in.Options = []string{"Ja"} },
-		"blank option":      func(in *api.SurveyInput) { in.Options = []string{"Ja", " "} },
-		"same option twice": func(in *api.SurveyInput) { in.Options = []string{"Ja", "ja "} },
-		"no target group":   func(in *api.SurveyInput) { in.TargetGroups = []api.TargetGroup{} },
+		"blank name":              func(in *api.SurveyInput) { in.Name = " " },
+		"blank description":       func(in *api.SurveyInput) { in.Description = " " },
+		"one option":              func(in *api.SurveyInput) { in.Options = []string{"Ja"} },
+		"blank option":            func(in *api.SurveyInput) { in.Options = []string{"Ja", " "} },
+		"same option twice":       func(in *api.SurveyInput) { in.Options = []string{"Ja", "ja "} },
+		"mandatory and anonymous": func(in *api.SurveyInput) { in.Mandatory, in.Anonymous = true, true },
+		"no target group":         func(in *api.SurveyInput) { in.TargetGroups = []api.TargetGroup{} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := surveyInput("Feier", "sports")
@@ -302,7 +303,7 @@ func TestStartFixesParticipantsAndLocksTheSurvey(t *testing.T) {
 	var groups []string
 	var tokenLength int
 	if err := e.owner.QueryRow(context.Background(),
-		"SELECT target_groups, length(token) FROM surveys.participants WHERE member_id = $1", both.Id).Scan(&groups, &tokenLength); err != nil {
+		"SELECT p.target_groups, length(s.token) FROM surveys.participants p JOIN surveys.surveys s ON s.id = p.survey_id WHERE p.member_id = $1", both.Id).Scan(&groups, &tokenLength); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(groups, []string{"active_adult", "passive"}) || tokenLength != 32 {

@@ -420,20 +420,45 @@ paths:
               schema: { $ref: "#/components/schemas/Survey" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/tenants/{tenantId}/surveys/{surveyId}/invitations:
+  /api/tenants/{tenantId}/surveys/{surveyId}/distribution:
     parameters:
       - $ref: "#/components/parameters/TenantId"
       - $ref: "#/components/parameters/SurveyId"
     get:
-      operationId: listSurveyInvitations
+      operationId: getSurveyDistribution
       tags: [surveys]
-      description: For the responsible person of a running survey. Personal links and contact data of everyone who has not answered yet.
+      description: For the responsible person, once the survey has started. The general link and the contact data of everyone who is asked.
       responses:
         "200":
-          description: SurveyInvitations.
+          description: Link and people.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/SurveyInvitations" }
+              schema: { $ref: "#/components/schemas/SurveyDistribution" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys/{surveyId}/answers/{answerId}/member:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+      - name: answerId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: assignSurveyAnswer
+      tags: [surveys]
+      description: For the responsible person. Assigns the answer, and all others with the same name and e-mail address, to someone who was asked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssignSurveyAnswerRequest" }
+      responses:
+        "200":
+          description: Survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/tenants/{tenantId}/surveys/{surveyId}/reminders:
@@ -501,18 +526,15 @@ paths:
       operationId: answerPublicSurvey
       tags: [surveys]
       security: []
-      description: Answers are final. A second one and one after the deadline fail with 409.
+      description: Answers are final. The reply never tells whether the person is a member or has answered before. Fails with 409 after the deadline.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/AnswerSurveyRequest" }
       responses:
-        "200":
-          description: PublicSurvey.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PublicSurvey" }
+        "204":
+          description: Answer received.
         default: { $ref: "#/components/responses/Error" }
 
   /api/tenants/{tenantId}/areas:
@@ -1160,7 +1182,7 @@ components:
         label: { type: string }
     Survey:
       type: object
-      required: [id, version, name, description, department, options, multipleChoice, mandatory, targetGroups, status, responsible, viewers, participants, responded]
+      required: [id, version, name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups, status, responsible, viewers, participants, responded]
       properties:
         id: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/Version" }
@@ -1172,6 +1194,7 @@ components:
           items: { $ref: "#/components/schemas/SurveyOption" }
         multipleChoice: { type: boolean }
         mandatory: { type: boolean }
+        anonymous: { type: boolean, description: Not possible for mandatory surveys. }
         targetGroups:
           type: array
           items: { $ref: "#/components/schemas/TargetGroup" }
@@ -1183,11 +1206,11 @@ components:
           type: array
           items: { $ref: "#/components/schemas/UserRef" }
         participants: { type: integer, format: int64, description: Zero before the start. }
-        responded: { type: integer, format: int64, description: Participants who have answered. }
+        responded: { type: integer, format: int64, description: Answers that count. }
         dueReminder: { $ref: "#/components/schemas/ReminderNumber" }
     SurveyInput:
       type: object
-      required: [name, description, department, options, multipleChoice, mandatory, targetGroups]
+      required: [name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups]
       properties:
         name: { $ref: "#/components/schemas/SurveyName" }
         description: { type: string, minLength: 1, maxLength: 4000, description: Has to state the goal of the survey. }
@@ -1199,13 +1222,14 @@ components:
           items: { type: string, minLength: 1, maxLength: 200 }
         multipleChoice: { type: boolean }
         mandatory: { type: boolean }
+        anonymous: { type: boolean, description: Not possible for mandatory surveys. }
         targetGroups:
           type: array
           minItems: 1
           items: { $ref: "#/components/schemas/TargetGroup" }
     UpdateSurveyRequest:
       type: object
-      required: [version, name, description, department, options, multipleChoice, mandatory, targetGroups]
+      required: [version, name, description, department, options, multipleChoice, mandatory, anonymous, targetGroups]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         name: { $ref: "#/components/schemas/SurveyName" }
@@ -1218,6 +1242,7 @@ components:
           items: { type: string, minLength: 1, maxLength: 200 }
         multipleChoice: { type: boolean }
         mandatory: { type: boolean }
+        anonymous: { type: boolean, description: Not possible for mandatory surveys. }
         targetGroups:
           type: array
           minItems: 1
@@ -1239,23 +1264,31 @@ components:
 
     SurveyToken:
       type: string
-      description: Secret part of a personal link. Has no length limits, so that every invalid token gets the same 404.
-    SurveyInvitation:
+      description: Secret part of the general link of a survey. Has no length limits, so that every invalid token gets the same 404.
+    SurveyRecipient:
       type: object
-      required: [name, token]
+      required: [participantId, name, answered]
       properties:
+        participantId: { type: string, format: uuid }
         name: { type: string, description: Member who is asked. }
         guardianName: { type: string, description: Parent who gets the message instead. }
         email: { type: string }
         phone: { type: string }
-        token: { $ref: "#/components/schemas/SurveyToken" }
-    SurveyInvitations:
+        answered: { type: boolean, description: An answer is assigned to the member. Always false in anonymous surveys. }
+    SurveyDistribution:
       type: object
-      required: [open]
+      required: [recipients]
       properties:
-        open:
+        token: { $ref: "#/components/schemas/SurveyToken" }
+        recipients:
           type: array
-          items: { $ref: "#/components/schemas/SurveyInvitation" }
+          items: { $ref: "#/components/schemas/SurveyRecipient" }
+    AssignSurveyAnswerRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        participantId: { type: string, format: uuid, description: Missing removes the assignment. }
     ReminderNumber:
       type: integer
       minimum: 1
@@ -1274,27 +1307,38 @@ components:
         count: { type: integer }
     SurveyAnswer:
       type: object
-      required: [name, respondedAt, optionIds]
+      required: [id, name, receivedAt, optionIds, counted]
       properties:
-        name: { type: string }
-        respondedAt: { type: string, format: date-time }
+        id: { type: string, format: uuid }
+        name: { type: string, description: As typed in, not verified. }
+        email: { type: string, description: As typed in, only for the responsible person. }
+        member: { $ref: "#/components/schemas/SurveyAnswerMember" }
+        receivedAt: { type: string, format: date-time }
         optionIds:
           type: array
           items: { type: string, format: uuid }
+        counted: { type: boolean, description: False if an earlier answer of the same person counts. }
+    SurveyAnswerMember:
+      type: object
+      required: [participantId, name]
+      properties:
+        participantId: { type: string, format: uuid }
+        name: { type: string }
     SurveyResults:
       type: object
-      required: [options, answers]
+      required: [counted, options, answers]
       properties:
+        counted: { type: integer, description: Number of answers that count. }
         options:
           type: array
           items: { $ref: "#/components/schemas/SurveyOptionResult" }
         answers:
           type: array
-          description: Only people who have answered.
+          description: All answers, oldest first. Empty for anonymous surveys.
           items: { $ref: "#/components/schemas/SurveyAnswer" }
         missing:
           type: array
-          description: Names of people without an answer. Only for mandatory surveys, from the day before the deadline.
+          description: Names of members without an assigned answer. Only for mandatory surveys, from the day before the deadline.
           items: { type: string }
     SurveyTokenRequest:
       type: object
@@ -1303,9 +1347,12 @@ components:
         token: { $ref: "#/components/schemas/SurveyToken" }
     AnswerSurveyRequest:
       type: object
+      description: Name and e-mail address are required unless the survey is anonymous.
       required: [token, optionIds]
       properties:
         token: { $ref: "#/components/schemas/SurveyToken" }
+        name: { type: string, maxLength: 200 }
+        email: { $ref: "#/components/schemas/ContactEmail" }
         optionIds:
           type: array
           minItems: 1
@@ -1313,7 +1360,7 @@ components:
           items: { type: string, format: uuid }
     PublicSurvey:
       type: object
-      required: [name, description, options, multipleChoice, mandatory, deadline, closed]
+      required: [name, description, options, multipleChoice, mandatory, anonymous, deadline, closed]
       properties:
         name: { type: string }
         description: { type: string }
@@ -1324,10 +1371,7 @@ components:
         mandatory: { type: boolean }
         deadline: { type: string, format: date, description: Last day for answers. }
         closed: { type: boolean, description: The deadline has passed. }
-        ownOptionIds:
-          type: array
-          description: Own answer, missing until it was sent.
-          items: { type: string, format: uuid }
+        anonymous: { type: boolean }
 
     AreaInput:
       type: object

@@ -64,7 +64,7 @@ func (h *Handler) UpdateSurvey(ctx context.Context, req api.UpdateSurveyRequestO
 	b := req.Body
 	s, err := h.svc.Update(ctx, p, req.SurveyId, b.Version, inputFromAPI(api.SurveyInput{
 		Name: b.Name, Description: b.Description, Department: b.Department, Options: b.Options,
-		MultipleChoice: b.MultipleChoice, Mandatory: b.Mandatory, TargetGroups: b.TargetGroups,
+		MultipleChoice: b.MultipleChoice, Mandatory: b.Mandatory, Anonymous: b.Anonymous, TargetGroups: b.TargetGroups,
 	}))
 	if err != nil {
 		return nil, err
@@ -115,7 +115,7 @@ func inputFromAPI(b api.SurveyInput) Input {
 	}
 	return Input{
 		Name: b.Name, Description: b.Description, Department: access.Department(b.Department), Options: b.Options,
-		MultipleChoice: b.MultipleChoice, Mandatory: b.Mandatory, TargetGroups: groups,
+		MultipleChoice: b.MultipleChoice, Mandatory: b.Mandatory, Anonymous: b.Anonymous, TargetGroups: groups,
 	}
 }
 
@@ -134,7 +134,7 @@ func toAPI(s Survey) api.Survey {
 	}
 	out := api.Survey{
 		Id: s.ID, Version: s.Version, Name: s.Name, Description: s.Description, Department: api.Department(s.Department),
-		Options: optionsToAPI(s.Options), MultipleChoice: s.MultipleChoice, Mandatory: s.Mandatory, TargetGroups: groups,
+		Options: optionsToAPI(s.Options), MultipleChoice: s.MultipleChoice, Mandatory: s.Mandatory, Anonymous: s.Anonymous, TargetGroups: groups,
 		Status: api.SurveyStatus(s.Status), StartedAt: s.StartedAt, Viewers: refs(s.Viewers), Participants: s.Participants, Responded: s.Responded,
 		Responsible: api.UserRef{Id: s.Responsible.ID, DisplayName: s.Responsible.Name},
 	}

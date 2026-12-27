@@ -11,45 +11,34 @@ import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
 import type { Survey } from "../../api/gen";
-import {
-  getSurveyQueryKey,
-  getSurveyResultsQueryKey,
-  listSurveyInvitationsOptions,
-  listSurveyInvitationsQueryKey,
-  listSurveysQueryKey,
-  recordSurveyReminderMutation,
-} from "../../api/gen/@tanstack/react-query.gen";
+import { getSurveyDistributionOptions, recordSurveyReminderMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { surveyLink, surveyMessage } from "./message";
+import { useReloadSurvey } from "./queries";
 
 export function DistributionCard({ survey }: { survey: Survey }) {
   const { id: tenantId } = useTenant();
-  const queryClient = useQueryClient();
   const path = { tenantId, surveyId: survey.id };
-  const invitations = useQuery(listSurveyInvitationsOptions({ path }));
-  const open = dataWhileAllowed(invitations)?.open;
-  const [copied, setCopied] = useState<string | null>(null);
+  const query = useQuery(getSurveyDistributionOptions({ path }));
+  const distribution = dataWhileAllowed(query);
+  const [copied, setCopied] = useState<"message" | "link" | null>(null);
   const [notCopied, setNotCopied] = useState<string | null>(null);
-  const reload = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: getSurveyQueryKey({ path }) }),
-      queryClient.invalidateQueries({ queryKey: getSurveyResultsQueryKey({ path }) }),
-      queryClient.invalidateQueries({ queryKey: listSurveyInvitationsQueryKey({ path }) }),
-      queryClient.invalidateQueries({ queryKey: listSurveysQueryKey({ path: { tenantId } }) }),
-    ]);
+  const reload = useReloadSurvey(path);
   const remind = useMutation({ ...recordSurveyReminderMutation(), onSuccess: reload, onError: reload });
   const due = survey.dueReminder;
+  const link = distribution?.token && surveyLink(tenantId, distribution.token);
+  const recipients = distribution?.recipients.filter((r) => !r.answered);
 
-  const copy = async (key: string, text: string) => {
+  const copy = async (what: "message" | "link", text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(key);
+      setCopied(what);
       setNotCopied(null);
     } catch {
       setCopied(null);
@@ -65,10 +54,10 @@ export function DistributionCard({ survey }: { survey: Survey }) {
             Verteilen
           </Typography>
           <Typography variant="body2" color="textSecondary">
-            Die App verschickt nichts selbst. Kopiere für jede Person die Nachricht oder den Link und schicke sie über WhatsApp oder E-Mail. Jeder
-            Link gehört zu genau einer Person.
+            Die App verschickt nichts selbst. Kopiere die Nachricht oder den Link und schicke sie über WhatsApp oder E-Mail. Der Link ist für alle
+            gleich. Wer ihn kennt, kann antworten.
           </Typography>
-          <ErrorAlert error={invitations.error ?? remind.error} />
+          <ErrorAlert error={query.error ?? remind.error} />
           {due && (
             <Alert
               severity="info"
@@ -93,48 +82,52 @@ export function DistributionCard({ survey }: { survey: Survey }) {
               {notCopied}
             </Alert>
           )}
-          {invitations.isPending && <CircularProgress />}
-          {open?.length === 0 && <Typography>Alle haben geantwortet.</Typography>}
-          {open && open.length > 0 && (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Noch keine Antwort</TableCell>
-                    <TableCell>Kontakt</TableCell>
-                    <TableCell align="right" />
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {open.map((i) => {
-                    const link = surveyLink(tenantId, i.token);
-                    return (
-                      <TableRow key={i.token}>
-                        <TableCell>{i.name}</TableCell>
+          {query.isPending && <CircularProgress />}
+          {link && (
+            <>
+              <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                {link}
+              </Typography>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                <Button variant="contained" onClick={() => void copy("message", surveyMessage(survey, link, due !== undefined))}>
+                  {copied === "message" ? "Kopiert" : "Nachricht kopieren"}
+                </Button>
+                <Button onClick={() => void copy("link", link)}>{copied === "link" ? "Kopiert" : "Link kopieren"}</Button>
+              </Stack>
+            </>
+          )}
+          {recipients?.length === 0 && <Typography>Von allen Eingeladenen ist eine Antwort zugeordnet.</Typography>}
+          {recipients && recipients.length > 0 && (
+            <>
+              <Typography variant="body2" color="textSecondary">
+                {survey.anonymous
+                  ? "Die Umfrage ist anonym. Deshalb stehen hier immer alle Eingeladenen, auch wenn sie schon geantwortet haben."
+                  : "Hier steht, wem noch keine Antwort zugeordnet ist. Prüfe vor einer Erinnerung die nicht zugeordneten Antworten unten."}
+              </Typography>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{survey.anonymous ? "Eingeladen" : "Ohne zugeordnete Antwort"}</TableCell>
+                      <TableCell>Kontakt</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {recipients.map((r) => (
+                      <TableRow key={r.participantId}>
+                        <TableCell>{r.name}</TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>
-                          {i.guardianName && <div>Elternteil: {i.guardianName}</div>}
-                          {i.email && <div>{i.email}</div>}
-                          {i.phone && <div>{i.phone}</div>}
-                          {!i.guardianName && !i.email && !i.phone && "–"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                          <Button
-                            size="small"
-                            aria-label={`Nachricht für ${i.name} kopieren`}
-                            onClick={() => void copy(`m${i.token}`, surveyMessage(survey, i, link, due !== undefined))}
-                          >
-                            {copied === `m${i.token}` ? "Kopiert" : "Nachricht kopieren"}
-                          </Button>
-                          <Button size="small" aria-label={`Link für ${i.name} kopieren`} onClick={() => void copy(`l${i.token}`, link)}>
-                            {copied === `l${i.token}` ? "Kopiert" : "Link kopieren"}
-                          </Button>
+                          {r.guardianName && <div>Elternteil: {r.guardianName}</div>}
+                          {r.email && <div>{r.email}</div>}
+                          {r.phone && <div>{r.phone}</div>}
+                          {!r.guardianName && !r.email && !r.phone && "–"}
                         </TableCell>
                       </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </>
           )}
         </Stack>
       </CardContent>

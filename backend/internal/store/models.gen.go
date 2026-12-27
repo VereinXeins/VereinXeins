@@ -86,6 +86,23 @@ type Session struct {
 	Ip        string
 }
 
+type SurveysAnswer struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	SurveyID      uuid.UUID
+	ParticipantID *uuid.UUID
+	Name          *string
+	Email         *string
+	ReceivedAt    time.Time
+}
+
+type SurveysAnswerOption struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+	AnswerID uuid.UUID
+	OptionID uuid.UUID
+}
+
 type SurveysOption struct {
 	ID       uuid.UUID
 	TenantID uuid.UUID
@@ -133,6 +150,8 @@ type SurveysSurvey struct {
 	Deadline       *time.Time
 	Version        int64
 	CreatedAt      time.Time
+	Anonymous      bool
+	Token          []byte
 }
 
 type SurveysViewer struct {
