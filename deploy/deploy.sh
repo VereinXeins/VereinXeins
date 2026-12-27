@@ -12,6 +12,10 @@ source /dev/stdin
 exec 9>"$ROOT/.lock"
 flock -n 9 || { echo "ERROR: another deployment is running." >&2; exit 1; }
 
+# The output of this script ends up in public GitHub logs; details that may contain data stay on the VM.
+details="$ROOT/deploy.log"
+(umask 077; : >"$details")
+
 dc() { "$ROOT/app/compose.sh" "$@" </dev/null; }
 
 activate() {
@@ -76,6 +80,7 @@ rollback() {
 }
 
 activate "$next"
+dc pull -q db caddy >>"$details" 2>&1 || echo "WARNING: could not check for newer database and Caddy images." >&2
 dc up -d --wait db || rollback "The database did not start."
 if [[ -n $previous ]]; then
   backup=$("$ROOT/app/backup.sh" </dev/null) || rollback "The backup failed."
@@ -83,19 +88,20 @@ if [[ -n $previous ]]; then
 fi
 
 echo "Applying migrations"
-dc run --rm -T migrate || rollback "A migration failed."
+dc run --rm -T migrate >>"$details" 2>&1 || rollback "A migration failed. Details on the VM: $details."
 if [[ -n $SEED_PASSWORD ]]; then
   export SEED_PASSWORD
-  dc run --rm -T -e SEED_PASSWORD backend seed || rollback "Creating the test accounts failed."
+  dc run --rm -T -e SEED_PASSWORD backend seed >>"$details" 2>&1 || rollback "Creating the test accounts failed. Details on the VM: $details."
 fi
 
 echo "Starting"
 if ! start; then
-  dc logs --tail 40 backend frontend caddy >&2 || true
-  rollback "The new release is not healthy."
+  dc logs --tail 200 backend frontend caddy >>"$details" 2>&1 || true
+  rollback "The new release is not healthy. Details on the VM: $details."
 fi
 
 keep=$(sed -n 's/^IMAGE_TAG=/:/p' "$ROOT/release.env" ${previous:+"$previous/release.env"})
 docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "^$IMAGE_PREFIX-(backend|frontend):" |
   grep -vFf <(echo "$keep") | xargs -r docker rmi >/dev/null || true
+docker image prune -f >/dev/null || true
 echo "Deployed $IMAGE_TAG to https://$DOMAIN"

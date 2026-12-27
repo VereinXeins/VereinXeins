@@ -20,6 +20,9 @@ DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2;
 -- name: DeleteExpiredSessions :exec
 DELETE FROM sessions WHERE expires_at <= now();
 
+-- name: LockLoginFailures :exec
+SELECT pg_advisory_xact_lock(727101);
+
 -- name: RecordLoginFailure :exec
 INSERT INTO login_failures (username, ip) VALUES ($1, $2);
 

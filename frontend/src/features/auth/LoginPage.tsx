@@ -20,6 +20,8 @@ export function LoginPage() {
   const login = useMutation({
     ...loginMutation(),
     onSuccess: async (me) => {
+      // An expired session leaves the previous account's data in the cache.
+      queryClient.clear();
       queryClient.setQueryData(meQueryKey, me);
       await navigate({ to: search.redirect ?? "/" });
     },

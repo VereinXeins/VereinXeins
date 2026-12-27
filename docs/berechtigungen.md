@@ -15,7 +15,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 
 | Aktion | Admin | Zuarbeit | Ohne Anmeldung |
 | --- | --- | --- | --- |
-| Ersteinrichtung (`POST /api/setup`) | – | – | nur solange kein Konto existiert |
+| Ersteinrichtung (`POST /api/setup`) | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
 | Anmelden, Abmelden, eigenes Passwort ändern | ✓ | ✓ | Anmelden |
 | Eigenes Konto und sichtbare Bereiche (`/api/auth/me`) | ✓ | ✓ | – |
 | Bereiche auflisten | alle | zugeordnete aktive | – |

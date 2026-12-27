@@ -17,6 +17,7 @@ type Config struct {
 	LogFormat    string
 	LogLevel     slog.Level
 	SessionTTL   time.Duration
+	SetupCode    string
 	CookieSecure bool
 	// MigrateOnStart is off where migrations run as a separate step with their own database role.
 	MigrateOnStart bool
@@ -28,6 +29,7 @@ func Load() (Config, error) {
 		Port:        getenv("PORT", "8080"),
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		LogFormat:   getenv("LOG_FORMAT", "json"),
+		SetupCode:   os.Getenv("SETUP_CODE"),
 	}
 
 	if cfg.DatabaseURL == "" {

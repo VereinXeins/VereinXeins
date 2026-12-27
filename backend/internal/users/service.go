@@ -80,7 +80,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 	if !in.Role.Valid() {
 		return User{}, "", apperr.Invalid("Unbekannte Rolle.")
 	}
-	tempPassword, hash, err := newTemporaryPassword()
+	tempPassword, hash, err := newTemporaryPassword(ctx)
 	if err != nil {
 		return User{}, "", err
 	}
@@ -205,7 +205,7 @@ func (s *Service) ResetPassword(ctx context.Context, p access.Principal, id int6
 	if err := access.RequireAdmin(p); err != nil {
 		return User{}, "", err
 	}
-	tempPassword, hash, err := newTemporaryPassword()
+	tempPassword, hash, err := newTemporaryPassword(ctx)
 	if err != nil {
 		return User{}, "", err
 	}
@@ -241,12 +241,12 @@ func (s *Service) ResetPassword(ctx context.Context, p access.Principal, id int6
 	return user, tempPassword, nil
 }
 
-func newTemporaryPassword() (plain, hash string, err error) {
+func newTemporaryPassword(ctx context.Context) (plain, hash string, err error) {
 	plain, err = auth.GenerateTemporaryPassword()
 	if err != nil {
 		return "", "", err
 	}
-	hash, err = auth.HashPassword(plain)
+	hash, err = auth.HashPassword(ctx, plain)
 	return plain, hash, err
 }
 

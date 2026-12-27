@@ -12,6 +12,8 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -364,5 +366,137 @@ func TestAuditLog(t *testing.T) {
 	}
 	if _, err := e.pool.Exec(ctx, "DELETE FROM audit_log"); err == nil {
 		t.Fatal("audit_log must reject DELETE")
+	}
+}
+
+func TestSetupCode(t *testing.T) {
+	e := newEnvWith(t, app.Options{SessionTTL: time.Hour, SetupCode: "geheimer-code"})
+	anon := e.client()
+
+	var status api.SetupStatus
+	anon.mustDo(http.StatusOK, "GET", "/api/setup", nil, &status)
+	if !status.Required || !status.CodeRequired {
+		t.Fatalf("setup should ask for the code: %+v", status)
+	}
+
+	wrong, right := "falsch", "geheimer-code"
+	req := api.SetupRequest{Username: "admin", DisplayName: "Ada Admin", Password: adminPassword}
+	anon.expectError(http.StatusForbidden, "forbidden", "POST", "/api/setup", req)
+	req.SetupCode = &wrong
+	anon.expectError(http.StatusForbidden, "forbidden", "POST", "/api/setup", req)
+	req.SetupCode = &right
+	anon.mustDo(http.StatusCreated, "POST", "/api/setup", req, nil)
+
+	anon.mustDo(http.StatusOK, "GET", "/api/setup", nil, &status)
+	if status.Required || status.CodeRequired {
+		t.Fatalf("setup should be finished: %+v", status)
+	}
+}
+
+func TestLoginLockoutHoldsForParallelRequests(t *testing.T) {
+	e := newEnv(t)
+	setupAdmin(t, e)
+
+	var checked atomic.Int32
+	var wg sync.WaitGroup
+	for range 25 {
+		wg.Go(func() {
+			res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"falsch"}`))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = res.Body.Close()
+			if res.StatusCode == http.StatusUnauthorized {
+				checked.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if checked.Load() != 8 {
+		t.Fatalf("%d passwords were checked, want 8", checked.Load())
+	}
+}
+
+func TestPasswordChangeIsRateLimited(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	for range 8 {
+		admin.expectError(http.StatusBadRequest, "invalid", "PUT", "/api/auth/password",
+			api.ChangePasswordRequest{CurrentPassword: "falsch", NewPassword: "neues-passwort-1"})
+	}
+	admin.expectError(http.StatusTooManyRequests, "rate_limited", "PUT", "/api/auth/password",
+		api.ChangePasswordRequest{CurrentPassword: adminPassword, NewPassword: "neues-passwort-1"})
+}
+
+// The password changes while the request is between checking it and starting the session.
+func TestLoginFailsIfPasswordChangesMeanwhile(t *testing.T) {
+	e := newEnv(t)
+	setupAdmin(t, e)
+	ctx := context.Background()
+
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "UPDATE users SET password_hash = 'reset' WHERE username = 'admin'"); err != nil {
+		t.Fatal(err)
+	}
+
+	status := make(chan int, 1)
+	go func() {
+		res, err := http.Post(e.url+"/api/auth/login", "application/json", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+		if err != nil {
+			status <- 0
+			return
+		}
+		_ = res.Body.Close()
+		status <- res.StatusCode
+	}()
+
+	waiting := false
+	for range 200 {
+		if err := e.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if !waiting {
+		t.Fatal("login should wait for the pending password change")
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-status; got != http.StatusUnauthorized {
+		t.Fatalf("login with the replaced password: status %d, want 401", got)
+	}
+}
+
+func TestCrossOriginRequestsAreRejected(t *testing.T) {
+	e := newEnv(t)
+	setupAdmin(t, e)
+	for site, want := range map[string]int{"same-origin": http.StatusOK, "same-site": http.StatusForbidden, "cross-site": http.StatusForbidden} {
+		req, err := http.NewRequest("POST", e.url+"/api/auth/login", strings.NewReader(`{"username":"admin","password":"`+adminPassword+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", site)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != want {
+			t.Errorf("%s: status %d, want %d", site, res.StatusCode, want)
+		}
+		if got := res.Header.Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s: Cache-Control %q, want no-store", site, got)
+		}
 	}
 }

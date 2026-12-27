@@ -55,6 +55,7 @@ sequenceDiagram
     participant S as Service (Fachpaket)
     participant D as PostgreSQL
     B->>M: PUT /api/areas/7 (Cookie)
+    M->>M: Anfragen fremder Webseiten ablehnen (403)
     M->>D: Session-Token-Hash → Konto
     M->>M: Principal in den Kontext,<br/>Pflicht-Passwortwechsel prüfen
     M->>V: weiter
@@ -68,6 +69,10 @@ sequenceDiagram
 ```
 
 Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"code","message"}` mit passendem Status (`invalid` 400, `unauthenticated` 401, `forbidden`/`password_change_required` 403, `not_found` 404, `conflict` 409, `rate_limited` 429).
+
+Alle Antworten der API tragen `Cache-Control: no-store`.
+
+**Anmeldung unter Last:** Ein Anmeldeversuch zählt schon vor der Passwortprüfung als Fehlversuch und wird bei Erfolg wieder gelöscht, damit parallele Versuche das Limit nicht umgehen. Dasselbe Limit gilt für das bisherige Passwort beim Passwortwechsel. IPv6-Adressen zählen je /64-Netz. Höchstens zwei Passwörter werden gleichzeitig gehasht, weil jeder Vorgang 19 MiB Speicher braucht; weitere warten.
 
 ## Backend (`backend/`)
 
@@ -119,6 +124,7 @@ backend/
 | `LOG_FORMAT` | `json` | `json` (Produktion) oder `text` (lokal) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SESSION_TTL` | `720h` | Gültigkeit einer Anmeldung |
+| `SETUP_CODE` | leer | Code, den die Ersteinrichtung verlangt; leer nur lokal, sonst kann jeder das erste Admin-Konto anlegen |
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
 | `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
 | `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
@@ -198,7 +204,7 @@ frontend/src/
 
 | Pfad | Seite | Zugriff |
 | --- | --- | --- |
-| `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert |
+| `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Bereiche, Systemstatus | angemeldet |
 | `/bereiche` | Bereiche & Ämter | angemeldet (Bearbeiten: Admin) |

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -20,14 +21,30 @@ const (
 	argonSaltLen   = 16
 )
 
+// Each hash needs argonMemoryKiB. Without a limit, parallel sign-ins could exhaust the memory of a small server.
+var hashSlots = make(chan struct{}, 2)
+
+func argonKey(ctx context.Context, password string, salt []byte, iterations, memory uint32, threads uint8, keyLen uint32) ([]byte, error) {
+	select {
+	case hashSlots <- struct{}{}:
+		defer func() { <-hashSlots }()
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait for password hashing: %w", ctx.Err())
+	}
+	return argon2.IDKey([]byte(password), salt, iterations, memory, threads, keyLen), nil
+}
+
 var errMalformedHash = errors.New("malformed password hash")
 
-func HashPassword(password string) (string, error) {
+func HashPassword(ctx context.Context, password string) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("generate salt: %w", err)
 	}
-	key := argon2.IDKey([]byte(password), salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	key, err := argonKey(ctx, password, salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	if err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemoryKiB, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt),
@@ -35,7 +52,7 @@ func HashPassword(password string) (string, error) {
 	), nil
 }
 
-func VerifyPassword(encoded, password string) (bool, error) {
+func VerifyPassword(ctx context.Context, encoded, password string) (bool, error) {
 	parts := strings.Split(encoded, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false, errMalformedHash
@@ -58,7 +75,10 @@ func VerifyPassword(encoded, password string) (bool, error) {
 		return false, errMalformedHash
 	}
 
-	got := argon2.IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(want)))
+	got, err := argonKey(ctx, password, salt, iterations, memory, threads, uint32(len(want)))
+	if err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 

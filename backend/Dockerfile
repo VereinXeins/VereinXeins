@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-ARG GO_VERSION=1.26
+ARG GO_VERSION=1.26.12
 
 FROM golang:${GO_VERSION}-alpine AS dev
 RUN go install github.com/air-verse/air@v1.67.7

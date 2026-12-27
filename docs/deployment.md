@@ -9,12 +9,12 @@ Internet ─HTTPS─> Caddy ─┬─ /api/* ─> backend ─> db (nur intern er
 
 ## Ablauf
 
-`.github/workflows/deploy.yml` baut beide Images, legt sie mit dem Commit als Tag in der GitHub Container Registry ab, kopiert `deploy/` per SSH auf die VM und startet dort:
+`.github/workflows/deploy.yml` läuft nur auf `main`. Der Job `images` baut beide Images und legt sie mit dem Commit als Tag in der GitHub Container Registry ab. Der Job `deploy` kopiert `deploy/` per SSH auf die VM und startet dort:
 
-1. `setup.sh` – installiert bei Bedarf Docker, erzeugt einmalig die Datenbankpasswörter, bricht ab, wenn ein fremder Webserver Port 80/443 belegt.
-2. `deploy.sh` – Images laden, Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
+1. `setup.sh` – installiert bei Bedarf Docker, erzeugt einmalig die Datenbankpasswörter und den Einrichtungscode, bricht ab, wenn ein fremder Webserver Port 80/443 belegt.
+2. `deploy.sh` – Images laden (auch neuere Stände von Postgres und Caddy), Datenbank sichern, Migrationen ausführen, neue Version starten, Health-Check.
 
-Schlägt ein Schritt fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
+Schlägt ein Schritt fehl, läuft die vorherige Version weiter bzw. wird wieder gestartet, und der Workflow ist rot. Die Actions-Logs sind öffentlich; Einzelheiten zu Fehlern stehen deshalb nur auf der VM in `/opt/vereinxeins/deploy.log`. **Das Datenbankschema wird dabei nicht zurückgedreht.** Migrationen müssen deshalb auch mit der vorherigen Version funktionieren: Spalten erst im übernächsten Deployment entfernen oder umbenennen.
 
 ## Einrichtung
 
@@ -39,7 +39,7 @@ Unter *Settings → Secrets and variables → Actions* eintragen. Wer Admin-Rech
 | --- | --- | --- |
 | Variable | `VM_HOST` | IP-Adresse der VM |
 | Variable | `VM_USER` | SSH-Benutzer |
-| Variable | `VM_KNOWN_HOSTS` | Ausgabe von `ssh-keyscan <IP>`; ohne sie wird der Server nicht geprüft |
+| Variable | `VM_KNOWN_HOSTS` | Ausgabe von `ssh-keyscan <IP>`, mit dem Fingerabdruck auf der VM verglichen; ohne sie bricht das Deployment ab |
 | Variable | `APP_DOMAIN` | `www.vereinmaleins.de` |
 | Variable | `APP_REDIRECT_DOMAINS` | `vereinmaleins.de` (optional, mehrere mit Komma und Leerzeichen trennen) |
 | Secret | `VM_SSH_KEY` | Inhalt der Datei `vereinxeins-deploy` |
@@ -51,7 +51,15 @@ Zum Einschalten unter *Settings → Secrets and variables → Actions* die **Rep
 
 Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment die Demokonten `admin`, `zuarbeit` und `bezirk` samt Beispielbereichen an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr.
 
-Ohne `SEED_PASSWORD` zeigt die App die Ersteinrichtung. **Bis dort das erste Konto angelegt ist, kann das jeder tun, der die Seite aufruft.**
+Alle drei Konten haben dasselbe Passwort: Wer es kennt, kann sich auch als Admin anmelden. Deshalb ein langes, zufälliges Passwort wählen und nur an Personen geben, die Admin sein dürfen.
+
+### Ersteinrichtung
+
+Ohne `SEED_PASSWORD` zeigt die App die Ersteinrichtung. Das erste Admin-Konto kann nur anlegen, wer den Einrichtungscode kennt. Er steht auf der VM:
+
+```bash
+sudo grep SETUP_CODE /opt/vereinxeins/secrets.env
+```
 
 Vor dem Betrieb mit echten Daten: Secret löschen und die Testkonten deaktivieren oder die Datenbank neu anlegen.
 
@@ -75,7 +83,7 @@ sudo /opt/vereinxeins/app/backup.sh
 sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
 ```
 
-- `secrets.env` enthält die Datenbankpasswörter und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
+- `secrets.env` enthält die Datenbankpasswörter und den Einrichtungscode und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
 - Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sie liegen **nur auf der VM**.
 - `restore.sh` sichert den aktuellen Stand, ersetzt die Datenbank und wendet fehlende Migrationen an.
 
@@ -86,10 +94,17 @@ sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins \
   -c 'UPDATE schema_migrations SET version = <N-1>, dirty = false'
 ```
 
+## Absicherung
+
+- **Header:** CSP, HSTS und weitere Sicherheits-Header setzt `deploy/caddy/Caddyfile`. Skripte sind nur als eigene Dateien erlaubt, nicht inline im HTML.
+- **Container:** Das Backend läuft ohne Linux-Capabilities, mit schreibgeschütztem Dateisystem und höchstens 256 MB Speicher, damit Lastspitzen nicht die Datenbank treffen.
+- **Actions** sind auf Commits festgelegt. Dependabot (`.github/dependabot.yml`) schlägt monatlich neue Versionen von Actions, Paketen und Images als PR vor.
+- **Rechte im Workflow:** Der SSH-Schlüssel ist nur im Job `deploy` verfügbar. Das Token, das auf die VM geht, darf Images nur lesen.
+
 ## Offen, vor echten Daten zu erledigen
 
 - Sicherungen außerhalb der VM und nach Zeitplan, Wiederherstellung auf einer zweiten Maschine geprobt
 - SSH nicht mehr für das ganze Internet offen
 - Automatische Sicherheitsupdates der VM, Überwachung mit Benachrichtigung
-- Sicherheits-Header (CSP, HSTS)
+- Mindestens 2 GB RAM
 - Testkonten entfernen

@@ -26,11 +26,16 @@ func (h *Handler) GetSetupStatus(ctx context.Context, _ api.GetSetupStatusReques
 	if err != nil {
 		return nil, err
 	}
-	return api.GetSetupStatus200JSONResponse{Required: required}, nil
+	return api.GetSetupStatus200JSONResponse{Required: required, CodeRequired: required && h.svc.SetupCodeRequired()}, nil
 }
 
 func (h *Handler) CompleteSetup(ctx context.Context, req api.CompleteSetupRequestObject) (api.CompleteSetupResponseObject, error) {
+	var code string
+	if req.Body.SetupCode != nil {
+		code = *req.Body.SetupCode
+	}
 	p, session, err := h.svc.Setup(ctx, SetupInput{
+		Code:        code,
 		Username:    req.Body.Username,
 		DisplayName: req.Body.DisplayName,
 		Password:    req.Body.Password,
@@ -84,7 +89,7 @@ func (h *Handler) ChangePassword(ctx context.Context, req api.ChangePasswordRequ
 	if err != nil {
 		return nil, err
 	}
-	if err := h.svc.ChangePassword(ctx, p, tokenFrom(ctx), req.Body.CurrentPassword, req.Body.NewPassword); err != nil {
+	if err := h.svc.ChangePassword(ctx, p, clientFrom(ctx), tokenFrom(ctx), req.Body.CurrentPassword, req.Body.NewPassword); err != nil {
 		return nil, err
 	}
 	return api.ChangePassword204Response{}, nil

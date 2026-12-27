@@ -147,6 +147,15 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 	return i, err
 }
 
+const lockLoginFailures = `-- name: LockLoginFailures :exec
+SELECT pg_advisory_xact_lock(727101)
+`
+
+func (q *Queries) LockLoginFailures(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockLoginFailures)
+	return err
+}
+
 const recordLoginFailure = `-- name: RecordLoginFailure :exec
 INSERT INTO login_failures (username, ip) VALUES ($1, $2)
 `
