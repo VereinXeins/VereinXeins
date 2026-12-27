@@ -137,10 +137,11 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 
 | Seite | Endpunkte | Paket | Tabellen (ohne Protokoll) |
 | --- | --- | --- | --- |
-| Ersteinrichtung | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
+| Ersteinrichtung der App | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
 | Start | `/api/overview` | `areas` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
+| Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten und Mitglieder | `tenantsetup`, `areas`, `users`, `members` | `tenants` und die Tabellen dieser Seiten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
@@ -223,6 +224,7 @@ backend/
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
     tenantmodules/          Module je Verein ein- und ausschalten
+    tenantsetup/            Stand der Ersteinrichtung eines Vereins
     modules/surveys/        Modul Umfragen (Prozess S01)
     architecture/           Test für die Grenzen zwischen Kern und Modulen
     system/                 Health-Check
@@ -248,6 +250,7 @@ flowchart TB
         areas["areas<br/>Bereiche · Ämter"]
         members["members<br/>Mitglieder"]
         tenantmodules["tenantmodules<br/>Modulfreischaltung"]
+        tenantsetup["tenantsetup<br/>Stand der Ersteinrichtung"]
         system["system<br/>Health-Check"]
         tenants --> users --> auth --> areas
     end
@@ -273,8 +276,8 @@ flowchart TB
     app --> domain
     app --> modules
     surveys --> members & users & tenantmodules
-    tenants & users & auth & areas & members & tenantmodules & surveys --> core
-    tenants & users & auth & areas & members & tenantmodules & surveys --> database
+    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys --> core
+    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -283,7 +286,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,tenantmodules,surveys,system navy
+    class tenants,users,auth,areas,members,tenantmodules,tenantsetup,surveys,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -299,6 +302,8 @@ flowchart TB
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
 **Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder und Umfragen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+
+**Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
 **Profilbild:** Der Browser schneidet das gewählte Foto quadratisch zu und verkleinert es auf 256 × 256 Pixel; dabei entfallen auch die Metadaten des Fotos, etwa der Aufnahmeort. Der Server nimmt höchstens 200 KiB an, erkennt JPEG, PNG und WebP am Inhalt und lehnt alles andere ab, auch SVG. Ausgeliefert wird es mit dem erkannten Typ und `X-Content-Type-Options: nosniff`. Das Frontend lädt es über den API-Client und zeigt es als `data:`-URL, weil die Content Security Policy keine `blob:`-URLs erlaubt. Ob es ein Bild gibt, sagt `pictureUpdatedAt` in `/api/auth/me`.
 
@@ -427,6 +432,9 @@ erDiagram
         text kind "club | district"
         boolean active
         bigint version
+        text[] setup_skipped_steps "areas | people | members"
+        boolean setup_finished
+        bigint setup_version "zählt Änderungen an der Ersteinrichtung"
         timestamptz created_at
     }
     memberships {
@@ -595,10 +603,11 @@ frontend/src/
 
 | Pfad | Seite | Zugriff |
 | --- | --- | --- |
-| `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
+| `/einrichtung` | Ersteinrichtung der App | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
+| `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in vier Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Rolle, Ressorts und Ämtern, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |

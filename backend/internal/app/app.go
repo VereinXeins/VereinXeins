@@ -17,6 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/system"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenants"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantsetup"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
@@ -38,6 +39,7 @@ type (
 	memberHandler = members.Handler
 	moduleHandler = tenantmodules.Handler
 	surveyHandler = surveys.Handler
+	setupHandler  = tenantsetup.Handler
 )
 
 // server combines the feature handlers into the generated api.StrictServerInterface.
@@ -51,6 +53,7 @@ type server struct {
 	*memberHandler
 	*moduleHandler
 	*surveyHandler
+	*setupHandler
 }
 
 func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http.Handler, error) {
@@ -71,6 +74,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 			members.NewHandler(members.NewService(pool)),
 			tenantmodules.NewHandler(tenantmodules.NewService(pool, surveys.Manifest)),
 			surveys.NewHandler(surveys.NewService(pool)),
+			tenantsetup.NewHandler(tenantsetup.NewService(pool)),
 		},
 		Session:        auth.Middleware(authSvc),
 		Authenticate:   auth.RequireSession,

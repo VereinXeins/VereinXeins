@@ -7,7 +7,20 @@ func MembershipToAPI(m Membership) api.Tenant {
 	for _, key := range m.Modules {
 		modules = append(modules, api.ModuleKey(key))
 	}
-	return api.Tenant{Id: m.TenantID, Name: m.Name, Kind: api.TenantKind(m.Kind), Role: api.Role(m.Role), Departments: DepartmentsToAPI(m.Departments), Modules: modules}
+	t := api.Tenant{Id: m.TenantID, Name: m.Name, Kind: api.TenantKind(m.Kind), Role: api.Role(m.Role), Departments: DepartmentsToAPI(m.Departments), Modules: modules}
+	if m.Role == RoleAdmin {
+		setup := SetupToAPI(m.Setup)
+		t.Setup = &setup
+	}
+	return t
+}
+
+func SetupToAPI(s Setup) api.TenantSetup {
+	steps := make([]api.SetupStep, 0, len(s.SkippedSteps))
+	for _, step := range s.SkippedSteps {
+		steps = append(steps, api.SetupStep(step))
+	}
+	return api.TenantSetup{Version: s.Version, SkippedSteps: steps, Finished: s.Finished}
 }
 
 func DepartmentsToAPI(in []Department) []api.Department {

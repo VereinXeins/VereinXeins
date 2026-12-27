@@ -21,7 +21,7 @@ SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, m.role, m.departments,
+SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.role, m.departments,
        ARRAY(SELECT tm.module FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.module)::text[] AS modules
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id

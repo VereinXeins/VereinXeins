@@ -56,12 +56,14 @@ describe("DashboardPage", () => {
     expect(await screen.findByRole("link", { name: /1 Amt ist unbesetzt.*Kasse/ })).toHaveAttribute("href", "/vereine/t1/bereiche");
     expect(screen.getByRole("link", { name: /1\. Erinnerung fällig.*Sommerfest/ })).toHaveAttribute("href", "/vereine/t1/umfragen/s1");
     expect(screen.getByRole("link", { name: /^1\s*Mitglieder/ })).toBeInTheDocument();
-    expect(screen.queryByText("Erste Schritte")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ersteinrichtung" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ersteinrichtung noch einmal öffnen" })).toBeInTheDocument();
   });
 
   it("guides admins through an empty club", async () => {
-    open({ departments: [], modules: [] }, { "/api/tenants/t1/areas": [], "/api/tenants/t1/members": [] });
-    expect(await screen.findByText("0 von 3 erledigt")).toBeInTheDocument();
+    open({ departments: [], modules: [], setup: { version: 2, skippedSteps: ["people"], finished: false } }, { "/api/tenants/t1/areas": [], "/api/tenants/t1/members": [] });
+    expect(await screen.findByText("1 von 4 Schritten")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Einrichtung fortsetzen" })).toHaveAttribute("href", "/vereine/t1/einrichtung");
     expect(screen.queryByRole("button", { name: "Umfrage anlegen" })).not.toBeInTheDocument();
   });
 
@@ -69,6 +71,7 @@ describe("DashboardPage", () => {
     open({ role: "contributor", departments: [], modules: [] });
     expect(await screen.findByText("Gerade ist nichts offen.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /anlegen/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ersteinrichtung/)).not.toBeInTheDocument();
     for (const path of ["members", "surveys", "audit"]) {
       expect(requested()).not.toContain(`/api/tenants/t1/${path}`);
     }

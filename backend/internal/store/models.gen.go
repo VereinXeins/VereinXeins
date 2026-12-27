@@ -164,12 +164,15 @@ type SurveysViewer struct {
 }
 
 type Tenant struct {
-	ID        uuid.UUID
-	Name      string
-	Kind      string
-	Active    bool
-	CreatedAt time.Time
-	Version   int64
+	ID                uuid.UUID
+	Name              string
+	Kind              string
+	Active            bool
+	CreatedAt         time.Time
+	Version           int64
+	SetupSkippedSteps []string
+	SetupFinished     bool
+	SetupVersion      int64
 }
 
 type TenantModule struct {

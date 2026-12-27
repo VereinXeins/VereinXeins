@@ -101,7 +101,22 @@ export type Tenant = {
      * Modules that are switched on.
      */
     modules: Array<ModuleKey>;
+    setup?: TenantSetup;
 };
+
+/**
+ * How far the guided setup of a tenant is. Only admins get it.
+ */
+export type TenantSetup = {
+    version: Version;
+    /**
+     * Steps left out on purpose. Whether a step is done follows from the data of the tenant.
+     */
+    skippedSteps: Array<SetupStep>;
+    finished: boolean;
+};
+
+export type SetupStep = 'areas' | 'people' | 'members';
 
 export type TenantOverview = {
     tenant: Tenant;
@@ -1047,6 +1062,33 @@ export type GetOverviewResponses = {
 };
 
 export type GetOverviewResponse = GetOverviewResponses[keyof GetOverviewResponses];
+
+export type UpdateTenantSetupData = {
+    body: TenantSetup;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/setup';
+};
+
+export type UpdateTenantSetupErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTenantSetupError = UpdateTenantSetupErrors[keyof UpdateTenantSetupErrors];
+
+export type UpdateTenantSetupResponses = {
+    /**
+     * Updated setup.
+     */
+    200: TenantSetup;
+};
+
+export type UpdateTenantSetupResponse = UpdateTenantSetupResponses[keyof UpdateTenantSetupResponses];
 
 export type ListUsersData = {
     body?: never;

@@ -27,18 +27,19 @@ const allDepartments = Object.keys(departmentLabel) as Department[];
 
 type Props = {
   user?: User;
+  initialRole?: Role;
   areas: Area[];
   onClose: () => void;
   onCreated: (result: UserWithTemporaryPassword) => void;
 };
 
-export function UserDialog({ user, areas, onClose, onCreated }: Props) {
+export function UserDialog({ user, initialRole = "contributor", areas, onClose, onCreated }: Props) {
   const me = useMe();
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState(user?.username ?? "");
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
-  const [role, setRole] = useState<Role>(user?.role ?? "contributor");
+  const [role, setRole] = useState<Role>(user?.role ?? initialRole);
   const [departments, setDepartments] = useState<Department[]>(user?.departments ?? []);
   const [active, setActive] = useState(user?.active ?? true);
   const [areaIds, setAreaIds] = useState<number[]>(user?.areaIds ?? []);
