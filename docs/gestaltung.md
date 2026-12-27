@@ -60,7 +60,12 @@ Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt
 | `Meter` | Anteil als goldener Balken, Zahl immer als Text daneben. Nicht für die Beteiligung an Umfragen: Mehrfache und nicht zugeordnete Antworten zählen mit |
 | `IconBadge`, `EmptyState` | Icon auf goldener Fläche, leere Liste mit nächstem Schritt |
 | `TablePager` | Seitenwechsel unter jeder Liste, die wachsen kann; bis 10 Einträge ausgeblendet. Mit `usePages` für vollständig geladene Listen, beim Protokoll mit dem Cursor der API |
+| `LinkRow` | Große Zeile, die als Ganzes zu einer Seite führt: Aufgabe, Verein, Eintrag im Kalender |
+| `ShortList` | Liste, die nur die ersten Einträge zeigt und den Rest an Ort und Stelle aufklappt |
+| `MonthCalendar` | Monatskalender mit Liste daneben: erst die nächsten Einträge, nach Auswahl eines Tages dessen Einträge. Nur Tage mit Einträgen sind Knöpfe. Auf dem Handy nur die Liste |
 | `TargetGroupPicker` | Auswahl von Zielgruppen als Chips |
+
+Die Startseite ist bewusst schlicht, auch für Menschen, die selten am Computer sitzen: wenige Abschnitte, Text ab 16 px, große Klickflächen, Fristen in Worten, nichts Technisches und keine Ankündigungen.
 
 Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder reiner Text.
 

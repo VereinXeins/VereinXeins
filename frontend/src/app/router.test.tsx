@@ -99,7 +99,6 @@ describe("routing", () => {
     expect(within(screen.getByRole("list", { name: "Verwaltung" })).getByRole("link", { name: "Konten" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Verein" })).getByRole("button", { name: "Mitglieder & Ämter" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Module" })).not.toBeInTheDocument();
-    expect(await screen.findByText("Jugend")).toBeInTheDocument();
     expect(screen.getAllByText("TTV Musterhausen").length).toBeGreaterThan(0);
   });
 
@@ -257,8 +256,8 @@ describe("routing", () => {
     it("lists the own offices of all tenants", async () => {
       mockApi(routes);
       renderAt("/");
-      expect(await screen.findByRole("link", { name: /Kasse.*TTV Musterhausen/ })).toHaveAttribute("href", "/vereine/t1/bereiche");
-      expect(screen.getByRole("link", { name: /Spielleitung.*Vertretung.*Bezirk Nord/ })).toBeInTheDocument();
+      expect(await screen.findByRole("link", { name: /TTV Musterhausen.*Dein Amt: Kasse/ })).toHaveAttribute("href", "/vereine/t1/uebersicht");
+      expect(screen.getByRole("link", { name: /Bezirk Nord.*Du vertrittst das Amt: Spielleitung/ })).toBeInTheDocument();
     });
 
     it("keeps the operator area from everyone else", async () => {
