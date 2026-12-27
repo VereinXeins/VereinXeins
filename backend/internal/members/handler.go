@@ -46,6 +46,34 @@ func (h *Handler) CreateMember(ctx context.Context, req api.CreateMemberRequestO
 	return api.CreateMember201JSONResponse(toAPI(m)), nil
 }
 
+func (h *Handler) ImportMembers(ctx context.Context, req api.ImportMembersRequestObject) (api.ImportMembersResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]ImportRow, 0, len(req.Body.Rows))
+	for _, r := range req.Body.Rows {
+		in := trim(Input{FirstName: r.FirstName, LastName: r.LastName, Email: r.Email, Phone: r.Phone, GuardianName: r.GuardianName})
+		for _, g := range r.TargetGroups {
+			in.TargetGroups = append(in.TargetGroups, TargetGroup(g))
+		}
+		problem, err := formalProblem(in)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, ImportRow{Line: r.Line, Input: in, Problem: problem})
+	}
+	results, err := h.svc.Import(ctx, p, rows, req.Body.DryRun)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ImportMembers200JSONResponse, 0, len(results))
+	for _, r := range results {
+		out = append(out, api.MemberImportResult{Line: r.Line, Status: api.MemberImportStatus(r.Status), Reason: optional(r.Reason)})
+	}
+	return out, nil
+}
+
 func (h *Handler) UpdateMember(ctx context.Context, req api.UpdateMemberRequestObject) (api.UpdateMemberResponseObject, error) {
 	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {

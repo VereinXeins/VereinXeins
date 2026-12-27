@@ -103,26 +103,32 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (sto
 	if err != nil {
 		return store.Member{}, err
 	}
+
+	var member store.Member
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		member, err = create(ctx, q, p, in, "Mitglied angelegt")
+		return err
+	})
+	return member, err
+}
+
+// create expects normalized input.
+func create(ctx context.Context, q *store.Queries, p access.Principal, in Input, summary string) (store.Member, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return store.Member{}, fmt.Errorf("generate id: %w", err)
 	}
-
-	var member store.Member
-	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
-		member, err = q.CreateClubMember(ctx, store.CreateClubMemberParams{
-			ID: id, TenantID: p.TenantID, FirstName: in.FirstName, LastName: in.LastName,
-			Email: optional(in.Email), Phone: optional(in.Phone), GuardianName: optional(in.GuardianName),
-			TargetGroups: toStrings(in.TargetGroups),
-		})
-		if err != nil {
-			return fmt.Errorf("create member: %w", err)
-		}
-		return audit.Record(ctx, q, p, audit.Entry{
-			Action: "member.created", EntityType: "member", EntityID: id.String(), Summary: "Mitglied angelegt",
-		})
+	member, err := q.CreateClubMember(ctx, store.CreateClubMemberParams{
+		ID: id, TenantID: p.TenantID, FirstName: in.FirstName, LastName: in.LastName,
+		Email: optional(in.Email), Phone: optional(in.Phone), GuardianName: optional(in.GuardianName),
+		TargetGroups: toStrings(in.TargetGroups),
 	})
-	return member, err
+	if err != nil {
+		return store.Member{}, fmt.Errorf("create member: %w", err)
+	}
+	return member, audit.Record(ctx, q, p, audit.Entry{
+		Action: "member.created", EntityType: "member", EntityID: id.String(), Summary: summary,
+	})
 }
 
 type UpdateInput struct {
@@ -174,10 +180,15 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 	return member, err
 }
 
-func normalize(in Input) (Input, error) {
+func trim(in Input) Input {
 	for _, field := range []*string{&in.FirstName, &in.LastName, &in.Email, &in.Phone, &in.GuardianName} {
 		*field = strings.TrimSpace(*field)
 	}
+	return in
+}
+
+func normalize(in Input) (Input, error) {
+	in = trim(in)
 	if in.FirstName == "" || in.LastName == "" {
 		return Input{}, apperr.Invalid("Bitte Vor- und Nachnamen angeben.")
 	}

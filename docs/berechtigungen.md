@@ -63,7 +63,7 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
 | Name ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
-| Mitglieder anlegen, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
+| Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
 | Module ein- und ausschalten | ✓ | – | – | – |
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
