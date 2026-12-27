@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Error = {
     /**
-     * Stable machine-readable code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, rate_limited, password_change_required.
+     * Stable machine-readable code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, outdated, rate_limited, password_change_required.
      */
     code: string;
     /**
@@ -32,6 +32,11 @@ export type SetupStatus = {
  * E-mail address, unique across all tenants. Case-insensitive, stored in lower case.
  */
 export type Username = string;
+
+/**
+ * Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+ */
+export type Version = number;
 
 /**
  * E-mail address; accounts created before that rule keep their old name.
@@ -103,6 +108,7 @@ export type OwnOffice = {
 };
 
 export type ManagedTenant = {
+    version: Version;
     id: string;
     name: TenantName;
     kind: TenantKind;
@@ -127,6 +133,7 @@ export type CreatedTenant = {
 };
 
 export type UpdateTenantRequest = {
+    version: Version;
     name: TenantName;
     kind: TenantKind;
     active: boolean;
@@ -163,7 +170,11 @@ export type UserRef = {
     displayName: string;
 };
 
+/**
+ * An account as seen from one tenant.
+ */
 export type User = {
+    version: Version;
     id: number;
     username: string;
     displayName: string;
@@ -190,6 +201,7 @@ export type CreateUserRequest = {
 };
 
 export type UpdateUserRequest = {
+    version: Version;
     displayName: DisplayName;
     role: Role;
     active: boolean;
@@ -205,6 +217,7 @@ export type UserWithTemporaryPassword = {
 };
 
 export type Area = {
+    version: Version;
     id: number;
     name: string;
     active: boolean;
@@ -215,11 +228,13 @@ export type AreaInput = {
 };
 
 export type UpdateAreaRequest = {
+    version: Version;
     name: string;
     active: boolean;
 };
 
 export type Office = {
+    version: Version;
     id: number;
     areaId: number;
     name: string;
@@ -228,6 +243,13 @@ export type Office = {
 };
 
 export type OfficeInput = {
+    name: string;
+    holderId?: number;
+    deputyId?: number;
+};
+
+export type UpdateOfficeRequest = {
+    version: Version;
     name: string;
     holderId?: number;
     deputyId?: number;
@@ -749,7 +771,7 @@ export type DeleteOfficeResponses = {
 export type DeleteOfficeResponse = DeleteOfficeResponses[keyof DeleteOfficeResponses];
 
 export type UpdateOfficeData = {
-    body: OfficeInput;
+    body: UpdateOfficeRequest;
     path: {
         tenantId: string;
         officeId: number;

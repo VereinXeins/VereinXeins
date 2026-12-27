@@ -35,6 +35,8 @@ Vor „fertig“: `make check` ausführen und das Ergebnis berichten. Was nicht 
 - Jeder Service-Aufruf bekommt den `access.Principal` und prüft Berechtigung und Bereich selbst (`access.RequireAdmin`, `access.RequireArea`). Nie nur im Frontend.
 - Jeder Zugriff auf Vereinsdaten, auch lesend, läuft in `database.InTenant` und filtert nach `tenant_id` ([docs/architektur.md](docs/architektur.md#mandanten)). `database.InTx` nur für Plattformdaten.
 - Jede Änderung läuft in einer Transaktion und schreibt dort `audit.Record`. Kein Protokolleintrag ohne Änderung, keine Änderung ohne Protokolleintrag.
+- Bearbeitbare Objekte haben eine `version`. Jede Änderung erhöht sie, jedes Update prüft sie mit `apperr.CheckVersion` ([docs/architektur.md](docs/architektur.md)).
+- Der Kern (`internal/<fachgebiet>/`) importiert kein Modul (`internal/modules/<modul>/`), Module importieren einander nicht und nutzen nur eigene Tabellen ([docs/architektur.md](docs/architektur.md#kern-und-module)).
 - Fehler für Nutzer über `apperr` (stabiler Code, deutsche Meldung); alles andere mit `fmt.Errorf("...: %w", err)` umhüllen. Cleanup-Fehler explizit behandeln (`defer func() { _ = x.Close() }()`).
 - Merges auf `main` gehen automatisch live ([docs/deployment.md](docs/deployment.md)). Migrationen müssen auch mit der vorherigen Version funktionieren.
 - Schema nur über neue Migrationen. Gemergte Migrationen nie ändern. Keine Geschäftslogik in Triggern oder Stored Procedures.

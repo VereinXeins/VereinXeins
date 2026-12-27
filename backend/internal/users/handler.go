@@ -52,6 +52,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req api.UpdateUserRequestObjec
 		return nil, err
 	}
 	u, err := h.svc.Update(ctx, p, req.UserId, UpdateInput{
+		Version:     req.Body.Version,
 		DisplayName: req.Body.DisplayName,
 		Role:        access.Role(req.Body.Role),
 		Active:      req.Body.Active,
@@ -100,6 +101,7 @@ func WithPasswordToAPI(u User, password string) api.UserWithTemporaryPassword {
 
 func toAPI(u User) api.User {
 	return api.User{
+		Version:            u.Version,
 		Id:                 u.ID,
 		Username:           u.Username,
 		DisplayName:        u.DisplayName,

@@ -103,9 +103,10 @@ func (s *Service) Create(ctx context.Context, a access.Account, in CreateInput) 
 }
 
 type UpdateInput struct {
-	Name   string
-	Kind   string
-	Active bool
+	Version int64
+	Name    string
+	Kind    string
+	Active  bool
 }
 
 func (s *Service) Update(ctx context.Context, a access.Account, id uuid.UUID, in UpdateInput) (store.GetTenantRow, error) {
@@ -128,6 +129,9 @@ func (s *Service) Update(ctx context.Context, a access.Account, id uuid.UUID, in
 		}
 		if before.Name == name && before.Kind == in.Kind && before.Active == in.Active {
 			return getTenant(ctx, q, id, &tenant)
+		}
+		if err := apperr.CheckVersion(before.Version, in.Version); err != nil {
+			return err
 		}
 		err = q.UpdateTenant(ctx, store.UpdateTenantParams{ID: id, Name: name, Kind: in.Kind, Active: in.Active})
 		if database.IsUniqueViolation(err) {

@@ -14,9 +14,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import type { Area, Role, User, UserWithTemporaryPassword } from "../../api/gen";
-import { createUserMutation, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { createUserMutation, listUsersOptions, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { LatestState } from "../../shared/LatestState";
 import { roleLabel } from "../../shared/format";
+import { useEditBase } from "../../shared/useEditBase";
 import { useMe, useTenant } from "../auth/session";
 import { canControl, sharedAccountHint } from "./control";
 
@@ -47,8 +49,13 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
       onCreated(result);
     },
   });
+  const { version, latest, onError } = useEditBase(user, async () => {
+    const users = await queryClient.fetchQuery(listUsersOptions({ path: { tenantId } }));
+    return users.find((u) => u.id === user?.id);
+  });
   const update = useMutation({
     ...updateUserMutation(),
+    onError,
     onSuccess: async () => {
       await refresh();
       onClose();
@@ -59,7 +66,7 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (user) {
-      update.mutate({ path: { tenantId, userId: user.id }, body: { displayName, role, active, areaIds } });
+      update.mutate({ path: { tenantId, userId: user.id }, body: { version, displayName, role, active, areaIds } });
     } else {
       create.mutate({ path: { tenantId }, body: { username, displayName, role, areaIds } });
     }
@@ -74,6 +81,16 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />
+            {latest && (
+              <LatestState
+                fields={{
+                  Name: latest.displayName,
+                  Rolle: roleLabel[latest.role],
+                  Bereiche: areas.filter((a) => latest.areaIds.includes(a.id)).map((a) => a.name).join(", "),
+                  "Zugang aktiv": latest.active ? "ja" : "nein",
+                }}
+              />
+            )}
             <TextField
               label="Name"
               autoFocus
@@ -123,7 +140,7 @@ export function UserDialog({ user, areas, onClose, onCreated }: Props) {
         <DialogActions>
           <Button onClick={onClose}>Abbrechen</Button>
           <Button type="submit" variant="contained" loading={mutation.isPending} disabled={!valid}>
-            Speichern
+            {latest ? "Trotzdem speichern" : "Speichern"}
           </Button>
         </DialogActions>
       </form>

@@ -17,6 +17,7 @@ type Area struct {
 	Active    bool
 	CreatedAt time.Time
 	TenantID  uuid.UUID
+	Version   int64
 }
 
 type AuditLog struct {
@@ -47,6 +48,7 @@ type Membership struct {
 	Role      string
 	Active    bool
 	CreatedAt time.Time
+	Version   int64
 }
 
 type Office struct {
@@ -57,6 +59,7 @@ type Office struct {
 	DeputyID  *int64
 	CreatedAt time.Time
 	TenantID  uuid.UUID
+	Version   int64
 }
 
 type Session struct {
@@ -74,6 +77,7 @@ type Tenant struct {
 	Kind      string
 	Active    bool
 	CreatedAt time.Time
+	Version   int64
 }
 
 type User struct {

@@ -7,7 +7,7 @@ import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 
-const tenant: ManagedTenant = { id: "t1", name: "TTV", kind: "club", active: true, members: 3, createdAt: "2026-12-27T10:00:00Z" };
+const tenant: ManagedTenant = { id: "t1", version: 4, name: "TTV", kind: "club", active: true, members: 3, createdAt: "2026-12-27T10:00:00Z" };
 const me: Me = { user: { id: 1, username: "ada@example.org", displayName: "Ada", operator: true, mustChangePassword: false }, tenants: [] };
 
 function renderPage() {
@@ -64,7 +64,7 @@ describe("TenantsPage", () => {
     fireEvent.click(screen.getByLabelText("Zugang offen"));
     expect(screen.getByText(/Niemand kann/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
-    await waitFor(() => expect(sent).toEqual([{ method: "PUT", path: "/api/platform/tenants/t1", body: { name: "TTV", kind: "club", active: false } }]));
+    await waitFor(() => expect(sent).toEqual([{ method: "PUT", path: "/api/platform/tenants/t1", body: { version: 4, name: "TTV", kind: "club", active: false } }]));
   });
 
   it("resets the password of any account by its login name", async () => {

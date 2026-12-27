@@ -18,7 +18,7 @@ WHERE t.id = $1;
 SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: UpdateTenant :exec
-UPDATE tenants SET name = $2, kind = $3, active = $4 WHERE id = $1;
+UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: ListAccessibleTenants :many
 SELECT t.id, t.name, t.kind, m.role
@@ -34,7 +34,10 @@ INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, $3);
 SELECT * FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE;
 
 -- name: UpdateMembership :exec
-UPDATE memberships SET role = $3, active = $4 WHERE tenant_id = $1 AND user_id = $2;
+UPDATE memberships SET role = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND user_id = $2;
+
+-- name: TouchOtherMemberships :exec
+UPDATE memberships SET version = version + 1 WHERE user_id = @user_id AND tenant_id <> @tenant_id;
 
 -- name: CountActiveAdmins :one
 SELECT count(*)
@@ -43,7 +46,7 @@ JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.role = 'admin' AND m.active AND u.active;
 
 -- name: ListMembers :many
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active,
+SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -51,7 +54,7 @@ WHERE m.tenant_id = $1
 ORDER BY lower(u.display_name), u.id;
 
 -- name: GetMember :one
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active,
+SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id

@@ -75,9 +75,9 @@ func TestTenantsAreSeparated(t *testing.T) {
 	admin.expectError(http.StatusNotFound, "not_found", "PUT", area, api.UpdateAreaRequest{Name: "Gekapert", Active: true})
 	admin.expectError(http.StatusNotFound, "not_found", "GET", area+"/offices", nil)
 	admin.expectError(http.StatusNotFound, "not_found", "POST", area+"/offices", api.OfficeInput{Name: "Neu"})
-	admin.expectError(http.StatusNotFound, "not_found", "PUT", office, api.OfficeInput{Name: "Gekapert"})
+	admin.expectError(http.StatusNotFound, "not_found", "PUT", office, api.UpdateOfficeRequest{Name: "Gekapert"})
 	admin.expectError(http.StatusNotFound, "not_found", "DELETE", office, nil)
-	admin.expectError(http.StatusNotFound, "not_found", "PUT", user, api.UpdateUserRequest{DisplayName: "X", Role: api.Admin, Active: true, AreaIds: []int64{}})
+	admin.expectError(http.StatusNotFound, "not_found", "PUT", user, api.UpdateUserRequest{Version: 1, DisplayName: "X", Role: api.Admin, Active: true, AreaIds: []int64{}})
 	admin.expectError(http.StatusNotFound, "not_found", "POST", user+"/password-reset", nil)
 
 	admin.expectError(http.StatusBadRequest, "invalid", "POST", fmt.Sprintf("/t/areas/%d/offices", areaB.Id), api.OfficeInput{Name: "Leitung", HolderId: &zoe.Id})
@@ -170,8 +170,8 @@ func TestExistingAccountJoinsAnotherTenant(t *testing.T) {
 
 	path := fmt.Sprintf("/t/users/%d", user.Id)
 	berndClient.expectError(http.StatusForbidden, "forbidden", "POST", path+"/password-reset", nil)
-	berndClient.expectError(http.StatusForbidden, "forbidden", "PUT", path, api.UpdateUserRequest{DisplayName: "Gekapert", Role: api.Admin, Active: true, AreaIds: []int64{}})
-	berndClient.mustDo(http.StatusOK, "PUT", path, api.UpdateUserRequest{DisplayName: "berta", Role: api.Contributor, Active: true, AreaIds: []int64{}}, nil)
+	berndClient.expectError(http.StatusForbidden, "forbidden", "PUT", path, api.UpdateUserRequest{Version: 1, DisplayName: "Gekapert", Role: api.Admin, Active: true, AreaIds: []int64{}})
+	berndClient.mustDo(http.StatusOK, "PUT", path, api.UpdateUserRequest{Version: 1, DisplayName: "berta", Role: api.Contributor, Active: true, AreaIds: []int64{}}, nil)
 }
 
 func TestOperatorAccountIsProtectedFromTenantAdmins(t *testing.T) {
@@ -219,7 +219,7 @@ func TestLastAdminIsProtectedPerTenant(t *testing.T) {
 
 	setActive(admin, berta, false)
 	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/t/users/%d", adminID(admin)), api.UpdateUserRequest{
-		DisplayName: "Ada Admin", Role: api.Contributor, Active: true, AreaIds: []int64{},
+		Version: 1, DisplayName: "Ada Admin", Role: api.Contributor, Active: true, AreaIds: []int64{},
 	})
 }
 

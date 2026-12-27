@@ -13,9 +13,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import type { CreatedTenant, ManagedTenant, TenantKind } from "../../api/gen";
-import { createTenantMutation, updateTenantMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { createTenantMutation, listTenantsOptions, updateTenantMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { LatestState } from "../../shared/LatestState";
 import { tenantKindLabel } from "../../shared/format";
+import { useEditBase } from "../../shared/useEditBase";
 
 type Props = { tenant?: ManagedTenant; onClose: () => void; onCreated: (created: CreatedTenant) => void };
 
@@ -37,8 +39,13 @@ export function TenantDialog({ tenant, onClose, onCreated }: Props) {
       onCreated(created);
     },
   });
+  const { version, latest, onError } = useEditBase(tenant, async () => {
+    const tenants = await queryClient.fetchQuery(listTenantsOptions());
+    return tenants.find((t) => t.id === tenant?.id);
+  });
   const update = useMutation({
     ...updateTenantMutation(),
+    onError,
     onSuccess: async () => {
       await refresh();
       onClose();
@@ -49,7 +56,7 @@ export function TenantDialog({ tenant, onClose, onCreated }: Props) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (tenant) {
-      update.mutate({ path: { tenantId: tenant.id }, body: { name, kind, active } });
+      update.mutate({ path: { tenantId: tenant.id }, body: { version, name, kind, active } });
     } else {
       create.mutate({ body: { name, kind, adminUsername, adminDisplayName } });
     }
@@ -64,6 +71,9 @@ export function TenantDialog({ tenant, onClose, onCreated }: Props) {
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />
+            {latest && (
+              <LatestState fields={{ Name: latest.name, Art: tenantKindLabel[latest.kind], "Zugang offen": latest.active ? "ja" : "nein" }} />
+            )}
             <TextField label="Name des Vereins oder Bezirks" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
             <TextField select label="Art" value={kind} onChange={(e) => setKind(e.target.value as TenantKind)}>
               {Object.entries(tenantKindLabel).map(([value, label]) => (
@@ -102,7 +112,7 @@ export function TenantDialog({ tenant, onClose, onCreated }: Props) {
         <DialogActions>
           <Button onClick={onClose}>Abbrechen</Button>
           <Button type="submit" variant="contained" loading={mutation.isPending} disabled={!valid}>
-            Speichern
+            {latest ? "Trotzdem speichern" : "Speichern"}
           </Button>
         </DialogActions>
       </form>

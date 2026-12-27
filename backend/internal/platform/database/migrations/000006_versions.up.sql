@@ -1,0 +1,4 @@
+ALTER TABLE tenants ADD COLUMN version bigint NOT NULL DEFAULT 1;
+ALTER TABLE memberships ADD COLUMN version bigint NOT NULL DEFAULT 1;
+ALTER TABLE areas ADD COLUMN version bigint NOT NULL DEFAULT 1;
+ALTER TABLE offices ADD COLUMN version bigint NOT NULL DEFAULT 1;

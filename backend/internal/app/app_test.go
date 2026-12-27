@@ -279,13 +279,14 @@ func TestContributorFlowAndAreaSeparation(t *testing.T) {
 	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/t/users", nil)
 	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/t/audit", nil)
 
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/areas/%d", clubA.Id), api.UpdateAreaRequest{Name: clubA.Name, Active: false}, nil)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/areas/%d", clubA.Id), api.UpdateAreaRequest{Version: clubA.Version, Name: clubA.Name, Active: false}, nil)
 	berta.mustDo(http.StatusOK, "GET", "/t/areas", nil, &visible)
 	if len(visible) != 0 {
 		t.Fatalf("inactive areas must disappear for contributors, got %+v", visible)
 	}
 
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", created.User.Id), api.UpdateUserRequest{
+		Version:     created.User.Version,
 		DisplayName: "Berta Beispiel", Role: api.Contributor, Active: false, AreaIds: []int64{clubA.Id},
 	}, nil)
 	berta.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
@@ -312,7 +313,7 @@ func TestOffices(t *testing.T) {
 	admin.expectError(http.StatusBadRequest, "invalid", "POST", path, api.OfficeInput{Name: "Pressewart", HolderId: &missing})
 
 	var updated api.Office
-	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.OfficeInput{Name: "Spielleiter Herren"}, &updated)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/offices/%d", office.Id), api.UpdateOfficeRequest{Version: office.Version, Name: "Spielleiter Herren"}, &updated)
 	if updated.Holder != nil || updated.Name != "Spielleiter Herren" {
 		t.Fatalf("holder should be cleared: %+v", updated)
 	}
@@ -332,10 +333,10 @@ func TestLastAdminIsProtected(t *testing.T) {
 	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
 
 	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/t/users/%d", me.User.Id), api.UpdateUserRequest{
-		DisplayName: "Ada Admin", Role: api.Contributor, Active: true, AreaIds: []int64{},
+		Version: 1, DisplayName: "Ada Admin", Role: api.Contributor, Active: true, AreaIds: []int64{},
 	})
 	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/t/users/%d", me.User.Id), api.UpdateUserRequest{
-		DisplayName: "Ada Admin", Role: api.Admin, Active: false, AreaIds: []int64{},
+		Version: 1, DisplayName: "Ada Admin", Role: api.Admin, Active: false, AreaIds: []int64{},
 	})
 }
 

@@ -10,6 +10,7 @@ import { createAppRouter } from "../../app/router";
 
 const user: User = {
   id: 7,
+  version: 1,
   username: "berta@example.org",
   displayName: "Berta",
   role: "contributor",

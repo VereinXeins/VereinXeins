@@ -63,7 +63,7 @@ func (h *Handler) UpdateArea(ctx context.Context, req api.UpdateAreaRequestObjec
 	if err != nil {
 		return nil, err
 	}
-	area, err := h.svc.Update(ctx, p, req.AreaId, AreaInput{Name: req.Body.Name, Active: req.Body.Active})
+	area, err := h.svc.Update(ctx, p, req.AreaId, AreaInput{Name: req.Body.Name, Active: req.Body.Active, Version: req.Body.Version})
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (h *Handler) CreateOffice(ctx context.Context, req api.CreateOfficeRequestO
 	if err != nil {
 		return nil, err
 	}
-	office, err := h.svc.CreateOffice(ctx, p, req.AreaId, officeInput(*req.Body))
+	office, err := h.svc.CreateOffice(ctx, p, req.AreaId, OfficeInput{Name: req.Body.Name, HolderID: req.Body.HolderId, DeputyID: req.Body.DeputyId})
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,9 @@ func (h *Handler) UpdateOffice(ctx context.Context, req api.UpdateOfficeRequestO
 	if err != nil {
 		return nil, err
 	}
-	office, err := h.svc.UpdateOffice(ctx, p, req.OfficeId, officeInput(*req.Body))
+	office, err := h.svc.UpdateOffice(ctx, p, req.OfficeId, OfficeInput{
+		Name: req.Body.Name, HolderID: req.Body.HolderId, DeputyID: req.Body.DeputyId, Version: req.Body.Version,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +124,7 @@ func (h *Handler) DeleteOffice(ctx context.Context, req api.DeleteOfficeRequestO
 }
 
 func AreaToAPI(a store.Area) api.Area {
-	return api.Area{Id: a.ID, Name: a.Name, Active: a.Active}
+	return api.Area{Id: a.ID, Version: a.Version, Name: a.Name, Active: a.Active}
 }
 
 func AreasToAPI(areas []store.Area) []api.Area {
@@ -133,12 +135,8 @@ func AreasToAPI(areas []store.Area) []api.Area {
 	return out
 }
 
-func officeInput(b api.OfficeInput) OfficeInput {
-	return OfficeInput{Name: b.Name, HolderID: b.HolderId, DeputyID: b.DeputyId}
-}
-
 func officeToAPI(o Office) api.Office {
-	out := api.Office{Id: o.ID, AreaId: o.AreaID, Name: o.Name}
+	out := api.Office{Id: o.ID, Version: o.Version, AreaId: o.AreaID, Name: o.Name}
 	if o.Holder != nil {
 		out.Holder = &api.UserRef{Id: o.Holder.ID, DisplayName: o.Holder.DisplayName}
 	}

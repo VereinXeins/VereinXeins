@@ -41,7 +41,7 @@ func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipPara
 }
 
 const createTenant = `-- name: CreateTenant :one
-INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING id, name, kind, active, created_at
+INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING id, name, kind, active, created_at, version
 `
 
 type CreateTenantParams struct {
@@ -59,12 +59,13 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		&i.Kind,
 		&i.Active,
 		&i.CreatedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getMember = `-- name: GetMember :one
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, m.role AS member_role, m.active AS member_active,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, m.role AS member_role, m.active AS member_active, m.version AS member_version,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -80,6 +81,7 @@ type GetMemberRow struct {
 	User           User
 	MemberRole     string
 	MemberActive   bool
+	MemberVersion  int64
 	InOtherTenants bool
 }
 
@@ -99,13 +101,14 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.User.Operator,
 		&i.MemberRole,
 		&i.MemberActive,
+		&i.MemberVersion,
 		&i.InOtherTenants,
 	)
 	return i, err
 }
 
 const getTenant = `-- name: GetTenant :one
-SELECT t.id, t.name, t.kind, t.active, t.created_at, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
 FROM tenants t
 WHERE t.id = $1
 `
@@ -124,6 +127,7 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 		&i.Tenant.Kind,
 		&i.Tenant.Active,
 		&i.Tenant.CreatedAt,
+		&i.Tenant.Version,
 		&i.Members,
 	)
 	return i, err
@@ -170,7 +174,7 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, m.role AS member_role, m.active AS member_active,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, m.role AS member_role, m.active AS member_active, m.version AS member_version,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -182,6 +186,7 @@ type ListMembersRow struct {
 	User           User
 	MemberRole     string
 	MemberActive   bool
+	MemberVersion  int64
 	InOtherTenants bool
 }
 
@@ -207,6 +212,7 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 			&i.User.Operator,
 			&i.MemberRole,
 			&i.MemberActive,
+			&i.MemberVersion,
 			&i.InOtherTenants,
 		); err != nil {
 			return nil, err
@@ -220,7 +226,7 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 }
 
 const listTenants = `-- name: ListTenants :many
-SELECT t.id, t.name, t.kind, t.active, t.created_at, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
 FROM tenants t
 ORDER BY lower(t.name), t.id
 `
@@ -245,6 +251,7 @@ func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
 			&i.Tenant.Kind,
 			&i.Tenant.Active,
 			&i.Tenant.CreatedAt,
+			&i.Tenant.Version,
 			&i.Members,
 		); err != nil {
 			return nil, err
@@ -258,7 +265,7 @@ func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
 }
 
 const lockMembership = `-- name: LockMembership :one
-SELECT tenant_id, user_id, role, active, created_at FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE
+SELECT tenant_id, user_id, role, active, created_at, version FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE
 `
 
 type LockMembershipParams struct {
@@ -275,12 +282,13 @@ func (q *Queries) LockMembership(ctx context.Context, arg LockMembershipParams) 
 		&i.Role,
 		&i.Active,
 		&i.CreatedAt,
+		&i.Version,
 	)
 	return i, err
 }
 
 const lockTenant = `-- name: LockTenant :one
-SELECT id, name, kind, active, created_at FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, name, kind, active, created_at, version FROM tenants WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -292,6 +300,7 @@ func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) 
 		&i.Kind,
 		&i.Active,
 		&i.CreatedAt,
+		&i.Version,
 	)
 	return i, err
 }
@@ -305,8 +314,22 @@ func (q *Queries) SetTenant(ctx context.Context, tenantID string) error {
 	return err
 }
 
+const touchOtherMemberships = `-- name: TouchOtherMemberships :exec
+UPDATE memberships SET version = version + 1 WHERE user_id = $1 AND tenant_id <> $2
+`
+
+type TouchOtherMembershipsParams struct {
+	UserID   int64
+	TenantID uuid.UUID
+}
+
+func (q *Queries) TouchOtherMemberships(ctx context.Context, arg TouchOtherMembershipsParams) error {
+	_, err := q.db.Exec(ctx, touchOtherMemberships, arg.UserID, arg.TenantID)
+	return err
+}
+
 const updateMembership = `-- name: UpdateMembership :exec
-UPDATE memberships SET role = $3, active = $4 WHERE tenant_id = $1 AND user_id = $2
+UPDATE memberships SET role = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND user_id = $2
 `
 
 type UpdateMembershipParams struct {
@@ -327,7 +350,7 @@ func (q *Queries) UpdateMembership(ctx context.Context, arg UpdateMembershipPara
 }
 
 const updateTenant = `-- name: UpdateTenant :exec
-UPDATE tenants SET name = $2, kind = $3, active = $4 WHERE id = $1
+UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1
 `
 
 type UpdateTenantParams struct {

@@ -10,6 +10,7 @@ const (
 	CodeForbidden              Code = "forbidden"
 	CodeNotFound               Code = "not_found"
 	CodeConflict               Code = "conflict"
+	CodeOutdated               Code = "outdated"
 	CodeRateLimited            Code = "rate_limited"
 	CodePasswordChangeRequired Code = "password_change_required"
 )
@@ -28,6 +29,14 @@ func Invalid(message string) error   { return New(CodeInvalid, message) }
 func Forbidden(message string) error { return New(CodeForbidden, message) }
 func NotFound(message string) error  { return New(CodeNotFound, message) }
 func Conflict(message string) error  { return New(CodeConflict, message) }
+
+// CheckVersion fails if an object has changed since the caller read the version its edit is based on.
+func CheckVersion(current, basedOn int64) error {
+	if current == basedOn {
+		return nil
+	}
+	return New(CodeOutdated, "Jemand anderes hat hier inzwischen etwas geändert. Deine Eingaben sind noch nicht gespeichert.")
+}
 
 func Unauthenticated() error {
 	return New(CodeUnauthenticated, "Bitte melde dich an.")

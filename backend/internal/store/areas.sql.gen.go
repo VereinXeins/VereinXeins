@@ -28,7 +28,7 @@ func (q *Queries) CountAreasByIDs(ctx context.Context, arg CountAreasByIDsParams
 }
 
 const createArea = `-- name: CreateArea :one
-INSERT INTO areas (tenant_id, name) VALUES ($1, $2) RETURNING id, name, kind, active, created_at, tenant_id
+INSERT INTO areas (tenant_id, name) VALUES ($1, $2) RETURNING id, name, kind, active, created_at, tenant_id, version
 `
 
 type CreateAreaParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) CreateArea(ctx context.Context, arg CreateAreaParams) (Area, e
 		&i.Active,
 		&i.CreatedAt,
 		&i.TenantID,
+		&i.Version,
 	)
 	return i, err
 }
@@ -92,7 +93,7 @@ func (q *Queries) DeleteOffice(ctx context.Context, arg DeleteOfficeParams) erro
 }
 
 const getArea = `-- name: GetArea :one
-SELECT id, name, kind, active, created_at, tenant_id FROM areas WHERE tenant_id = $1 AND id = $2
+SELECT id, name, kind, active, created_at, tenant_id, version FROM areas WHERE tenant_id = $1 AND id = $2
 `
 
 type GetAreaParams struct {
@@ -110,12 +111,13 @@ func (q *Queries) GetArea(ctx context.Context, arg GetAreaParams) (Area, error) 
 		&i.Active,
 		&i.CreatedAt,
 		&i.TenantID,
+		&i.Version,
 	)
 	return i, err
 }
 
 const getOffice = `-- name: GetOffice :one
-SELECT o.id, o.area_id, o.name,
+SELECT o.id, o.version, o.area_id, o.name,
        o.holder_id, h.display_name AS holder_name,
        o.deputy_id, d.display_name AS deputy_name
 FROM offices o
@@ -131,6 +133,7 @@ type GetOfficeParams struct {
 
 type GetOfficeRow struct {
 	ID         int64
+	Version    int64
 	AreaID     int64
 	Name       string
 	HolderID   *int64
@@ -144,6 +147,7 @@ func (q *Queries) GetOffice(ctx context.Context, arg GetOfficeParams) (GetOffice
 	var i GetOfficeRow
 	err := row.Scan(
 		&i.ID,
+		&i.Version,
 		&i.AreaID,
 		&i.Name,
 		&i.HolderID,
@@ -155,7 +159,7 @@ func (q *Queries) GetOffice(ctx context.Context, arg GetOfficeParams) (GetOffice
 }
 
 const listActiveAreas = `-- name: ListActiveAreas :many
-SELECT id, name, kind, active, created_at, tenant_id FROM areas WHERE tenant_id = $1 AND active ORDER BY lower(name), id
+SELECT id, name, kind, active, created_at, tenant_id, version FROM areas WHERE tenant_id = $1 AND active ORDER BY lower(name), id
 `
 
 func (q *Queries) ListActiveAreas(ctx context.Context, tenantID uuid.UUID) ([]Area, error) {
@@ -174,6 +178,7 @@ func (q *Queries) ListActiveAreas(ctx context.Context, tenantID uuid.UUID) ([]Ar
 			&i.Active,
 			&i.CreatedAt,
 			&i.TenantID,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -186,7 +191,7 @@ func (q *Queries) ListActiveAreas(ctx context.Context, tenantID uuid.UUID) ([]Ar
 }
 
 const listActiveAreasForUser = `-- name: ListActiveAreasForUser :many
-SELECT a.id, a.name, a.kind, a.active, a.created_at, a.tenant_id
+SELECT a.id, a.name, a.kind, a.active, a.created_at, a.tenant_id, a.version
 FROM areas a
 JOIN user_areas ua ON ua.area_id = a.id
 WHERE a.tenant_id = $1 AND ua.user_id = $2 AND a.active
@@ -214,6 +219,7 @@ func (q *Queries) ListActiveAreasForUser(ctx context.Context, arg ListActiveArea
 			&i.Active,
 			&i.CreatedAt,
 			&i.TenantID,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -226,7 +232,7 @@ func (q *Queries) ListActiveAreasForUser(ctx context.Context, arg ListActiveArea
 }
 
 const listAreas = `-- name: ListAreas :many
-SELECT id, name, kind, active, created_at, tenant_id FROM areas WHERE tenant_id = $1 ORDER BY lower(name), id
+SELECT id, name, kind, active, created_at, tenant_id, version FROM areas WHERE tenant_id = $1 ORDER BY lower(name), id
 `
 
 func (q *Queries) ListAreas(ctx context.Context, tenantID uuid.UUID) ([]Area, error) {
@@ -245,6 +251,7 @@ func (q *Queries) ListAreas(ctx context.Context, tenantID uuid.UUID) ([]Area, er
 			&i.Active,
 			&i.CreatedAt,
 			&i.TenantID,
+			&i.Version,
 		); err != nil {
 			return nil, err
 		}
@@ -257,7 +264,7 @@ func (q *Queries) ListAreas(ctx context.Context, tenantID uuid.UUID) ([]Area, er
 }
 
 const listOffices = `-- name: ListOffices :many
-SELECT o.id, o.area_id, o.name,
+SELECT o.id, o.version, o.area_id, o.name,
        o.holder_id, h.display_name AS holder_name,
        o.deputy_id, d.display_name AS deputy_name
 FROM offices o
@@ -274,6 +281,7 @@ type ListOfficesParams struct {
 
 type ListOfficesRow struct {
 	ID         int64
+	Version    int64
 	AreaID     int64
 	Name       string
 	HolderID   *int64
@@ -293,6 +301,7 @@ func (q *Queries) ListOffices(ctx context.Context, arg ListOfficesParams) ([]Lis
 		var i ListOfficesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Version,
 			&i.AreaID,
 			&i.Name,
 			&i.HolderID,
@@ -356,7 +365,7 @@ func (q *Queries) ListOfficesOfUser(ctx context.Context, arg ListOfficesOfUserPa
 }
 
 const lockArea = `-- name: LockArea :one
-SELECT id, name, kind, active, created_at, tenant_id FROM areas WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, name, kind, active, created_at, tenant_id, version FROM areas WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type LockAreaParams struct {
@@ -374,6 +383,7 @@ func (q *Queries) LockArea(ctx context.Context, arg LockAreaParams) (Area, error
 		&i.Active,
 		&i.CreatedAt,
 		&i.TenantID,
+		&i.Version,
 	)
 	return i, err
 }
@@ -429,7 +439,8 @@ func (q *Queries) LockOfficesOfUser(ctx context.Context, arg LockOfficesOfUserPa
 const removeUserFromOffice = `-- name: RemoveUserFromOffice :exec
 UPDATE offices
 SET holder_id = NULLIF(holder_id, $1::bigint),
-    deputy_id = NULLIF(deputy_id, $1::bigint)
+    deputy_id = NULLIF(deputy_id, $1::bigint),
+    version = version + 1
 WHERE tenant_id = $2 AND id = $3
 `
 
@@ -445,7 +456,7 @@ func (q *Queries) RemoveUserFromOffice(ctx context.Context, arg RemoveUserFromOf
 }
 
 const updateArea = `-- name: UpdateArea :one
-UPDATE areas SET name = $3, active = $4 WHERE tenant_id = $1 AND id = $2 RETURNING id, name, kind, active, created_at, tenant_id
+UPDATE areas SET name = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING id, name, kind, active, created_at, tenant_id, version
 `
 
 type UpdateAreaParams struct {
@@ -470,12 +481,13 @@ func (q *Queries) UpdateArea(ctx context.Context, arg UpdateAreaParams) (Area, e
 		&i.Active,
 		&i.CreatedAt,
 		&i.TenantID,
+		&i.Version,
 	)
 	return i, err
 }
 
 const updateOffice = `-- name: UpdateOffice :exec
-UPDATE offices SET name = $3, holder_id = $4, deputy_id = $5 WHERE tenant_id = $1 AND id = $2
+UPDATE offices SET name = $3, holder_id = $4, deputy_id = $5, version = version + 1 WHERE tenant_id = $1 AND id = $2
 `
 
 type UpdateOfficeParams struct {

@@ -299,7 +299,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/OfficeInput" }
+            schema: { $ref: "#/components/schemas/UpdateOfficeRequest" }
       responses:
         "200":
           description: Updated office.
@@ -469,7 +469,7 @@ components:
       properties:
         code:
           type: string
-          description: Stable machine-readable code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, rate_limited, password_change_required.
+          description: Stable machine-readable code, e.g. unauthenticated, forbidden, not_found, invalid, conflict, outdated, rate_limited, password_change_required.
         message:
           type: string
           description: Human-readable message in German.
@@ -493,6 +493,10 @@ components:
       pattern: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
       maxLength: 254
       description: E-mail address, unique across all tenants. Case-insensitive, stored in lower case.
+    Version:
+      type: integer
+      format: int64
+      description: Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
     LoginName:
       type: string
       minLength: 1
@@ -579,8 +583,9 @@ components:
 
     ManagedTenant:
       type: object
-      required: [id, name, kind, active, members, createdAt]
+      required: [id, version, name, kind, active, members, createdAt]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/TenantName" }
         kind: { $ref: "#/components/schemas/TenantKind" }
@@ -606,8 +611,9 @@ components:
 
     UpdateTenantRequest:
       type: object
-      required: [name, kind, active]
+      required: [version, name, kind, active]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         name: { $ref: "#/components/schemas/TenantName" }
         kind: { $ref: "#/components/schemas/TenantKind" }
         active: { type: boolean }
@@ -654,8 +660,10 @@ components:
 
     User:
       type: object
-      required: [id, username, displayName, role, active, shared, mustChangePassword, areaIds, createdAt]
+      description: An account as seen from one tenant.
+      required: [id, version, username, displayName, role, active, shared, mustChangePassword, areaIds, createdAt]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         id: { type: integer, format: int64 }
         username: { type: string }
         displayName: { type: string }
@@ -684,8 +692,9 @@ components:
 
     UpdateUserRequest:
       type: object
-      required: [displayName, role, active, areaIds]
+      required: [version, displayName, role, active, areaIds]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
         role: { $ref: "#/components/schemas/Role" }
         active: { type: boolean }
@@ -703,8 +712,9 @@ components:
 
     Area:
       type: object
-      required: [id, name, active]
+      required: [id, version, name, active]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         id: { type: integer, format: int64 }
         name: { type: string }
         active: { type: boolean }
@@ -717,15 +727,17 @@ components:
 
     UpdateAreaRequest:
       type: object
-      required: [name, active]
+      required: [version, name, active]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         name: { type: string, minLength: 1, maxLength: 120 }
         active: { type: boolean }
 
     Office:
       type: object
-      required: [id, areaId, name]
+      required: [id, version, areaId, name]
       properties:
+        version: { $ref: "#/components/schemas/Version" }
         id: { type: integer, format: int64 }
         areaId: { type: integer, format: int64 }
         name: { type: string }
@@ -736,6 +748,15 @@ components:
       type: object
       required: [name]
       properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        holderId: { type: integer, format: int64 }
+        deputyId: { type: integer, format: int64 }
+
+    UpdateOfficeRequest:
+      type: object
+      required: [version, name]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
         name: { type: string, minLength: 1, maxLength: 120 }
         holderId: { type: integer, format: int64 }
         deputyId: { type: integer, format: int64 }
