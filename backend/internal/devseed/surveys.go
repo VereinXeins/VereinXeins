@@ -11,7 +11,6 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 )
 
 type demoSurvey struct {
@@ -28,10 +27,7 @@ func demoSurveys() []demoSurvey {
 }
 
 func (s *seeder) createSurveys(ctx context.Context) error {
-	if _, err := tenantmodules.NewService(s.pool, surveys.Manifest).SetEnabled(ctx, s.principals[admin].Account, s.tenantID, surveys.Manifest.Key, true); err != nil {
-		return fmt.Errorf("switch on: %w", err)
-	}
-	if err := s.signIn(ctx); err != nil {
+	if err := s.switchOn(ctx, surveys.Manifest); err != nil {
 		return err
 	}
 	svc := surveys.NewService(s.pool)
