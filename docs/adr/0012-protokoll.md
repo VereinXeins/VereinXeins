@@ -1,6 +1,6 @@
 # 0012: Unveränderliches Protokoll in derselben Transaktion
 
-- **Status:** angenommen
+- **Status:** angenommen, teilweise ersetzt durch [0016](0016-lebenszyklus-und-loeschung.md) (keine Namen von Personen)
 - **Datum:** 2026-12-17
 
 ## Kontext

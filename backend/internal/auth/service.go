@@ -132,8 +132,8 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 		return audit.Record(ctx, q, principal, audit.Entry{
 			Action:     "setup.completed",
 			EntityType: "user",
-			EntityID:   &user.ID,
-			Summary:    fmt.Sprintf("Ersteinrichtung: Admin-Konto %q angelegt", user.Username),
+			EntityID:   audit.ID(user.ID),
+			Summary:    "Ersteinrichtung: Admin-Konto angelegt",
 		})
 	})
 	return principal, session, err
@@ -308,7 +308,7 @@ func (s *Service) ChangePassword(ctx context.Context, p access.Principal, client
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "user.password_changed",
 			EntityType: "user",
-			EntityID:   &p.ID,
+			EntityID:   audit.ID(p.ID),
 			Summary:    "Eigenes Passwort geändert",
 		})
 	})

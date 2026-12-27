@@ -38,17 +38,22 @@ func (h *Handler) ListAuditEntries(ctx context.Context, req api.ListAuditEntries
 		if err := json.Unmarshal(e.Details, &details); err != nil {
 			return nil, fmt.Errorf("decode audit details %d: %w", e.ID, err)
 		}
+		var entityID *string
+		if e.EntityID != "" {
+			entityID = &e.EntityID
+		}
 		entries = append(entries, api.AuditEntry{
-			Id:         e.ID,
-			OccurredAt: e.OccurredAt,
-			ActorId:    e.ActorID,
-			ActorName:  e.ActorName,
-			Action:     e.Action,
-			EntityType: e.EntityType,
-			EntityId:   e.EntityID,
-			AreaId:     e.AreaID,
-			Summary:    e.Summary,
-			Details:    details,
+			Id:          e.ID,
+			OccurredAt:  e.OccurredAt,
+			ActorId:     e.ActorID,
+			ActorName:   e.ActorName,
+			Action:      e.Action,
+			EntityType:  e.EntityType,
+			EntityId:    entityID,
+			SubjectName: e.SubjectName,
+			AreaId:      e.AreaID,
+			Summary:     e.Summary,
+			Details:     details,
 		})
 	}
 	return api.ListAuditEntries200JSONResponse{Entries: entries, NextBefore: page.NextBefore}, nil

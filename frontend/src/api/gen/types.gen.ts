@@ -150,15 +150,19 @@ export type AuditEntry = {
     occurredAt: string;
     actorId?: number;
     /**
-     * Display name at the time of the action; empty for system actions.
+     * Current display name; empty for system actions.
      */
     actorName: string;
     action: string;
     entityType: string;
-    entityId?: number;
+    entityId?: string;
+    /**
+     * Current display name if the entity is an account. Entries written before this field existed carry the name in the summary.
+     */
+    subjectName?: string;
     areaId?: number;
     /**
-     * Human-readable German summary.
+     * Human-readable German summary without names of persons.
      */
     summary: string;
     details: {

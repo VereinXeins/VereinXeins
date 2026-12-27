@@ -532,12 +532,13 @@ components:
         id: { type: integer, format: int64 }
         occurredAt: { type: string, format: date-time }
         actorId: { type: integer, format: int64 }
-        actorName: { type: string, description: Display name at the time of the action; empty for system actions. }
+        actorName: { type: string, description: Current display name; empty for system actions. }
         action: { type: string, example: user.created }
         entityType: { type: string, example: user }
-        entityId: { type: integer, format: int64 }
+        entityId: { type: string }
+        subjectName: { type: string, description: Current display name if the entity is an account. Entries written before this field existed carry the name in the summary. }
         areaId: { type: integer, format: int64 }
-        summary: { type: string, description: Human-readable German summary. }
+        summary: { type: string, description: Human-readable German summary without names of persons. }
         details:
           type: object
           additionalProperties: true

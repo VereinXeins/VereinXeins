@@ -15,7 +15,7 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0009](0009-openapi-spec-first.md) | API-Vertrag mit OpenAPI (spec-first) | angenommen |
 | [0010](0010-sqlc.md) | Datenbankzugriff mit sqlc | angenommen |
 | [0011](0011-tanstack-router.md) | Frontend-Routing mit TanStack Router | angenommen |
-| [0012](0012-protokoll.md) | Unveränderliches Protokoll in derselben Transaktion | angenommen |
+| [0012](0012-protokoll.md) | Unveränderliches Protokoll in derselben Transaktion | angenommen, teilweise ersetzt durch 0016 |
 | [0013](0013-mandantenfaehigkeit.md) | Mandantenfähigkeit mit gemeinsamer Datenbank und Row-Level Security | vorgeschlagen |
 | [0014](0014-modularer-monolith.md) | Modularer Monolith mit Kern und zuschaltbaren Modulen | vorgeschlagen |
 | [0015](0015-deployment-auf-eine-vm.md) | Deployment auf eine Azure-VM mit Docker Compose | angenommen |
