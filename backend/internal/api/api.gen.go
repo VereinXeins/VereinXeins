@@ -1087,6 +1087,9 @@ type CreateTenantJSONRequestBody = CreateTenantRequest
 // UpdateTenantJSONRequestBody defines body for UpdateTenant for application/json ContentType.
 type UpdateTenantJSONRequestBody = UpdateTenantRequest
 
+// UpdateTenantModuleJSONRequestBody defines body for UpdateTenantModule for application/json ContentType.
+type UpdateTenantModuleJSONRequestBody = UpdateModuleRequest
+
 // OpenPublicSurveyJSONRequestBody defines body for OpenPublicSurvey for application/json ContentType.
 type OpenPublicSurveyJSONRequestBody = SurveyTokenRequest
 
@@ -1113,9 +1116,6 @@ type ImportMembersJSONRequestBody = ImportMembersRequest
 
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
-
-// UpdateModuleJSONRequestBody defines body for UpdateModule for application/json ContentType.
-type UpdateModuleJSONRequestBody = UpdateModuleRequest
 
 // UpdateOfficeJSONRequestBody defines body for UpdateOffice for application/json ContentType.
 type UpdateOfficeJSONRequestBody = UpdateOfficeRequest
@@ -1180,6 +1180,12 @@ type ServerInterface interface {
 	// (PUT /api/platform/tenants/{tenantId})
 	UpdateTenant(ctx echo.Context, tenantId TenantId) error
 
+	// (GET /api/platform/tenants/{tenantId}/modules)
+	ListTenantModules(ctx echo.Context, tenantId TenantId) error
+
+	// (PUT /api/platform/tenants/{tenantId}/modules/{moduleKey})
+	UpdateTenantModule(ctx echo.Context, tenantId TenantId, moduleKey ModuleKey) error
+
 	// (POST /api/public/tenants/{tenantId}/survey)
 	OpenPublicSurvey(ctx echo.Context, tenantId TenantId) error
 
@@ -1221,12 +1227,6 @@ type ServerInterface interface {
 
 	// (PUT /api/tenants/{tenantId}/members/{memberId})
 	UpdateMember(ctx echo.Context, tenantId TenantId, memberId MemberId) error
-
-	// (GET /api/tenants/{tenantId}/modules)
-	ListModules(ctx echo.Context, tenantId TenantId) error
-
-	// (PUT /api/tenants/{tenantId}/modules/{moduleKey})
-	UpdateModule(ctx echo.Context, tenantId TenantId, moduleKey ModuleKey) error
 
 	// (DELETE /api/tenants/{tenantId}/offices/{officeId})
 	DeleteOffice(ctx echo.Context, tenantId TenantId, officeId OfficeId) error
@@ -1404,6 +1404,46 @@ func (w *ServerInterfaceWrapper) UpdateTenant(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateTenant(ctx, tenantId)
+	return err
+}
+
+// ListTenantModules converts echo context to params.
+func (w *ServerInterfaceWrapper) ListTenantModules(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListTenantModules(ctx, tenantId)
+	return err
+}
+
+// UpdateTenantModule converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateTenantModule(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "moduleKey" -------------
+	var moduleKey ModuleKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "moduleKey", ctx.Param("moduleKey"), &moduleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter moduleKey: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateTenantModule(ctx, tenantId, moduleKey)
 	return err
 }
 
@@ -1662,46 +1702,6 @@ func (w *ServerInterfaceWrapper) UpdateMember(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateMember(ctx, tenantId, memberId)
-	return err
-}
-
-// ListModules converts echo context to params.
-func (w *ServerInterfaceWrapper) ListModules(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "tenantId" -------------
-	var tenantId TenantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.ListModules(ctx, tenantId)
-	return err
-}
-
-// UpdateModule converts echo context to params.
-func (w *ServerInterfaceWrapper) UpdateModule(ctx echo.Context) error {
-	var err error
-	// ------------- Path parameter "tenantId" -------------
-	var tenantId TenantId
-
-	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
-	}
-
-	// ------------- Path parameter "moduleKey" -------------
-	var moduleKey ModuleKey
-
-	err = runtime.BindStyledParameterWithOptions("simple", "moduleKey", ctx.Param("moduleKey"), &moduleKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter moduleKey: %s", err))
-	}
-
-	// Invoke the callback with all the unmarshaled arguments
-	err = w.Handler.UpdateModule(ctx, tenantId, moduleKey)
 	return err
 }
 
@@ -2152,8 +2152,6 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/members", wrapper.CreateMember, options.OperationMiddlewares["createMember"]...)
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/members/import", wrapper.ImportMembers, options.OperationMiddlewares["importMembers"]...)
 	router.PUT(options.BaseURL+"/api/tenants/:tenantId/members/:memberId", wrapper.UpdateMember, options.OperationMiddlewares["updateMember"]...)
-	router.GET(options.BaseURL+"/api/tenants/:tenantId/modules", wrapper.ListModules, options.OperationMiddlewares["listModules"]...)
-	router.PUT(options.BaseURL+"/api/tenants/:tenantId/modules/:moduleKey", wrapper.UpdateModule, options.OperationMiddlewares["updateModule"]...)
 	router.GET(options.BaseURL+"/api/tenants/:tenantId/surveys", wrapper.ListSurveys, options.OperationMiddlewares["listSurveys"]...)
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/surveys", wrapper.CreateSurvey, options.OperationMiddlewares["createSurvey"]...)
 	router.GET(options.BaseURL+"/api/tenants/:tenantId/surveys/:surveyId", wrapper.GetSurvey, options.OperationMiddlewares["getSurvey"]...)
@@ -2178,6 +2176,8 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/api/platform/tenants", wrapper.ListTenants, options.OperationMiddlewares["listTenants"]...)
 	router.POST(options.BaseURL+"/api/platform/tenants", wrapper.CreateTenant, options.OperationMiddlewares["createTenant"]...)
 	router.PUT(options.BaseURL+"/api/platform/tenants/:tenantId", wrapper.UpdateTenant, options.OperationMiddlewares["updateTenant"]...)
+	router.GET(options.BaseURL+"/api/platform/tenants/:tenantId/modules", wrapper.ListTenantModules, options.OperationMiddlewares["listTenantModules"]...)
+	router.PUT(options.BaseURL+"/api/platform/tenants/:tenantId/modules/:moduleKey", wrapper.UpdateTenantModule, options.OperationMiddlewares["updateTenantModule"]...)
 	router.POST(options.BaseURL+"/api/platform/password-reset", wrapper.ResetAccountPassword, options.OperationMiddlewares["resetAccountPassword"]...)
 	router.GET(options.BaseURL+"/api/platform/audit", wrapper.ListPlatformAuditEntries, options.OperationMiddlewares["listPlatformAuditEntries"]...)
 
@@ -2614,6 +2614,86 @@ type UpdateTenantdefaultJSONResponse struct {
 }
 
 func (response UpdateTenantdefaultJSONResponse) VisitUpdateTenantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTenantModulesRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+}
+
+type ListTenantModulesResponseObject interface {
+	VisitListTenantModulesResponse(w http.ResponseWriter) error
+}
+
+type ListTenantModules200JSONResponse []Module
+
+func (response ListTenantModules200JSONResponse) VisitListTenantModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTenantModulesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListTenantModulesdefaultJSONResponse) VisitListTenantModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantModuleRequestObject struct {
+	TenantId  TenantId  `json:"tenantId"`
+	ModuleKey ModuleKey `json:"moduleKey"`
+	Body      *UpdateTenantModuleJSONRequestBody
+}
+
+type UpdateTenantModuleResponseObject interface {
+	VisitUpdateTenantModuleResponse(w http.ResponseWriter) error
+}
+
+type UpdateTenantModule200JSONResponse Module
+
+func (response UpdateTenantModule200JSONResponse) VisitUpdateTenantModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateTenantModuledefaultJSONResponse) VisitUpdateTenantModuleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3165,86 +3245,6 @@ type UpdateMemberdefaultJSONResponse struct {
 }
 
 func (response UpdateMemberdefaultJSONResponse) VisitUpdateMemberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListModulesRequestObject struct {
-	TenantId TenantId `json:"tenantId"`
-}
-
-type ListModulesResponseObject interface {
-	VisitListModulesResponse(w http.ResponseWriter) error
-}
-
-type ListModules200JSONResponse []Module
-
-func (response ListModules200JSONResponse) VisitListModulesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListModulesdefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response ListModulesdefaultJSONResponse) VisitListModulesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateModuleRequestObject struct {
-	TenantId  TenantId  `json:"tenantId"`
-	ModuleKey ModuleKey `json:"moduleKey"`
-	Body      *UpdateModuleJSONRequestBody
-}
-
-type UpdateModuleResponseObject interface {
-	VisitUpdateModuleResponse(w http.ResponseWriter) error
-}
-
-type UpdateModule200JSONResponse Module
-
-func (response UpdateModule200JSONResponse) VisitUpdateModuleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateModuledefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response UpdateModuledefaultJSONResponse) VisitUpdateModuleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -3972,6 +3972,12 @@ type StrictServerInterface interface {
 	// (PUT /api/platform/tenants/{tenantId})
 	UpdateTenant(ctx context.Context, request UpdateTenantRequestObject) (UpdateTenantResponseObject, error)
 
+	// (GET /api/platform/tenants/{tenantId}/modules)
+	ListTenantModules(ctx context.Context, request ListTenantModulesRequestObject) (ListTenantModulesResponseObject, error)
+
+	// (PUT /api/platform/tenants/{tenantId}/modules/{moduleKey})
+	UpdateTenantModule(ctx context.Context, request UpdateTenantModuleRequestObject) (UpdateTenantModuleResponseObject, error)
+
 	// (POST /api/public/tenants/{tenantId}/survey)
 	OpenPublicSurvey(ctx context.Context, request OpenPublicSurveyRequestObject) (OpenPublicSurveyResponseObject, error)
 
@@ -4013,12 +4019,6 @@ type StrictServerInterface interface {
 
 	// (PUT /api/tenants/{tenantId}/members/{memberId})
 	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
-
-	// (GET /api/tenants/{tenantId}/modules)
-	ListModules(ctx context.Context, request ListModulesRequestObject) (ListModulesResponseObject, error)
-
-	// (PUT /api/tenants/{tenantId}/modules/{moduleKey})
-	UpdateModule(ctx context.Context, request UpdateModuleRequestObject) (UpdateModuleResponseObject, error)
 
 	// (DELETE /api/tenants/{tenantId}/offices/{officeId})
 	DeleteOffice(ctx context.Context, request DeleteOfficeRequestObject) (DeleteOfficeResponseObject, error)
@@ -4453,6 +4453,80 @@ func (sh *strictHandler) UpdateTenant(ctx echo.Context, tenantId TenantId) error
 		return err
 	} else if validResponse, ok := response.(UpdateTenantResponseObject); ok {
 		return validResponse.VisitUpdateTenantResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ListTenantModules operation middleware
+func (sh *strictHandler) ListTenantModules(ctx echo.Context, tenantId TenantId) error {
+	var request ListTenantModulesRequestObject
+
+	request.TenantId = tenantId
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ListTenantModules(ctx.Request().Context(), request.(ListTenantModulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTenantModules")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListTenantModulesResponseObject); ok {
+		return validResponse.VisitListTenantModulesResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// UpdateTenantModule operation middleware
+func (sh *strictHandler) UpdateTenantModule(ctx echo.Context, tenantId TenantId, moduleKey ModuleKey) error {
+	var request UpdateTenantModuleRequestObject
+
+	request.TenantId = tenantId
+	request.ModuleKey = moduleKey
+
+	var body UpdateTenantModuleJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.UpdateTenantModule(ctx.Request().Context(), request.(UpdateTenantModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTenantModule")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UpdateTenantModuleResponseObject); ok {
+		return validResponse.VisitUpdateTenantModuleResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -5011,80 +5085,6 @@ func (sh *strictHandler) UpdateMember(ctx echo.Context, tenantId TenantId, membe
 		return err
 	} else if validResponse, ok := response.(UpdateMemberResponseObject); ok {
 		return validResponse.VisitUpdateMemberResponse(ctx.Response())
-	} else if response != nil {
-		return fmt.Errorf("unexpected response type: %T", response)
-	}
-	return nil
-}
-
-// ListModules operation middleware
-func (sh *strictHandler) ListModules(ctx echo.Context, tenantId TenantId) error {
-	var request ListModulesRequestObject
-
-	request.TenantId = tenantId
-
-	handler := func(ctx echo.Context, request any) (any, error) {
-		return sh.ssi.ListModules(ctx.Request().Context(), request.(ListModulesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListModules")
-	}
-
-	response, err := handler(ctx, request)
-
-	if err != nil {
-		return err
-	} else if validResponse, ok := response.(ListModulesResponseObject); ok {
-		return validResponse.VisitListModulesResponse(ctx.Response())
-	} else if response != nil {
-		return fmt.Errorf("unexpected response type: %T", response)
-	}
-	return nil
-}
-
-// UpdateModule operation middleware
-func (sh *strictHandler) UpdateModule(ctx echo.Context, tenantId TenantId, moduleKey ModuleKey) error {
-	var request UpdateModuleRequestObject
-
-	request.TenantId = tenantId
-	request.ModuleKey = moduleKey
-
-	var body UpdateModuleJSONRequestBody
-	var err error
-	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
-		// A request validator built on kin-openapi's openapi3filter with
-		// KeepValidatedValue leaves the value it validated on the body. Bind
-		// that value, matching member names exactly, so the handler receives
-		// what was validated instead of a second, case-insensitive decode.
-		// Otherwise bind only the request body, so that path and query
-		// parameters are not also bound into the body struct.
-		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
-			err = binder.BindBody(ctx, &body)
-		}
-	} else {
-		// A custom binder is installed on the Echo instance; defer to it
-		// entirely, since echo.Binder does not expose body-only binding and
-		// the binder may do more than decode (for example call ctx.Validate).
-		err = ctx.Bind(&body)
-	}
-	if err != nil {
-		return err
-	}
-	request.Body = &body
-
-	handler := func(ctx echo.Context, request any) (any, error) {
-		return sh.ssi.UpdateModule(ctx.Request().Context(), request.(UpdateModuleRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateModule")
-	}
-
-	response, err := handler(ctx, request)
-
-	if err != nil {
-		return err
-	} else if validResponse, ok := response.(UpdateModuleResponseObject); ok {
-		return validResponse.VisitUpdateModuleResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -5839,36 +5839,36 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

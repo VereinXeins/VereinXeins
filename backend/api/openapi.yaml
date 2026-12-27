@@ -281,44 +281,6 @@ paths:
               schema: { $ref: "#/components/schemas/Member" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/tenants/{tenantId}/modules:
-    parameters:
-      - $ref: "#/components/parameters/TenantId"
-    get:
-      operationId: listModules
-      tags: [modules]
-      description: For admins.
-      responses:
-        "200":
-          description: All modules, switched on or not.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Module" }
-        default: { $ref: "#/components/responses/Error" }
-
-  /api/tenants/{tenantId}/modules/{moduleKey}:
-    parameters:
-      - $ref: "#/components/parameters/TenantId"
-      - $ref: "#/components/parameters/ModuleKey"
-    put:
-      operationId: updateModule
-      tags: [modules]
-      description: For admins. Endpoints of a module that is switched off answer 404; its data is kept.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/UpdateModuleRequest" }
-      responses:
-        "200":
-          description: Updated module.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Module" }
-        default: { $ref: "#/components/responses/Error" }
-
   /api/tenants/{tenantId}/surveys:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -738,6 +700,44 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ManagedTenant" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/platform/tenants/{tenantId}/modules:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listTenantModules
+      tags: [platform]
+      description: The modules of any tenant. Operators only.
+      responses:
+        "200":
+          description: All modules, switched on or not.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Module" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/platform/tenants/{tenantId}/modules/{moduleKey}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/ModuleKey"
+    put:
+      operationId: updateTenantModule
+      tags: [platform]
+      description: Endpoints of a module that is switched off answer 404; its data is kept. Operators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateModuleRequest" }
+      responses:
+        "200":
+          description: Updated module.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Module" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/platform/password-reset:

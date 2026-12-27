@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListModulesData, ListModulesErrors, ListModulesResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateModuleData, UpdateModuleErrors, UpdateModuleResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -201,36 +201,6 @@ export const updateMember = <ThrowOnError extends boolean = false>(options: Opti
             type: 'apiKey'
         }],
     url: '/api/tenants/{tenantId}/members/{memberId}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * For admins.
- */
-export const listModules = <ThrowOnError extends boolean = false>(options: Options<ListModulesData, ThrowOnError>): RequestResult<ListModulesResponses, ListModulesErrors, ThrowOnError> => (options.client ?? client).get<ListModulesResponses, ListModulesErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'ehrenamt_session',
-            type: 'apiKey'
-        }],
-    url: '/api/tenants/{tenantId}/modules',
-    ...options
-});
-
-/**
- * For admins. Endpoints of a module that is switched off answer 404; its data is kept.
- */
-export const updateModule = <ThrowOnError extends boolean = false>(options: Options<UpdateModuleData, ThrowOnError>): RequestResult<UpdateModuleResponses, UpdateModuleErrors, ThrowOnError> => (options.client ?? client).put<UpdateModuleResponses, UpdateModuleErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'ehrenamt_session',
-            type: 'apiKey'
-        }],
-    url: '/api/tenants/{tenantId}/modules/{moduleKey}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -571,6 +541,36 @@ export const updateTenant = <ThrowOnError extends boolean = false>(options: Opti
             type: 'apiKey'
         }],
     url: '/api/platform/tenants/{tenantId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The modules of any tenant. Operators only.
+ */
+export const listTenantModules = <ThrowOnError extends boolean = false>(options: Options<ListTenantModulesData, ThrowOnError>): RequestResult<ListTenantModulesResponses, ListTenantModulesErrors, ThrowOnError> => (options.client ?? client).get<ListTenantModulesResponses, ListTenantModulesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/platform/tenants/{tenantId}/modules',
+    ...options
+});
+
+/**
+ * Endpoints of a module that is switched off answer 404; its data is kept. Operators only.
+ */
+export const updateTenantModule = <ThrowOnError extends boolean = false>(options: Options<UpdateTenantModuleData, ThrowOnError>): RequestResult<UpdateTenantModuleResponses, UpdateTenantModuleErrors, ThrowOnError> => (options.client ?? client).put<UpdateTenantModuleResponses, UpdateTenantModuleErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/platform/tenants/{tenantId}/modules/{moduleKey}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

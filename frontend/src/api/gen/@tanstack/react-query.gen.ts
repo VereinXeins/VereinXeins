@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { answerPublicSurvey, assignSurveyAnswer, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, getHealth, getMe, getOverview, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, importMembers, listAreas, listAuditEntries, listMembers, listModules, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTenants, listUsers, login, logout, openPublicSurvey, type Options, recordSurveyReminder, resetAccountPassword, resetUserPassword, startSurvey, updateArea, updateMember, updateModule, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateUser } from '../sdk.gen';
-import type { AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListModulesData, ListModulesError, ListModulesResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateModuleData, UpdateModuleError, UpdateModuleResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { answerPublicSurvey, assignSurveyAnswer, changePassword, completeSetup, createArea, createMember, createOffice, createSurvey, createTenant, createUser, deleteOffice, getHealth, getMe, getOverview, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, importMembers, listAreas, listAuditEntries, listMembers, listOffices, listPlatformAuditEntries, listSurveys, listSurveyViewerCandidates, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, recordSurveyReminder, resetAccountPassword, resetUserPassword, startSurvey, updateArea, updateMember, updateOffice, updateSurvey, updateSurveyViewers, updateTenant, updateTenantModule, updateUser } from '../sdk.gen';
+import type { AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -283,41 +283,6 @@ export const updateMemberMutation = (options?: Partial<Options<UpdateMemberData>
     const mutationOptions: UseMutationOptions<UpdateMemberResponse, UpdateMemberError, Options<UpdateMemberData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateMember({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
-};
-
-export const listModulesQueryKey = (options: Options<ListModulesData>) => createQueryKey('listModules', options);
-
-/**
- * For admins.
- */
-export const listModulesOptions = (options: Options<ListModulesData>) => queryOptions<ListModulesResponse, ListModulesError, ListModulesResponse, ReturnType<typeof listModulesQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await listModules({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: listModulesQueryKey(options)
-});
-
-/**
- * For admins. Endpoints of a module that is switched off answer 404; its data is kept.
- */
-export const updateModuleMutation = (options?: Partial<Options<UpdateModuleData>>): UseMutationOptions<UpdateModuleResponse, UpdateModuleError, Options<UpdateModuleData>> => {
-    const mutationOptions: UseMutationOptions<UpdateModuleResponse, UpdateModuleError, Options<UpdateModuleData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await updateModule({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -776,6 +741,41 @@ export const updateTenantMutation = (options?: Partial<Options<UpdateTenantData>
     const mutationOptions: UseMutationOptions<UpdateTenantResponse, UpdateTenantError, Options<UpdateTenantData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateTenant({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listTenantModulesQueryKey = (options: Options<ListTenantModulesData>) => createQueryKey('listTenantModules', options);
+
+/**
+ * The modules of any tenant. Operators only.
+ */
+export const listTenantModulesOptions = (options: Options<ListTenantModulesData>) => queryOptions<ListTenantModulesResponse, ListTenantModulesError, ListTenantModulesResponse, ReturnType<typeof listTenantModulesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTenantModules({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTenantModulesQueryKey(options)
+});
+
+/**
+ * Endpoints of a module that is switched off answer 404; its data is kept. Operators only.
+ */
+export const updateTenantModuleMutation = (options?: Partial<Options<UpdateTenantModuleData>>): UseMutationOptions<UpdateTenantModuleResponse, UpdateTenantModuleError, Options<UpdateTenantModuleData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTenantModuleResponse, UpdateTenantModuleError, Options<UpdateTenantModuleData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTenantModule({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

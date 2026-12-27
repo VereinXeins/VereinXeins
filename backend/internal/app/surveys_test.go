@@ -15,9 +15,13 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 )
 
-func switchSurveys(admin *client, enabled bool) {
-	admin.env.t.Helper()
-	admin.mustDo(http.StatusOK, "PUT", "/t/modules/surveys", api.UpdateModuleRequest{Enabled: enabled}, nil)
+func modulePath(tenant uuid.UUID, rest string) string {
+	return "/api/platform/tenants/" + tenant.String() + "/modules" + rest
+}
+
+func switchSurveys(operator *client, enabled bool) {
+	operator.env.t.Helper()
+	operator.mustDo(http.StatusOK, "PUT", modulePath(operator.env.tenant, "/surveys"), api.UpdateModuleRequest{Enabled: enabled}, nil)
 }
 
 func surveyInput(name string, department api.Department) api.SurveyInput {
@@ -79,13 +83,16 @@ func listSurveys(c *client) []api.Survey {
 	return list
 }
 
-func TestModulesAreSwitchedByAdmins(t *testing.T) {
+func TestModulesAreSwitchedByOperators(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	sven := signInWith(admin, "sven", "sports")
+	berta, _ := signIn(admin, "berta", api.Admin)
 
-	sven.expectError(http.StatusForbidden, "forbidden", "GET", "/t/modules", nil)
-	sven.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/modules/surveys", api.UpdateModuleRequest{Enabled: true})
+	for _, c := range []*client{sven, berta} {
+		c.expectError(http.StatusForbidden, "forbidden", "GET", modulePath(e.tenant, ""), nil)
+		c.expectError(http.StatusForbidden, "forbidden", "PUT", modulePath(e.tenant, "/surveys"), api.UpdateModuleRequest{Enabled: true})
+	}
 	sven.expectError(http.StatusNotFound, "not_found", "GET", "/t/surveys", nil)
 	sven.expectError(http.StatusNotFound, "not_found", "POST", "/t/surveys", surveyInput("Feier", "sports"))
 
@@ -106,10 +113,8 @@ func TestModulesAreSwitchedByAdmins(t *testing.T) {
 	if n := auditCount(e, "module.disabled"); n != 1 {
 		t.Errorf("switching off was recorded %d times", n)
 	}
-	var modules []api.Module
-	admin.mustDo(http.StatusOK, "GET", "/t/modules", nil, &modules)
-	if len(modules) != 1 || modules[0].Enabled {
-		t.Errorf("modules = %+v", modules)
+	if surveysEnabled(admin, e.tenant) {
+		t.Error("surveys are still listed as switched on")
 	}
 	for method, path := range map[string]string{"GET": "", "PUT": "", "POST": "/start"} {
 		body := map[string]any{"GET": nil, "PUT": updateOfSurvey(1, surveyInput("Neu", "sports")), "POST": startIn(t, 1, 14)}[method]
@@ -121,6 +126,46 @@ func TestModulesAreSwitchedByAdmins(t *testing.T) {
 	if len(listSurveys(sven)) != 1 {
 		t.Error("the survey was lost while the module was off")
 	}
+}
+
+func surveysEnabled(operator *client, tenant uuid.UUID) bool {
+	operator.env.t.Helper()
+	var modules []api.Module
+	operator.mustDo(http.StatusOK, "GET", modulePath(tenant, ""), nil, &modules)
+	i := slices.IndexFunc(modules, func(m api.Module) bool { return m.Key == "surveys" })
+	if i < 0 {
+		operator.env.t.Fatalf("surveys missing in %+v", modules)
+	}
+	return modules[i].Enabled
+}
+
+func TestOperatorsSwitchModulesOfForeignTenants(t *testing.T) {
+	e := newEnv(t)
+	operator := setupAdmin(t, e)
+	berta, user := signIn(operator, "berta", api.Contributor)
+	foreign := addTenant(e, "Zweitverein", user.Id, api.Admin)
+
+	operator.mustDo(http.StatusOK, "PUT", modulePath(foreign, "/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
+	if !surveysEnabled(operator, foreign) || surveysEnabled(operator, e.tenant) {
+		t.Error("the module was switched in the wrong tenant")
+	}
+	berta.mustDo(http.StatusOK, "GET", tenantPath(foreign, "surveys"), nil, nil)
+	operator.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(foreign, "surveys"), nil)
+
+	var page api.AuditPage
+	operator.mustDo(http.StatusOK, "GET", "/api/platform/audit", nil, &page)
+	if len(page.Entries) == 0 || page.Entries[0].Summary != `Modul "Umfragen" für "Zweitverein" eingeschaltet` {
+		t.Errorf("platform log = %+v", page.Entries)
+	}
+	berta.mustDo(http.StatusOK, "GET", tenantPath(foreign, "audit"), nil, &page)
+	if len(page.Entries) != 0 {
+		t.Errorf("tenant log = %+v", page.Entries)
+	}
+
+	unknown := uuid.New()
+	operator.expectError(http.StatusNotFound, "not_found", "GET", modulePath(unknown, ""), nil)
+	operator.expectError(http.StatusNotFound, "not_found", "PUT", modulePath(unknown, "/surveys"), api.UpdateModuleRequest{Enabled: true})
+	operator.expectError(http.StatusBadRequest, "invalid", "PUT", modulePath(foreign, "/unknown"), api.UpdateModuleRequest{Enabled: true})
 }
 
 func TestModulesBelongToOneTenant(t *testing.T) {

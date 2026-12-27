@@ -223,7 +223,7 @@ func (s *seeder) createSurveys(ctx context.Context, admin access.Principal, t de
 	if len(t.surveys) == 0 {
 		return nil
 	}
-	if _, err := s.modules.SetEnabled(ctx, admin, surveys.Manifest.Key, true); err != nil {
+	if _, err := s.modules.SetEnabled(ctx, s.signedIn[demoTenants[0].admin], admin.TenantID, surveys.Manifest.Key, true); err != nil {
 		return fmt.Errorf("switch on surveys: %w", err)
 	}
 	for _, d := range t.surveys {

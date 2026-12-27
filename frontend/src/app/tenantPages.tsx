@@ -1,5 +1,6 @@
-import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import HistoryIcon from "@mui/icons-material/History";
+import ManageAccountsOutlinedIcon from "@mui/icons-material/ManageAccountsOutlined";
 import PollOutlinedIcon from "@mui/icons-material/PollOutlined";
 import type { ReactNode } from "react";
 
@@ -27,18 +28,17 @@ export function tenantCategories(tenant: Tenant): TenantCategory[] {
       pages: [{ path: "umfragen", label: "Alle Umfragen" }, ...(canCreateSurveys(tenant) ? [{ path: "umfragen/neu", label: "Umfrage anlegen" }] : [])],
     });
   }
-  if (tenant.role === "admin") {
-    categories.push({
-      label: "Verwaltung",
-      icon: <AdminPanelSettingsOutlinedIcon />,
-      pages: [
-        { path: "konten", label: "Konten" },
-        { path: "module", label: "Module" },
-        { path: "protokoll", label: "Protokoll" },
-      ],
-    });
-  }
   return categories;
 }
 
-export const tenantPages = (tenant: Tenant): TenantPage[] => [dashboardPage, ...tenantCategories(tenant).flatMap((c) => c.pages)];
+export function tenantAdminPages(tenant: Tenant): (TenantPage & { icon: ReactNode })[] {
+  if (tenant.role !== "admin") {
+    return [];
+  }
+  return [
+    { path: "konten", label: "Konten", icon: <ManageAccountsOutlinedIcon /> },
+    { path: "protokoll", label: "Protokoll", icon: <HistoryIcon /> },
+  ];
+}
+
+export const tenantPages = (tenant: Tenant): TenantPage[] => [dashboardPage, ...tenantCategories(tenant).flatMap((c) => c.pages), ...tenantAdminPages(tenant)];

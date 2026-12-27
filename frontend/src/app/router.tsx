@@ -11,9 +11,10 @@ import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
 import { canSeeMembers } from "../features/members/access";
 import { MembersPage } from "../features/members/MembersPage";
-import { ModulesPage } from "../features/modules/ModulesPage";
 import { HomePage } from "../features/home/HomePage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
+import { StatusPage } from "../features/platform/StatusPage";
+import { TenantModulesPage } from "../features/platform/TenantModulesPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
 import { UsersPage } from "../features/users/UsersPage";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
@@ -97,6 +98,13 @@ const platformRoute = createRoute({
   },
 });
 
+const platformModulesRoute = createRoute({
+  getParentRoute: () => platformRoute,
+  path: "/module",
+  component: TenantModulesPage,
+  validateSearch: (search: Record<string, unknown>): { verein?: string } => (typeof search.verein === "string" ? { verein: search.verein } : {}),
+});
+
 const onlyIf =
   (allowed: (tenant: Tenant) => boolean) =>
   ({ context }: { context: { tenant: Tenant } }) => {
@@ -123,12 +131,20 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/module", component: ModulesPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),
     platformRoute.addChildren([
+      createRoute({
+        getParentRoute: () => platformRoute,
+        path: "/",
+        beforeLoad: () => {
+          throw redirect({ to: "/betrieb/vereine" });
+        },
+      }),
       createRoute({ getParentRoute: () => platformRoute, path: "/vereine", component: TenantsPage }),
+      platformModulesRoute,
       createRoute({ getParentRoute: () => platformRoute, path: "/protokoll", component: PlatformAuditPage }),
+      createRoute({ getParentRoute: () => platformRoute, path: "/status", component: StatusPage }),
     ]),
   ]),
 ]);

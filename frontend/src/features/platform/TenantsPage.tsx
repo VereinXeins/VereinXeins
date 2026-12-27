@@ -18,6 +18,7 @@ import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
+import { createLink } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { ManagedTenant } from "../../api/gen";
@@ -31,6 +32,8 @@ import { TenantIcon } from "../../shared/TenantIcon";
 import { TemporaryPasswordDialog, type IssuedPassword } from "../users/TemporaryPasswordDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
 import { TenantDialog } from "./TenantDialog";
+
+const LinkButton = createLink(Button);
 
 export function TenantsPage() {
   const tenants = useQuery(listTenantsOptions());
@@ -66,7 +69,7 @@ export function TenantsPage() {
                 <TableRow>
                   <TableCell>Verein</TableCell>
                   <TableCell>Konten</TableCell>
-                  <TableCell>Angelegt</TableCell>
+                  <TableCell sx={{ display: { xs: "none", sm: "table-cell" } }}>Angelegt</TableCell>
                   <TableCell align="right" />
                 </TableRow>
               </TableHead>
@@ -90,8 +93,11 @@ export function TenantsPage() {
                       </Stack>
                     </TableCell>
                     <TableCell>{tenant.members}</TableCell>
-                    <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{formatDateTime(tenant.createdAt)}</TableCell>
-                    <TableCell align="right">
+                    <TableCell sx={{ display: { xs: "none", sm: "table-cell" }, color: "text.secondary", whiteSpace: "nowrap" }}>{formatDateTime(tenant.createdAt)}</TableCell>
+                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                      <LinkButton size="small" to="/betrieb/module" search={{ verein: tenant.id }} aria-label={`Module von ${tenant.name}`} sx={{ mr: 1 }}>
+                        Module
+                      </LinkButton>
                       <Tooltip title="Bearbeiten">
                         <IconButton size="small" aria-label={`${tenant.name} bearbeiten`} onClick={() => setEditing(tenant)}>
                           <EditOutlinedIcon fontSize="small" />

@@ -139,16 +139,17 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | --- | --- | --- | --- |
 | Ersteinrichtung | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
-| Start | `/api/overview`, `/api/health` | `areas`, `system` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
+| Start | `/api/overview` | `areas` | `areas`, `user_areas`, `offices`, über alle eigenen Mandanten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
-| Module | `…/modules`, `…/modules/{key}` | `tenantmodules` | `tenant_modules` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
+| Betrieb: Module je Verein | `/api/platform/tenants/{tenantId}/modules`, `/api/platform/tenants/{tenantId}/modules/{moduleKey}` | `tenantmodules` | `tenant_modules`, `tenants` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
+| Betrieb: Systemstatus | `/api/health` | `system` | – |
 
 `…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
@@ -195,7 +196,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant oder ein geändertes eigenes Passwort. Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder ein geändertes eigenes Passwort. Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -303,7 +304,7 @@ flowchart TB
 Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys`. Alles andere ist Kern.
 
 - **Steckbrief:** Jedes Modul hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
-- **Freischaltung:** Admins schalten Module je Verein unter „Module“ ein, Standard ist aus. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
+- **Freischaltung:** Nur Betreiber schalten Module je Verein ein und aus (Admin-Bereich, „Module“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
 - **Prüfung:** Jeder Service-Aufruf eines Moduls beginnt mit `access.RequireModule`. Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
 - **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
 
@@ -567,8 +568,9 @@ frontend/src/
   main.tsx                  Query-Client, Router, zentrale Behandlung von 401 / Passwortwechsel
   app/
     router.tsx              Routen, Auth-Gating in beforeLoad
-    AppShell.tsx            AppBar, Seitenleiste (Drawer), Benutzermenü
-    Navigation.tsx          Kategorien mit Unterpunkten; die Seiten eines Vereins stehen in tenantPages.tsx
+    AppShell.tsx            Kopfleiste, Seitenleiste, Benutzermenü; unter /betrieb mit der eigenen Navigation des Admin-Bereichs
+    Navigation.tsx          Navigation im Verein: Abschnitte „Verein“ und „Verwaltung“; die Seiten stehen in tenantPages.tsx
+    AdminNavigation.tsx     Navigation im Admin-Bereich (/betrieb)
     DashboardPage.tsx       Übersicht eines Vereins; liegt hier, weil sie Kern und Module zusammensetzt
     Providers.tsx, theme.ts
   api/
@@ -583,7 +585,7 @@ frontend/src/
 | --- | --- | --- |
 | `/einrichtung` | Ersteinrichtung | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
-| `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen, Systemstatus | angemeldet |
+| `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/passwort` | Passwort ändern (Pflicht bei vorläufigem Passwort) | angemeldet |
@@ -592,11 +594,12 @@ frontend/src/
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
-| `/vereine/{id}/module` | Module ein- und ausschalten | Admin des Vereins |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
+| `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |
 | `/betrieb/protokoll` | Betriebsprotokoll | Betreiber |
+| `/betrieb/status` | Systemstatus: Backend und Datenbank erreichbar | Betreiber |
 
 Regeln:
 
