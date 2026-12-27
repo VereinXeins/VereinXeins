@@ -1326,8 +1326,9 @@ components:
         name: { type: string }
     SurveyResults:
       type: object
-      required: [counted, options, answers]
+      required: [version, counted, options, answers]
       properties:
+        version: { type: integer, format: int64, description: Version of the survey these assignments belong to. }
         counted: { type: integer, description: Number of answers that count. }
         options:
           type: array

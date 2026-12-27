@@ -189,7 +189,7 @@ func (s *Service) AssignAnswer(ctx context.Context, p access.Principal, id, answ
 				ids = append(ids, a.ID)
 			}
 		}
-		if err := q.AssignSurveyAnswers(ctx, store.AssignSurveyAnswersParams{TenantID: p.TenantID, ParticipantID: participantID, Ids: ids}); err != nil {
+		if err := q.AssignSurveyAnswers(ctx, store.AssignSurveyAnswersParams{TenantID: p.TenantID, ParticipantID: participantID, ByHand: true, Ids: ids}); err != nil {
 			return fmt.Errorf("assign answers: %w", err)
 		}
 		if _, err := q.TouchSurvey(ctx, store.TouchSurveyParams{TenantID: p.TenantID, ID: id}); err != nil {
@@ -244,7 +244,7 @@ func (s *Service) Answer(ctx context.Context, tenantID uuid.UUID, token string, 
 			return apperr.Invalid("Bitte Name und E-Mail-Adresse angeben.")
 		case !survey.Anonymous:
 			answer.Name, answer.Email = &name, &email
-			if answer.ParticipantID, err = match(ctx, q, survey.SurveysSurvey, newIdentity(name, email)); err != nil {
+			if answer.ParticipantID, answer.AssignedByHand, err = match(ctx, q, survey.SurveysSurvey, newIdentity(name, email)); err != nil {
 				return err
 			}
 		}

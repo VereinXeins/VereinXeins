@@ -87,13 +87,14 @@ type Session struct {
 }
 
 type SurveysAnswer struct {
-	ID            uuid.UUID
-	TenantID      uuid.UUID
-	SurveyID      uuid.UUID
-	ParticipantID *uuid.UUID
-	Name          *string
-	Email         *string
-	ReceivedAt    time.Time
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SurveyID       uuid.UUID
+	ParticipantID  *uuid.UUID
+	AssignedByHand bool
+	Name           *string
+	Email          *string
+	ReceivedAt     time.Time
 }
 
 type SurveysAnswerOption struct {

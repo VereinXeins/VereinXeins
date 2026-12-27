@@ -29,23 +29,35 @@ type participant struct {
 	member store.Member
 }
 
-// match returns the participant an answer belongs to, or nil unless there is exactly one. If an earlier answer of
-// the same person was assigned by hand, that decision applies to this one too.
-func match(ctx context.Context, q *store.Queries, survey store.SurveysSurvey, who identity) (*uuid.UUID, error) {
+// match returns the participant an answer belongs to, or nil unless there is exactly one, and whether that was
+// decided by hand. Answers of the same person always belong together: a new answer follows the earlier ones, and
+// earlier ones without a match follow it as soon as one is found, for example after a corrected e-mail address.
+func match(ctx context.Context, q *store.Queries, survey store.SurveysSurvey, who identity) (*uuid.UUID, bool, error) {
 	answers, err := answersOf(ctx, q, survey)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
+	var unmatched []uuid.UUID
 	for _, a := range answers {
-		if identityOf(a) == who {
-			return a.ParticipantID, nil
+		if identityOf(a) != who {
+			continue
 		}
+		if a.ParticipantID != nil || a.AssignedByHand {
+			return a.ParticipantID, a.AssignedByHand, nil
+		}
+		unmatched = append(unmatched, a.ID)
 	}
 	people, err := participantsOf(ctx, q, survey)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return uniqueMatch(people, who), nil
+	found := uniqueMatch(people, who)
+	if found != nil && len(unmatched) > 0 {
+		if err := q.AssignSurveyAnswers(ctx, store.AssignSurveyAnswersParams{TenantID: survey.TenantID, ParticipantID: found, Ids: unmatched}); err != nil {
+			return nil, false, fmt.Errorf("assign earlier answers: %w", err)
+		}
+	}
+	return found, false, nil
 }
 
 func uniqueMatch(people []participant, who identity) *uuid.UUID {

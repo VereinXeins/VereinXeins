@@ -9,11 +9,13 @@ ALTER TABLE surveys.participants ALTER COLUMN token DROP NOT NULL;
 UPDATE surveys.surveys SET token = uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid()) WHERE started_at IS NOT NULL;
 
 -- name and email are what the person typed in; participant_id is the member this was matched to.
+-- assigned_by_hand also marks a removed assignment, so that nothing is matched automatically again.
 CREATE TABLE surveys.answers (
     id              uuid PRIMARY KEY,
     tenant_id       uuid NOT NULL,
     survey_id       uuid NOT NULL,
     participant_id  uuid,
+    assigned_by_hand boolean NOT NULL DEFAULT false,
     name            text,
     email           text,
     received_at     timestamptz NOT NULL,

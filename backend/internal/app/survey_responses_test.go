@@ -63,7 +63,7 @@ func (s runningSurvey) participant(name string) api.SurveyRecipient {
 
 func (s runningSurvey) assign(answer api.SurveyAnswer, participant *uuid.UUID) {
 	s.sven.env.t.Helper()
-	version := listSurveys(s.sven)[0].Version
+	version := results(s.sven, s.Survey).Version
 	s.sven.mustDo(http.StatusOK, "PUT", assignPath(s.Survey, answer), api.AssignSurveyAnswerRequest{Version: version, ParticipantId: participant}, nil)
 }
 
@@ -205,12 +205,48 @@ func TestAnswersAreAssignedByHand(t *testing.T) {
 		t.Errorf("results after removing the assignment = %+v", r)
 	}
 
+	// A removed assignment is a decision too: matching must not undo it.
+	s.assign(results(s.sven, s.Survey).Answers[1], nil)
+	s.answer("Paul Fantasie", "paul@example.org", yes)
+	if m := results(s.sven, s.Survey).Answers[3].Member; m != nil {
+		t.Errorf("answer was matched again to %+v", m)
+	}
+
 	path, unknown := assignPath(s.Survey, typo), uuid.New()
 	version := listSurveys(s.sven)[0].Version
 	s.sven.expectError(http.StatusBadRequest, "invalid", "PUT", path, api.AssignSurveyAnswerRequest{Version: version, ParticipantId: &unknown})
 	s.sven.expectError(http.StatusConflict, "outdated", "PUT", path, api.AssignSurveyAnswerRequest{Version: 1, ParticipantId: &paul})
 	typo.Id = unknown
 	s.sven.expectError(http.StatusNotFound, "not_found", "PUT", assignPath(s.Survey, typo), api.AssignSurveyAnswerRequest{Version: version, ParticipantId: &paul})
+}
+
+func TestCorrectedContactDataAlsoMatchesEarlierAnswers(t *testing.T) {
+	e := newEnv(t)
+	s := startSurvey(t, e, nil)
+	s.answer("Mia Fantasie", "neu@example.org", s.Options[0].Id)
+	setEmail := func(email string) {
+		t.Helper()
+		for _, m := range listMembers(s.admin) {
+			if m.FirstName == "Mia" {
+				changed := updateOf(m)
+				changed.Email = &email
+				s.admin.mustDo(http.StatusOK, "PUT", "/t/members/"+m.Id.String(), changed, nil)
+			}
+		}
+	}
+	setEmail("neu@example.org")
+	s.answer("Mia Fantasie", "neu@example.org", s.Options[1].Id)
+	setEmail("nochmal@example.org")
+	s.answer("Mia Fantasie", "neu@example.org", s.Options[1].Id)
+	r := results(s.sven, s.Survey)
+	for _, a := range r.Answers {
+		if a.Member == nil || a.Member.Name != "Mia Fantasie" {
+			t.Errorf("answer = %+v", a)
+		}
+	}
+	if r.Counted != 1 || r.Options[0].Count != 1 {
+		t.Errorf("results = %+v", r)
+	}
 }
 
 func TestAnonymousSurveysShowOnlyCounts(t *testing.T) {

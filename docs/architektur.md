@@ -478,6 +478,7 @@ erDiagram
         uuid tenant_id FK
         uuid survey_id FK
         uuid participant_id FK "leer: nicht zugeordnet"
+        boolean assigned_by_hand "auch: Zuordnung entfernt"
         text name "selbst angegeben, leer: anonym"
         text email "selbst angegeben, leer: anonym"
         timestamptz received_at

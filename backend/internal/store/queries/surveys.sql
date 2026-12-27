@@ -75,7 +75,8 @@ SELECT * FROM surveys.participants WHERE tenant_id = $1 AND survey_id = $2 ORDER
 SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE;
 
 -- name: AddSurveyAnswer :exec
-INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, name, email, received_at) VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: AddSurveyAnswerOptions :exec
 INSERT INTO surveys.answer_options (tenant_id, survey_id, answer_id, option_id)
@@ -92,4 +93,4 @@ WHERE a.tenant_id = $1 AND a.survey_id = $2
 ORDER BY o.position;
 
 -- name: AssignSurveyAnswers :exec
-UPDATE surveys.answers SET participant_id = @participant_id WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
+UPDATE surveys.answers SET participant_id = @participant_id, assigned_by_hand = @by_hand WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);

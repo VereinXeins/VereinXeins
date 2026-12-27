@@ -15,7 +15,7 @@ import Typography from "@mui/material/Typography";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { dataWhileAllowed } from "../../api/errors";
-import type { Survey, SurveyAnswer } from "../../api/gen";
+import type { Survey, SurveyRecipient, SurveyResults } from "../../api/gen";
 import { assignSurveyAnswerMutation, getSurveyDistributionOptions, getSurveyResultsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
@@ -65,7 +65,7 @@ export function ResultsCard({ survey, responsible }: { survey: Survey; responsib
                   </TableBody>
                 </Table>
               </TableContainer>
-              {results.answers.length > 0 && <AnswerTable survey={survey} answers={results.answers} responsible={responsible} />}
+              {results.answers.length > 0 && <AnswerTable survey={survey} results={results} responsible={responsible} />}
               {results.missing && (
                 <div>
                   <Typography variant="subtitle1" component="h3">
@@ -87,7 +87,16 @@ export function ResultsCard({ survey, responsible }: { survey: Survey; responsib
   );
 }
 
-function AnswerTable({ survey, answers, responsible }: { survey: Survey; answers: SurveyAnswer[]; responsible: boolean }) {
+function distinctName(person: SurveyRecipient, all: SurveyRecipient[]): string {
+  const namesakes = all.filter((p) => p.name === person.name);
+  if (namesakes.length === 1) {
+    return person.name;
+  }
+  const details = [`${namesakes.indexOf(person) + 1}`, person.guardianName && `Elternteil ${person.guardianName}`, person.email, person.phone];
+  return `${person.name} (${details.filter(Boolean).join(", ")})`;
+}
+
+function AnswerTable({ survey, results, responsible }: { survey: Survey; results: SurveyResults; responsible: boolean }) {
   const { id: tenantId } = useTenant();
   const path = { tenantId, surveyId: survey.id };
   const distribution = useQuery({ ...getSurveyDistributionOptions({ path }), enabled: responsible });
@@ -110,7 +119,7 @@ function AnswerTable({ survey, answers, responsible }: { survey: Survey; answers
             </TableRow>
           </TableHead>
           <TableBody>
-            {answers.map((a) => (
+            {results.answers.map((a) => (
               <TableRow key={a.id}>
                 <TableCell>
                   {a.name}
@@ -132,7 +141,7 @@ function AnswerTable({ survey, answers, responsible }: { survey: Survey; answers
                       onChange={(e) =>
                         assign.mutate({
                           path: { ...path, answerId: a.id },
-                          body: { version: survey.version, participantId: e.target.value || undefined },
+                          body: { version: results.version, participantId: e.target.value || undefined },
                         })
                       }
                       slotProps={{ select: { displayEmpty: true, SelectDisplayProps: { "aria-label": `Mitglied zur Antwort von ${a.name}` } } }}
@@ -140,7 +149,7 @@ function AnswerTable({ survey, answers, responsible }: { survey: Survey; answers
                       <MenuItem value="">Nicht zugeordnet</MenuItem>
                       {people.map((p) => (
                         <MenuItem key={p.participantId} value={p.participantId}>
-                          {p.name}
+                          {distinctName(p, people)}
                         </MenuItem>
                       ))}
                     </TextField>

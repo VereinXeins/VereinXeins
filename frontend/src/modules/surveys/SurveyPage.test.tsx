@@ -22,6 +22,7 @@ const distribution: SurveyDistribution = {
   ],
 };
 const results: SurveyResults = {
+  version: 4,
   counted: 2,
   options: [{ id: "o1", label: "Ja", count: 1 }, { id: "o2", label: "Nein", count: 1 }],
   answers: [
@@ -98,7 +99,17 @@ describe("SurveyPage", () => {
     fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Mitglied zur Antwort von Joni Jung" }));
     fireEvent.click(screen.getByRole("option", { name: "Jonas Jung" }));
     await waitFor(() => expect(requests().some((r) => r.method === "PUT")).toBe(true));
-    expect(await requests().find((r) => r.method === "PUT")!.clone().json()).toEqual({ version: 2, participantId: "p1" });
+    expect(await requests().find((r) => r.method === "PUT")!.clone().json()).toEqual({ version: 4, participantId: "p1" });
+  });
+
+  it("tells members with the same name apart", async () => {
+    const recipients = [...distribution.recipients, { participantId: "p3", name: "Jonas Jung", phone: "0151", answered: false }];
+    open("/vereine/t1/umfragen/s1", {
+      [`GET ${api}`]: survey, [`GET ${api}/distribution`]: { ...distribution, recipients }, [`GET ${api}/results`]: results,
+    });
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Mitglied zur Antwort von Joni Jung" }));
+    expect(screen.getByRole("option", { name: "Jonas Jung (1, Elternteil Julia Jung, julia@example.org)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Jonas Jung (2, 0151)" })).toBeInTheDocument();
   });
 
   it("lists everyone and no answers if the survey is anonymous", async () => {

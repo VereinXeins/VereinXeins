@@ -459,6 +459,10 @@ export type SurveyAnswerMember = {
 
 export type SurveyResults = {
     /**
+     * Version of the survey these assignments belong to.
+     */
+    version: number;
+    /**
      * Number of answers that count.
      */
     counted: number;

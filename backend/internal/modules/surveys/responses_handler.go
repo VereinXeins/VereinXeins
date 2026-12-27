@@ -66,6 +66,7 @@ func (h *Handler) GetSurveyResults(ctx context.Context, req api.GetSurveyResults
 		return nil, err
 	}
 	out := api.GetSurveyResults200JSONResponse{
+		Version: r.Survey.Version,
 		Counted: int(r.Survey.Responded),
 		Options: make([]api.SurveyOptionResult, 0, len(r.Survey.Options)),
 		Answers: make([]api.SurveyAnswer, 0, len(r.Answers)),

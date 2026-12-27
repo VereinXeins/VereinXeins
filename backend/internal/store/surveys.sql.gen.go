@@ -13,17 +13,19 @@ import (
 )
 
 const addSurveyAnswer = `-- name: AddSurveyAnswer :exec
-INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, name, email, received_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type AddSurveyAnswerParams struct {
-	ID            uuid.UUID
-	TenantID      uuid.UUID
-	SurveyID      uuid.UUID
-	ParticipantID *uuid.UUID
-	Name          *string
-	Email         *string
-	ReceivedAt    time.Time
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	SurveyID       uuid.UUID
+	ParticipantID  *uuid.UUID
+	AssignedByHand bool
+	Name           *string
+	Email          *string
+	ReceivedAt     time.Time
 }
 
 func (q *Queries) AddSurveyAnswer(ctx context.Context, arg AddSurveyAnswerParams) error {
@@ -32,6 +34,7 @@ func (q *Queries) AddSurveyAnswer(ctx context.Context, arg AddSurveyAnswerParams
 		arg.TenantID,
 		arg.SurveyID,
 		arg.ParticipantID,
+		arg.AssignedByHand,
 		arg.Name,
 		arg.Email,
 		arg.ReceivedAt,
@@ -147,17 +150,23 @@ func (q *Queries) AddSurveyViewers(ctx context.Context, arg AddSurveyViewersPara
 }
 
 const assignSurveyAnswers = `-- name: AssignSurveyAnswers :exec
-UPDATE surveys.answers SET participant_id = $1 WHERE tenant_id = $2 AND id = ANY($3::uuid[])
+UPDATE surveys.answers SET participant_id = $1, assigned_by_hand = $2 WHERE tenant_id = $3 AND id = ANY($4::uuid[])
 `
 
 type AssignSurveyAnswersParams struct {
 	ParticipantID *uuid.UUID
+	ByHand        bool
 	TenantID      uuid.UUID
 	Ids           []uuid.UUID
 }
 
 func (q *Queries) AssignSurveyAnswers(ctx context.Context, arg AssignSurveyAnswersParams) error {
-	_, err := q.db.Exec(ctx, assignSurveyAnswers, arg.ParticipantID, arg.TenantID, arg.Ids)
+	_, err := q.db.Exec(ctx, assignSurveyAnswers,
+		arg.ParticipantID,
+		arg.ByHand,
+		arg.TenantID,
+		arg.Ids,
+	)
 	return err
 }
 
@@ -350,7 +359,7 @@ func (q *Queries) ListSurveyAnswerOptions(ctx context.Context, arg ListSurveyAns
 }
 
 const listSurveyAnswers = `-- name: ListSurveyAnswers :many
-SELECT id, tenant_id, survey_id, participant_id, name, email, received_at FROM surveys.answers WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY received_at, id
+SELECT id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, received_at FROM surveys.answers WHERE tenant_id = $1 AND survey_id = ANY($2::uuid[]) ORDER BY received_at, id
 `
 
 type ListSurveyAnswersParams struct {
@@ -372,6 +381,7 @@ func (q *Queries) ListSurveyAnswers(ctx context.Context, arg ListSurveyAnswersPa
 			&i.TenantID,
 			&i.SurveyID,
 			&i.ParticipantID,
+			&i.AssignedByHand,
 			&i.Name,
 			&i.Email,
 			&i.ReceivedAt,
