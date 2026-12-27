@@ -229,7 +229,7 @@ backend/
     modules/tasks/          Modul Aufgaben
     architecture/           Test für die Grenzen zwischen Kern und Modulen
     system/                 Health-Check
-    devseed/                Demovereine und -konten über die regulären Services
+    devseed/                Demoverein und -konten über die regulären Services
     testsupport/            frische Testdatenbank je Test
 ```
 

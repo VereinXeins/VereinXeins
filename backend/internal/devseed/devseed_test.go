@@ -3,12 +3,15 @@ package devseed_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/testsupport"
 )
 
@@ -24,30 +27,55 @@ func TestRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	areaSvc := areas.NewService(pool)
 	want := []struct {
-		operator              bool
-		tenants, areas, posts int
-	}{{true, 2, 4, 3}, {false, 1, 1, 1}, {false, 2, 2, 2}}
+		operator                                   bool
+		areas, offices, surveys, running, answered int
+	}{{true, 6, 5, 3, 2, 1}, {false, 2, 2, 3, 2, 1}, {false, 3, 3, 3, 2, 1}}
 	for i, acc := range devseed.Accounts {
 		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, auth.Client{IP: "127.0.0.1"})
 		if err != nil {
 			t.Fatalf("login %s: %v", acc.Username, err)
 		}
-		if account.MustChangePassword || account.Operator != want[i].operator {
+		if account.MustChangePassword || account.DisplayName != acc.DisplayName {
 			t.Errorf("unexpected account: %+v", account)
 		}
-		overview, err := areaSvc.Overview(ctx, account)
+		overview, err := areas.NewService(pool).Overview(ctx, account)
 		if err != nil {
 			t.Fatal(err)
 		}
-		visible, offices := 0, 0
-		for _, o := range overview {
-			visible += len(o.Areas)
-			offices += len(o.Offices)
+		if len(overview) != 1 || overview[0].Membership.Name != "Sportverein Beispieldorf" {
+			t.Fatalf("%s: got %+v, want the one demo club", acc.Username, overview)
 		}
-		if len(overview) != want[i].tenants || visible != want[i].areas || offices != want[i].posts {
-			t.Errorf("%s: %d tenants, %d areas, %d offices, want %+v", acc.Username, len(overview), visible, offices, want[i])
+		got := want[i]
+		got.operator, got.areas, got.offices = account.Operator, len(overview[0].Areas), len(overview[0].Offices)
+
+		principal, err := account.In(overview[0].Membership.TenantID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list, err := surveys.NewService(pool).List(ctx, principal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got.surveys, got.running, got.answered = len(list), 0, 0
+		for _, s := range list {
+			if s.Status == surveys.Running {
+				got.running++
+			}
+			if s.Responded > 0 {
+				got.answered++
+			}
+		}
+		if got != want[i] {
+			t.Errorf("%s: got %+v, want %+v", acc.Username, got, want[i])
+		}
+
+		people, err := members.NewService(pool).List(ctx, principal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(people) != 30 {
+			t.Errorf("%s sees %d members, want 30", acc.Username, len(people))
 		}
 	}
 
@@ -75,5 +103,18 @@ func TestRunWithSharedPassword(t *testing.T) {
 		if _, _, err := authSvc.Login(ctx, acc.Username, acc.Password, auth.Client{IP: "127.0.0.1"}); err == nil {
 			t.Errorf("%s still accepts the public development password", acc.Username)
 		}
+	}
+}
+
+func TestRunRejectsPasswordsTheLoginRefuses(t *testing.T) {
+	pool, _ := testsupport.NewDatabase(t)
+	ctx := context.Background()
+	for _, password := range []string{strings.Repeat("ä", 7), strings.Repeat("ä", 257)} {
+		if err := devseed.Run(ctx, pool, devseed.WithPassword(password)); err == nil || errors.Is(err, devseed.ErrNotEmpty) {
+			t.Errorf("%d characters: got %v, want a refusal before anything is created", len([]rune(password)), err)
+		}
+	}
+	if err := devseed.Run(ctx, pool, devseed.WithPassword(strings.Repeat("ä", 256))); err != nil {
+		t.Errorf("256 characters: %v", err)
 	}
 }

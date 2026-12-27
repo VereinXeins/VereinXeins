@@ -62,7 +62,7 @@ func NewDatabase(t *testing.T) (app, owner *pgxpool.Pool) {
 		t.Fatalf("connect: %v", err)
 	}
 	t.Cleanup(owner.Close)
-	// Like deploy/postgres/10-roles.sh, so a migration that needs further grants fails here as well.
+	// Like deploy/postgres/create-database.psql, so a migration that needs further grants fails here as well.
 	if _, err := owner.Exec(ctx, "ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO "+appRole+
 		"; ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "+appRole); err != nil {
 		t.Fatalf("grant: %v", err)

@@ -20,7 +20,7 @@ if ! docker compose version >/dev/null 2>&1; then
   systemctl enable --now docker
 fi
 
-install -d -m 700 "$ROOT" "$ROOT/app" "$ROOT/backups"
+install -d -m 700 "$ROOT" "$ROOT/app" "$ROOT/backups" "$ROOT/reset-backups"
 
 secret() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 if [[ ! -f $ROOT/secrets.env ]]; then
