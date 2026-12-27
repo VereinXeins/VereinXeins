@@ -368,6 +368,7 @@ erDiagram
         uuid tenant_id PK, FK
         bigint user_id PK, FK
         text role "admin | contributor"
+        text[] departments "Ressorts"
         boolean active
         bigint version
         timestamptz created_at
@@ -422,7 +423,7 @@ erDiagram
 | --- | --- |
 | `tenants` | Verein oder Bezirk |
 | `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
-| `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle. Wird deaktiviert statt gelöscht |
+| `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle und Ressorts. Wird deaktiviert statt gelöscht |
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |

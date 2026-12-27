@@ -21,7 +21,7 @@ func createUser(admin *client, username string, areaIDs ...int64) api.User {
 	admin.env.t.Helper()
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: username + "@example.org", DisplayName: username, Role: api.Contributor, AreaIds: append([]int64{}, areaIDs...),
+		Username: username + "@example.org", DisplayName: username, Role: api.Contributor, Departments: []api.Department{}, AreaIds: append([]int64{}, areaIDs...),
 	}, &created)
 	return created.User
 }
@@ -49,7 +49,7 @@ func getUser(admin *client, id int64) api.User {
 func setActive(admin *client, u api.User, active bool) {
 	admin.env.t.Helper()
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", u.Id), api.UpdateUserRequest{
-		Version: getUser(admin, u.Id).Version, DisplayName: u.DisplayName, Role: u.Role, Active: active, AreaIds: u.AreaIds,
+		Version: getUser(admin, u.Id).Version, DisplayName: u.DisplayName, Role: u.Role, Active: active, Departments: u.Departments, AreaIds: u.AreaIds,
 	}, nil)
 }
 

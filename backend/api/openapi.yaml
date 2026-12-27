@@ -541,6 +541,11 @@ components:
       enum: [admin, contributor]
       description: Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
 
+    Department:
+      type: string
+      enum: [board, finance, sports, youth, events, work_duties, public_relations, membership, facilities, sponsoring]
+      description: What an account is responsible for in one tenant. Independent of Role.
+
     TenantName:
       type: string
       minLength: 1
@@ -661,7 +666,7 @@ components:
     User:
       type: object
       description: An account as seen from one tenant.
-      required: [id, version, username, displayName, role, active, shared, mustChangePassword, areaIds, createdAt]
+      required: [id, version, username, displayName, role, active, shared, mustChangePassword, departments, areaIds, createdAt]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         id: { type: integer, format: int64 }
@@ -673,6 +678,9 @@ components:
           type: boolean
           description: Also belongs to another tenant or is an operator. Name and password can then only be changed by an operator.
         mustChangePassword: { type: boolean }
+        departments:
+          type: array
+          items: { $ref: "#/components/schemas/Department" }
         areaIds:
           type: array
           items: { type: integer, format: int64 }
@@ -681,23 +689,29 @@ components:
 
     CreateUserRequest:
       type: object
-      required: [username, displayName, role, areaIds]
+      required: [username, displayName, role, departments, areaIds]
       properties:
         username: { $ref: "#/components/schemas/LoginName" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
         role: { $ref: "#/components/schemas/Role" }
+        departments:
+          type: array
+          items: { $ref: "#/components/schemas/Department" }
         areaIds:
           type: array
           items: { type: integer, format: int64 }
 
     UpdateUserRequest:
       type: object
-      required: [version, displayName, role, active, areaIds]
+      required: [version, displayName, role, active, departments, areaIds]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
         role: { $ref: "#/components/schemas/Role" }
         active: { type: boolean }
+        departments:
+          type: array
+          items: { $ref: "#/components/schemas/Department" }
         areaIds:
           type: array
           items: { type: integer, format: int64 }

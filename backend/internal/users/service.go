@@ -23,13 +23,14 @@ import (
 
 var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
-// User is an account as seen from one tenant: Role, Active and AreaIDs describe its membership there.
+// User is an account as seen from one tenant: Role, Departments, Active and AreaIDs describe its membership there.
 type User struct {
 	ID          int64
 	Version     int64
 	Username    string
 	DisplayName string
 	Role        access.Role
+	Departments []access.Department
 	Active      bool
 	// Shared accounts belong to another tenant as well or are operators. An admin of one tenant must not
 	// be able to take them over, so only operators change their name and password.
@@ -80,6 +81,7 @@ type CreateInput struct {
 	Username    string
 	DisplayName string
 	Role        access.Role
+	Departments []access.Department
 	AreaIDs     []int64
 }
 
@@ -91,13 +93,17 @@ type NewMember struct {
 	temporaryPassword, passwordHash string
 }
 
-func PrepareMember(ctx context.Context, in CreateInput) (NewMember, error) {
+func PrepareMember(ctx context.Context, in CreateInput) (_ NewMember, err error) {
 	displayName := strings.TrimSpace(in.DisplayName)
 	if displayName == "" {
 		return NewMember{}, apperr.Invalid("Bitte einen Namen angeben.")
 	}
 	if !in.Role.Valid() {
 		return NewMember{}, apperr.Invalid("Unbekannte Rolle.")
+	}
+	in.Departments, err = validDepartments(in.Departments)
+	if err != nil {
+		return NewMember{}, err
 	}
 	password, hash, err := newTemporaryPassword(ctx)
 	if err != nil {
@@ -133,7 +139,7 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 	if err != nil {
 		return User{}, "", fmt.Errorf("find or create account: %w", err)
 	}
-	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(m.in.Role)})
+	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(m.in.Role), Departments: toStrings(m.in.Departments)})
 	if database.IsUniqueViolation(err) {
 		return User{}, "", apperr.Conflict("Diese Person hat hier bereits ein Konto.")
 	}
@@ -158,7 +164,7 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 		EntityType: "user",
 		EntityID:   audit.ID(account.ID),
 		Summary:    summary,
-		Details:    map[string]any{"role": m.in.Role, "areaIds": areaIDs, "existingAccount": exists},
+		Details:    map[string]any{"role": m.in.Role, "departments": m.in.Departments, "areaIds": areaIDs, "existingAccount": exists},
 	})
 	if err != nil {
 		return User{}, "", err
@@ -191,6 +197,7 @@ type UpdateInput struct {
 	Version     int64
 	DisplayName string
 	Role        access.Role
+	Departments []access.Department
 	Active      bool
 	AreaIDs     []int64
 }
@@ -206,12 +213,16 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 	if !in.Role.Valid() {
 		return User{}, apperr.Invalid("Unbekannte Rolle.")
 	}
+	departments, err := validDepartments(in.Departments)
+	if err != nil {
+		return User{}, err
+	}
 	if id == p.ID && !in.Active {
 		return User{}, apperr.Invalid("Du kannst dein eigenes Konto nicht deaktivieren.")
 	}
 
 	var user User
-	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		if err := q.LockAccounts(ctx); err != nil {
 			return fmt.Errorf("lock accounts: %w", err)
 		}
@@ -228,7 +239,8 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			return err
 		}
 		renamed := before.User.DisplayName != displayName
-		unchanged := !renamed && before.MemberRole == string(in.Role) && before.MemberActive == in.Active && slices.Equal(beforeAreas, areaIDs)
+		unchanged := !renamed && before.MemberRole == string(in.Role) && before.MemberActive == in.Active &&
+			slices.Equal(before.Departments, toStrings(departments)) && slices.Equal(beforeAreas, areaIDs)
 		if !unchanged {
 			if err := apperr.CheckVersion(before.MemberVersion, in.Version); err != nil {
 				return err
@@ -262,7 +274,9 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			}
 		}
 		if !unchanged {
-			err = q.UpdateMembership(ctx, store.UpdateMembershipParams{TenantID: p.TenantID, UserID: id, Role: string(in.Role), Active: in.Active})
+			err = q.UpdateMembership(ctx, store.UpdateMembershipParams{
+				TenantID: p.TenantID, UserID: id, Role: string(in.Role), Active: in.Active, Departments: toStrings(departments),
+			})
 			if err != nil {
 				return fmt.Errorf("update membership: %w", err)
 			}
@@ -293,8 +307,8 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			Summary:    "Konto geändert",
 			Details: map[string]any{
 				"nameChanged": renamed,
-				"before":      map[string]any{"role": before.MemberRole, "active": before.MemberActive, "areaIds": nonNil(beforeAreas)},
-				"after":       map[string]any{"role": after.MemberRole, "active": after.MemberActive, "areaIds": areaIDs},
+				"before":      map[string]any{"role": before.MemberRole, "active": before.MemberActive, "departments": before.Departments, "areaIds": nonNil(beforeAreas)},
+				"after":       map[string]any{"role": after.MemberRole, "active": after.MemberActive, "departments": after.Departments, "areaIds": areaIDs},
 			},
 		})
 	})
@@ -411,6 +425,31 @@ func getMember(ctx context.Context, q *store.Queries, p access.Principal, id int
 	return m, nil
 }
 
+func validDepartments(in []access.Department) ([]access.Department, error) {
+	for _, d := range in {
+		if !d.Valid() {
+			return nil, apperr.Invalid("Unbekanntes Ressort.")
+		}
+	}
+	return access.SortDepartments(in), nil
+}
+
+func toStrings(departments []access.Department) []string {
+	out := make([]string, 0, len(departments))
+	for _, d := range departments {
+		out = append(out, string(d))
+	}
+	return out
+}
+
+func fromStrings(departments []string) []access.Department {
+	out := make([]access.Department, 0, len(departments))
+	for _, d := range departments {
+		out = append(out, access.Department(d))
+	}
+	return out
+}
+
 func validAreaIDs(ctx context.Context, q *store.Queries, p access.Principal, ids []int64) ([]int64, error) {
 	ids = slices.Clone(ids)
 	slices.Sort(ids)
@@ -448,6 +487,7 @@ func fromRow(m store.GetMemberRow, areaIDs []int64) User {
 		Username:           m.User.Username,
 		DisplayName:        m.User.DisplayName,
 		Role:               access.Role(m.MemberRole),
+		Departments:        fromStrings(m.Departments),
 		Active:             m.MemberActive,
 		Shared:             shared(m),
 		MustChangePassword: m.User.MustChangePassword,
