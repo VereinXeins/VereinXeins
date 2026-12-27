@@ -250,6 +250,11 @@ func TestSurveyInputIsValidated(t *testing.T) {
 			back.GoTo = ptr(in.Items[0].Id.String())
 			in.Items = append(in.Items, back)
 		},
+		"no question is reached": func(in *api.SurveyInput) {
+			section := question("section", "Teil")
+			section.GoTo = ptr("end")
+			in.Items = append([]api.SurveyItem{section, question("section", "Fragen")}, in.Items...)
+		},
 		"section jumps into itself": func(in *api.SurveyInput) {
 			section, inside := question("section", "Teil"), question("text", "Warum?")
 			section.GoTo = ptr(inside.Id.String())

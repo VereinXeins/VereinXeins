@@ -14,7 +14,7 @@ const draft: Survey = {
   status: "draft", responsible: { id: 1, displayName: "Sven" }, viewers: [], participants: 0, responded: 0,
 };
 
-function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1/umfragen") {
+function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1/umfragen", single = draft) {
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["sports"], modules: ["surveys"], ...access };
   const me: Me = { user: { id: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
@@ -28,7 +28,7 @@ function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1
           : path.endsWith("/viewer-candidates")
             ? [{ id: 2, displayName: "Zoe" }]
             : path.includes("/surveys")
-              ? draft
+              ? single
               : path.endsWith("/health")
                 ? {}
                 : [];
@@ -94,6 +94,38 @@ describe("SurveysPage", () => {
     expect(body.version).toBe(3);
     expect(body.items.map((i) => i.title)).toEqual(["Was bringst du mit?", "Kommst du?"]);
     expect(body.items[1]?.options).toEqual([{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein", goTo: "end" }]);
+  });
+
+  it("shows the whole saved form if someone else changed it", async () => {
+    open([draft], {}, "/vereine/t1/umfragen/s1/bearbeiten");
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Neu" } });
+    const normal = vi.mocked(fetch).getMockImplementation()!;
+    const theirs: Survey = { ...draft, version: 4, items: [{ ...draft.items[0]!, required: false, multiple: true }] };
+    let answerSave = () => {};
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      const { method, url } = input as Request;
+      const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (method === "PUT") {
+        return new Promise((resolve) => (answerSave = () => resolve(reply({ code: "outdated", message: "Veraltet." }, 409))));
+      }
+      return url.endsWith("/surveys/s1") ? Promise.resolve(reply(theirs)) : normal(input, init);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    // Nothing typed in while saving could be lost.
+    await waitFor(() => expect(screen.getByLabelText(/^Name/).closest("[inert]")).not.toBeNull());
+    await waitFor(async () => expect(await sent("PUT")).toBeDefined());
+    answerSave();
+    expect(await screen.findByText("Frage 1: Kommst du? (Auswahl, mehrere Antworten) · Ja, Nein")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trotzdem speichern" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Name/).closest("[inert]")).toBeNull();
+  });
+
+  it("does not grow beyond 100 items", async () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({ id: `q${i}`, type: "date" as const, title: "Wann?", required: false }));
+    const full = { ...draft, items };
+    open([full], {}, "/vereine/t1/umfragen/s1/bearbeiten", full);
+    expect(await screen.findByRole("button", { name: "Frage 1 kopieren" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Frage oder Abschnitt hinzufügen" })).toBeDisabled();
   });
 
   it("shows a preview", async () => {

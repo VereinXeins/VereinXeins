@@ -35,13 +35,12 @@ import { departmentLabel, targetGroupLabel } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
 import { PageHeader } from "../../shared/PageHeader";
 import { useEditBase } from "../../shared/useEditBase";
-import { dropImpossibleTargets, duplicate, itemTypeLabel, newItem } from "./form";
+import { describeItem, dropImpossibleTargets, duplicate, itemName, itemTypeLabel, maxItems, newItem } from "./form";
 import { FormFiller } from "./FormFiller";
 import { ItemEditor } from "./ItemEditor";
 
 const allTargetGroups = Object.keys(targetGroupLabel) as TargetGroup[];
 const itemTypes = Object.keys(itemTypeLabel) as SurveyItemType[];
-const maxItems = 100;
 
 export function NewSurveyPage() {
   return <SurveyEditor />;
@@ -141,7 +140,7 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
     <>
       <form onSubmit={submit} noValidate>
         <PageHeader title={base ? "Umfrage bearbeiten" : "Umfrage anlegen"} />
-        <Stack spacing={2} sx={{ maxWidth: 800 }}>
+        <Stack spacing={2} sx={{ maxWidth: 800 }} inert={mutation.isPending}>
           <Card>
             <CardContent>
               <Stack spacing={2.5}>
@@ -244,7 +243,7 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
                 Name: latest.name,
                 Beschreibung: latest.description,
                 Ressort: departmentLabel[latest.department],
-                Fragen: latest.items.map((i) => i.title).join(", "),
+                ...Object.fromEntries(latest.items.map((_, i) => [itemName(latest.items, i), describeItem(latest.items, i)])),
                 Teilnahmepflicht: latest.mandatory ? "ja" : "nein",
                 Anonym: latest.anonymous ? "ja" : "nein",
                 Zielgruppen: latest.targetGroups.map((g) => targetGroupLabel[g]).join(", "),

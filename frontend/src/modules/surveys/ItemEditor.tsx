@@ -16,9 +16,7 @@ import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
 import type { SurveyItem, SurveyOption, SurveyTextFormat } from "../../api/gen";
-import { isBranching, itemName, itemTypeLabel, possibleTargets, toEnd, withoutBranching } from "./form";
-
-const formatLabel: Record<SurveyTextFormat, string> = { short: "Kurzer Text", long: "Langer Text", number: "Zahl" };
+import { formatLabel, isBranching, itemName, itemTypeLabel, maxItems, possibleTargets, toEnd, withoutBranching } from "./form";
 
 type Props = {
   items: SurveyItem[];
@@ -55,7 +53,7 @@ export function ItemEditor({ items, index, onChange, onMove, onDuplicate, onDele
             <IconButton aria-label={`${name} nach unten`} disabled={index === items.length - 1} onClick={() => onMove(1)}>
               <ArrowDownwardIcon />
             </IconButton>
-            <IconButton aria-label={`${name} kopieren`} onClick={onDuplicate}>
+            <IconButton aria-label={`${name} kopieren`} disabled={items.length >= maxItems} onClick={onDuplicate}>
               <ContentCopyIcon />
             </IconButton>
             <IconButton aria-label={`${name} löschen`} onClick={onDelete}>

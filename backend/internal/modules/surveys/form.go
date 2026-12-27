@@ -108,7 +108,14 @@ func normalizeForm(items []Item) ([]Item, error) {
 	if questions == 0 {
 		return nil, apperr.Invalid("Bitte mindestens eine Frage anlegen.")
 	}
-	return out, checkTargets(out)
+	if err := checkTargets(out); err != nil {
+		return nil, err
+	}
+	// Which question comes first does not depend on any answer.
+	if !slices.ContainsFunc(visited(out, nil), func(i Item) bool { return i.Type != Section }) {
+		return nil, apperr.Invalid("Die Verzweigungen führen an allen Fragen vorbei.")
+	}
+	return out, nil
 }
 
 func normalizeItem(in Item) (Item, string) {

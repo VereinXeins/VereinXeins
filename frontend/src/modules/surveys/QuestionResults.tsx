@@ -9,14 +9,14 @@ import Typography from "@mui/material/Typography";
 
 import type { SurveyCount, SurveyItem, SurveyQuestionResult } from "../../api/gen";
 import { formatDate } from "../../shared/format";
-import { formatNumber } from "./form";
+import { formatExact, formatRounded } from "./form";
 
 export function QuestionResults({ item, number, result }: { item: SurveyItem; number: number; result: SurveyQuestionResult }) {
   const figures = [
     `Antworten: ${result.answered}`,
-    result.average !== undefined && `Durchschnitt: ${formatNumber(result.average)}`,
-    result.sum !== undefined && `Summe: ${formatNumber(result.sum)}`,
-    result.score !== undefined && `Net Promoter Score: ${formatNumber(result.score)}`,
+    result.average !== undefined && `Durchschnitt: ${formatRounded(result.average)}`,
+    result.sum !== undefined && `Summe: ${formatRounded(result.sum)}`,
+    result.score !== undefined && `Net Promoter Score: ${formatRounded(result.score)}`,
   ].filter(Boolean);
 
   return (
@@ -71,7 +71,7 @@ export function QuestionResults({ item, number, result }: { item: SurveyItem; nu
 
 function Counts({ item, counts }: { item: SurveyItem; counts: SurveyCount[] }) {
   const isRanking = item.type === "ranking";
-  const label = (c: SurveyCount) => (item.type === "date" ? formatDate(c.key) : item.type === "text" ? formatNumber(Number(c.key)) : c.label);
+  const label = (c: SurveyCount) => (item.type === "date" ? formatDate(c.key) : item.type === "text" ? formatExact(Number(c.key)) : c.label);
   return (
     <TableContainer>
       <Table size="small">
@@ -85,7 +85,7 @@ function Counts({ item, counts }: { item: SurveyItem; counts: SurveyCount[] }) {
           {counts.map((c) => (
             <TableRow key={c.key}>
               <TableCell>{label(c)}</TableCell>
-              <TableCell align="right">{isRanking ? (c.averageRank === undefined ? "–" : formatNumber(c.averageRank)) : c.count}</TableCell>
+              <TableCell align="right">{isRanking ? (c.averageRank === undefined ? "–" : formatRounded(c.averageRank)) : c.count}</TableCell>
             </TableRow>
           ))}
         </TableBody>

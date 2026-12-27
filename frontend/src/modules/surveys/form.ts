@@ -1,7 +1,8 @@
-import type { SurveyItem, SurveyItemType, SurveyValue } from "../../api/gen";
+import type { SurveyItem, SurveyItemType, SurveyTextFormat, SurveyValue } from "../../api/gen";
 import { formatDate } from "../../shared/format";
 
 export const toEnd = "end";
+export const maxItems = 100;
 export const npsLevels = Array.from({ length: 11 }, (_, i) => i);
 
 export const itemTypeLabel: Record<SurveyItemType, string> = {
@@ -14,6 +15,8 @@ export const itemTypeLabel: Record<SurveyItemType, string> = {
   nps: "Net Promoter Score",
   section: "Abschnitt",
 };
+
+export const formatLabel: Record<SurveyTextFormat, string> = { short: "Kurzer Text", long: "Langer Text", number: "Zahl" };
 
 const newLabels = (...labels: string[]) => labels.map((label) => ({ id: crypto.randomUUID(), label }));
 
@@ -94,6 +97,34 @@ export function itemNumber(items: SurveyItem[], index: number): number {
 export function itemName(items: SurveyItem[], index: number): string {
   const item = items[index];
   return `${item?.type === "section" ? "Abschnitt" : "Frage"} ${itemNumber(items, index)}`;
+}
+
+// Tells everything about an item, so that changes by someone else are visible.
+export function describeItem(items: SurveyItem[], index: number): string {
+  const item = items[index];
+  if (!item) {
+    return "";
+  }
+  const target = (goTo?: string) => {
+    const to = items.findIndex((i) => i.id === goTo);
+    return goTo ? ` → ${to < 0 ? "Ende" : itemName(items, to)}` : "";
+  };
+  const settings = [
+    itemTypeLabel[item.type],
+    item.required && "Pflicht",
+    item.multiple && "mehrere Antworten",
+    item.allowOther && "mit „Sonstiges“",
+    item.format && formatLabel[item.format],
+    item.levels && `${item.levels} Sterne`,
+  ].filter(Boolean);
+  return [
+    `${item.title}${target(item.goTo)} (${settings.join(", ")})`,
+    item.description,
+    item.statements?.map((s) => s.label).join(", "),
+    item.options?.map((o) => o.label + target(o.goTo)).join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export type Values = Record<string, SurveyValue | undefined>;
@@ -182,8 +213,11 @@ export const answersToSend = (items: SurveyItem[], values: Values): SurveyValue[
     .map((i) => values[i.id])
     .filter(isAnswered);
 
-const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
-export const formatNumber = (n: number) => number.format(n);
+const rounded = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+const exact = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 20 });
+// For calculated figures. What people typed in must stay as it is.
+export const formatRounded = (n: number) => rounded.format(n);
+export const formatExact = (n: number) => exact.format(n);
 
 export function valueText(item: SurveyItem, value: SurveyValue): string {
   const label = (id: string) => item.options?.find((o) => o.id === id)?.label ?? "";
@@ -199,6 +233,6 @@ export function valueText(item: SurveyItem, value: SurveyValue): string {
     case "rating":
       return `${value.number} von ${item.levels}`;
     default:
-      return value.number === undefined ? (value.text ?? "") : formatNumber(value.number);
+      return value.number === undefined ? (value.text ?? "") : formatExact(value.number);
   }
 }
