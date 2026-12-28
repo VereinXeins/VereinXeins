@@ -1,4 +1,5 @@
 import Box from "@mui/material/Box";
+import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -11,6 +12,7 @@ import type { SurveyCount, SurveyItem, SurveyQuestionResult } from "../../api/ge
 import { formatDate } from "../../shared/format";
 import { Meter } from "../../shared/Meter";
 import { PagedList } from "../../shared/PagedList";
+import { PieChart, PieKey } from "../../shared/PieChart";
 import { usePages } from "../../shared/usePages";
 import { formatExact, formatRounded } from "./form";
 
@@ -75,12 +77,17 @@ export function QuestionResults({ item, number, result }: { item: SurveyItem; nu
   );
 }
 
+// More slices than colours, or shares that do not add up to a whole, are easier to read as bars.
+const maxSlices = 6;
+const asPie = (item: SurveyItem, counts: SurveyCount[], answered: number) => item.type === "choice" && !item.multiple && counts.length <= maxSlices && answered > 0;
+
 function Counts({ item, counts, answered }: { item: SurveyItem; counts: SurveyCount[]; answered: number }) {
   const isRanking = item.type === "ranking";
   const label = (c: SurveyCount) => (item.type === "date" ? formatDate(c.key) : item.type === "text" ? formatExact(Number(c.key)) : c.label);
   // Dates and numbers can have any number of different answers, options cannot.
   const open = item.type === "date" || item.type === "text";
   const pages = usePages(counts);
+  const pie = asPie(item, counts, answered);
   const table = (
     <Table size="small" stickyHeader={open}>
       <TableHead>
@@ -90,11 +97,18 @@ function Counts({ item, counts, answered }: { item: SurveyItem; counts: SurveyCo
         </TableRow>
       </TableHead>
       <TableBody>
-        {(open ? pages.rows : counts).map((c) => (
+        {(open ? pages.rows : counts).map((c, i) => (
           <TableRow key={c.key}>
             <TableCell sx={{ py: 1.25 }}>
-              {label(c)}
-              {!isRanking && (
+              {pie ? (
+                <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                  <PieKey index={i} />
+                  <span>{label(c)}</span>
+                </Stack>
+              ) : (
+                label(c)
+              )}
+              {!isRanking && !pie && (
                 <Box sx={{ mt: 0.75 }}>
                   <Meter value={c.count} max={answered} label={`Anteil ${label(c)}`} />
                 </Box>
@@ -115,6 +129,14 @@ function Counts({ item, counts, answered }: { item: SurveyItem; counts: SurveyCo
       </TableBody>
     </Table>
   );
+  if (pie) {
+    return (
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={3} sx={{ alignItems: "center", mt: 1.5 }}>
+        <PieChart slices={counts} label={`Tortendiagramm zu ${item.title}`} />
+        <TableContainer>{table}</TableContainer>
+      </Stack>
+    );
+  }
   return open ? (
     <PagedList label={`Antworten zu ${item.title}`} pager={pages.pager} variant="embedded">
       {table}

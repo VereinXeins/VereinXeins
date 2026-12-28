@@ -2,11 +2,14 @@ import { deDE } from "@mui/material/locale";
 import { alpha, createTheme, darken, lighten } from "@mui/material/styles";
 
 declare module "@mui/material/styles" {
+  type ChartSlot = { fill: string; text: string };
   interface Palette {
+    chart: ChartSlot[];
     highlight: string;
     meter: string;
   }
   interface PaletteOptions {
+    chart?: ChartSlot[];
     highlight?: string;
     meter?: string;
   }
@@ -18,6 +21,24 @@ const goldOnLight = "#b8934f";
 const goldOnDark = "#cbab6c";
 
 type Surfaces = { page: string; paper: string; raised: string };
+
+// Neighbours, also the last and the first, are far enough apart in brightness to be told apart without seeing colours.
+const chartOnLight = [
+  { fill: navy, text: white },
+  { fill: goldOnLight, text: navy },
+  { fill: lighten(navy, 0.8), text: navy },
+  { fill: darken(goldOnLight, 0.5), text: white },
+  { fill: lighten(goldOnLight, 0.5), text: navy },
+  { fill: lighten(navy, 0.35), text: white },
+];
+const chartOnDark = [
+  { fill: white, text: navy },
+  { fill: darken(goldOnDark, 0.18), text: navy },
+  { fill: lighten(navy, 0.75), text: navy },
+  { fill: darken(goldOnDark, 0.5), text: white },
+  { fill: lighten(goldOnDark, 0.3), text: navy },
+  { fill: lighten(navy, 0.45), text: navy },
+];
 
 // `ink` is the brand colour that contrasts with the canvas: navy on white, white on navy.
 function brandPalette(ink: string, canvas: string, gold: string, meter: string, { page, paper, raised }: Surfaces) {
@@ -64,18 +85,24 @@ export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "data-color-scheme" },
   colorSchemes: {
     light: {
-      palette: brandPalette(navy, white, goldOnLight, darken(goldOnLight, 0.2), {
-        page: lighten(goldOnLight, 0.9),
-        paper: white,
-        raised: white,
-      }),
+      palette: {
+        ...brandPalette(navy, white, goldOnLight, darken(goldOnLight, 0.2), {
+          page: lighten(goldOnLight, 0.9),
+          paper: white,
+          raised: white,
+        }),
+        chart: chartOnLight,
+      },
     },
     dark: {
-      palette: brandPalette(white, navy, goldOnDark, goldOnDark, {
-        page: lighten(navy, 0.07),
-        paper: lighten(navy, 0.13),
-        raised: lighten(navy, 0.17),
-      }),
+      palette: {
+        ...brandPalette(white, navy, goldOnDark, goldOnDark, {
+          page: lighten(navy, 0.07),
+          paper: lighten(navy, 0.13),
+          raised: lighten(navy, 0.17),
+        }),
+        chart: chartOnDark,
+      },
     },
   },
   shape: { borderRadius: 10 },

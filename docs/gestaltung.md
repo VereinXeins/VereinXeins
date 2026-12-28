@@ -61,6 +61,7 @@ Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt
 | `ActionBar` | Schmale Leiste über langen Formularen, bisher beim Bauen einer Umfrage: Speichern und weitere Aktionen, dazu was noch fehlt. Bleibt beim Scrollen stehen, der `PageHeader` darüber nicht. Kurze Seiten brauchen keine; dort steht jeder Knopf bei seinen Feldern |
 | `DialogHeader` | Kopf von Dialogen mit Formular: Navy mit goldenem Icon |
 | `Panel`, `StatTile` | Karte mit Titel, Karte mit Kennzahl |
+| `PieChart` | Torte für Anteile, die zusammen ein Ganzes ergeben, höchstens sechs Stücke in Mischungen der Logofarben (`palette.chart`). Buchstaben auf den Stücken verbinden sie über `PieKey` mit den Zahlen daneben, damit niemand Farben vergleichen muss |
 | `Meter` | Anteil als goldener Balken, Zahl immer als Text daneben. Nicht für die Beteiligung an Umfragen: Mehrfache und nicht zugeordnete Antworten zählen mit |
 | `IconBadge`, `EmptyState` | Icon auf goldener Fläche, leere Liste mit nächstem Schritt |
 | `TablePager` | Seitenwechsel unter jeder Liste, die wachsen kann; bis 10 Einträge ausgeblendet. Wird immer über `PagedList` eingebunden. Mit `usePages` für vollständig geladene Listen, beim Protokoll mit dem Cursor der API |
