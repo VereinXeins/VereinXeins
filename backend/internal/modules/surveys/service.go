@@ -19,6 +19,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
@@ -35,10 +36,19 @@ var Manifest = tenantmodules.Manifest{
 const tokenBytes = 32
 
 type Service struct {
-	pool *pgxpool.Pool
+	pool      *pgxpool.Pool
+	mails     *mail.Service
+	publicURL string
 }
 
-func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
+// NewService needs the address of the app for the links in mails. Without mails, surveys are only handed out by hand.
+func NewService(pool *pgxpool.Pool, mails *mail.Service, publicURL string) *Service {
+	s := &Service{pool: pool, mails: mails, publicURL: strings.TrimSuffix(publicURL, "/")}
+	if mails != nil {
+		mails.WrittenBy(invitation, s.writeInvitation)
+	}
+	return s
+}
 
 type Person struct {
 	ID   int64
@@ -181,7 +191,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 }
 
 // Start fixes who takes part. From then on only the access of further people can be changed.
-func (s *Service) Start(ctx context.Context, p access.Principal, id uuid.UUID, version int64, deadline time.Time) (Survey, error) {
+func (s *Service) Start(ctx context.Context, p access.Principal, id uuid.UUID, version int64, deadline time.Time, sendMails bool) (Survey, error) {
 	return s.change(ctx, p, id, func(q *store.Queries, before Survey) error {
 		if err := requireDraft(before); err != nil {
 			return err
@@ -215,7 +225,13 @@ func (s *Service) Start(ctx context.Context, p access.Principal, id uuid.UUID, v
 		if _, err := q.StartSurvey(ctx, store.StartSurveyParams{TenantID: p.TenantID, ID: id, StartedAt: now, Deadline: deadline, Token: token}); err != nil {
 			return fmt.Errorf("start survey: %w", err)
 		}
-		return record(ctx, q, p, id, "survey.started", "Umfrage gestartet", nil)
+		if !sendMails {
+			return record(ctx, q, p, id, "survey.started", "Umfrage gestartet", nil)
+		}
+		if err := s.invite(ctx, q, p, id, participants); err != nil {
+			return err
+		}
+		return record(ctx, q, p, id, "survey.started", "Umfrage gestartet, Einladungen gehen per E-Mail hinaus", nil)
 	})
 }
 

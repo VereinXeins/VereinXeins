@@ -97,7 +97,8 @@ func compose(a account, m message) (*gomail.Msg, error) {
 	if err := msg.To(m.to); err != nil {
 		return nil, fmt.Errorf("%w: address of the recipient is not valid", errRefused)
 	}
-	msg.Subject(m.subject)
+	// Names that people enter can contain line breaks.
+	msg.Subject(strings.Join(strings.Fields(m.subject), " "))
 	msg.SetDate()
 	// Keeps absence notes of the recipients from answering.
 	msg.SetGenHeader("Auto-Submitted", "auto-generated")

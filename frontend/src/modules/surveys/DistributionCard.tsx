@@ -15,24 +15,33 @@ import { useState } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
 import type { Survey } from "../../api/gen";
-import { getSurveyDistributionOptions, recordSurveyReminderMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { getSurveyDistributionOptions, recordSurveyReminderMutation, repeatSurveyMailsMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 import { UsedChannels } from "../../features/channels/UsedChannels";
 import { ErrorAlert } from "../../shared/ErrorAlert";
+import { memberChannelLabel } from "../../shared/format";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
+import { InvitationStatus } from "./InvitationStatus";
+import { canRepeat, mailLabel } from "./mails";
 import { surveyLink, surveyMessage } from "./message";
 import { useReloadSurvey } from "./queries";
 
 export function DistributionCard({ survey }: { survey: Survey }) {
   const { id: tenantId } = useTenant();
   const path = { tenantId, surveyId: survey.id };
-  const query = useQuery(getSurveyDistributionOptions({ path }));
+  const query = useQuery({
+    ...getSurveyDistributionOptions({ path }),
+    refetchInterval: ({ state }) => (state.data?.recipients.some((r) => r.invitation?.status === "waiting") && !state.data.mailsPaused ? 5000 : false),
+  });
   const distribution = dataWhileAllowed(query);
   const [copied, setCopied] = useState<"message" | "link" | null>(null);
   const [notCopied, setNotCopied] = useState<string | null>(null);
   const reload = useReloadSurvey(path);
   const remind = useMutation({ ...recordSurveyReminderMutation(), onSuccess: reload, onError: reload });
+  const repeat = useMutation({ ...repeatSurveyMailsMutation(), onSettled: reload });
+  const repeatMails = (mailIds: string[]) => repeat.mutate({ path, body: { mailIds } });
+  const invited = distribution?.recipients.some((r) => r.invitation) ?? false;
   const due = survey.dueReminder;
   const link = distribution?.token && surveyLink(tenantId, distribution.token);
   const recipients = distribution?.recipients.filter((r) => !r.answered);
@@ -57,11 +66,14 @@ export function DistributionCard({ survey }: { survey: Survey }) {
             Verteilen
           </Typography>
           <Typography variant="body2" color="textSecondary">
-            Die App verschickt nichts selbst. Kopiere die Nachricht oder den Link und verteile sie über eure Kanäle. Der Link ist für alle gleich. Wer
-            ihn kennt, kann antworten.
+            {invited
+              ? "Die App verschickt die Einladungen per E-Mail. Für alle anderen kopierst du die Nachricht oder den Link und verteilst sie über eure Kanäle."
+              : "Kopiere die Nachricht oder den Link und verteile sie über eure Kanäle."}{" "}
+            Der Link ist für alle gleich. Wer ihn kennt, kann antworten.
           </Typography>
           <UsedChannels />
-          <ErrorAlert error={query.error ?? remind.error} />
+          <ErrorAlert error={query.error ?? remind.error ?? repeat.error} />
+          {invited && distribution && <InvitationStatus distribution={distribution} repeating={repeat.isPending} onRepeat={repeatMails} />}
           {due && (
             <Alert
               severity="info"
@@ -119,11 +131,30 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                   <TableBody>
                     {pages.rows.map((r) => (
                       <TableRow key={r.participantId}>
-                        <TableCell>{r.name}</TableCell>
+                        <TableCell>
+                          {r.name}
+                          {r.invitation && (
+                            <Typography variant="body2" color="textSecondary">
+                              {mailLabel(r.invitation)}
+                            </Typography>
+                          )}
+                          {r.invitation && !r.answered && canRepeat(r.invitation) && (
+                            <Button
+                              size="small"
+                              aria-label={`E-Mail an ${r.name} erneut senden`}
+                              disabled={repeat.isPending}
+                              onClick={() => r.invitation && repeatMails([r.invitation.id])}
+                              sx={{ ml: -0.75 }}
+                            >
+                              Erneut senden
+                            </Button>
+                          )}
+                        </TableCell>
                         <TableCell sx={{ color: "text.secondary" }}>
                           {r.guardianName && <div>Elternteil: {r.guardianName}</div>}
                           {r.email && <div>{r.email}</div>}
                           {r.phone && <div>{r.phone}</div>}
+                          {r.preferredChannel && <div>Am liebsten: {memberChannelLabel[r.preferredChannel]}</div>}
                           {!r.guardianName && !r.email && !r.phone && "–"}
                         </TableCell>
                       </TableRow>

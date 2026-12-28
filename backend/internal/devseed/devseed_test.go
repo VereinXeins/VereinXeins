@@ -58,7 +58,7 @@ func TestRun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		list, err := surveys.NewService(pool).List(ctx, principal)
+		list, err := surveys.NewService(pool, nil, "").List(ctx, principal)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -60,7 +60,7 @@ Wer angeschrieben werden darf, steht in [F12](../offene-fragen.md).
 3. Einladungen und Erinnerungen für Umfragen; Grundsatz in [fachlicher-umfang.md](../fachlicher-umfang.md) und `AGENTS.md` anpassen
 4. „Mit Microsoft verbinden“, bevor Microsoft die Anmeldung mit Passwort endgültig abschaltet
 
-Umgesetzt sind die Punkte 1, 2 und 4. Die Registrierung bei Microsoft steht noch aus.
+Umgesetzt sind die Punkte 1, 2 und 4, von Punkt 3 die Einladungen. Die Registrierung bei Microsoft steht noch aus.
 
 ## Konsequenzen
 

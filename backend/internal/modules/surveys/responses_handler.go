@@ -18,15 +18,19 @@ func (h *Handler) GetSurveyDistribution(ctx context.Context, req api.GetSurveyDi
 	if err != nil {
 		return nil, err
 	}
-	out := api.GetSurveyDistribution200JSONResponse{Recipients: make([]api.SurveyRecipient, 0, len(d.Recipients))}
+	out := api.GetSurveyDistribution200JSONResponse{MailsPaused: d.MailsPaused, Recipients: make([]api.SurveyRecipient, 0, len(d.Recipients))}
 	if d.Token != "" {
 		out.Token = &d.Token
 	}
 	for _, r := range d.Recipients {
-		out.Recipients = append(out.Recipients, api.SurveyRecipient{
+		recipient := api.SurveyRecipient{
 			ParticipantId: r.ParticipantID, Name: memberName(r.Member), GuardianName: r.Member.GuardianName,
-			Email: r.Member.Email, Phone: r.Member.Phone, Answered: r.Answered,
-		})
+			Email: r.Member.Email, Phone: r.Member.Phone, Answered: r.Answered, PreferredChannel: (*api.MemberChannel)(r.Member.PreferredChannel),
+		}
+		if m := r.Invitation; m != nil {
+			recipient.Invitation = &api.SurveyMail{Id: m.ID, Status: api.MailStatus(m.Status), Reason: (*api.MailReason)(m.Reason), SettledAt: m.SettledAt}
+		}
+		out.Recipients = append(out.Recipients, recipient)
 	}
 	return out, nil
 }
@@ -116,4 +120,33 @@ func publicToAPI(s PublicSurvey) api.PublicSurvey {
 		Name: s.Name, Description: s.Description, Items: itemsToAPI(s.Items),
 		Mandatory: s.Mandatory, Anonymous: s.Anonymous, Deadline: openapi_types.Date{Time: *s.Deadline}, Closed: s.Closed,
 	}
+}
+
+func (h *Handler) PreviewSurveyInvitation(ctx context.Context, req api.PreviewSurveyInvitationRequestObject) (api.PreviewSurveyInvitationResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := h.svc.PreviewInvitation(ctx, p, req.SurveyId, req.Params.Deadline.Time)
+	if err != nil {
+		return nil, err
+	}
+	out := api.PreviewSurveyInvitation200JSONResponse{
+		Ready: preview.Ready, Subject: preview.Subject, Text: preview.Text, Reached: preview.Reached, Unreached: []api.UnreachedPeople{},
+	}
+	for _, u := range preview.Unreached {
+		out.Unreached = append(out.Unreached, api.UnreachedPeople{Reason: api.MailReason(u.Reason), Count: u.Count})
+	}
+	return out, nil
+}
+
+func (h *Handler) RepeatSurveyMails(ctx context.Context, req api.RepeatSurveyMailsRequestObject) (api.RepeatSurveyMailsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.RepeatMails(ctx, p, req.SurveyId, req.Body.MailIds); err != nil {
+		return nil, err
+	}
+	return api.RepeatSurveyMails204Response{}, nil
 }

@@ -1,4 +1,4 @@
-// Package channels knows through which channels a club reaches people. The app does not send anything itself.
+// Package channels knows through which channels a club reaches people. Only e-mail is sent by the app itself, see package mail.
 package channels
 
 import (

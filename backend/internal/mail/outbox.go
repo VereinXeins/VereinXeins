@@ -203,6 +203,37 @@ func (s *Service) next(ctx context.Context, tenant uuid.UUID) (*taken, error) {
 	return out, nil
 }
 
+// Ready tells whether the club can send mails right now.
+func (s *Service) Ready(ctx context.Context, q *store.Queries, tenant uuid.UUID) (bool, error) {
+	row, err := find(ctx, q, access.Principal{TenantID: tenant})
+	if err != nil || s.box == nil || row == nil || row.TestedAt == nil {
+		return false, err
+	}
+	return channels.Used(ctx, q, tenant, channels.Email)
+}
+
+// Unreachable returns why a member gets no mails, or nothing.
+func (s *Service) Unreachable(ctx context.Context, q *store.Queries, member store.Member) (Reason, error) {
+	switch {
+	case !member.Active:
+		return MemberInactive, nil
+	case member.Email == nil:
+		return NoAddress, nil
+	case !member.EmailAllowed:
+		return NotAllowed, nil
+	case s.allRecipients:
+		return "", nil
+	}
+	account, err := q.IsAccountAddress(ctx, store.IsAccountAddressParams{TenantID: member.TenantID, Address: *member.Email})
+	if err != nil {
+		return "", fmt.Errorf("check address: %w", err)
+	}
+	if !account {
+		return TestOnly, nil
+	}
+	return "", nil
+}
+
 func (s *Service) write(ctx context.Context, q *store.Queries, m store.MailMessage) (*message, Reason, error) {
 	tenant, err := q.GetTenant(ctx, m.TenantID)
 	if err != nil {
@@ -223,22 +254,8 @@ func (s *Service) write(ctx context.Context, q *store.Queries, m store.MailMessa
 	if err != nil {
 		return nil, "", fmt.Errorf("get member: %w", err)
 	}
-	switch {
-	case !member.Active:
-		return nil, MemberInactive, nil
-	case member.Email == nil:
-		return nil, NoAddress, nil
-	case !member.EmailAllowed:
-		return nil, NotAllowed, nil
-	}
-	if !s.allRecipients {
-		account, err := q.IsAccountAddress(ctx, store.IsAccountAddressParams{TenantID: m.TenantID, Address: *member.Email})
-		if err != nil {
-			return nil, "", fmt.Errorf("check address: %w", err)
-		}
-		if !account {
-			return nil, TestOnly, nil
-		}
+	if reason, err := s.Unreachable(ctx, q, member); err != nil || reason != "" {
+		return nil, reason, err
 	}
 	letter, err := writer(ctx, q, m.TenantID, m.SubjectID, member)
 	if err != nil {

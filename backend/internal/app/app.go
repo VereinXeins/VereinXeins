@@ -34,6 +34,8 @@ type Options struct {
 	// Processes are the ones clubs can run. Without any, operators are not offered the module.
 	Processes []processes.Definition
 	Mail      mail.Options
+	// PublicURL is the address of the app in the browser.
+	PublicURL string
 }
 
 // Aliases give each embedded handler a distinct field name.
@@ -102,7 +104,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			tenants.NewHandler(tenants.NewService(pool)),
 			members.NewHandler(members.NewService(pool)),
 			tenantmodules.NewHandler(tenantmodules.NewService(pool, modules...)),
-			surveys.NewHandler(surveys.NewService(pool)),
+			surveys.NewHandler(surveys.NewService(pool, mailSvc, opts.PublicURL)),
 			tenantsetup.NewHandler(tenantsetup.NewService(pool)),
 			tasks.NewHandler(tasks.NewService(pool)),
 			processes.NewHandler(processSvc),

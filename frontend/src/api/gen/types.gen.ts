@@ -624,6 +624,56 @@ export type StartSurveyRequest = {
      * Last day for answers. Mandatory surveys need at least 8 days.
      */
     deadline: string;
+    /**
+     * Whether the app invites everyone who can be reached by e-mail. Needs a tested mailbox.
+     */
+    sendMails?: boolean;
+};
+
+/**
+ * sent means that the mail server has accepted the mail, not that it arrived.
+ */
+export type MailStatus = 'waiting' | 'sent' | 'failed' | 'dropped';
+
+/**
+ * The first two belong to failed mails, the others to dropped ones. test_only means that the app only writes to accounts of the club for now.
+ */
+export type MailReason = 'refused' | 'too_late' | 'no_address' | 'not_allowed' | 'member_inactive' | 'channel_off' | 'not_needed' | 'test_only';
+
+export type SurveyInvitation = {
+    /**
+     * Whether the club can send mails, so it uses the channel and has a tested mailbox.
+     */
+    ready: boolean;
+    subject: string;
+    /**
+     * Mail to one of the participants as an example. The secret part of the link is missing.
+     */
+    text: string;
+    /**
+     * People who would get a mail.
+     */
+    reached: number;
+    unreached: Array<UnreachedPeople>;
+};
+
+export type UnreachedPeople = {
+    reason: MailReason;
+    count: number;
+};
+
+export type RepeatSurveyMailsRequest = {
+    mailIds: Array<string>;
+};
+
+export type SurveyMail = {
+    id: string;
+    status: MailStatus;
+    reason?: MailReason;
+    /**
+     * Missing while the mail is waiting.
+     */
+    settledAt?: string;
 };
 
 export type UpdateSurveyViewersRequest = {
@@ -652,10 +702,16 @@ export type SurveyRecipient = {
      * An answer is assigned to the member. Always false in anonymous surveys.
      */
     answered: boolean;
+    preferredChannel?: MemberChannel;
+    invitation?: SurveyMail;
 };
 
 export type SurveyDistribution = {
     token?: SurveyToken;
+    /**
+     * Mails are waiting until an admin has put the mailbox in order.
+     */
+    mailsPaused: boolean;
     recipients: Array<SurveyRecipient>;
 };
 
@@ -2095,6 +2151,64 @@ export type StartSurveyResponses = {
 };
 
 export type StartSurveyResponse = StartSurveyResponses[keyof StartSurveyResponses];
+
+export type PreviewSurveyInvitationData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query: {
+        deadline: string;
+    };
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/invitation';
+};
+
+export type PreviewSurveyInvitationErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type PreviewSurveyInvitationError = PreviewSurveyInvitationErrors[keyof PreviewSurveyInvitationErrors];
+
+export type PreviewSurveyInvitationResponses = {
+    /**
+     * Preview of the mails.
+     */
+    200: SurveyInvitation;
+};
+
+export type PreviewSurveyInvitationResponse = PreviewSurveyInvitationResponses[keyof PreviewSurveyInvitationResponses];
+
+export type RepeatSurveyMailsData = {
+    body: RepeatSurveyMailsRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/mails/repeat';
+};
+
+export type RepeatSurveyMailsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type RepeatSurveyMailsError = RepeatSurveyMailsErrors[keyof RepeatSurveyMailsErrors];
+
+export type RepeatSurveyMailsResponses = {
+    /**
+     * The mails are waiting to be sent.
+     */
+    204: void;
+};
+
+export type RepeatSurveyMailsResponse = RepeatSurveyMailsResponses[keyof RepeatSurveyMailsResponses];
 
 export type ListSurveyViewerCandidatesData = {
     body?: never;
