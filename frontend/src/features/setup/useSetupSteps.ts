@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 
 import type { SetupStep } from "../../api/gen";
-import { listAreasOptions, listMembersOptions, listOfficesOptions } from "../../api/gen/@tanstack/react-query.gen";
+import { listAreasOptions, listMembersOptions, listOfficesOptions, listTenantChannelsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../auth/session";
 
 export type StepState = "done" | "skipped" | "open";
@@ -20,11 +20,13 @@ export function useSetupSteps() {
   const activeAreas = areas.data?.filter((a) => a.active) ?? [];
   const officeQueries = useQueries({ queries: activeAreas.map((a) => listOfficesOptions({ path: { ...path, areaId: a.id } })) });
   const members = useQuery(listMembersOptions({ path }));
+  const channels = useQuery(listTenantChannelsOptions({ path }));
 
-  const queries = [areas, members, ...officeQueries];
+  const queries = [areas, members, channels, ...officeQueries];
   const offices = officeQueries.flatMap((q) => q.data ?? []);
   const filled = offices.filter((o) => o.holder).length;
   const activeMembers = members.data?.filter((m) => m.active).length ?? 0;
+  const usedChannels = channels.data?.filter((c) => c.used).length ?? 0;
 
   const step = (key: SetupStep, title: string, done: boolean, text: string): SetupStepInfo => {
     const skipped = tenant.setup?.skippedSteps.includes(key);
@@ -34,6 +36,7 @@ export function useSetupSteps() {
     step("areas", "Verein und Bereiche", activeAreas.length > 0, activeAreas.length === 0 ? "Noch kein Bereich" : count(activeAreas.length, "Bereich", "Bereiche")),
     step("people", "Personen und Ämter", filled > 0, offices.length === 0 ? "Noch kein Amt" : `${filled} von ${count(offices.length, "Amt", "Ämtern")} besetzt`),
     step("members", "Mitglieder", activeMembers > 0, activeMembers === 0 ? "Noch keine Mitglieder" : count(activeMembers, "Mitglied", "Mitglieder")),
+    step("channels", "Kanäle", usedChannels > 0, usedChannels === 0 ? "Noch kein Kanal" : count(usedChannels, "Kanal", "Kanäle")),
   ];
 
   return {

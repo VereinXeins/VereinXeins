@@ -84,6 +84,8 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | ✓ | ✓ | nur Betreiber | – |
 | Eigenes Konto (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | ✓ | ✓ | leer | – |
 | Ersteinrichtung des Vereins: Stand sehen, Schritte überspringen, abschließen (`/api/tenants/{tenantId}/setup`) | ✓ | – | – | – |
+| Kanäle des Vereins lesen | ✓ | ✓ | – | – |
+| Kanäle ein- und ausschalten, Hinweis ändern | ✓ | – | – | – |
 | Bereiche auflisten | alle | zugeordnete aktive | – | – |
 | Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |

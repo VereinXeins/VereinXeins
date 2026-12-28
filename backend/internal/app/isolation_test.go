@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"net/http"
 	"testing"
 
 	"github.com/google/uuid"
@@ -52,6 +53,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 	comment(admin, task, "Eilt")
 	giveDepartments(admin, adminID(admin), "events")
 	startRun(admin)
+	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, ""), nil)
 	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
 
 	count := func(tenant uuid.UUID, table string) (n int) {
@@ -69,7 +71,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		}
 		return n
 	}
-	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
+	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
 		if count(first, table) == 0 {
 			t.Errorf("%s: own rows are hidden", table)
 		}

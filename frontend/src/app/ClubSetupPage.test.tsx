@@ -119,6 +119,14 @@ describe("club setup", () => {
     expect(within(await screen.findByRole("dialog")).getByLabelText("Rolle")).toHaveTextContent("Admin");
   });
 
+  it("counts the channels a club uses", async () => {
+    const channels = [{ channel: "email", version: 2, used: true, note: "" }, { channel: "signal", version: 1, used: false, note: "" }];
+    open("/vereine/t1/einrichtung?schritt=kanaele", {}, { "/api/tenants/t1/channels": channels });
+    await step("Kanäle");
+    expect(screen.getByRole("status")).toHaveTextContent("Erledigt: 1 Kanal");
+    expect(screen.getByRole("switch", { name: "E-Mail nutzen" })).toBeChecked();
+  });
+
   it("finishes and disappears from the navigation", async () => {
     const { router, saved } = open("/vereine/t1/einrichtung?schritt=fertig", { modules: ["surveys"], departments: ["events"] });
     await step("Fertig");

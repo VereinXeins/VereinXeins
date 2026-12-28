@@ -11,6 +11,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
@@ -34,18 +35,19 @@ type Options struct {
 
 // Aliases give each embedded handler a distinct field name.
 type (
-	systemHandler = system.Handler
-	authHandler   = auth.Handler
-	usersHandler  = users.Handler
-	areasHandler  = areas.Handler
-	auditHandler  = audit.Handler
-	tenantHandler = tenants.Handler
-	memberHandler = members.Handler
-	moduleHandler = tenantmodules.Handler
-	surveyHandler = surveys.Handler
-	setupHandler  = tenantsetup.Handler
-	taskHandler   = tasks.Handler
-	runHandler    = processes.Handler
+	systemHandler  = system.Handler
+	authHandler    = auth.Handler
+	usersHandler   = users.Handler
+	areasHandler   = areas.Handler
+	auditHandler   = audit.Handler
+	tenantHandler  = tenants.Handler
+	memberHandler  = members.Handler
+	moduleHandler  = tenantmodules.Handler
+	surveyHandler  = surveys.Handler
+	setupHandler   = tenantsetup.Handler
+	taskHandler    = tasks.Handler
+	runHandler     = processes.Handler
+	channelHandler = channels.Handler
 )
 
 // server combines the feature handlers into the generated api.StrictServerInterface.
@@ -62,6 +64,7 @@ type server struct {
 	*setupHandler
 	*taskHandler
 	*runHandler
+	*channelHandler
 }
 
 func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http.Handler, error) {
@@ -93,6 +96,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 			tenantsetup.NewHandler(tenantsetup.NewService(pool)),
 			tasks.NewHandler(tasks.NewService(pool)),
 			processes.NewHandler(processSvc),
+			channels.NewHandler(channels.NewService(pool)),
 		},
 		Session:        auth.Middleware(authSvc),
 		Authenticate:   auth.RequireSession,

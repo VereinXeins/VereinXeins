@@ -17,6 +17,7 @@ import { dataWhileAllowed } from "../../api/errors";
 import type { Survey } from "../../api/gen";
 import { getSurveyDistributionOptions, recordSurveyReminderMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
+import { UsedChannels } from "../../features/channels/UsedChannels";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
@@ -56,9 +57,10 @@ export function DistributionCard({ survey }: { survey: Survey }) {
             Verteilen
           </Typography>
           <Typography variant="body2" color="textSecondary">
-            Die App verschickt nichts selbst. Kopiere die Nachricht oder den Link und schicke sie über WhatsApp oder E-Mail. Der Link ist für alle
-            gleich. Wer ihn kennt, kann antworten.
+            Die App verschickt nichts selbst. Kopiere die Nachricht oder den Link und verteile sie über eure Kanäle. Der Link ist für alle gleich. Wer
+            ihn kennt, kann antworten.
           </Typography>
+          <UsedChannels />
           <ErrorAlert error={query.error ?? remind.error} />
           {due && (
             <Alert

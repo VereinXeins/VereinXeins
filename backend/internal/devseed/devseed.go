@@ -16,6 +16,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
@@ -95,6 +96,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account, definition
 		{"accounts", s.createAccounts},
 		{"offices", s.createOffices},
 		{"members", s.createMembers},
+		{"channels", s.chooseChannels},
 		{"surveys", s.createSurveys},
 		{"tasks", s.createTasks},
 		{"processes", s.startProcesses},
@@ -258,6 +260,17 @@ func (s *seeder) createMembers(ctx context.Context) error {
 	}
 	_, err = svc.Update(ctx, s.principals[zuarbeit], former.ID, members.UpdateInput{Input: formerMember, Active: false, Version: former.Version})
 	return err
+}
+
+func (s *seeder) chooseChannels(ctx context.Context) error {
+	svc := channels.NewService(s.pool)
+	for _, c := range demoChannels {
+		c.Used, c.Version = true, 1
+		if _, err := svc.Update(ctx, s.principals[admin], c); err != nil {
+			return fmt.Errorf("%q: %w", c.Key, err)
+		}
+	}
+	return nil
 }
 
 // finishSetup spares the demo club the guided setup, which is meant for clubs without data.

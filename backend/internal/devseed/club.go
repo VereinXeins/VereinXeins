@@ -2,6 +2,7 @@ package devseed
 
 import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 )
 
@@ -37,6 +38,12 @@ var demoOffices = []struct{ area, name, holder, deputy string }{
 	{"Turnen", "Übungsleitung", zuarbeit, ""},
 	{"Jugend", "Jugendleitung", zuarbeit, admin},
 	{"Festausschuss", "Leitung", bezirk, admin},
+}
+
+var demoChannels = []channels.Channel{
+	{Key: channels.Email},
+	{Key: channels.WhatsApp, Note: "Gruppe „Verein aktuell“, für die Jugend die Elterngruppe"},
+	{Key: channels.NoticeBoard, Note: "Schaukasten an der Turnhalle"},
 }
 
 func groups(list ...members.TargetGroup) []members.TargetGroup { return list }

@@ -27,7 +27,7 @@ export function SetupCard() {
         {allSettled ? "Fast geschafft: Du musst die Einrichtung nur noch abschließen." : "In wenigen Schritten ist euer Verein startklar. Du kannst jederzeit unterbrechen."}
       </Typography>
       <Meter value={settled} max={all.length} label="Fortschritt der Ersteinrichtung" />
-      <Box component="ul" sx={{ listStyle: "none", p: 0, my: 2.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", xl: "repeat(4, 1fr)" } }}>
+      <Box component="ul" sx={{ listStyle: "none", p: 0, my: 2.5, display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", xl: `repeat(${all.length}, 1fr)` } }}>
         {all.map((step) => (
           <Stack key={step.key} component="li" direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <StepStateIcon state={step.state} />

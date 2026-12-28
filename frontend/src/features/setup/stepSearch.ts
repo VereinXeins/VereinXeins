@@ -1,4 +1,4 @@
-export const stepSlugs = { areas: "verein", people: "personen", members: "mitglieder", done: "fertig" } as const;
+export const stepSlugs = { areas: "verein", people: "personen", members: "mitglieder", channels: "kanaele", done: "fertig" } as const;
 
 export type StepKey = keyof typeof stepSlugs;
 
