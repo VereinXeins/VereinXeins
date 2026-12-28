@@ -15,6 +15,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/config"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 )
@@ -96,6 +97,13 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	queue, err := jobs.New(pool, logger)
+	if err != nil {
+		return err
+	}
+	if err := queue.Start(ctx); err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
@@ -113,15 +121,18 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 	}()
 
+	var failure error
 	select {
-	case err := <-errCh:
-		return err
+	case failure = <-errCh:
 	case <-ctx.Done():
 	}
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Docker kills the process after stop_grace_period, which must be longer than this.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), jobs.SoftStop+4*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdownCtx)
+	stopped := make(chan error, 1)
+	go func() { stopped <- queue.Stop(shutdownCtx) }()
+	return errors.Join(failure, srv.Shutdown(shutdownCtx), <-stopped)
 }
 
 func newLogger(cfg config.Config) *slog.Logger {

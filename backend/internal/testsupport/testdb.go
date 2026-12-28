@@ -64,7 +64,8 @@ func NewDatabase(t *testing.T) (app, owner *pgxpool.Pool) {
 	t.Cleanup(owner.Close)
 	// Like deploy/postgres/create-database.psql, so a migration that needs further grants fails here as well.
 	if _, err := owner.Exec(ctx, "ALTER DEFAULT PRIVILEGES GRANT USAGE ON SCHEMAS TO "+appRole+
-		"; ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "+appRole); err != nil {
+		"; ALTER DEFAULT PRIVILEGES GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "+appRole+
+		"; ALTER DEFAULT PRIVILEGES GRANT USAGE, SELECT ON SEQUENCES TO "+appRole); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
 	if err := database.Migrate(dbURL); err != nil {

@@ -1,6 +1,6 @@
 # 0018: Hintergrundaufträge mit River und E-Mail-Versand
 
-- **Status:** vorgeschlagen
+- **Status:** angenommen, Umsetzung schrittweise
 - **Datum:** 2026-12-28
 
 ## Kontext
@@ -59,6 +59,8 @@ Offen ist die Rechtsgrundlage für Mails an Mitglieder ([F12](../offene-fragen.m
 2. `internal/mail` mit den Angaben je Verein, Testmail, Stand und erneutem Senden, lokal gegen einen Test-Mailserver
 3. Einladungen und Erinnerungen für Umfragen; Grundsatz in [fachlicher-umfang.md](../fachlicher-umfang.md) und `AGENTS.md` anpassen
 4. „Mit Microsoft verbinden“, bevor Microsoft die Anmeldung mit Passwort endgültig abschaltet
+
+Umgesetzt ist Punkt 1.
 
 ## Konsequenzen
 

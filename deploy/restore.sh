@@ -18,6 +18,8 @@ fi
 sql -c 'DROP DATABASE IF EXISTS vereinxeins_restore' -c 'CREATE DATABASE vereinxeins_restore OWNER vereinxeins_owner'
 dc exec -T db pg_restore -U postgres --exit-on-error -d vereinxeins_restore <"$dump"
 DB_NAME=vereinxeins_restore dc run --rm -T migrate
+# Jobs from back then may have been done since, so they must not run again.
+sql -d vereinxeins_restore -c 'TRUNCATE jobs.river_job'
 
 # Whatever fails from here on, there is always one complete database called vereinxeins.
 trap 'dc up -d --no-build' EXIT

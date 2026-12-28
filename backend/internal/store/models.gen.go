@@ -20,28 +20,6 @@ type Area struct {
 	Version   int64
 }
 
-type AuditLog struct {
-	ID         int64
-	OccurredAt time.Time
-	ActorID    *int64
-	ActorName  string
-	Action     string
-	EntityType string
-	EntityID   *int64
-	AreaID     *int64
-	Summary    string
-	Details    []byte
-	EntityRef  *string
-	TenantID   *uuid.UUID
-}
-
-type LoginFailure struct {
-	ID         int64
-	Username   string
-	Ip         string
-	OccurredAt time.Time
-}
-
 type Member struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
@@ -64,17 +42,6 @@ type Membership struct {
 	CreatedAt   time.Time
 	Version     int64
 	Departments []string
-}
-
-type Office struct {
-	ID        int64
-	AreaID    int64
-	Name      string
-	HolderID  *int64
-	DeputyID  *int64
-	CreatedAt time.Time
-	TenantID  uuid.UUID
-	Version   int64
 }
 
 type ProcessesRun struct {
@@ -114,15 +81,6 @@ type ProcessesStep struct {
 	DueDays     *int32
 }
 
-type Session struct {
-	TokenHash []byte
-	UserID    int64
-	CreatedAt time.Time
-	ExpiresAt time.Time
-	UserAgent string
-	Ip        string
-}
-
 type SurveysAnswer struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -133,21 +91,6 @@ type SurveysAnswer struct {
 	Email          *string
 	ReceivedAt     time.Time
 	Content        []byte
-}
-
-type SurveysAnswerOption struct {
-	TenantID uuid.UUID
-	SurveyID uuid.UUID
-	AnswerID uuid.UUID
-	OptionID uuid.UUID
-}
-
-type SurveysOption struct {
-	ID       uuid.UUID
-	TenantID uuid.UUID
-	SurveyID uuid.UUID
-	Position int32
-	Label    string
 }
 
 type SurveysParticipant struct {
@@ -168,13 +111,6 @@ type SurveysReminder struct {
 	SentBy   int64
 }
 
-type SurveysResponseOption struct {
-	TenantID      uuid.UUID
-	SurveyID      uuid.UUID
-	ParticipantID uuid.UUID
-	OptionID      uuid.UUID
-}
-
 type SurveysSurvey struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -192,12 +128,6 @@ type SurveysSurvey struct {
 	Anonymous      bool
 	Token          []byte
 	Form           []byte
-}
-
-type SurveysViewer struct {
-	TenantID uuid.UUID
-	SurveyID uuid.UUID
-	UserID   int64
 }
 
 type TasksComment struct {
@@ -259,12 +189,6 @@ type TenantChannel struct {
 	Version  int64
 }
 
-type TenantModule struct {
-	TenantID uuid.UUID
-	Module   string
-	Enabled  bool
-}
-
 type User struct {
 	ID                 int64
 	Username           string
@@ -277,12 +201,6 @@ type User struct {
 	LastLoginAt        *time.Time
 	Operator           bool
 	Version            int64
-}
-
-type UserArea struct {
-	UserID   int64
-	AreaID   int64
-	TenantID uuid.UUID
 }
 
 type UserPicture struct {
