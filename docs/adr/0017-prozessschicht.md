@@ -68,8 +68,17 @@ Admins haben hier keine Sonderrechte. Bei „Prüfen & freigeben“ gibt eine an
 
 - **Rot und gelb:** Eine Person erledigt oder bestätigt den Schritt.
 - **Grün ohne Zeitbezug**, etwa Berechnen: läuft in der Transaktion, die den vorigen Schritt abschließt.
-- **Grün mit Zeitbezug**, etwa Erinnern: Die App zeigt den fälligen Schritt und liefert den Text zum Kopieren. Was überfällig ist, wird beim Lesen berechnet. Ein Hintergrunddienst kommt erst mit dem automatischen Versand und einem eigenen ADR.
+- **Grün mit Zeitbezug**, etwa Erinnern: Die App zeigt den fälligen Schritt und liefert den Text zum Kopieren. Was überfällig ist, wird beim Lesen berechnet. Automatisch läuft das erst mit den Hintergrundaufträgen und dem Versand aus [ADR-0018](0018-hintergrundauftraege-und-mails.md).
 - Ein Schritt kann zuerst von Hand erledigt und später durch eine Funktion ersetzt werden. Der Ablauf ändert sich dabei nicht. Fertig ist ein Prozess erst, wenn er seine Vorgabe ganz erfüllt.
+
+### Kanäle
+
+Jeder Prozess nennt die Kanäle, über die er Menschen erreicht. Welche davon ein Verein nutzt, stellt er einmal ein: im Kern, Paket `internal/channels`, geändert von Admins, auch als Schritt der Ersteinrichtung.
+
+- Kanäle sind E-Mail, WhatsApp, Signal, Website, Aushang und persönlich. Je Kanal speichert der Verein, ob er ihn nutzt, und auf Wunsch einen Hinweis, etwa welche Gruppe gemeint ist. Einladungslinks zu Gruppen und Zugangsdaten gehören nicht hinein.
+- Zur Auswahl stehen in einem Durchgang nur Kanäle, die der Prozess vorsieht **und** der Verein nutzt. Bleibt keiner übrig, weist die App darauf hin.
+- Alle Kanäle liefern zuerst Text und Link zum Kopieren; dass verteilt wurde, vermerkt eine Person. Nur E-Mail verschickt die App später selbst ([ADR-0018](0018-hintergrundauftraege-und-mails.md)). WhatsApp bleibt von Hand: Der automatische Weg kostet je Nachricht und setzt für Gruppen ein offizielles Unternehmenskonto voraus.
+- Umfragen nutzen dieselben Kanäle.
 
 ### Oberfläche
 
@@ -85,12 +94,14 @@ Ein Menüpunkt „Abläufe“ zeigt laufende Durchgänge und was man selbst star
 
 Je Punkt ein eigener PR, der für sich live gehen kann:
 
-1. Schicht mit Tabellen, Rechten, Grenzprüfung und den Seiten „Abläufe“ und Durchgang, geprüft mit S02 und Schritten von Hand
+1. Schicht mit Tabellen, Rechten, Grenzprüfung und den Seiten „Abläufe“ und Durchgang
 2. Schritte auf der Startseite und unter „Meine Aufgaben“
-3. S02 vervollständigen: Einteilung, Texte, Einkaufsliste, Checklisten, Abrechnung mit Freigabe, Belege, Liste der Einsätze
-4. K01 mit Umfrage; damit ist auch die Verbindung zu einem Modul belegt
+3. Kanäle je Verein
+4. Hintergrundaufträge und danach E-Mail-Versand, zuerst für Umfragen ([ADR-0018](0018-hintergrundauftraege-und-mails.md))
+5. S02 nach seiner Vorgabe; offene Fragen dazu werden erst dann geklärt
+6. K01 mit Umfrage; damit ist auch die Verbindung zu einem Modul belegt
 
-Bis S02 vollständig ist, bleibt er nur auf dem Testserver und für Testvereine eingeschaltet.
+Bis S02 fertig ist, prüft ein erfundener Beispielablauf die Schicht. Er ist nur in Tests und in den lokalen Demodaten vorhanden. „Abläufe“ bleibt so lange für alle Vereine ausgeschaltet.
 
 ## Konsequenzen
 
@@ -105,6 +116,6 @@ Bis S02 vollständig ist, bleibt er nur auf dem Testserver und für Testvereine 
 
 - **Jeder Prozess ein eigenes Modul** – kein Vorlauf, aber dieselben Teile entstehen immer wieder und Module lassen sich nicht verbinden.
 - **Abläufe als Daten, von Vereinen änderbar** (wie im Pilot) – ohne Code erweiterbar, reicht aber nur für Checklisten. Berechnen, Freigeben oder eine Umfrage brauchen trotzdem Code.
-- **Fertige Workflow-Engine** – kann Verzweigungen und Zeitsteuerung, bringt aber ein weiteres System mit eigenem Betrieb und eigener Datenhaltung.
+- **Workflow-Engine wie Temporal** – stark bei langen automatischen Ketten über viele Systeme. Unsere Abläufe warten vor allem auf Menschen, und ihren Stand muss die App ohnehin selbst kennen, um ihn zu zeigen. Er läge dann an zwei Stellen, dazu käme ein eigener Server. Mehr dazu in [ADR-0018](0018-hintergrundauftraege-und-mails.md).
 - **Module über Ereignisse verbinden** – für lose Reaktionen geeignet. Ein Ablauf muss aber wissen, ob der Schritt gelungen ist und was herauskam.
 - **Schritte als Aufgaben speichern** – eine Liste weniger, aber Aufgaben müssten zusätzlich Ressorts, Reihenfolge und Ergebnisse kennen.

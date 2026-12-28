@@ -76,6 +76,16 @@ Vorschlag: Ihn sehen die verantwortliche Person, das verantwortliche Ressort und
 
 **Antwort:**
 
+### F12: Wer verschickt unsere Mails, und unter welchem Absender?
+
+[ADR-0018](adr/0018-hintergrundauftraege-und-mails.md) schlägt Scaleway Transactional Email vor, mit einer Absenderadresse der App, dem Vereinsnamen als Anzeigename und Antworten an die verantwortliche Person.
+
+- Ist es in Ordnung, dass Mitglieder so die E-Mail-Adresse der verantwortlichen Person sehen?
+- Auf welcher Rechtsgrundlage schreiben wir Mitglieder an, und wie können sie Mails abbestellen?
+- Wer schließt den Vertrag samt Auftragsverarbeitung ab, und wer zahlt?
+
+**Antwort:**
+
 ## Kommerzialisierung
 
 ### F9: Wie sieht das Preismodell aus?
