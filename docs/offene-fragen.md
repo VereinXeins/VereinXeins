@@ -74,7 +74,7 @@ Kandidaten: Simulator, KI-Assistent, Asana-Import, Anbindung an den Jugendplaner
 
 Vorschlag: Ihn sehen die verantwortliche Person, das verantwortliche Ressort und alle Ressorts mit einem Schritt, Admins nicht automatisch. Soll die Vorstandschaft alle sehen? Und wer übernimmt, wenn die verantwortliche Person ausfällt oder ihren Zugang verliert? Vorschlag: jemand aus dem verantwortlichen Ressort.
 
-**Antwort:**
+**Antwort:** Fällt die verantwortliche Person aus, übernimmt jemand aus dem verantwortlichen Ressort. Ob die Vorstandschaft alle Durchgänge sieht, ist noch offen; bis dahin gilt der Vorschlag.
 
 ### F12: Unter welchen Bedingungen schreibt die App Mitglieder an?
 

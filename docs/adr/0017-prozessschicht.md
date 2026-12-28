@@ -60,6 +60,7 @@ Eine Person aus dem Ressort übernimmt einen Schritt sichtbar für die anderen. 
 | Ressorts laut „Dürfen anstoßen“ | starten |
 | verantwortliche Person | Durchgang sehen, Stichtag ändern, abbrechen, abschließen |
 | Personen im verantwortlichen Ressort oder in einem Ressort mit einem Schritt | Durchgang sehen |
+| Personen im verantwortlichen Ressort | die Verantwortung übernehmen, wenn die verantwortliche Person ausfällt |
 | Personen im Ressort des Schritts | diesen Schritt übernehmen und erledigen |
 
 Admins haben hier keine Sonderrechte. Bei „Prüfen & freigeben“ gibt eine andere Person frei als die, die den geprüften Schritt erledigt hat. Zugriff auf Durchgänge gibt keinen Zugriff auf Umfragen: Dafür gelten deren Regeln.
@@ -101,7 +102,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann:
 5. S02 nach seiner Vorgabe; offene Fragen dazu werden erst dann geklärt
 6. K01 mit Umfrage; damit ist auch die Verbindung zu einem Modul belegt
 
-Umgesetzt ist Punkt 1. Angaben beim Start und Ergebnisse an Schritten kommen mit S02 dazu.
+Umgesetzt ist Punkt 1, noch ohne das Übernehmen der Verantwortung; das muss vor S02 dazukommen. Angaben beim Start und Ergebnisse an Schritten kommen mit S02 dazu.
 
 Bis S02 fertig ist, prüft ein erfundener Beispielablauf die Schicht. Er ist nur in Tests und in den lokalen Demodaten vorhanden. „Abläufe“ bleibt so lange für alle Vereine ausgeschaltet.
 

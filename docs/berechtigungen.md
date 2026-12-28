@@ -58,7 +58,7 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Einen Schritt übernehmen, erledigen, entfallen lassen und wieder öffnen kann jede Person in dessen Ressort. Schritte ohne Ressort gehören der verantwortlichen Person.
 - Wer einen Schritt erledigt hat, kann ihn nicht selbst prüfen oder freigeben.
 - Wer das Ressort verliert, sieht den Ablauf sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
-- Fällt die verantwortliche Person aus, kann bisher niemand für sie einspringen ([F11](offene-fragen.md)).
+- Fällt die verantwortliche Person aus, soll jemand aus dem verantwortlichen Ressort den Durchgang übernehmen ([F11](offene-fragen.md)). Das ist noch nicht gebaut, bisher kann niemand einspringen.
 
 ### Betreiber
 
