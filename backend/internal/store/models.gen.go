@@ -20,6 +20,19 @@ type Area struct {
 	Version   int64
 }
 
+type MailMessage struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Occasion     string
+	SubjectID    uuid.UUID
+	MemberID     uuid.UUID
+	Status       string
+	Reason       *string
+	WaitingSince time.Time
+	NotBefore    time.Time
+	SettledAt    *time.Time
+}
+
 type Member struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
@@ -203,6 +216,7 @@ type TenantMailbox struct {
 	Version        int64
 	Kind           string
 	LoginRenewedAt *time.Time
+	LoginRefused   bool
 }
 
 type User struct {

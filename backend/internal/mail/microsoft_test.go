@@ -40,7 +40,7 @@ func TestMicrosoftFailuresAreToldApartWithoutPersonalData(t *testing.T) {
 		"secret has expired": {401, `{"error":"invalid_client","error_description":"AADSTS7000222"}`, errSetup, errRefused},
 		"too many requests":  {429, `{"error":{"code":"TooManyRequests","message":"mia@example.org"}}`, errUnreachable, errUnreachable},
 		"outage":             {503, `<html>`, errUnreachable, errUnreachable},
-		"no permission":      {403, `{"error":{"code":"ErrorAccessDenied","message":"mia@example.org"}}`, errUnreachable, errRefused},
+		"no permission":      {403, `{"error":{"code":"ErrorAccessDenied","message":"mia@example.org"}}`, errUnreachable, errSender},
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

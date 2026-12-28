@@ -338,6 +338,16 @@ flowchart TB
 - Adressen im eigenen Netz und auf dem Server selbst sind gesperrt. Geprüft wird die Adresse, zu der die Verbindung wirklich geht, nicht der eingegebene Name.
 - Gesendet wird außerhalb einer Transaktion, höchstens 20 Sekunden je Mail. Fehler werden in vier Arten übersetzt (nicht erreichbar, nicht sicher, Anmeldung abgelehnt, Mail abgelehnt); die Antwort des Servers steht nicht im Log, weil sie Adressen enthalten kann.
 
+**Mails an Mitglieder:** `internal/mail` führt eine Liste (`mail_messages`) mit einer Zeile je Mitglied und Anlass. Noch benutzt sie niemand, zuerst kommen die Einladungen zu Umfragen.
+
+- Ein Modul meldet mit `WrittenBy` an, wer die Mails eines Anlasses schreibt, und legt sie mit `Send` in derselben Transaktion an wie die Änderung, die sie auslöst. Dort entsteht auch der Protokolleintrag. `Mails` liest den Stand, `Repeat` verschickt fehlgeschlagene und entfallene erneut.
+- Text und Adresse werden nicht gespeichert, sondern erst beim Versand gelesen. Dabei entfällt eine Mail, wenn das Mitglied inaktiv ist, keine Adresse hat oder keine Mails möchte, der Kanal E-Mail aus ist oder das Modul sie nicht mehr braucht.
+- Ein Auftrag je Verein verschickt nacheinander mit zwei Sekunden Abstand und macht nach 30 Sekunden anderen Vereinen Platz. `not_before` sorgt dafür, dass zwei Aufträge nie dieselbe Mail nehmen; nach einem Absturz ist sie nach fünf Minuten wieder frei.
+- Lehnt der Mailserver eine Adresse ab, schlägt nur diese Mail fehl. Ist er nicht erreichbar oder lässt das Postfach nicht senden, wartet der ganze Verein und versucht es mit wachsenden Pausen erneut. Nach 22 Stunden ohne Erfolg gilt eine Mail als fehlgeschlagen.
+- Nimmt er die Anmeldung nicht mehr an, hält der Versand des Vereins an (`login_refused` oder leeres `login_renewed_at`, dazu leeres `tested_at`). Die nächste erfolgreiche Testmail setzt ihn fort; die Pause zählt nicht als Zeit ohne Erfolg. Ein zurückgesicherter Stand hat keine Aufträge mehr, auch dort bringt eine Testmail wartende Mails wieder in Gang.
+- Im Protokoll stehen abgelehnte und aufgegebene Mails sowie eine verlorene Anmeldung. Verschickte und entfallene stehen nur in `mail_messages`, sonst ginge das Protokoll in ihnen unter.
+- Solange `MAIL_ALL_RECIPIENTS` aus ist, gehen Mails nur an Adressen, die im selben Verein ein aktives Konto haben. Alle anderen entfallen.
+
 **Postfach mit Microsoft verbinden:** Der Admin meldet sich im Browser bei Microsoft an (OAuth 2.0, Authorization Code mit PKCE). Die App bekommt nie das Passwort, sondern ein Refresh Token, das wie ein Passwort verschlüsselt in `password` liegt. Das geht nur, wenn die App bei Microsoft registriert ist ([deployment.md](deployment.md#anmeldung-bei-microsoft)); sonst fehlt der Knopf.
 
 ```mermaid
@@ -417,6 +427,7 @@ Diese Regeln prüft `make check`:
 | `SETUP_CODE` | leer | Code, den die Ersteinrichtung verlangt; leer nur lokal, sonst kann jeder das erste Admin-Konto anlegen |
 | `MAIL_KEY` | leer | Verschlüsselt die Passwörter der Postfächer, mindestens 32 Zeichen. Leer: Vereine können kein Postfach einrichten |
 | `MAIL_SANDBOX` | leer | `host:port` eines Test-Mailservers, der alle Mails statt der echten Mailserver bekommt, ohne Anmeldung und Verschlüsselung; nur lokal, gesetzt in `docker-compose.yml` |
+| `MAIL_ALL_RECIPIENTS` | `false` | `true` verschickt an alle Mitglieder. Sonst gehen Mails nur an Konten des Vereins, damit mit Testdaten nichts bei Fremden ankommt |
 | `PUBLIC_URL` | leer | Adresse der App im Browser, dorthin leitet Microsoft nach der Anmeldung zurück |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | leer | Registrierung der App bei Microsoft. Fehlt eines davon, `PUBLIC_URL` oder `MAIL_KEY`, gibt es kein „Mit Microsoft verbinden“ |
 | `MICROSOFT_SANDBOX`, `MICROSOFT_SANDBOX_LOGIN` | leer | Adressen des nachgebauten Microsoft für den Server und den Browser; nur lokal, gesetzt in `docker-compose.yml` |
@@ -491,6 +502,8 @@ erDiagram
     tenants ||--o{ tenant_modules : "nutzt"
     tenants ||--o{ tenant_channels : "erreicht Menschen über"
     tenants ||--o| tenant_mailboxes : "verschickt Mails über"
+    tenants ||--o{ mail_messages : "verschickt"
+    members ||--o{ mail_messages : "bekommt"
     tenants ||--o{ surveys : "hat"
     memberships ||--o{ surveys : "verantwortet"
     surveys ||--o{ viewers : "gibt Zugriff"
@@ -607,8 +620,21 @@ erDiagram
         timestamptz login_renewed_at "nur microsoft, leer, wenn die Anmeldung verloren ist"
         text sender_address
         text sender_name
+        boolean login_refused "der Mailserver nimmt das Passwort nicht mehr an"
         timestamptz tested_at "leer, bis eine Testmail mit diesen Angaben hinausging"
         bigint version
+    }
+    mail_messages {
+        uuid id PK
+        uuid tenant_id FK
+        text occasion "Anlass, z. B. eine Einladung"
+        uuid subject_id "worum es geht, z. B. eine Umfrage"
+        uuid member_id FK
+        text status "waiting, sent, failed, dropped"
+        text reason "nur failed und dropped"
+        timestamptz waiting_since
+        timestamptz not_before "vorher nimmt sie kein Auftrag"
+        timestamptz settled_at
     }
     tenant_channels {
         uuid tenant_id PK, FK
@@ -783,6 +809,7 @@ erDiagram
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
 | `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
 | `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Passwort oder Anmeldung bei Microsoft sind mit `MAIL_KEY` verschlüsselt |
+| `mail_messages` | Mails an Mitglieder und was daraus wurde, je Anlass höchstens eine. „sent“ heißt, dass der Mailserver sie angenommen hat |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |

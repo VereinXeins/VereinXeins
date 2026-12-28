@@ -62,6 +62,36 @@ func (q *Queries) CreateClubMember(ctx context.Context, arg CreateClubMemberPara
 	return i, err
 }
 
+const getClubMember = `-- name: GetClubMember :one
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel FROM members WHERE tenant_id = $1 AND id = $2
+`
+
+type GetClubMemberParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) GetClubMember(ctx context.Context, arg GetClubMemberParams) (Member, error) {
+	row := q.db.QueryRow(ctx, getClubMember, arg.TenantID, arg.ID)
+	var i Member
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.FirstName,
+		&i.LastName,
+		&i.Email,
+		&i.Phone,
+		&i.GuardianName,
+		&i.TargetGroups,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+		&i.EmailAllowed,
+		&i.PreferredChannel,
+	)
+	return i, err
+}
+
 const listActiveMembersInGroups = `-- name: ListActiveMembersInGroups :many
 SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel FROM members WHERE tenant_id = $1 AND active AND target_groups && $2::text[] ORDER BY id
 `

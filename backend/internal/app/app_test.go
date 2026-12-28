@@ -23,6 +23,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/testsupport"
 )
 
@@ -40,14 +41,25 @@ func newEnv(t *testing.T) *env {
 	return newEnvWith(t, app.Options{SessionTTL: time.Hour})
 }
 
-func newEnvWith(t *testing.T, opts app.Options) *env {
+// newHandler leaves the queue idle. Jobs are stored but nobody works on them.
+func newHandler(t *testing.T, pool *pgxpool.Pool, opts app.Options) http.Handler {
 	t.Helper()
-	pool, owner := testsupport.NewDatabase(t)
-	handler, err := app.NewHTTPHandler(pool, slog.New(slog.NewTextHandler(io.Discard, nil)), opts)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	queue, err := jobs.New(pool, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(handler)
+	handler, err := app.NewHTTPHandler(pool, logger, queue, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return handler
+}
+
+func newEnvWith(t *testing.T, opts app.Options) *env {
+	t.Helper()
+	pool, owner := testsupport.NewDatabase(t)
+	srv := httptest.NewServer(newHandler(t, pool, opts))
 	t.Cleanup(srv.Close)
 	return &env{t: t, owner: owner, app: pool, url: srv.URL}
 }

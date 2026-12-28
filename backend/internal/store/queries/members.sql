@@ -1,6 +1,9 @@
 -- name: ListClubMembers :many
 SELECT * FROM members WHERE tenant_id = $1 ORDER BY lower(last_name), lower(first_name), id;
 
+-- name: GetClubMember :one
+SELECT * FROM members WHERE tenant_id = $1 AND id = $2;
+
 -- name: LockClubMember :one
 SELECT * FROM members WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 

@@ -29,7 +29,7 @@ Der Pilot zeigt, was auf Dauer zu erwarten ist. Seine 24 Automatisierungen sind 
 Das Kernpaket `internal/mail` verschickt Mails und zeigt ihren Stand.
 
 - **Ausgelöst wird der Versand immer von einer Person**, etwa durch den Start einer Umfrage. Vorher zeigt die App Text und Anzahl der Empfänger. Erinnerungen gehören zum bestätigten Versand. Das ändert den Grundsatz „Mails nur als Entwurf“ für Einladungen und Erinnerungen, für alles andere gilt er weiter.
-- Je Empfänger gibt es eine Zeile in `mail_messages` (mit `tenant_id` und Row-Level Security) und einen Auftrag. Gespeichert werden Anlass, Mitglied und Stand, nicht Text und Adresse. Beides liest der Versand frisch.
+- Je Empfänger gibt es eine Zeile in `mail_messages` (mit `tenant_id` und Row-Level Security). Ein Auftrag je Verein arbeitet sie nacheinander ab, damit der Versand des Vereins als Ganzes warten kann. Gespeichert werden Anlass, Mitglied und Stand, nicht Text und Adresse. Beides liest der Versand frisch.
 - **Stand:** wartet, an den Mailserver übergeben, fehlgeschlagen, entfallen. „Übergeben“ heißt nicht „zugestellt“ und wird auch nicht so genannt. Meldungen über unzustellbare Mails kommen im Postfach des Vereins an, die App liest sie nicht.
 - **Wiederholung:** bei vorübergehenden Fehlern bis zu 14 Versuche mit wachsenden Pausen, zusammen etwa ein Tag. Der Standard von River wären rund drei Wochen. Eine abgelehnte Adresse schlägt sofort endgültig fehl. Danach sieht die verantwortliche Person die Mail als fehlgeschlagen und kann sie erneut senden.
 - **Entfallen:** Vor jedem Versand prüft die App, ob die Mail noch sinnvoll ist: Umfrage läuft noch, Person hat nicht geantwortet, Mitglied und Verein sind aktiv.
@@ -60,7 +60,7 @@ Wer angeschrieben werden darf, steht in [F12](../offene-fragen.md).
 3. Einladungen und Erinnerungen für Umfragen; Grundsatz in [fachlicher-umfang.md](../fachlicher-umfang.md) und `AGENTS.md` anpassen
 4. „Mit Microsoft verbinden“, bevor Microsoft die Anmeldung mit Passwort endgültig abschaltet
 
-Umgesetzt sind Punkt 1, von Punkt 2 die Angaben je Verein mit Testmail und Punkt 4. Die Registrierung bei Microsoft steht noch aus.
+Umgesetzt sind die Punkte 1, 2 und 4. Die Registrierung bei Microsoft steht noch aus.
 
 ## Konsequenzen
 

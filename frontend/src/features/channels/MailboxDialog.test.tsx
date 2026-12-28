@@ -194,6 +194,16 @@ describe("MailboxDialog", () => {
     expect(d.getByText(/Noch nicht getestet/)).toBeInTheDocument();
   });
 
+  it("says when the mail server no longer accepts the password", async () => {
+    open({ available: true, mailbox: { ...saved, loginLost: true } });
+    expect(await screen.findByText("Postfach: info@ttv.example (Anmeldung abgelehnt)")).toBeInTheDocument();
+    await click("Postfach bearbeiten");
+    const d = await dialog();
+    expect(d.getByText(/Prüfe das Passwort/)).toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Ändern" })).toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Testmail senden" })).toBeInTheDocument();
+  });
+
   it("removes a mailbox after asking", async () => {
     open({ available: true, mailbox: saved });
     await click("Postfach bearbeiten");

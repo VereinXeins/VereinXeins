@@ -72,7 +72,8 @@ type server struct {
 	*mailHandler
 }
 
-func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http.Handler, error) {
+// NewHTTPHandler also tells the queue who does which work, so it has to run before the queue starts.
+func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, opts Options) (http.Handler, error) {
 	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SetupCode: opts.SetupCode})
 	if err != nil {
 		return nil, err
@@ -81,7 +82,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 	if err != nil {
 		return nil, err
 	}
-	mailSvc, err := mail.NewService(pool, logger, opts.Mail)
+	mailSvc, err := mail.NewService(pool, logger, queue, opts.Mail)
 	if err != nil {
 		return nil, err
 	}
@@ -112,13 +113,4 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 		Authenticate:   auth.RequireSession,
 		TrustedProxies: opts.TrustedProxies,
 	})
-}
-
-// RegisterJobs tells the queue who does the work that no request waits for. It has to run before the queue starts.
-func RegisterJobs(queue *jobs.Queue, pool *pgxpool.Pool, logger *slog.Logger, opts Options) error {
-	mailSvc, err := mail.NewService(pool, logger, opts.Mail)
-	if err != nil {
-		return err
-	}
-	return mailSvc.RegisterJobs(queue)
 }

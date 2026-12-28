@@ -12,6 +12,41 @@ import (
 	"github.com/google/uuid"
 )
 
+const addMail = `-- name: AddMail :exec
+INSERT INTO mail_messages (id, tenant_id, occasion, subject_id, member_id) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (tenant_id, occasion, subject_id, member_id) DO NOTHING
+`
+
+type AddMailParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Occasion  string
+	SubjectID uuid.UUID
+	MemberID  uuid.UUID
+}
+
+func (q *Queries) AddMail(ctx context.Context, arg AddMailParams) error {
+	_, err := q.db.Exec(ctx, addMail,
+		arg.ID,
+		arg.TenantID,
+		arg.Occasion,
+		arg.SubjectID,
+		arg.MemberID,
+	)
+	return err
+}
+
+const countWaitingMails = `-- name: CountWaitingMails :one
+SELECT count(*) FROM mail_messages WHERE tenant_id = $1 AND status = 'waiting'
+`
+
+func (q *Queries) CountWaitingMails(ctx context.Context, tenantID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countWaitingMails, tenantID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteMailbox = `-- name: DeleteMailbox :execrows
 DELETE FROM tenant_mailboxes WHERE tenant_id = $1
 `
@@ -24,8 +59,27 @@ func (q *Queries) DeleteMailbox(ctx context.Context, tenantID uuid.UUID) (int64,
 	return result.RowsAffected(), nil
 }
 
+const expireMails = `-- name: ExpireMails :execrows
+UPDATE mail_messages SET status = 'failed', reason = $1, settled_at = now()
+WHERE tenant_id = $2 AND status = 'waiting' AND waiting_since < $3::timestamptz
+`
+
+type ExpireMailsParams struct {
+	Reason   *string
+	TenantID uuid.UUID
+	Before   time.Time
+}
+
+func (q *Queries) ExpireMails(ctx context.Context, arg ExpireMailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, expireMails, arg.Reason, arg.TenantID, arg.Before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getMailbox = `-- name: GetMailbox :one
-SELECT tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at FROM tenant_mailboxes WHERE tenant_id = $1
+SELECT tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at, login_refused FROM tenant_mailboxes WHERE tenant_id = $1
 `
 
 func (q *Queries) GetMailbox(ctx context.Context, tenantID uuid.UUID) (TenantMailbox, error) {
@@ -43,8 +97,68 @@ func (q *Queries) GetMailbox(ctx context.Context, tenantID uuid.UUID) (TenantMai
 		&i.Version,
 		&i.Kind,
 		&i.LoginRenewedAt,
+		&i.LoginRefused,
 	)
 	return i, err
+}
+
+const isAccountAddress = `-- name: IsAccountAddress :one
+SELECT EXISTS (
+    SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE m.tenant_id = $1 AND m.active AND lower(u.username) = lower($2::text)
+)
+`
+
+type IsAccountAddressParams struct {
+	TenantID uuid.UUID
+	Address  string
+}
+
+func (q *Queries) IsAccountAddress(ctx context.Context, arg IsAccountAddressParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isAccountAddress, arg.TenantID, arg.Address)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listMails = `-- name: ListMails :many
+SELECT id, tenant_id, occasion, subject_id, member_id, status, reason, waiting_since, not_before, settled_at FROM mail_messages WHERE tenant_id = $1 AND subject_id = $2 ORDER BY id
+`
+
+type ListMailsParams struct {
+	TenantID  uuid.UUID
+	SubjectID uuid.UUID
+}
+
+func (q *Queries) ListMails(ctx context.Context, arg ListMailsParams) ([]MailMessage, error) {
+	rows, err := q.db.Query(ctx, listMails, arg.TenantID, arg.SubjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MailMessage
+	for rows.Next() {
+		var i MailMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Occasion,
+			&i.SubjectID,
+			&i.MemberID,
+			&i.Status,
+			&i.Reason,
+			&i.WaitingSince,
+			&i.NotBefore,
+			&i.SettledAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const loseMailboxLogin = `-- name: LoseMailboxLogin :execrows
@@ -66,7 +180,7 @@ func (q *Queries) LoseMailboxLogin(ctx context.Context, arg LoseMailboxLoginPara
 }
 
 const markMailboxTested = `-- name: MarkMailboxTested :one
-UPDATE tenant_mailboxes SET tested_at = now() WHERE tenant_id = $1 AND version = $2 RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at
+UPDATE tenant_mailboxes SET tested_at = now(), login_refused = false WHERE tenant_id = $1 AND version = $2 RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at, login_refused
 `
 
 type MarkMailboxTestedParams struct {
@@ -89,8 +203,41 @@ func (q *Queries) MarkMailboxTested(ctx context.Context, arg MarkMailboxTestedPa
 		&i.Version,
 		&i.Kind,
 		&i.LoginRenewedAt,
+		&i.LoginRefused,
 	)
 	return i, err
+}
+
+const refuseMailboxLogin = `-- name: RefuseMailboxLogin :execrows
+UPDATE tenant_mailboxes SET login_refused = true, tested_at = NULL
+WHERE tenant_id = $1 AND version = $2 AND tested_at IS NOT NULL
+`
+
+type RefuseMailboxLoginParams struct {
+	TenantID uuid.UUID
+	Version  int64
+}
+
+func (q *Queries) RefuseMailboxLogin(ctx context.Context, arg RefuseMailboxLoginParams) (int64, error) {
+	result, err := q.db.Exec(ctx, refuseMailboxLogin, arg.TenantID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const releaseMail = `-- name: ReleaseMail :exec
+UPDATE mail_messages SET not_before = now() WHERE tenant_id = $1 AND id = $2 AND status = 'waiting'
+`
+
+type ReleaseMailParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) ReleaseMail(ctx context.Context, arg ReleaseMailParams) error {
+	_, err := q.db.Exec(ctx, releaseMail, arg.TenantID, arg.ID)
+	return err
 }
 
 const renewMailboxLogin = `-- name: RenewMailboxLogin :exec
@@ -108,14 +255,45 @@ func (q *Queries) RenewMailboxLogin(ctx context.Context, arg RenewMailboxLoginPa
 	return err
 }
 
+const repeatMails = `-- name: RepeatMails :execrows
+UPDATE mail_messages SET status = 'waiting', reason = NULL, settled_at = NULL, waiting_since = now(), not_before = now()
+WHERE tenant_id = $1 AND subject_id = $2 AND id = ANY ($3::uuid[]) AND status IN ('failed', 'dropped')
+`
+
+type RepeatMailsParams struct {
+	TenantID  uuid.UUID
+	SubjectID uuid.UUID
+	Ids       []uuid.UUID
+}
+
+func (q *Queries) RepeatMails(ctx context.Context, arg RepeatMailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, repeatMails, arg.TenantID, arg.SubjectID, arg.Ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resumeMails = `-- name: ResumeMails :execrows
+UPDATE mail_messages SET waiting_since = now(), not_before = now() WHERE tenant_id = $1 AND status = 'waiting'
+`
+
+func (q *Queries) ResumeMails(ctx context.Context, tenantID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, resumeMails, tenantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveMailbox = `-- name: SaveMailbox :one
 INSERT INTO tenant_mailboxes AS m (tenant_id, kind, host, port, username, password, sender_address, sender_name, login_renewed_at, version)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (tenant_id) DO UPDATE
 SET kind = excluded.kind, host = excluded.host, port = excluded.port, username = excluded.username, password = excluded.password,
     sender_address = excluded.sender_address, sender_name = excluded.sender_name, login_renewed_at = excluded.login_renewed_at,
-    tested_at = NULL, version = excluded.version
-RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at
+    tested_at = NULL, login_refused = false, version = excluded.version
+RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at, login_refused
 `
 
 type SaveMailboxParams struct {
@@ -157,6 +335,61 @@ func (q *Queries) SaveMailbox(ctx context.Context, arg SaveMailboxParams) (Tenan
 		&i.Version,
 		&i.Kind,
 		&i.LoginRenewedAt,
+		&i.LoginRefused,
+	)
+	return i, err
+}
+
+const settleMail = `-- name: SettleMail :execrows
+UPDATE mail_messages SET status = $3, reason = $4, settled_at = now() WHERE tenant_id = $1 AND id = $2 AND status = 'waiting'
+`
+
+type SettleMailParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Status   string
+	Reason   *string
+}
+
+func (q *Queries) SettleMail(ctx context.Context, arg SettleMailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleMail,
+		arg.TenantID,
+		arg.ID,
+		arg.Status,
+		arg.Reason,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const takeMail = `-- name: TakeMail :one
+UPDATE mail_messages SET not_before = now() + interval '5 minutes'
+WHERE id = (
+    SELECT w.id FROM mail_messages w
+    WHERE w.tenant_id = $1 AND w.status = 'waiting' AND w.not_before <= now()
+    ORDER BY w.not_before, w.id
+    LIMIT 1
+    FOR UPDATE SKIP LOCKED
+)
+RETURNING id, tenant_id, occasion, subject_id, member_id, status, reason, waiting_since, not_before, settled_at
+`
+
+func (q *Queries) TakeMail(ctx context.Context, tenantID uuid.UUID) (MailMessage, error) {
+	row := q.db.QueryRow(ctx, takeMail, tenantID)
+	var i MailMessage
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Occasion,
+		&i.SubjectID,
+		&i.MemberID,
+		&i.Status,
+		&i.Reason,
+		&i.WaitingSince,
+		&i.NotBefore,
+		&i.SettledAt,
 	)
 	return i, err
 }

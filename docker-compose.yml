@@ -28,6 +28,7 @@ services:
       SAMPLE_PROCESS: "true"
       MAIL_KEY: only-for-local-development-not-a-secret
       MAIL_SANDBOX: mail:1025
+      MAIL_ALL_RECIPIENTS: "true"
       PUBLIC_URL: &public-url http://localhost:${FRONTEND_PORT:-15173}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-local}
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-only-for-local-development-not-a-secret}

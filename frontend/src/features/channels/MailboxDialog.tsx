@@ -33,6 +33,8 @@ export function MailboxDialog({ mailbox, microsoft, onClose }: { mailbox?: Mailb
     },
   });
 
+  const reconnect = mailbox?.kind === "microsoft" && mailbox.loginLost;
+
   const show = (next: typeof view) => {
     test.reset();
     remove.reset();
@@ -80,20 +82,24 @@ export function MailboxDialog({ mailbox, microsoft, onClose }: { mailbox?: Mailb
                 </Typography>
               </div>
               {mailbox.loginLost ? (
-                <Alert severity="warning">Microsoft lässt die App nicht mehr in dieses Postfach. Verbinde es neu, damit wieder Mails verschickt werden können.</Alert>
+                <Alert severity="warning">
+                  {reconnect
+                    ? "Microsoft lässt die App nicht mehr in dieses Postfach. Verbinde es neu, damit wieder Mails verschickt werden können."
+                    : "Der Mailserver nimmt die Anmeldung nicht mehr an, deshalb gehen gerade keine Mails hinaus. Prüfe das Passwort und sende dann eine Testmail."}
+                </Alert>
               ) : mailbox.testedAt ? (
                 <Alert severity="success">Testmail verschickt am {formatDateTime(mailbox.testedAt)}. Schau nach, ob sie bei dir angekommen ist, auch im Spam-Ordner.</Alert>
               ) : (
                 <Alert severity="warning">Noch nicht getestet. Die Testmail geht an {me.user.username}.</Alert>
               )}
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                {!mailbox.loginLost && (
+                {!reconnect && (
                   <Button variant={mailbox.testedAt ? "outlined" : "contained"} loading={test.isPending} onClick={() => test.mutate({ path })}>
                     {mailbox.testedAt ? "Erneut testen" : "Testmail senden"}
                   </Button>
                 )}
-                <Button variant={mailbox.loginLost ? "contained" : "text"} disabled={test.isPending} onClick={() => show("form")}>
-                  {mailbox.loginLost ? "Neu verbinden" : "Ändern"}
+                <Button variant={reconnect ? "contained" : "text"} disabled={test.isPending} onClick={() => show("form")}>
+                  {reconnect ? "Neu verbinden" : "Ändern"}
                 </Button>
                 <Button disabled={test.isPending} onClick={() => show("remove")}>
                   Entfernen

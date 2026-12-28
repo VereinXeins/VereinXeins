@@ -21,6 +21,7 @@ type fakeServer struct {
 	implicitTLS, noTLS bool
 	auth               string // offered mechanisms
 	refuse             string // command that is refused
+	refusal            string // answer to it, if not the default
 	silent             bool
 
 	mu         sync.Mutex
@@ -29,6 +30,7 @@ type fakeServer struct {
 	password   string
 	from, to   string
 	data       string
+	delivered  []string
 }
 
 func (f *fakeServer) start(t *testing.T) (address string, client *tls.Config) {
@@ -80,7 +82,10 @@ func (f *fakeServer) serve(conn net.Conn, config *tls.Config) {
 			return
 		}
 		if f.refuse != "" && strings.HasPrefix(line, f.refuse) {
-			reply("550 5.7.1 no, mia@example.org")
+			if f.refusal == "" {
+				f.refusal = "550 5.7.1 no, mia@example.org"
+			}
+			reply(f.refusal)
 			continue
 		}
 		f.mu.Lock()
@@ -132,6 +137,7 @@ func (f *fakeServer) serve(conn net.Conn, config *tls.Config) {
 				}
 				f.data += s + "\n"
 			}
+			f.delivered = append(f.delivered, strings.Trim(f.to, "TO:<>"))
 			reply("250 ok")
 		case "QUIT":
 			reply("221 bye")
@@ -190,7 +196,9 @@ func TestFailuresAreToldApartWithoutPersonalData(t *testing.T) {
 		"no password login":          {&fakeServer{auth: "XOAUTH2"}, 587, "geheim", errLogin},
 		"no encryption offered":      {&fakeServer{auth: "PLAIN", noTLS: true}, 587, "geheim", errInsecure},
 		"plain server on port 465":   {&fakeServer{auth: "PLAIN"}, 465, "geheim", errInsecure},
-		"sender address not allowed": {&fakeServer{auth: "PLAIN", refuse: "MAIL"}, 587, "geheim", errRefused},
+		"sender address not allowed": {&fakeServer{auth: "PLAIN", refuse: "MAIL"}, 587, "geheim", errSender},
+		"recipient refused for now":  {&fakeServer{auth: "PLAIN", refuse: "RCPT", refusal: "451 4.7.1 later"}, 587, "geheim", errLater},
+		"login refused for now":      {&fakeServer{auth: "PLAIN", refuse: "AUTH", refusal: "454 4.7.0 later"}, 587, "geheim", errUnreachable},
 		"recipient refused":          {&fakeServer{auth: "PLAIN", refuse: "RCPT"}, 587, "geheim", errRefused},
 	} {
 		t.Run(name, func(t *testing.T) {

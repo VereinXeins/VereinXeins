@@ -223,7 +223,7 @@ func TestLoginsAtMicrosoftAreRenewedInTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := app.RegisterJobs(queue, e.app, logger, e.options); err != nil {
+		if _, err := app.NewHTTPHandler(e.app, logger, queue, e.options); err != nil {
 			t.Fatal(err)
 		}
 		if err := queue.Start(ctx); err != nil {
