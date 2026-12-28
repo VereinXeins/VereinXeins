@@ -30,7 +30,11 @@ type account struct {
 	senderAddress, senderName string
 }
 
-type message struct{ to, subject, text string }
+type message struct {
+	to, subject, text string
+	// id lets mail programs recognize a mail that went out twice. A new one is made if it is empty.
+	id string
+}
 
 // Reasons why a mail server did not take a mail. The caller explains them to people.
 var (
@@ -38,6 +42,9 @@ var (
 	errInsecure    = errors.New("no secure connection to the mail server")
 	errLogin       = errors.New("mail server refused the login")
 	errRefused     = errors.New("mail server refused the mail")
+	// errSender and errLater are refusals too, but not because of this one mail and not for good.
+	errSender = fmt.Errorf("%w: it does not let the mailbox send", errRefused)
+	errLater  = fmt.Errorf("%w: it may take it later", errRefused)
 )
 
 type sender struct {
@@ -69,7 +76,13 @@ func (s sender) send(ctx context.Context, a account, m message) error {
 	if err := client.Send(msg); err != nil {
 		var failed *gomail.SendError
 		if errors.As(err, &failed) && failed.ErrorCode() != 0 {
-			return fmt.Errorf("%w (%d)", errRefused, failed.ErrorCode())
+			reason := errRefused
+			if failed.Reason == gomail.ErrSMTPMailFrom {
+				reason = errSender
+			} else if failed.IsTemp() {
+				reason = errLater
+			}
+			return fmt.Errorf("%w (%d)", reason, failed.ErrorCode())
 		}
 		return errUnreachable
 	}
@@ -86,7 +99,12 @@ func compose(a account, m message) (*gomail.Msg, error) {
 	}
 	msg.Subject(m.subject)
 	msg.SetDate()
-	msg.SetMessageIDWithValue(uuid.NewString() + "@" + domain(a.senderAddress))
+	// Keeps absence notes of the recipients from answering.
+	msg.SetGenHeader("Auto-Submitted", "auto-generated")
+	if m.id == "" {
+		m.id = uuid.NewString()
+	}
+	msg.SetMessageIDWithValue(m.id + "@" + domain(a.senderAddress))
 	msg.SetBodyString(gomail.TypeTextPlain, m.text)
 	return msg, nil
 }
@@ -163,6 +181,8 @@ func dialReason(err error) error {
 	switch {
 	case errors.Is(err, errInsecure):
 		return errInsecure
+	case errors.As(err, &reply) && reply.Code < 500:
+		return fmt.Errorf("%w (%d)", errUnreachable, reply.Code)
 	case errors.As(err, &reply) && strings.Contains(err.Error(), "SMTP AUTH"):
 		return fmt.Errorf("%w (%d)", errLogin, reply.Code)
 	case errors.Is(err, gomail.ErrNoSupportedAuthDiscovered), strings.Contains(err.Error(), "does not support SMTP AUTH"):

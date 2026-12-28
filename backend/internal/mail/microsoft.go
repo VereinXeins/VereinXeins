@@ -173,6 +173,8 @@ func graphReason(status int, body []byte) error {
 	reason := errRefused
 	if temporary(status) {
 		reason = errUnreachable
+	} else if status == http.StatusUnauthorized || status == http.StatusForbidden || status == http.StatusNotFound {
+		reason = errSender
 	}
 	return fmt.Errorf("%w (%d %s)", reason, status, answer.Error.Code)
 }

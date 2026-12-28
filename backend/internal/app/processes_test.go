@@ -3,8 +3,6 @@ package app_test
 import (
 	"context"
 	"fmt"
-	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -287,11 +285,7 @@ func TestRunOutlivesItsDefinition(t *testing.T) {
 	run := startRun(e.eva)
 	other := sample.Definition
 	other.Key, other.Name = "other", "Anderer Ablauf"
-	handler, err := app.NewHTTPHandler(e.app, slog.New(slog.NewTextHandler(io.Discard, nil)), processOptions(other))
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(handler)
+	srv := httptest.NewServer(newHandler(t, e.app, processOptions(other)))
 	t.Cleanup(srv.Close)
 	e.url = srv.URL
 	d := act(e.eva, run, "plan", "complete")

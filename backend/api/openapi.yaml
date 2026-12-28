@@ -1641,7 +1641,7 @@ components:
       properties:
         version: { $ref: "#/components/schemas/Version" }
         kind: { $ref: "#/components/schemas/MailboxKind" }
-        loginLost: { type: boolean, description: Whether Microsoft no longer accepts the login, so an admin has to connect the mailbox again. }
+        loginLost: { type: boolean, description: Whether the mail server or Microsoft no longer accepts the login. No mails go out until an admin has corrected it and sent a test mail. }
         host: { type: string }
         port: { $ref: "#/components/schemas/MailPort" }
         username: { type: string }

@@ -16,7 +16,6 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
@@ -147,12 +146,14 @@ func (s *Service) connectFailed(ctx context.Context, p access.Principal, err err
 	return explainMicrosoft(err)
 }
 
-func (s *Service) deliverMicrosoft(ctx context.Context, p access.Principal, row store.TenantMailbox, m message) error {
+func (s *Service) openMicrosoft(ctx context.Context, p access.Principal, row store.TenantMailbox) (deliver, error) {
 	granted, err := s.renewLogin(ctx, p, row)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.microsoft.send(ctx, granted.Access, account{senderAddress: row.SenderAddress, senderName: row.SenderName}, m)
+	return func(ctx context.Context, m message) error {
+		return s.microsoft.send(ctx, granted.Access, account{senderAddress: row.SenderAddress, senderName: row.SenderName}, m)
+	}, nil
 }
 
 // renewLogin keeps the new refresh token, because each one only lasts for 90 days. That is no change by anyone
@@ -197,17 +198,7 @@ type renewLoginsArgs struct{}
 
 func (renewLoginsArgs) Kind() string { return "mail.renew_logins" }
 
-// RegisterJobs keeps logins at Microsoft alive in clubs that rarely send mails.
-func (s *Service) RegisterJobs(queue *jobs.Queue) error {
-	if err := jobs.Handle(queue, func(ctx context.Context, _ renewLoginsArgs) error { return s.renewLogins(ctx) }); err != nil {
-		return err
-	}
-	if s.microsoft != nil {
-		queue.Every(renewCheck, renewLoginsArgs{})
-	}
-	return nil
-}
-
+// renewLogins keeps logins at Microsoft alive in clubs that rarely send mails.
 func (s *Service) renewLogins(ctx context.Context) error {
 	if s.microsoft == nil {
 		return nil

@@ -171,7 +171,7 @@ export type Mailbox = {
     version: Version;
     kind: MailboxKind;
     /**
-     * Whether Microsoft no longer accepts the login
+     * Whether the mail server or Microsoft no longer accepts the login. No mails go out until an admin has corrected it and sent a test mail.
      */
     loginLost: boolean;
     host?: string;

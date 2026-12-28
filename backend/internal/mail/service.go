@@ -17,6 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
@@ -24,21 +25,28 @@ type Options struct {
 	// Key encrypts the passwords of the mailboxes. Without it clubs cannot set one up.
 	Key string
 	// Sandbox is the address of a local test server that takes all mails instead of the real mail servers.
-	Sandbox   string
-	Microsoft MicrosoftOptions
+	Sandbox string
+	// AllRecipients is off as long as the app only holds invented members. Then mails only go to accounts of the club.
+	AllRecipients bool
+	Microsoft     MicrosoftOptions
 }
 
 type Service struct {
 	pool   *pgxpool.Pool
 	logger *slog.Logger
+	queue  *jobs.Queue
 	box    *box
 	sender sender
 	// microsoft is nil if the app is not registered there.
-	microsoft *microsoft
+	microsoft     *microsoft
+	allRecipients bool
+	writers       map[string]Writer
+	pace          time.Duration
 }
 
-func NewService(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (*Service, error) {
-	s := &Service{pool: pool, logger: logger, sender: sender{tls: &tls.Config{MinVersion: tls.VersionTLS12}, control: onlyPublic}}
+// NewService also tells the queue that mails are its work, so it has to run before the queue starts.
+func NewService(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, opts Options) (*Service, error) {
+	s := &Service{pool: pool, logger: logger, queue: queue, allRecipients: opts.AllRecipients, writers: map[string]Writer{}, pace: sendPace, sender: sender{tls: &tls.Config{MinVersion: tls.VersionTLS12}, control: onlyPublic}}
 	if opts.Sandbox != "" {
 		s.sender = sender{sandbox: opts.Sandbox}
 	}
@@ -48,6 +56,15 @@ func NewService(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (*Service
 			return nil, err
 		}
 		s.microsoft = newMicrosoft(opts.Microsoft)
+	}
+	if err := jobs.Handle(queue, func(ctx context.Context, a sendArgs) error { return s.dispatch(ctx, a.Tenant) }); err != nil {
+		return nil, err
+	}
+	if err := jobs.Handle(queue, func(ctx context.Context, _ renewLoginsArgs) error { return s.renewLogins(ctx) }); err != nil {
+		return nil, err
+	}
+	if s.microsoft != nil {
+		queue.Every(renewCheck, renewLoginsArgs{})
 	}
 	return s, nil
 }
@@ -59,7 +76,7 @@ type Mailbox struct {
 	Port                      int
 	SenderAddress, SenderName string
 	TestedAt                  *time.Time
-	// LoginLost means that Microsoft no longer accepts the login.
+	// LoginLost means that Microsoft or the mail server no longer accepts the login. Nothing is sent until then.
 	LoginLost bool
 	Version   int64
 }
@@ -72,7 +89,7 @@ const (
 func withoutPassword(m store.TenantMailbox) Mailbox {
 	out := Mailbox{
 		Kind: m.Kind, SenderAddress: m.SenderAddress, SenderName: m.SenderName,
-		TestedAt: m.TestedAt, LoginLost: m.Kind == kindMicrosoft && m.LoginRenewedAt == nil, Version: m.Version,
+		TestedAt: m.TestedAt, LoginLost: m.LoginRefused || (m.Kind == kindMicrosoft && m.LoginRenewedAt == nil), Version: m.Version,
 	}
 	if m.Kind == kindSMTP {
 		out.Host, out.Port, out.Username = *m.Host, int(*m.Port), *m.Username
@@ -255,12 +272,15 @@ func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error)
 	if row == nil {
 		return Mailbox{}, errNoMailbox
 	}
-	err = s.deliver(ctx, p, *row, message{
-		to:      p.Username,
-		subject: "Testmail von VereinXeins",
-		text: "Hallo,\n\ndas ist eine Testmail aus der App VereinXeins. Kommt sie an, ist das Postfach eures Vereins richtig eingerichtet.\n\n" +
-			"Du musst nichts weiter tun.\n",
-	})
+	send, err := s.open(ctx, p, *row)
+	if err == nil {
+		err = send(ctx, message{
+			to:      p.Username,
+			subject: "Testmail von VereinXeins",
+			text: "Hallo,\n\ndas ist eine Testmail aus der App VereinXeins. Kommt sie an, ist das Postfach eures Vereins richtig eingerichtet.\n\n" +
+				"Du musst nichts weiter tun.\n",
+		})
+	}
 	if err != nil {
 		s.logger.WarnContext(ctx, "test mail failed", "error", err, "tenant", p.TenantID)
 		return Mailbox{}, explain(err, row.Kind)
@@ -276,23 +296,29 @@ func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error)
 			return fmt.Errorf("mark mailbox tested: %w", err)
 		}
 		out = withoutPassword(tested)
+		if err := s.resume(ctx, q, p.TenantID); err != nil {
+			return err
+		}
 		return record(ctx, q, p, "mailbox.tested", "Testmail an den Mailserver übergeben", nil)
 	})
 	return out, err
 }
 
 // deliver must be called outside of a transaction, so a slow mail server does not hold a database connection.
-func (s *Service) deliver(ctx context.Context, p access.Principal, row store.TenantMailbox, m message) error {
+type deliver func(ctx context.Context, m message) error
+
+func (s *Service) open(ctx context.Context, p access.Principal, row store.TenantMailbox) (deliver, error) {
 	if row.Kind == kindMicrosoft {
-		return s.deliverMicrosoft(ctx, p, row, m)
+		return s.openMicrosoft(ctx, p, row)
 	}
 	password, err := s.box.open(forMailbox, p.TenantID, row.Password)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.sender.send(ctx, account{
+	a := account{
 		host: *row.Host, port: int(*row.Port), username: *row.Username, password: password, senderAddress: row.SenderAddress, senderName: row.SenderName,
-	}, m)
+	}
+	return func(ctx context.Context, m message) error { return s.sender.send(ctx, a, m) }, nil
 }
 
 func record(ctx context.Context, q *store.Queries, p access.Principal, action, summary string, details map[string]any) error {

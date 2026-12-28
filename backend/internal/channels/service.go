@@ -4,8 +4,10 @@ package channels
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
@@ -72,6 +74,12 @@ func read(ctx context.Context, q *store.Queries, p access.Principal) ([]Channel,
 		list = append(list, channel)
 	}
 	return list, nil
+}
+
+// Used tells other parts of the core whether the club uses a channel.
+func Used(ctx context.Context, q *store.Queries, tenant uuid.UUID, key Key) (bool, error) {
+	list, err := read(ctx, q, access.Principal{TenantID: tenant})
+	return err == nil && slices.ContainsFunc(list, func(c Channel) bool { return c.Key == key && c.Used }), err
 }
 
 func (s *Service) Update(ctx context.Context, p access.Principal, in Channel) (Channel, error) {

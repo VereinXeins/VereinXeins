@@ -68,7 +68,7 @@ export function ChannelList() {
                 {c.channel === "email" && mail.data && (c.used || mailbox) && (
                   <Typography variant="body2" color="textSecondary">
                     {mailbox
-                      ? `Postfach: ${mailbox.senderAddress}${mailbox.loginLost ? " (muss neu verbunden werden)" : mailbox.testedAt ? "" : " (noch nicht getestet)"}`
+                      ? `Postfach: ${mailbox.senderAddress}${mailbox.loginLost ? mailbox.kind === "microsoft" ? " (muss neu verbunden werden)" : " (Anmeldung abgelehnt)" : mailbox.testedAt ? "" : " (noch nicht getestet)"}`
                       : mail.data.available
                         ? "Postfach: noch nicht eingerichtet"
                         : "Ein Postfach lässt sich auf diesem Server noch nicht einrichten."}

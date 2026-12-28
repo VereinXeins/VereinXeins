@@ -28,6 +28,8 @@ type Config struct {
 	MailKey string
 	// MailSandbox is a local test server that takes all mails. It must stay empty in production.
 	MailSandbox string
+	// MailAllRecipients must stay off until real members use the app. Then mails only go to accounts of the club.
+	MailAllRecipients bool
 	// PublicURL is the address of the app in the browser.
 	PublicURL string
 	// MicrosoftClientID and MicrosoftClientSecret belong to the registration of the app at Microsoft.
@@ -83,6 +85,11 @@ func Load() (Config, error) {
 	cfg.SampleProcess, err = strconv.ParseBool(getenv("SAMPLE_PROCESS", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("SAMPLE_PROCESS: %w", err)
+	}
+
+	cfg.MailAllRecipients, err = strconv.ParseBool(getenv("MAIL_ALL_RECIPIENTS", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("MAIL_ALL_RECIPIENTS: %w", err)
 	}
 
 	for cidr := range strings.SplitSeq(os.Getenv("TRUSTED_PROXIES"), ",") {

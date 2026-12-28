@@ -58,6 +58,10 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 	startRun(admin)
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, ""), nil)
 	admin.mustDo(http.StatusOK, "PUT", "/t/mailbox", mailboxInput(0, "geheim"), nil)
+	if _, err := e.owner.Exec(ctx, `WITH m AS (INSERT INTO members (id, tenant_id, first_name, last_name, target_groups) VALUES (gen_random_uuid(), $1, 'Mia', 'Muster', '{hobby_player}') RETURNING id)
+		INSERT INTO mail_messages (id, tenant_id, occasion, subject_id, member_id) SELECT gen_random_uuid(), $1, 'test', gen_random_uuid(), m.id FROM m`, first); err != nil {
+		t.Fatal(err)
+	}
 	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
 
 	count := func(tenant uuid.UUID, table string) (n int) {
@@ -75,7 +79,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		}
 		return n
 	}
-	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tenant_mailboxes", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
+	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tenant_mailboxes", "mail_messages", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
 		if count(first, table) == 0 {
 			t.Errorf("%s: own rows are hidden", table)
 		}
