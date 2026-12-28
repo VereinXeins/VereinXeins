@@ -62,6 +62,29 @@ Kandidaten: Simulator, KI-Assistent, Asana-Import, Anbindung an den Jugendplaner
 
 **Antwort:**
 
+## Prozesse
+
+### F10: Tragen wir ADR-0017 mit?
+
+[ADR-0017](adr/0017-prozessschicht.md): Abläufe stehen im Code, einzelne Durchgänge in der Datenbank, Prozesse nutzen Module. Als erster Prozess ist S02 Bewirtung vorgeschlagen, danach K01 Heimspieltag.
+
+**Antwort:**
+
+### F11: Wer sieht einen laufenden Prozess, und wer übernimmt ihn?
+
+Vorschlag: Ihn sehen die verantwortliche Person, das verantwortliche Ressort und alle Ressorts mit einem Schritt, Admins nicht automatisch. Soll die Vorstandschaft alle sehen? Und wer übernimmt, wenn die verantwortliche Person ausfällt oder ihren Zugang verliert? Vorschlag: jemand aus dem verantwortlichen Ressort.
+
+**Antwort:**
+
+### F12: Unter welchen Bedingungen schreibt die App Mitglieder an?
+
+[ADR-0018](adr/0018-hintergrundauftraege-und-mails.md): Jeder Verein trägt sein eigenes Postfach ein, die App verschickt darüber Einladungen und Erinnerungen.
+
+- Auf welcher Rechtsgrundlage schreiben Vereine ihre Mitglieder an, und wie können diese Mails abbestellen?
+- Welches Postfach nutzen die Pilotvereine? Bei Microsoft 365 muss die Anmeldung mit Passwort ab Februar 2027 ausdrücklich eingeschaltet sein, bis es „Mit Microsoft verbinden“ gibt.
+
+**Antwort:**
+
 ## Kommerzialisierung
 
 ### F9: Wie sieht das Preismodell aus?

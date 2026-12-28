@@ -20,6 +20,8 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0014](0014-modularer-monolith.md) | Modularer Monolith mit Kern und zuschaltbaren Modulen | angenommen |
 | [0015](0015-deployment-auf-eine-vm.md) | Deployment auf eine Azure-VM mit Docker Compose | angenommen |
 | [0016](0016-lebenszyklus-und-loeschung.md) | Lebenszyklus, Löschung und personenbezogene Daten im Protokoll | angenommen, teilweise umgesetzt |
+| [0017](0017-prozessschicht.md) | Gemeinsame Schicht für Prozesse über Kern und Modulen | vorgeschlagen |
+| [0018](0018-hintergrundauftraege-und-mails.md) | Hintergrundaufträge mit River und E-Mail-Versand | vorgeschlagen |
 
 ## Ablauf
 
