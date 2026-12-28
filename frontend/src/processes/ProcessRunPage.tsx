@@ -26,6 +26,7 @@ import { runStateLabel } from "./labels";
 import { useRunUpdates } from "./queries";
 import { EditRunDialog } from "./RunDialog";
 import { StepCard } from "./StepCard";
+import { TakeOverRunDialog } from "./TakeOverRunDialog";
 
 export function ProcessRunPage() {
   useToday();
@@ -46,9 +47,9 @@ export function ProcessRunPage() {
   );
 }
 
-function RunContent({ detail: { run, canManage, steps } }: { detail: ProcessRunDetail }) {
+function RunContent({ detail: { run, canManage, canTakeOver, steps } }: { detail: ProcessRunDetail }) {
   const { id: tenantId } = useTenant();
-  const [dialog, setDialog] = useState<"edit" | "completed" | "cancelled">();
+  const [dialog, setDialog] = useState<"edit" | "completed" | "cancelled" | "takeOver">();
   const act = useMutation({ ...actOnProcessStepMutation(), ...useRunUpdates() });
   const close = () => setDialog(undefined);
 
@@ -59,17 +60,26 @@ function RunContent({ detail: { run, canManage, steps } }: { detail: ProcessRunD
         title={run.title}
         description={`${run.processName} · Stichtag ${formatDate(run.eventDate)} · verantwortlich: ${run.responsible.displayName}`}
         action={
-          canManage && (
+          (canManage || canTakeOver) && (
             <Stack direction="row" useFlexGap spacing={1} sx={{ flexShrink: 0, flexWrap: "wrap" }}>
-              <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setDialog("edit")}>
-                Bearbeiten
-              </Button>
-              <Button variant="outlined" onClick={() => setDialog("cancelled")}>
-                Abbrechen
-              </Button>
-              <Button variant="contained" disabled={run.stepsClosed < run.stepsTotal} onClick={() => setDialog("completed")}>
-                Abschließen
-              </Button>
+              {canTakeOver && (
+                <Button variant="outlined" onClick={() => setDialog("takeOver")}>
+                  Verantwortung übernehmen
+                </Button>
+              )}
+              {canManage && (
+                <>
+                  <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setDialog("edit")}>
+                    Bearbeiten
+                  </Button>
+                  <Button variant="outlined" onClick={() => setDialog("cancelled")}>
+                    Abbrechen
+                  </Button>
+                  <Button variant="contained" disabled={run.stepsClosed < run.stepsTotal} onClick={() => setDialog("completed")}>
+                    Abschließen
+                  </Button>
+                </>
+              )}
             </Stack>
           )
         }
@@ -97,6 +107,7 @@ function RunContent({ detail: { run, canManage, steps } }: { detail: ProcessRunD
           ))}
         </Box>
       </Stack>
+      {dialog === "takeOver" && <TakeOverRunDialog run={run} onClose={close} />}
       {dialog === "edit" && <EditRunDialog run={run} onClose={close} />}
       {(dialog === "completed" || dialog === "cancelled") && <CloseRunDialog run={run} state={dialog} onClose={close} />}
     </>

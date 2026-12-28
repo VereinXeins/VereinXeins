@@ -102,7 +102,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann:
 5. S02 nach seiner Vorgabe; offene Fragen dazu werden erst dann geklärt
 6. K01 mit Umfrage; damit ist auch die Verbindung zu einem Modul belegt
 
-Umgesetzt ist Punkt 1, noch ohne das Übernehmen der Verantwortung; das muss vor S02 dazukommen. Angaben beim Start und Ergebnisse an Schritten kommen mit S02 dazu.
+Umgesetzt sind die Punkte 1 und 2. Angaben beim Start und Ergebnisse an Schritten kommen mit S02 dazu.
 
 Bis S02 fertig ist, prüft ein erfundener Beispielablauf die Schicht. Er ist nur in Tests und in den lokalen Demodaten vorhanden. „Abläufe“ bleibt so lange für alle Vereine ausgeschaltet.
 

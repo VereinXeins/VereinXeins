@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import type { Me, MyTask, Survey, Tenant } from "../api/gen";
+import type { Me, MyProcessStep, MyTask, Survey, Tenant } from "../api/gen";
 import { client } from "../api/gen/client.gen";
 import { Providers } from "./Providers";
 import { createAppRouter } from "./router";
@@ -14,6 +14,7 @@ const district: Tenant = { ...club, id: "t2", name: "Bezirk Nord", kind: "distri
 const task = (title: string, dueDate?: string): MyTask => ({
   id: title, tenant: { id: "t1", name: "TTV" }, area: { id: 1, name: "Jugend", active: true }, title, status: "open", priority: "normal", dueDate, deputy: false, stepsDone: 0, stepsTotal: 0,
 });
+const step: MyProcessStep = { id: "st1", tenant: { id: "t1", name: "TTV" }, runId: "r1", runTitle: "Sommerausflug", title: "Bus buchen", department: "events", dueDate: "2026-12-27", claimed: false };
 const survey: Survey = {
   id: "s1", version: 1, name: "Sommerfest", description: "", department: "sports", items: [], mandatory: false, anonymous: false,
   targetGroups: ["passive"], status: "running", deadline: "2027-01-08", responsible: ada, viewers: [], participants: 4, responded: 1,
@@ -75,6 +76,33 @@ describe("HomePage", () => {
     expect(tasks.queryByRole("link", { name: /Netze/ })).not.toBeInTheDocument();
     fireEvent.click(tasks.getByRole("button", { name: "Alle 5 Aufgaben anzeigen" }));
     expect(tasks.getByRole("link", { name: /Netze/ })).toHaveFocus();
+  });
+
+  it("shows process steps between the tasks and in the calendar", async () => {
+    open([{ ...club, modules: ["tasks", "processes"] }], {
+      "/api/my-tasks": [task("Halle", "2026-12-25"), task("Flyer", "2027-02-01")],
+      "/api/my-process-steps": [step, { ...step, id: "st2", title: "Fremd", tenant: { id: "gone", name: "Alt" } }],
+    });
+    const tasks = await panel("Deine Aufgaben");
+    const bus = await tasks.findByRole("link", { name: /Bus buchen.*seit gestern überfällig.*Sommerausflug.*für das Ressort Veranstaltungen/ });
+    expect(bus).toHaveAttribute("href", "/vereine/t1/ablaeufe/r1");
+    expect(tasks.getAllByRole("link").map((l) => l.textContent?.slice(0, 5))).toEqual(["Halle", "Bus b", "Flyer"]);
+    const calendar = await panel("Kalender");
+    fireEvent.click(calendar.getByRole("button", { name: "Sonntag, 27. Dezember: 1 Eintrag" }));
+    expect(calendar.getByRole("link", { name: /Bus buchen.*Sommerausflug, überfällig/ })).toBeInTheDocument();
+  });
+
+  it("asks for process steps only where the module is on", async () => {
+    open([club]);
+    await screen.findByText("Für dich ist gerade nichts zu tun. Schön!");
+    expect(requested()).not.toContain("/api/my-process-steps");
+  });
+
+  it("does not say that nothing is to do when only the steps failed", async () => {
+    open([{ ...club, modules: ["tasks", "processes"] }], { "/api/my-process-steps": { code: "internal", message: "Kaputt." }, "/api/my-tasks": [task("Halle")] }, ["/api/my-process-steps"]);
+    const tasks = await panel("Deine Aufgaben");
+    expect(await tasks.findByText("Kaputt.")).toBeInTheDocument();
+    expect(tasks.getByRole("link", { name: /Halle/ })).toBeInTheDocument();
   });
 
   it("collects tasks and survey deadlines of all clubs in the calendar", async () => {

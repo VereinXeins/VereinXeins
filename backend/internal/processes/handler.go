@@ -84,6 +84,37 @@ func (h *Handler) UpdateProcessRun(ctx context.Context, req api.UpdateProcessRun
 	return api.UpdateProcessRun200JSONResponse(detailToAPI(r)), nil
 }
 
+func (h *Handler) TakeOverProcessRun(ctx context.Context, req api.TakeOverProcessRunRequestObject) (api.TakeOverProcessRunResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.svc.TakeOver(ctx, p, req.RunId, req.Body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return api.TakeOverProcessRun200JSONResponse(detailToAPI(r)), nil
+}
+
+func (h *Handler) ListMyProcessSteps(ctx context.Context, _ api.ListMyProcessStepsRequestObject) (api.ListMyProcessStepsResponseObject, error) {
+	a, err := access.MustAccount(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.Mine(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListMyProcessSteps200JSONResponse, 0, len(list))
+	for _, s := range list {
+		out = append(out, api.MyProcessStep{
+			Id: s.ID, Tenant: api.TaskTenant{Id: s.Tenant.TenantID, Name: s.Tenant.Name}, RunId: s.Run.ID, RunTitle: s.Run.Title,
+			Title: s.Title, Department: departmentToAPI(s.Department), DueDate: dayToAPI(s.DueDate), Claimed: s.ClaimedBy != nil,
+		})
+	}
+	return out, nil
+}
+
 func (h *Handler) CloseProcessRun(ctx context.Context, req api.CloseProcessRunRequestObject) (api.CloseProcessRunResponseObject, error) {
 	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {
@@ -125,7 +156,7 @@ func runToAPI(r Run) api.ProcessRun {
 }
 
 func detailToAPI(r Run) api.ProcessRunDetail {
-	out := api.ProcessRunDetail{Run: runToAPI(r), CanManage: r.CanManage, Steps: make([]api.ProcessStep, 0, len(r.Steps))}
+	out := api.ProcessRunDetail{Run: runToAPI(r), CanManage: r.CanManage, CanTakeOver: r.CanTakeOver, Steps: make([]api.ProcessStep, 0, len(r.Steps))}
 	for _, s := range r.Steps {
 		out.Steps = append(out.Steps, api.ProcessStep{
 			Id: s.ID, Title: s.Title, Instruction: s.Instruction, Condition: s.Condition, Department: departmentToAPI(s.Department),

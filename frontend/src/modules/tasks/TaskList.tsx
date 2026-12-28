@@ -14,43 +14,49 @@ import { isClosed, isOverdue, priorityLabel } from "./labels";
 import { StatusChip } from "./StatusChip";
 
 export function TaskList({ tasks }: { tasks: Task[] }) {
-  const { id: tenantId } = useTenant();
   return (
     <List disablePadding>
       {tasks.map((t) => (
-        <ListItem key={t.id} disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
-          <ListItemButton
-            component={Link}
-            to={`/vereine/${tenantId}/aufgaben/${t.id}`}
-            sx={{ display: "block", px: 2.5, py: 2, borderLeft: 4, borderColor: isOverdue(t) ? "secondary.main" : "transparent" }}
-          >
-            <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5 }}>
-              <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere", mr: 0.5 }}>{t.title}</Typography>
-              {t.priority !== "normal" && !isClosed(t.status) && <Chip size="small" variant="outlined" color="warning" label={priorityLabel[t.priority]} />}
-              <StatusChip status={t.status} />
-            </Stack>
-            <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 2.5, rowGap: 0.75, mt: 1, color: "text.secondary", "& svg": { fontSize: 18 } }}>
-              <DueDate task={t} />
-              <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                <PersonOutlinedIcon />
-                <Typography variant="body2">{t.responsible?.displayName ?? (t.deputy ? `${t.deputy.displayName} (Vertretung)` : "Niemand zuständig")}</Typography>
-              </Stack>
-              <Typography variant="body2">{t.area.active ? t.area.name : `${t.area.name} (deaktiviert)`}</Typography>
-              {t.stepsTotal > 0 && (
-                <Typography variant="body2">
-                  {t.stepsDone} von {t.stepsTotal} Schritten
-                </Typography>
-              )}
-            </Stack>
-            {t.waitingFor && (
-              <Typography variant="body2" sx={{ mt: 0.75, overflowWrap: "anywhere" }}>
-                Wartet auf {t.waitingFor}
-                {t.waitingWhat && `: ${t.waitingWhat}`}
-              </Typography>
-            )}
-          </ListItemButton>
-        </ListItem>
+        <TaskRow key={t.id} task={t} />
       ))}
     </List>
+  );
+}
+
+export function TaskRow({ task: t }: { task: Task }) {
+  const { id: tenantId } = useTenant();
+  return (
+    <ListItem disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
+      <ListItemButton
+        component={Link}
+        to={`/vereine/${tenantId}/aufgaben/${t.id}`}
+        sx={{ display: "block", px: 2.5, py: 2, borderLeft: 4, borderColor: isOverdue(t) ? "secondary.main" : "transparent" }}
+      >
+        <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5 }}>
+          <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere", mr: 0.5 }}>{t.title}</Typography>
+          {t.priority !== "normal" && !isClosed(t.status) && <Chip size="small" variant="outlined" color="warning" label={priorityLabel[t.priority]} />}
+          <StatusChip status={t.status} />
+        </Stack>
+        <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 2.5, rowGap: 0.75, mt: 1, color: "text.secondary", "& svg": { fontSize: 18 } }}>
+          <DueDate task={t} />
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+            <PersonOutlinedIcon />
+            <Typography variant="body2">{t.responsible?.displayName ?? (t.deputy ? `${t.deputy.displayName} (Vertretung)` : "Niemand zuständig")}</Typography>
+          </Stack>
+          <Typography variant="body2">{t.area.active ? t.area.name : `${t.area.name} (deaktiviert)`}</Typography>
+          {t.stepsTotal > 0 && (
+            <Typography variant="body2">
+              {t.stepsDone} von {t.stepsTotal} Schritten
+            </Typography>
+          )}
+        </Stack>
+        {t.waitingFor && (
+          <Typography variant="body2" sx={{ mt: 0.75, overflowWrap: "anywhere" }}>
+            Wartet auf {t.waitingFor}
+            {t.waitingWhat && `: ${t.waitingWhat}`}
+          </Typography>
+        )}
+      </ListItemButton>
+    </ListItem>
   );
 }

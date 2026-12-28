@@ -169,6 +169,7 @@ func runEdits(d api.ProcessRunDetail) []taskRequest {
 	return []taskRequest{
 		{"PUT", runPath(d, ""), updateOfRun(d, "Neu", "2027-06-13")},
 		{"PUT", runPath(d, "/state"), closeRun(d, "cancelled")},
+		{"PUT", runPath(d, "/responsible"), api.TakeOverProcessRunRequest{Version: d.Run.Version}},
 		{"POST", actionPath(d, "plan"), action(d, "complete")},
 	}
 }
@@ -553,5 +554,122 @@ func TestProcessAuditEntriesHaveNoTexts(t *testing.T) {
 	want := []string{"process.started", "process.step_claimed", "process.step_released", "process.step_completed", "process.step_reopened", "process.updated", "process.cancelled"}
 	if !slices.Equal(actions, want) {
 		t.Errorf("actions %v, want %v", actions, want)
+	}
+}
+
+func TestTakingOverARun(t *testing.T) {
+	e := newProcessEnv(t)
+	d := act(e.eva, startRun(e.eva), "bus", "claim")
+	takeOver := func(d api.ProcessRunDetail) api.TakeOverProcessRunRequest {
+		return api.TakeOverProcessRunRequest{Version: d.Run.Version}
+	}
+	if getRun(e.ben, d).CanTakeOver || getRun(e.eva, d).CanTakeOver || !getRun(e.emil, d).CanTakeOver {
+		t.Error("only others in the owning department may take over")
+	}
+	e.ben.expectError(http.StatusForbidden, "forbidden", "PUT", runPath(d, "/responsible"), takeOver(d))
+	e.emil.expectError(http.StatusConflict, "outdated", "PUT", runPath(d, "/responsible"), api.TakeOverProcessRunRequest{Version: d.Run.Version - 1})
+
+	var taken, again api.ProcessRunDetail
+	e.emil.mustDo(http.StatusOK, "PUT", runPath(d, "/responsible"), takeOver(d), &taken)
+	if taken.Run.Responsible.Id != e.emilID || !taken.CanManage || taken.CanTakeOver {
+		t.Errorf("unexpected run: %+v", taken)
+	}
+	if bus := step(taken, "bus"); !bus.CanAct || bus.ClaimedBy != nil {
+		t.Errorf("the step of the responsible person did not move along: %+v", bus)
+	}
+	e.emil.mustDo(http.StatusOK, "PUT", runPath(d, "/responsible"), takeOver(d), &again)
+	if again.Run.Version != taken.Run.Version {
+		t.Error("taking over twice counts as a change")
+	}
+	e.eva.expectError(http.StatusForbidden, "forbidden", "PUT", runPath(d, ""), updateOfRun(taken, "Neu", "2027-06-13"))
+
+	var entries int
+	if err := e.owner.QueryRow(context.Background(), "SELECT count(*) FROM audit_log WHERE action = 'process.taken_over'").Scan(&entries); err != nil {
+		t.Fatal(err)
+	}
+	if entries != 1 {
+		t.Errorf("%d audit entries, want 1", entries)
+	}
+	var closed api.ProcessRunDetail
+	e.emil.mustDo(http.StatusOK, "PUT", runPath(d, "/state"), closeRun(taken, "cancelled"), &closed)
+	if getRun(e.eva, closed).CanTakeOver {
+		t.Error("a closed run can be taken over")
+	}
+	e.eva.expectError(http.StatusConflict, "conflict", "PUT", runPath(d, "/responsible"), takeOver(closed))
+}
+
+func mySteps(c *client) []string {
+	c.env.t.Helper()
+	var list []api.MyProcessStep
+	c.mustDo(http.StatusOK, "GET", "/api/my-process-steps", nil, &list)
+	out := []string{}
+	for _, s := range list {
+		out = append(out, fmt.Sprintf("%s/%s %t", s.RunTitle, s.Title, s.Claimed))
+	}
+	return out
+}
+
+func TestMyStepsAreThoseICanDoNow(t *testing.T) {
+	e := newProcessEnv(t)
+	expect := func(who string, c *client, want ...string) {
+		t.Helper()
+		if got := mySteps(c); !slices.Equal(got, append([]string{}, want...)) {
+			t.Errorf("%s has %v, want %v", who, got, want)
+		}
+	}
+	giveDepartments(e.admin, e.benID, "board", "events")
+	run := startRun(e.eva)
+	plan, costs, approval := "Sommerausflug/"+stepTitles["plan"], "Sommerausflug/"+stepTitles["costs"], "Sommerausflug/"+stepTitles["approval"]
+	expect("eva", e.eva, plan+" false")
+	expect("emil", e.emil, plan+" false")
+	expect("jo", e.jo)
+	expect("admin", e.admin)
+
+	act(e.emil, run, "plan", "claim")
+	expect("eva", e.eva)
+	expect("emil", e.emil, plan+" true")
+
+	act(e.emil, run, "plan", "complete")
+	expect("eva", e.eva, costs+" false")
+	act(e.ben, run, "costs", "complete")
+	expect("ben, who may not check their own work", e.ben)
+
+	act(e.ben, run, "costs", "reopen")
+	act(e.eva, run, "costs", "complete")
+	expect("ben", e.ben, approval+" false")
+	act(e.ben, run, "approval", "complete")
+	expect("eva, who is responsible", e.eva, "Sommerausflug/"+stepTitles["bus"]+" false")
+	expect("jo", e.jo, "Sommerausflug/"+stepTitles["invitation"]+" false")
+
+	switchProcesses(e.admin, false)
+	expect("eva without the module", e.eva)
+	switchProcesses(e.admin, true)
+	d := getRun(e.eva, run)
+	e.eva.mustDo(http.StatusOK, "PUT", runPath(d, "/state"), closeRun(d, "cancelled"), nil)
+	expect("jo after cancelling", e.jo)
+	e.client().expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/my-process-steps", nil)
+}
+
+func TestMyStepsCoverAllMyTenants(t *testing.T) {
+	e := newProcessEnv(t)
+	startRun(e.eva)
+	first := e.tenant
+	second := addTenant(e.env, "Zweitverein", e.evaID, api.Contributor)
+	for _, sql := range []string{"UPDATE memberships SET departments = '{events}' WHERE tenant_id = $1", "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)"} {
+		if _, err := e.owner.Exec(context.Background(), sql, second); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.tenant = second
+	early := startRequest("Winterausflug")
+	early.EventDate = *day("2027-01-30")
+	e.eva.mustDo(http.StatusCreated, "POST", "/t/process-runs", early, nil)
+	var list []api.MyProcessStep
+	e.eva.mustDo(http.StatusOK, "GET", "/api/my-process-steps", nil, &list)
+	if len(list) != 2 || list[0].Tenant.Id != second || list[1].Tenant.Id != first {
+		t.Errorf("unexpected steps: %+v", list)
+	}
+	if n := len(mySteps(e.emil)); n != 1 {
+		t.Errorf("emil has %d steps, want 1", n)
 	}
 }
