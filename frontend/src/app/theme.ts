@@ -17,11 +17,14 @@ const white = "#ffffff";
 const goldOnLight = "#b8934f";
 const goldOnDark = "#cbab6c";
 
+type Surfaces = { page: string; paper: string; raised: string };
+
 // `ink` is the brand colour that contrasts with the canvas: navy on white, white on navy.
-function brandPalette(ink: string, canvas: string, gold: string, page: string, paper: string, raised: string, meter: string) {
+function brandPalette(ink: string, canvas: string, gold: string, meter: string, { page, paper, raised }: Surfaces) {
   const inkColor = { main: ink, light: alpha(ink, 0.7), dark: alpha(ink, 0.85), contrastText: canvas };
-  const goldColor = { main: gold, light: lighten(gold, 0.2), dark: darken(gold, 0.15), contrastText: navy };
+  const goldColor = { main: gold, light: lighten(gold, 0.15), dark: darken(gold, 0.08), contrastText: navy };
   return {
+    common: { onBackground: ink },
     primary: inkColor,
     secondary: goldColor,
     success: inkColor,
@@ -32,14 +35,14 @@ function brandPalette(ink: string, canvas: string, gold: string, page: string, p
     meter,
     background: { default: page, paper },
     divider: alpha(ink, 0.16),
-    text: { primary: ink, secondary: alpha(ink, 0.72), disabled: alpha(ink, 0.5) },
+    text: { primary: ink, secondary: alpha(ink, 0.78), disabled: alpha(ink, 0.64) },
     action: {
-      active: alpha(ink, 0.72),
+      active: alpha(ink, 0.78),
       hover: alpha(ink, 0.05),
-      selected: alpha(ink, 0.09),
-      disabled: alpha(ink, 0.4),
-      disabledBackground: alpha(ink, 0.12),
-      focus: alpha(ink, 0.12),
+      selected: alpha(ink, 0.11),
+      disabled: alpha(ink, 0.5),
+      disabledBackground: alpha(ink, 0.1),
+      focus: alpha(ink, 0.14),
     },
     Alert: Object.fromEntries(
       (["success", "info", "error", "warning"] as const).flatMap((severity) => {
@@ -52,6 +55,7 @@ function brandPalette(ink: string, canvas: string, gold: string, page: string, p
       }),
     ),
     AppBar: { defaultBg: canvas, darkBg: canvas, darkColor: ink },
+    Chip: { defaultBorder: alpha(ink, 0.32), defaultIconColor: alpha(ink, 0.78), defaultAvatarColor: ink },
     Tooltip: { bg: raised },
   };
 }
@@ -59,8 +63,20 @@ function brandPalette(ink: string, canvas: string, gold: string, page: string, p
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "data-color-scheme" },
   colorSchemes: {
-    light: { palette: brandPalette(navy, white, goldOnLight, lighten(navy, 0.95), white, white, darken(goldOnLight, 0.2)) },
-    dark: { palette: brandPalette(white, navy, goldOnDark, lighten(navy, 0.07), lighten(navy, 0.13), lighten(navy, 0.17), goldOnDark) },
+    light: {
+      palette: brandPalette(navy, white, goldOnLight, darken(goldOnLight, 0.2), {
+        page: lighten(goldOnLight, 0.9),
+        paper: white,
+        raised: white,
+      }),
+    },
+    dark: {
+      palette: brandPalette(white, navy, goldOnDark, goldOnDark, {
+        page: lighten(navy, 0.05),
+        paper: lighten(navy, 0.11),
+        raised: lighten(navy, 0.16),
+      }),
+    },
   },
   shape: { borderRadius: 10 },
   typography: {
@@ -82,8 +98,8 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme: t }) => ({
           borderRadius: 14,
-          boxShadow: `0 1px 2px ${alpha(navy, 0.06)}, 0 6px 20px ${alpha(navy, 0.06)}`,
-          ...t.applyStyles("dark", { boxShadow: "none" }),
+          boxShadow: `0 1px 2px ${alpha(navy, 0.08)}, 0 6px 20px ${alpha(navy, 0.07)}`,
+          ...t.applyStyles("dark", { boxShadow: `0 0 0 1px ${alpha(white, 0.08)}` }),
         }),
       },
     },
@@ -92,6 +108,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme: t }) => ({
           borderRadius: 8,
+          "&.Mui-focusVisible": { outline: `2px solid ${t.vars.palette.text.primary}`, outlineOffset: 2 },
           variants: [
             {
               props: { variant: "contained", color: "primary" },
@@ -99,6 +116,7 @@ export const theme = createTheme({
                 "--variant-containedColor": t.vars.palette.secondary.contrastText,
                 backgroundColor: t.vars.palette.secondary.main,
                 "&:hover": { backgroundColor: t.vars.palette.secondary.light },
+                "&:active": { backgroundColor: t.vars.palette.secondary.dark },
               },
             },
           ],
@@ -139,6 +157,9 @@ export const theme = createTheme({
     MuiTableRow: {
       styleOverrides: { root: { "&:last-child td": { borderBottom: 0 } } },
     },
+    MuiBackdrop: {
+      styleOverrides: { root: { variants: [{ props: { invisible: false }, style: { backgroundColor: alpha(navy, 0.6) } }] } },
+    },
     MuiDialog: {
       styleOverrides: {
         paper: ({ theme: t }) => ({
@@ -175,7 +196,12 @@ export const theme = createTheme({
       },
     },
     MuiOutlinedInput: {
-      styleOverrides: { root: ({ theme: t }) => ({ backgroundColor: t.vars.palette.background.paper }) },
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          backgroundColor: t.vars.palette.background.paper,
+          "& .MuiOutlinedInput-notchedOutline": { borderColor: t.alpha(t.vars.palette.text.primary, 0.52) },
+        }),
+      },
     },
     MuiFormHelperText: {
       styleOverrides: { root: { "&.Mui-error": { fontWeight: 600 } } },
