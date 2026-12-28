@@ -813,7 +813,7 @@ frontend/src/
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
-| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis, und sein Postfach | Admin des Vereins |
+| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
 | `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |

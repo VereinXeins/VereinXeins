@@ -5,7 +5,6 @@ import Typography from "@mui/material/Typography";
 
 import { PageHeader } from "../../shared/PageHeader";
 import { ChannelList } from "./ChannelList";
-import { MailboxCard } from "./MailboxCard";
 
 export function ChannelsPage() {
   return (
@@ -18,7 +17,6 @@ export function ChannelsPage() {
         <Typography variant="body2" color="textSecondary">
           Änderungen gelten sofort. Umfragen verteilt ihr noch selbst, die App liefert Text und Link zum Kopieren.
         </Typography>
-        <MailboxCard />
       </Stack>
     </>
   );

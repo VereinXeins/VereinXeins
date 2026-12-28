@@ -8,12 +8,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { TenantChannel } from "../../api/gen";
-import { listTenantChannelsOptions, updateTenantChannelMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { getMailboxOptions, listTenantChannelsOptions, updateTenantChannelMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { IconBadge } from "../../shared/IconBadge";
 import { useTenant } from "../auth/session";
 import { ChannelNoteDialog } from "./ChannelNoteDialog";
 import { channelInfo } from "./channels";
+import { MailboxDialog } from "./MailboxDialog";
 import { useReloadChannels } from "./useReloadChannels";
 
 export function ChannelList() {
@@ -21,11 +22,26 @@ export function ChannelList() {
   const channels = useQuery(listTenantChannelsOptions({ path: { tenantId } }));
   const reload = useReloadChannels();
   const update = useMutation({ ...updateTenantChannelMutation(), onSuccess: reload, onError: reload });
+  const mail = useQuery(getMailboxOptions({ path: { tenantId } }));
+  const mailbox = mail.data?.mailbox;
+  const [mailboxOpen, setMailboxOpen] = useState(false);
   const [editing, setEditing] = useState<TenantChannel | null>(null);
+
+  const change = (c: TenantChannel, used: boolean) =>
+    update.mutate(
+      { path: { tenantId, channel: c.channel }, body: { version: c.version, used, note: c.note } },
+      {
+        onSuccess: () => {
+          if (c.channel === "email" && used && mail.data?.available && !mailbox) {
+            setMailboxOpen(true);
+          }
+        },
+      },
+    );
 
   return (
     <>
-      <ErrorAlert error={channels.error ?? update.error} />
+      <ErrorAlert error={channels.error ?? mail.error ?? update.error} />
       {channels.isPending && <CircularProgress />}
       <Box component="ul" aria-label="Kanäle" sx={{ listStyle: "none", p: 0, m: 0, "& > li + li": { borderTop: 1, borderColor: "divider" } }}>
         {channels.data?.map((c) => {
@@ -38,21 +54,38 @@ export function ChannelList() {
                 <Typography variant="body2" color="textSecondary">
                   {c.note || example}
                 </Typography>
-                <Button size="small" aria-label={`Hinweis zu ${name} ändern`} onClick={() => setEditing(c)} sx={{ ml: -0.75 }}>
-                  {c.note ? "Hinweis ändern" : "Hinweis ergänzen"}
-                </Button>
+                {c.channel === "email" && mail.data && (c.used || mailbox) && (
+                  <Typography variant="body2" color="textSecondary">
+                    {mailbox
+                      ? `Postfach: ${mailbox.senderAddress}${mailbox.testedAt ? "" : " (noch nicht getestet)"}`
+                      : mail.data.available
+                        ? "Postfach: noch nicht eingerichtet"
+                        : "Ein Postfach lässt sich auf diesem Server noch nicht einrichten."}
+                  </Typography>
+                )}
+                <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 0.5, ml: -0.75 }}>
+                  <Button size="small" aria-label={`Hinweis zu ${name} ändern`} onClick={() => setEditing(c)}>
+                    {c.note ? "Hinweis ändern" : "Hinweis ergänzen"}
+                  </Button>
+                  {c.channel === "email" && mail.data?.available && (c.used || mailbox) && (
+                    <Button size="small" onClick={() => setMailboxOpen(true)}>
+                      {mailbox ? "Postfach bearbeiten" : "Postfach einrichten"}
+                    </Button>
+                  )}
+                </Stack>
               </Box>
               <Switch
                 edge="end"
                 checked={c.used}
                 disabled={update.isPending}
-                onChange={(e) => update.mutate({ path: { tenantId, channel: c.channel }, body: { version: c.version, used: e.target.checked, note: c.note } })}
+                onChange={(e) => change(c, e.target.checked)}
                 slotProps={{ input: { "aria-label": `${name} nutzen` } }}
               />
             </Stack>
           );
         })}
       </Box>
+      {mailboxOpen && <MailboxDialog mailbox={mailbox} onClose={() => setMailboxOpen(false)} />}
       {editing && <ChannelNoteDialog channel={editing} onClose={() => setEditing(null)} />}
     </>
   );
