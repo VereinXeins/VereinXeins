@@ -7,9 +7,11 @@ export interface MailProvider {
   hint?: string;
 }
 
+export const microsoft365 = "Microsoft 365";
+
 export const mailProviders: MailProvider[] = [
   {
-    name: "Microsoft 365",
+    name: microsoft365,
     host: "smtp.office365.com",
     port: 587,
     hint: "Bei Microsoft 365 muss für dieses Postfach „Authentifiziertes SMTP“ eingeschaltet sein. Das macht, wer bei euch Microsoft 365 verwaltet.",
@@ -27,4 +29,4 @@ export const mailProviders: MailProvider[] = [
 
 export const otherProvider = "Anderer Anbieter";
 
-export const providerOf = (host: string, port: MailPort) => mailProviders.find((p) => p.host === host && p.port === port);
+export const providerOf = (host?: string, port?: MailPort) => mailProviders.find((p) => p.host === host && p.port === port);

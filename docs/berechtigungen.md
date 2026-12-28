@@ -86,7 +86,7 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Ersteinrichtung des Vereins: Stand sehen, Schritte überspringen, abschließen (`/api/tenants/{tenantId}/setup`) | ✓ | – | – | – |
 | Kanäle des Vereins lesen | ✓ | ✓ | – | – |
 | Kanäle ein- und ausschalten, Hinweis ändern | ✓ | – | – | – |
-| Postfach des Vereins sehen, ändern, testen, entfernen | ✓, das Passwort sieht niemand | – | – | – |
+| Postfach des Vereins sehen, ändern, mit Microsoft verbinden, testen, entfernen | ✓, das Passwort sieht niemand; eine Anmeldung bei Microsoft schließt nur ab, wer sie begonnen hat | – | – | – |
 | Bereiche auflisten | alle | zugeordnete aktive | – | – |
 | Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |

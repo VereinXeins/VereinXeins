@@ -17,6 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/httpapi"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/system"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
@@ -111,4 +112,13 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 		Authenticate:   auth.RequireSession,
 		TrustedProxies: opts.TrustedProxies,
 	})
+}
+
+// RegisterJobs tells the queue who does the work that no request waits for. It has to run before the queue starts.
+func RegisterJobs(queue *jobs.Queue, pool *pgxpool.Pool, logger *slog.Logger, opts Options) error {
+	mailSvc, err := mail.NewService(pool, logger, opts.Mail)
+	if err != nil {
+		return err
+	}
+	return mailSvc.RegisterJobs(queue)
 }

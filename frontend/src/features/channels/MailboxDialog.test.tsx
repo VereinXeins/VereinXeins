@@ -2,13 +2,16 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { Mailbox, MailboxState, Me, TenantChannel, UpdateMailboxRequest, UpdateTenantChannelRequest } from "../../api/gen";
+import type { ConnectMicrosoftRequest, Mailbox, MailboxState, Me, TenantChannel, UpdateMailboxRequest, UpdateTenantChannelRequest } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
+import * as microsoftLogin from "./microsoftLogin";
 
 const saved: Mailbox = {
   version: 1,
+  kind: "smtp",
+  loginLost: false,
   host: "smtp.office365.com",
   port: 587,
   username: "info@ttv.example",
@@ -16,7 +19,14 @@ const saved: Mailbox = {
   senderName: "TTV",
 };
 
-function open(state: MailboxState, { testError, used = true }: { testError?: string; used?: boolean } = {}) {
+const input = { version: saved.version, host: saved.host, port: saved.port, username: saved.username, senderAddress: saved.senderAddress, senderName: saved.senderName };
+const connected: Mailbox = { version: 2, kind: "microsoft", loginLost: false, senderAddress: "info@ttv.example", senderName: "TTV (Microsoft)" };
+
+type Options = { testError?: string; connectError?: string; used?: boolean; at?: string };
+
+function open(given: Omit<MailboxState, "microsoft"> & { microsoft?: boolean }, { testError, connectError, used = true, at = "/vereine/t1/kanaele" }: Options = {}) {
+  const state: MailboxState = { microsoft: false, ...given };
+  const connections: ConnectMicrosoftRequest[] = [];
   const email: TenantChannel = { channel: "email", version: 1, used, note: "" };
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
@@ -34,6 +44,17 @@ function open(state: MailboxState, { testError, used = true }: { testError?: str
       } else if (pathname.endsWith("/channels/email")) {
         Object.assign(email, (await input.json()) as UpdateTenantChannelRequest, { version: email.version + 1 });
         body = email;
+      } else if (pathname.endsWith("/mailbox/microsoft/login")) {
+        body = { url: "https://login.example/authorize" };
+      } else if (pathname.endsWith("/mailbox/microsoft")) {
+        connections.push((await input.json()) as ConnectMicrosoftRequest);
+        if (connectError) {
+          status = 400;
+          body = { code: "invalid", message: connectError };
+        } else {
+          state.mailbox = connected;
+          body = connected;
+        }
       } else if (pathname.endsWith("/mailbox/test")) {
         if (testError) {
           status = 400;
@@ -47,7 +68,7 @@ function open(state: MailboxState, { testError, used = true }: { testError?: str
           const { password, ...change } = (await input.json()) as UpdateMailboxRequest;
           sent.push({ ...change, password });
           if (change.version === (state.mailbox?.version ?? 0)) {
-            state.mailbox = { ...change, version: change.version + 1 };
+            state.mailbox = { ...change, kind: "smtp", loginLost: false, version: change.version + 1 };
             body = state.mailbox;
           } else {
             status = 409;
@@ -64,13 +85,13 @@ function open(state: MailboxState, { testError, used = true }: { testError?: str
     }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/vereine/t1/kanaele"] }));
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }));
   render(
     <Providers queryClient={queryClient}>
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { state, sent };
+  return { state, sent, connections, router };
 }
 
 const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
@@ -85,7 +106,11 @@ const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBe
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
 
 describe("MailboxDialog", () => {
   it("opens when e-mail is switched on and leads to the test mail", async () => {
@@ -103,7 +128,7 @@ describe("MailboxDialog", () => {
     fireEvent.click(d.getByRole("button", { name: "Speichern" }));
 
     expect(await d.findByText(/Noch nicht getestet. Die Testmail geht an ada@example.org/)).toBeInTheDocument();
-    expect(sent).toEqual([{ ...saved, version: 0, password: "geheim" }]);
+    expect(sent).toEqual([{ ...input, version: 0, password: "geheim" }]);
     fireEvent.click(d.getByRole("button", { name: "Testmail senden" }));
     expect(await d.findByText(/Testmail verschickt am/)).toBeInTheDocument();
     fireEvent.click(d.getByRole("button", { name: "Schließen" }));
@@ -140,10 +165,10 @@ describe("MailboxDialog", () => {
     await choose(d, /Anbieter/, "Anderer Anbieter");
     fill(d, /Server/, "smtp.other.example");
     expect(d.getByRole("button", { name: "Speichern" })).toBeDisabled();
-    fill(d, /Server/, saved.host);
+    fill(d, /Server/, saved.host!);
     fireEvent.click(d.getByRole("button", { name: "Speichern" }));
     expect(await d.findByText("Vorstand")).toBeInTheDocument();
-    expect(sent).toEqual([{ ...saved, senderName: "Vorstand" }]);
+    expect(sent).toEqual([{ ...input, senderName: "Vorstand" }]);
   });
 
   it("shows what someone else saved in the meantime", async () => {
@@ -187,5 +212,80 @@ describe("MailboxDialog", () => {
     expect(await screen.findByText(/auf diesem Server noch nicht einrichten/)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Postfach einrichten" })).not.toBeInTheDocument();
+  });
+});
+
+describe("connecting with Microsoft", () => {
+  it("is offered instead of a password and leads to Microsoft", async () => {
+    const leave = vi.spyOn(microsoftLogin, "goToMicrosoft").mockImplementation(() => undefined);
+    const { router } = open({ available: true, microsoft: true });
+    await click("Postfach einrichten");
+    const d = await dialog();
+    await choose(d, /Anbieter/, "Microsoft 365");
+    expect(d.queryByLabelText(/Passwort/)).not.toBeInTheDocument();
+    expect(d.queryByLabelText(/E-Mail-Adresse/)).not.toBeInTheDocument();
+
+    fireEvent.click(d.getByRole("button", { name: "Stattdessen mit Passwort anmelden" }));
+    expect(d.getByLabelText(/Passwort/)).toBeInTheDocument();
+    expect(d.getByText(/Authentifiziertes SMTP/)).toBeInTheDocument();
+    fireEvent.click(d.getByRole("button", { name: "Lieber mit Microsoft verbinden" }));
+
+    fireEvent.click(d.getByRole("button", { name: "Mit Microsoft verbinden" }));
+    await waitFor(() => expect(leave).toHaveBeenCalledWith("https://login.example/authorize", router.state.location));
+  });
+
+  it("keeps the way with a password for other providers", async () => {
+    open({ available: true, microsoft: true });
+    await click("Postfach einrichten");
+    const d = await dialog();
+    await choose(d, /Anbieter/, "IONOS");
+    expect(d.getByLabelText(/Passwort/)).toBeInTheDocument();
+    expect(d.queryByRole("button", { name: /Microsoft/ })).not.toBeInTheDocument();
+  });
+
+  it("comes back to where it began, with the test mail as next step", async () => {
+    sessionStorage.setItem("mailbox-return-path", "/vereine/t1/einrichtung?schritt=kanaele");
+    const { connections, router } = open({ available: true, microsoft: true }, { at: "/postfach/microsoft?code=abc&state=t1.xyz" });
+    const d = await dialog();
+    expect(await d.findByRole("button", { name: "Testmail senden" })).toBeInTheDocument();
+    expect(d.getByText(/mit Microsoft verbunden/)).toBeInTheDocument();
+    expect(connections).toEqual([{ code: "abc", state: "t1.xyz" }]);
+    expect(router.state.location.href).toBe("/vereine/t1/einrichtung?schritt=kanaele");
+    fireEvent.click(d.getByRole("button", { name: "Schließen" }));
+    await closed();
+    await waitFor(() => expect(router.state.location.state.showMailbox).toBeUndefined());
+    expect(router.state.location.href).toBe("/vereine/t1/einrichtung?schritt=kanaele");
+  });
+
+  it("does not lead to another club or site", async () => {
+    sessionStorage.setItem("mailbox-return-path", "//evil.example/vereine/t1/");
+    const { router } = open({ available: true, microsoft: true }, { at: "/postfach/microsoft?code=abc&state=t1.xyz" });
+    await dialog();
+    expect(router.state.location.pathname).toBe("/vereine/t1/kanaele");
+  });
+
+  it("explains a login that was cancelled or refused", async () => {
+    const { connections } = open({ available: true, microsoft: true }, { at: "/postfach/microsoft?error=access_denied&error_description=AADSTS65004&state=t1.xyz" });
+    expect(await screen.findByText(/abgebrochen oder abgelehnt/)).toBeInTheDocument();
+    expect(screen.queryByText(/AADSTS/)).not.toBeInTheDocument();
+    expect(connections).toEqual([]);
+    await click("Zurück zum Postfach");
+    expect((await dialog()).getByText("Postfach einrichten")).toBeInTheDocument();
+  });
+
+  it("shows why connecting failed", async () => {
+    open({ available: true, microsoft: true }, { at: "/postfach/microsoft?code=abc&state=t1.xyz", connectError: "Die Anmeldung ist abgelaufen." });
+    expect(await screen.findByText("Die Anmeldung ist abgelaufen.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zurück zum Postfach" })).toBeInTheDocument();
+  });
+
+  it("asks to connect again once the login is lost", async () => {
+    open({ available: true, microsoft: true, mailbox: { ...connected, loginLost: true } });
+    expect(await screen.findByText("Postfach: info@ttv.example (muss neu verbunden werden)")).toBeInTheDocument();
+    await click("Postfach bearbeiten");
+    const d = await dialog();
+    expect(d.queryByRole("button", { name: "Testmail senden" })).not.toBeInTheDocument();
+    fireEvent.click(d.getByRole("button", { name: "Neu verbinden" }));
+    expect(d.getByRole("button", { name: "Mit Microsoft verbinden" })).toBeInTheDocument();
   });
 });

@@ -138,6 +138,10 @@ export type MailboxState = {
      * Whether this server can keep passwords of mailboxes.
      */
     available: boolean;
+    /**
+     * Whether a mailbox can be connected with a login at Microsoft.
+     */
+    microsoft: boolean;
     mailbox?: Mailbox;
 };
 
@@ -147,13 +151,32 @@ export type MailboxState = {
 export type MailPort = 465 | 587;
 
 /**
- * The password is never returned.
+ * smtp is a mail server with a password, microsoft a login at Microsoft 365.
+ */
+export type MailboxKind = 'smtp' | 'microsoft';
+
+export type MicrosoftLogin = {
+    url: string;
+};
+
+export type ConnectMicrosoftRequest = {
+    code: string;
+    state: string;
+};
+
+/**
+ * The password is never returned. Host, port and username belong to a mail server and are missing for microsoft.
  */
 export type Mailbox = {
     version: Version;
-    host: string;
-    port: MailPort;
-    username: string;
+    kind: MailboxKind;
+    /**
+     * Whether Microsoft no longer accepts the login
+     */
+    loginLost: boolean;
+    host?: string;
+    port?: MailPort;
+    username?: string;
     senderAddress: string;
     senderName: string;
     /**
@@ -1661,6 +1684,60 @@ export type TestMailboxResponses = {
 };
 
 export type TestMailboxResponse = TestMailboxResponses[keyof TestMailboxResponses];
+
+export type StartMicrosoftLoginData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/mailbox/microsoft/login';
+};
+
+export type StartMicrosoftLoginErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type StartMicrosoftLoginError = StartMicrosoftLoginErrors[keyof StartMicrosoftLoginErrors];
+
+export type StartMicrosoftLoginResponses = {
+    /**
+     * Where the browser has to go next.
+     */
+    200: MicrosoftLogin;
+};
+
+export type StartMicrosoftLoginResponse = StartMicrosoftLoginResponses[keyof StartMicrosoftLoginResponses];
+
+export type ConnectMicrosoftMailboxData = {
+    body: ConnectMicrosoftRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/mailbox/microsoft';
+};
+
+export type ConnectMicrosoftMailboxErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ConnectMicrosoftMailboxError = ConnectMicrosoftMailboxErrors[keyof ConnectMicrosoftMailboxErrors];
+
+export type ConnectMicrosoftMailboxResponses = {
+    /**
+     * Connected mailbox.
+     */
+    200: Mailbox;
+};
+
+export type ConnectMicrosoftMailboxResponse = ConnectMicrosoftMailboxResponses[keyof ConnectMicrosoftMailboxResponses];
 
 export type ListUsersData = {
     body?: never;

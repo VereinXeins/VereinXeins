@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -24,7 +25,7 @@ func (q *Queries) DeleteMailbox(ctx context.Context, tenantID uuid.UUID) (int64,
 }
 
 const getMailbox = `-- name: GetMailbox :one
-SELECT tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version FROM tenant_mailboxes WHERE tenant_id = $1
+SELECT tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at FROM tenant_mailboxes WHERE tenant_id = $1
 `
 
 func (q *Queries) GetMailbox(ctx context.Context, tenantID uuid.UUID) (TenantMailbox, error) {
@@ -40,12 +41,32 @@ func (q *Queries) GetMailbox(ctx context.Context, tenantID uuid.UUID) (TenantMai
 		&i.SenderName,
 		&i.TestedAt,
 		&i.Version,
+		&i.Kind,
+		&i.LoginRenewedAt,
 	)
 	return i, err
 }
 
+const loseMailboxLogin = `-- name: LoseMailboxLogin :execrows
+UPDATE tenant_mailboxes SET login_renewed_at = NULL, tested_at = NULL
+WHERE tenant_id = $1 AND version = $2 AND login_renewed_at IS NOT NULL
+`
+
+type LoseMailboxLoginParams struct {
+	TenantID uuid.UUID
+	Version  int64
+}
+
+func (q *Queries) LoseMailboxLogin(ctx context.Context, arg LoseMailboxLoginParams) (int64, error) {
+	result, err := q.db.Exec(ctx, loseMailboxLogin, arg.TenantID, arg.Version)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const markMailboxTested = `-- name: MarkMailboxTested :one
-UPDATE tenant_mailboxes SET tested_at = now() WHERE tenant_id = $1 AND version = $2 RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version
+UPDATE tenant_mailboxes SET tested_at = now() WHERE tenant_id = $1 AND version = $2 RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at
 `
 
 type MarkMailboxTestedParams struct {
@@ -66,39 +87,61 @@ func (q *Queries) MarkMailboxTested(ctx context.Context, arg MarkMailboxTestedPa
 		&i.SenderName,
 		&i.TestedAt,
 		&i.Version,
+		&i.Kind,
+		&i.LoginRenewedAt,
 	)
 	return i, err
 }
 
+const renewMailboxLogin = `-- name: RenewMailboxLogin :exec
+UPDATE tenant_mailboxes SET password = $3, login_renewed_at = now() WHERE tenant_id = $1 AND version = $2 AND kind = 'microsoft'
+`
+
+type RenewMailboxLoginParams struct {
+	TenantID uuid.UUID
+	Version  int64
+	Password []byte
+}
+
+func (q *Queries) RenewMailboxLogin(ctx context.Context, arg RenewMailboxLoginParams) error {
+	_, err := q.db.Exec(ctx, renewMailboxLogin, arg.TenantID, arg.Version, arg.Password)
+	return err
+}
+
 const saveMailbox = `-- name: SaveMailbox :one
-INSERT INTO tenant_mailboxes AS m (tenant_id, host, port, username, password, sender_address, sender_name, version)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO tenant_mailboxes AS m (tenant_id, kind, host, port, username, password, sender_address, sender_name, login_renewed_at, version)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (tenant_id) DO UPDATE
-SET host = excluded.host, port = excluded.port, username = excluded.username, password = excluded.password,
-    sender_address = excluded.sender_address, sender_name = excluded.sender_name, tested_at = NULL, version = excluded.version
-RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version
+SET kind = excluded.kind, host = excluded.host, port = excluded.port, username = excluded.username, password = excluded.password,
+    sender_address = excluded.sender_address, sender_name = excluded.sender_name, login_renewed_at = excluded.login_renewed_at,
+    tested_at = NULL, version = excluded.version
+RETURNING tenant_id, host, port, username, password, sender_address, sender_name, tested_at, version, kind, login_renewed_at
 `
 
 type SaveMailboxParams struct {
-	TenantID      uuid.UUID
-	Host          string
-	Port          int32
-	Username      string
-	Password      []byte
-	SenderAddress string
-	SenderName    string
-	Version       int64
+	TenantID       uuid.UUID
+	Kind           string
+	Host           *string
+	Port           *int32
+	Username       *string
+	Password       []byte
+	SenderAddress  string
+	SenderName     string
+	LoginRenewedAt *time.Time
+	Version        int64
 }
 
 func (q *Queries) SaveMailbox(ctx context.Context, arg SaveMailboxParams) (TenantMailbox, error) {
 	row := q.db.QueryRow(ctx, saveMailbox,
 		arg.TenantID,
+		arg.Kind,
 		arg.Host,
 		arg.Port,
 		arg.Username,
 		arg.Password,
 		arg.SenderAddress,
 		arg.SenderName,
+		arg.LoginRenewedAt,
 		arg.Version,
 	)
 	var i TenantMailbox
@@ -112,6 +155,8 @@ func (q *Queries) SaveMailbox(ctx context.Context, arg SaveMailboxParams) (Tenan
 		&i.SenderName,
 		&i.TestedAt,
 		&i.Version,
+		&i.Kind,
+		&i.LoginRenewedAt,
 	)
 	return i, err
 }

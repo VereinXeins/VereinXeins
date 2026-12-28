@@ -10,6 +10,7 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
 import { ChannelsPage } from "../features/channels/ChannelsPage";
+import { MicrosoftReturnPage } from "../features/channels/MicrosoftReturnPage";
 import { canSeeMembers } from "../features/members/access";
 import { MembersPage } from "../features/members/MembersPage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
@@ -137,6 +138,7 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/profil", component: ProfilePage }),
+    createRoute({ getParentRoute: () => authedRoute, path: "/postfach/microsoft", component: MicrosoftReturnPage }),
     tenantRoute.addChildren([
       createRoute({
         getParentRoute: () => tenantRoute,

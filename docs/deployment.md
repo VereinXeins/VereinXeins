@@ -97,6 +97,23 @@ Ohne `SEED_PASSWORD` zeigt die App die Ersteinrichtung. Das erste Admin-Konto ka
 sudo grep SETUP_CODE /opt/vereinxeins/secrets.env
 ```
 
+### Anmeldung bei Microsoft
+
+Nur nötig für „Mit Microsoft verbinden“. Ohne diese Schritte läuft alles andere, Vereine mit Microsoft 365 melden sich dann mit Passwort an. Registriert wird die App einmal für alle Vereine.
+
+1. Im [Entra Admin Center](https://entra.microsoft.com) unter „App-Registrierungen“ eine App anlegen. Das Konto muss VereinXeins gehören, nicht einem einzelnen Verein: Die Registrierung lässt sich später nicht umziehen.
+2. Kontotypen: Konten in beliebigen Organisationen, ohne private Microsoft-Konten.
+3. Plattform **Web** mit der Umleitungs-URI `https://<APP_DOMAIN>/postfach/microsoft`. Sie muss genau stimmen, nach einem [Domainwechsel](#domain-wechseln) kommt die neue dazu.
+4. Delegierte Berechtigungen für Microsoft Graph: `Mail.Send`, `User.Read`, `offline_access`.
+5. Einen geheimen Clientschlüssel erzeugen. Er gilt höchstens 24 Monate und wird nur einmal angezeigt. **Den Ablauf im Kalender eintragen:** Danach verschickt kein so verbundenes Postfach mehr, bis hier ein neuer steht. Die Vereine müssen sich dafür nicht neu verbinden.
+6. Auf der VM beides in `/opt/vereinxeins/secrets.env` eintragen und das Backend neu starten:
+
+   ```bash
+   sudoedit /opt/vereinxeins/secrets.env   # MICROSOFT_CLIENT_ID=… und MICROSOFT_CLIENT_SECRET=…
+   sudo /opt/vereinxeins/app/compose.sh up -d backend
+   ```
+7. Den Herausgeber überprüfen lassen („Publisher verification“, kostenlos, braucht ein Partnerkonto bei Microsoft und eine bestätigte Domain). Bis dahin verlangt Microsoft in der Regel, dass in jedem Verein ein Admin von Microsoft 365 der App zustimmt.
+
 ## Domain wechseln
 
 1. DNS-A-Eintrag der neuen Domain auf die IP der VM setzen.
@@ -159,7 +176,7 @@ sudo /opt/vereinxeins/app/backup.sh
 sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
 ```
 
-- `secrets.env` enthält die Datenbankpasswörter, den Einrichtungscode und den Schlüssel für die Passwörter der Postfächer (`MAIL_KEY`) und existiert nur auf der VM. Die Sicherungen enthalten ihn nicht: Auf einem neuen Server oder mit neuem Schlüssel muss jeder Verein sein Postfach-Passwort neu eingeben. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
+- `secrets.env` enthält die Datenbankpasswörter, den Einrichtungscode, den Schlüssel für die Passwörter der Postfächer (`MAIL_KEY`) und auf Wunsch die [Registrierung bei Microsoft](#anmeldung-bei-microsoft) und existiert nur auf der VM. Die Sicherungen enthalten ihn nicht: Auf einem neuen Server oder mit neuem Schlüssel muss jeder Verein sein Postfach-Passwort neu eingeben oder sich neu mit Microsoft verbinden. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
 - Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sicherungen vor einem [Zurücksetzen](#testserver-zurücksetzen) bleiben zusätzlich in `reset-backups/`. Alle liegen **nur auf der VM** ([offen](#offen-sicherung-und-wiederherstellung)).
 - `restore.sh` bereitet die Sicherung samt fehlender Migrationen in einer eigenen Datenbank vor, verwirft darin alle Hintergrundaufträge, damit nichts doppelt läuft, sichert den aktuellen Stand und tauscht dann beide.
 

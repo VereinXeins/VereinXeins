@@ -28,6 +28,13 @@ type Config struct {
 	MailKey string
 	// MailSandbox is a local test server that takes all mails. It must stay empty in production.
 	MailSandbox string
+	// PublicURL is the address of the app in the browser.
+	PublicURL string
+	// MicrosoftClientID and MicrosoftClientSecret belong to the registration of the app at Microsoft.
+	MicrosoftClientID, MicrosoftClientSecret string
+	// MicrosoftSandbox is a local imitation of Microsoft, which the browser reaches at MicrosoftSandboxLogin.
+	// Both must stay empty in production.
+	MicrosoftSandbox, MicrosoftSandboxLogin string
 }
 
 func Load() (Config, error) {
@@ -38,6 +45,12 @@ func Load() (Config, error) {
 		SetupCode:   os.Getenv("SETUP_CODE"),
 		MailKey:     os.Getenv("MAIL_KEY"),
 		MailSandbox: os.Getenv("MAIL_SANDBOX"),
+		PublicURL:   os.Getenv("PUBLIC_URL"),
+
+		MicrosoftClientID:     os.Getenv("MICROSOFT_CLIENT_ID"),
+		MicrosoftClientSecret: os.Getenv("MICROSOFT_CLIENT_SECRET"),
+		MicrosoftSandbox:      os.Getenv("MICROSOFT_SANDBOX"),
+		MicrosoftSandboxLogin: os.Getenv("MICROSOFT_SANDBOX_LOGIN"),
 	}
 
 	if cfg.DatabaseURL == "" {

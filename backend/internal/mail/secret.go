@@ -12,9 +12,18 @@ import (
 
 const minKeyLength = 32
 
-var errDecrypt = errors.New("password of the mailbox cannot be decrypted")
+var errDecrypt = errors.New("secret cannot be decrypted")
 
-// box encrypts passwords. Each belongs to one tenant and cannot be read under another.
+// purpose keeps one kind of secret from being passed off as another.
+type purpose string
+
+const (
+	// Empty because passwords were saved before there was anything else.
+	forMailbox purpose = ""
+	forLogin   purpose = "microsoft-login"
+)
+
+// box encrypts secrets. Each belongs to one tenant and cannot be read under another.
 type box struct{ aead cipher.AEAD }
 
 func newBox(key string) (*box, error) {
@@ -33,14 +42,14 @@ func newBox(key string) (*box, error) {
 	return &box{aead}, nil
 }
 
-func (b *box) seal(tenant uuid.UUID, password string) []byte {
-	return b.aead.Seal(nil, nil, []byte(password), tenant[:])
+func (b *box) seal(use purpose, tenant uuid.UUID, secret string) []byte {
+	return b.aead.Seal(nil, nil, []byte(secret), append([]byte(use), tenant[:]...))
 }
 
-func (b *box) open(tenant uuid.UUID, sealed []byte) (string, error) {
-	password, err := b.aead.Open(nil, nil, sealed, tenant[:])
+func (b *box) open(use purpose, tenant uuid.UUID, sealed []byte) (string, error) {
+	secret, err := b.aead.Open(nil, nil, sealed, append([]byte(use), tenant[:]...))
 	if err != nil {
 		return "", errDecrypt
 	}
-	return string(password), nil
+	return string(secret), nil
 }
