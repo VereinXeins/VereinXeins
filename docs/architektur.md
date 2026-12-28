@@ -181,9 +181,11 @@ sequenceDiagram
     H-->>B: 200 JSON
 ```
 
-Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"code","message"}` mit passendem Status (`invalid` 400, `unauthenticated` 401, `forbidden`/`password_change_required` 403, `not_found` 404, `conflict` und `outdated` 409, `rate_limited` 429).
+Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"code","message"}` mit passendem Status (`invalid` 400, `unauthenticated` 401, `forbidden`/`password_change_required` 403, `not_found` 404, `conflict`, `outdated` und `account_changed` 409, `rate_limited` 429).
 
 Alle Antworten der API tragen `Cache-Control: no-store`.
+
+**Kontowechsel in einem anderen Tab:** Alle Tabs teilen sich das Session-Cookie. Meldet sich in einem zweiten Tab ein anderes Konto an, gehört der erste noch zum alten. Deshalb nennt das Frontend, sobald das eigene Konto geladen ist, bei jeder Anfrage über den API-Client mit `X-Expected-Account` das Konto, für das die Seite geladen wurde (`features/auth/accountGuard.ts`). Passt es nicht zur Sitzung, lehnt `auth.Middleware` jede Anfrage mit `account_changed` ab, auch lesende. Die Seite zeigt dann einen Dialog, der mit dem neuen Konto neu lädt. Beim Zurückkehren in einen Tab wird das eigene Konto immer neu geladen, damit der Hinweis sofort kommt. Abmelden lädt die Seite neu, damit nichts mehr für das alte Konto weiterläuft. Ohne den Header gilt wie bisher das Konto der Sitzung.
 
 **Anmeldung unter Last:** Ein Anmeldeversuch zählt schon vor der Passwortprüfung als Fehlversuch und wird bei Erfolg wieder gelöscht, damit parallele Versuche das Limit nicht umgehen. Dasselbe Limit gilt für das bisherige Passwort beim Passwortwechsel. IPv6-Adressen zählen je /64-Netz. Höchstens zwei Passwörter werden gleichzeitig gehasht, weil jeder Vorgang 19 MiB Speicher braucht; weitere warten.
 
@@ -651,9 +653,10 @@ erDiagram
 
 ```
 frontend/src/
-  main.tsx                  Query-Client, Router, zentrale Behandlung von 401 / Passwortwechsel
+  main.tsx                  Query-Client, Router, API-Client verdrahten
   app/
     router.tsx              Routen, Auth-Gating in beforeLoad
+    queryClient.ts          Query-Client, zentrale Behandlung von 401, Passwort- und Kontowechsel
     AppShell.tsx            Kopfleiste, Seitenleiste, Benutzermenü; unter /betrieb mit der eigenen Navigation des Admin-Bereichs
     Navigation.tsx          Navigation im Verein: Abschnitte „Verein“ und „Verwaltung“; die Seiten stehen in tenantPages.tsx
     AdminNavigation.tsx     Navigation im Admin-Bereich (/betrieb)

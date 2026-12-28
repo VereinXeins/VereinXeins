@@ -13,6 +13,7 @@ const (
 	CodeOutdated               Code = "outdated"
 	CodeRateLimited            Code = "rate_limited"
 	CodePasswordChangeRequired Code = "password_change_required"
+	CodeAccountChanged         Code = "account_changed"
 )
 
 // Error is a failure the caller can act on. Message is German and shown to users as-is.

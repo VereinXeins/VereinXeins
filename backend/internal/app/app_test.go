@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -54,6 +55,8 @@ func newEnvWith(t *testing.T, opts app.Options) *env {
 type client struct {
 	env  *env
 	http *http.Client
+	// expectedAccount is sent like by a page that was loaded for this account.
+	expectedAccount string
 }
 
 func (e *env) client() *client {
@@ -81,6 +84,9 @@ func (c *client) do(method, path string, body any, out any) int {
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.expectedAccount != "" {
+		req.Header.Set("X-Expected-Account", c.expectedAccount)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
@@ -185,6 +191,29 @@ func TestLoginLogout(t *testing.T) {
 	c.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, nil)
 	c.mustDo(http.StatusNoContent, "POST", "/api/auth/logout", nil, nil)
 	c.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
+}
+
+func TestRequestsForAnotherAccountAreRefused(t *testing.T) {
+	e := newEnv(t)
+	c := setupAdmin(t, e)
+	c.expectedAccount = strconv.FormatInt(getMe(c).Id, 10)
+	c.mustDo(http.StatusOK, "GET", "/t/areas", nil, nil)
+
+	var created api.UserWithTemporaryPassword
+	c.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{Username: "zoe@example.org", DisplayName: "Zoe", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{}}, &created)
+	otherTab := &client{env: e, http: c.http}
+	otherTab.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "zoe@example.org", Password: *created.TemporaryPassword}, nil)
+
+	c.expectError(http.StatusConflict, "account_changed", "GET", "/api/auth/me", nil)
+	c.expectError(http.StatusConflict, "account_changed", "GET", "/t/areas", nil)
+	c.expectError(http.StatusConflict, "account_changed", "PUT", "/api/auth/display-name", api.ChangeDisplayNameRequest{Version: 1, DisplayName: "Ada Neu"})
+	c.expectError(http.StatusConflict, "account_changed", "POST", "/api/auth/logout", nil)
+	if name := getMe(otherTab).DisplayName; name != "Zoe" {
+		t.Errorf("the other account is now called %q", name)
+	}
+
+	c.expectedAccount = "keine Zahl"
+	c.expectError(http.StatusConflict, "account_changed", "GET", "/api/auth/me", nil)
 }
 
 func TestLoginLockout(t *testing.T) {

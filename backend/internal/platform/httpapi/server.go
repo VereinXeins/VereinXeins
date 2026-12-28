@@ -96,6 +96,7 @@ var statusByCode = map[apperr.Code]int{
 	apperr.CodeOutdated:               http.StatusConflict,
 	apperr.CodeRateLimited:            http.StatusTooManyRequests,
 	apperr.CodePasswordChangeRequired: http.StatusForbidden,
+	apperr.CodeAccountChanged:         http.StatusConflict,
 }
 
 func errorHandler(logger *slog.Logger) echo.HTTPErrorHandler {
