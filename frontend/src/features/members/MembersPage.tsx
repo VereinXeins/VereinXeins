@@ -80,7 +80,7 @@ export function MembersPage() {
                 </TableHead>
                 <TableBody>
                   {pages.rows.map((m) => (
-                    <TableRow key={m.id} hover sx={{ opacity: m.active ? 1 : 0.6 }}>
+                    <TableRow key={m.id} hover sx={{ opacity: m.active ? 1 : 0.85 }}>
                       <TableCell>
                         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
                           <UserAvatar name={`${m.firstName} ${m.lastName}`} size={36} />

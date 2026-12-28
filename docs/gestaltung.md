@@ -9,22 +9,24 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 | Farbe | Auf hellem Grund | Auf dunklem Grund | Verwendung |
 | --- | --- | --- | --- |
 | Navy | `#14203a` | `#14203a` | hell: Text, Navigation, Dialogköpfe; dunkel: Navigation, aufgehellt Hintergrund und Karten |
-| Weiß | `#ffffff` | `#ffffff` | hell: Hintergrund; dunkel: Text |
+| Weiß | `#ffffff` | `#ffffff` | hell: Karten, mit etwas Gold der Seitenhintergrund; dunkel: Text |
 | Gold | `#b8934f` | `#cbab6c` | Hauptaktionen (goldene Fläche, Navy als Schrift), Balken, Schalter, Icon-Flächen, aktive Navigation, Bereichstyp Bezirk, Warnungen, Statuspunkte |
 
 - Graustufen, Rahmen und Flächen sind Mischungen oder Transparenzen dieser Farben, keine eigenen Töne.
 - Fehler, Erfolg und Hinweise haben keine eigene Farbe. Sie müssen über Icon und Text erkennbar sein.
 - Gold nicht für kleinen Text auf Weiß: Der Kontrast reicht nicht.
+- Text erreicht mindestens 4,5:1, auch zurückgenommener Text, Platzhalter, `text.disabled` und inaktive Zeilen (85 % Deckkraft). Rahmen von Eingabefeldern erreichen mindestens 3:1. Ausgenommen sind gesperrte Bedienelemente und `text.disabled` innerhalb inaktiver Zeilen. Wer Mischungen in `theme.ts` ändert, rechnet das in beiden Modi nach.
+- Goldene Knöpfe werden beim Überfahren etwas heller und beim Drücken etwas dunkler, die Schrift bleibt Navy. Der Tastaturfokus auf Knöpfen ist ein Rahmen in der Textfarbe.
 - Hexwerte stehen nur in `frontend/src/app/theme.ts`. Komponenten nutzen Theme-Tokens:
 
 | Token in `sx` | Bedeutung |
 | --- | --- |
 | `primary.main` | Navy auf hell, Weiß auf dunkel |
 | `secondary.main` | Gold |
-| `meter` | Füllung von Balken: Gold, auf hell abgedunkelt, damit der Kontrast reicht |
+| `meter` | Füllung von Balken, eingeschaltete Schalter und gesetzte Häkchen: Gold, auf hell abgedunkelt, damit der Kontrast reicht |
 | `highlight` | Gold mit 18 % Deckkraft: Flächen für Icons, Auswahl, Chips |
-| `text.primary`, `text.secondary` | Text, zurückgenommener Text |
-| `background.default`, `background.paper` | Seite (Weiß mit etwas Navy bzw. Navy mit etwas Weiß), Karten und Dialoge |
+| `text.primary`, `text.secondary`, `text.disabled` | Text, zurückgenommener Text, Text für fehlende Angaben |
+| `background.default`, `background.paper` | Seite (Weiß mit 10 % Gold bzw. Navy mit 7 % Weiß), Karten und Dialoge |
 | `AppBar.defaultBg` | Navigation, Kopfleiste, Dialogköpfe, Banner und linke Fläche der Anmeldeseite: reines Navy |
 | `divider`, `action.hover`, `action.selected` | Rahmen, Hover, Auswahl |
 
@@ -44,7 +46,7 @@ Die Navigation, die mobile Kopfleiste, Dialogköpfe, Banner und die linke Fläch
 - „Verein“ enthält aufklappbare Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. „Verwaltung“ zeigt ihre Seiten direkt. Neue Seiten kommen in `app/tenantPages.tsx` dazu.
 - Der Admin-Bereich für Betreiber (`/betrieb`) hat eine eigene Navigation (`app/AdminNavigation.tsx`) und teilt keine Einträge mit dem Verein. Ein golden umrandetes Feld „Admin-Bereich“ kennzeichnet ihn, auf dem Handy auch in der Kopfleiste. Hinein führt der Knopf „Admin-Bereich“ unten in der Navigation, an derselben Stelle zurück „Zurück zu den Vereinen“.
 - Icons haben alle Einträge der obersten Ebene und die Kategorien, Unterpunkte nicht. Der aktive Punkt hat einen goldenen Balken am linken Rand, seine Kategorie ein goldenes Icon.
-- Inhalte liegen auf `Card`: ohne Rahmen, auf hell mit weichem Schatten, auf dunkel nur durch die hellere Fläche abgesetzt. Beides kommt aus dem Theme.
+- Inhalte liegen auf `Card`: ohne Rahmen, auf hell mit weichem Schatten, auf dunkel durch die hellere Fläche und eine feine helle Kante abgesetzt. Beides kommt aus dem Theme.
 - Ein gestrichelter Rahmen ohne Schatten steht für noch nicht Verfügbares.
 
 ## Wiederkehrende Bausteine
