@@ -75,7 +75,7 @@ export function TenantsPage() {
               </TableHead>
               <TableBody>
                 {pages.rows.map((tenant) => (
-                  <TableRow key={tenant.id} hover sx={{ opacity: tenant.active ? 1 : 0.8 }}>
+                  <TableRow key={tenant.id} hover sx={{ opacity: tenant.active ? 1 : 0.85 }}>
                     <TableCell sx={{ py: 1.5 }}>
                       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
                         <TenantIcon kind={tenant.kind} size={36} />

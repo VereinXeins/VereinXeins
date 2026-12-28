@@ -104,7 +104,7 @@ export const theme = createTheme({
       },
     },
     MuiButton: {
-      defaultProps: { disableElevation: true },
+      defaultProps: { disableElevation: true, disableFocusRipple: true },
       styleOverrides: {
         root: ({ theme: t }) => ({
           borderRadius: 8,
@@ -116,7 +116,9 @@ export const theme = createTheme({
                 "--variant-containedColor": t.vars.palette.secondary.contrastText,
                 backgroundColor: t.vars.palette.secondary.main,
                 "&:hover": { backgroundColor: t.vars.palette.secondary.light },
-                "&:active": { backgroundColor: t.vars.palette.secondary.dark },
+                "@media (hover: none)": { "&:hover": { backgroundColor: t.vars.palette.secondary.main } },
+                // At full strength the navy ripple pushes the navy label below AA contrast.
+                "& .MuiTouchRipple-root": { opacity: 0.4 },
               },
             },
           ],
@@ -158,7 +160,7 @@ export const theme = createTheme({
       styleOverrides: { root: { "&:last-child td": { borderBottom: 0 } } },
     },
     MuiBackdrop: {
-      styleOverrides: { root: { variants: [{ props: { invisible: false }, style: { backgroundColor: alpha(navy, 0.6) } }] } },
+      styleOverrides: { root: { variants: [{ props: { invisible: false }, style: { backgroundColor: alpha(navy, 0.7) } }] } },
     },
     MuiDialog: {
       styleOverrides: {
@@ -184,6 +186,21 @@ export const theme = createTheme({
     },
     MuiSwitch: {
       defaultProps: { color: "secondary" },
+      styleOverrides: {
+        switchBase: ({ theme: t }) => ({
+          variants: [{ props: { color: "secondary" }, style: { "&.Mui-checked:not(.Mui-disabled)": { color: t.vars.palette.meter } } }],
+        }),
+      },
+    },
+    MuiCheckbox: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          variants: [{ props: { color: "secondary" }, style: { "&.Mui-checked:not(.Mui-disabled)": { color: t.vars.palette.meter } } }],
+        }),
+      },
+    },
+    MuiInputBase: {
+      styleOverrides: { input: { "&::placeholder": { opacity: 0.64 } } },
     },
     MuiMenu: {
       styleOverrides: {
@@ -200,6 +217,12 @@ export const theme = createTheme({
         root: ({ theme: t }) => ({
           backgroundColor: t.vars.palette.background.paper,
           "& .MuiOutlinedInput-notchedOutline": { borderColor: t.alpha(t.vars.palette.text.primary, 0.52) },
+          // MUI resets the border to a fainter one while a tapped field keeps its hover state.
+          "@media (hover: none)": {
+            "&:hover:not(.Mui-focused, .Mui-error, .Mui-disabled) .MuiOutlinedInput-notchedOutline": {
+              borderColor: t.alpha(t.vars.palette.text.primary, 0.52),
+            },
+          },
         }),
       },
     },

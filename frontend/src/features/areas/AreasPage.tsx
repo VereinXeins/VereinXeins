@@ -49,7 +49,7 @@ export function AreasPage() {
 
       <Stack spacing={3}>
         {areas.data?.map((area) => (
-          <Card key={area.id} sx={{ opacity: area.active ? 1 : 0.8 }}>
+          <Card key={area.id} sx={{ opacity: area.active ? 1 : 0.85 }}>
             <Stack direction="row" spacing={2} sx={{ alignItems: "center", px: 3, pt: 2.5, pb: 2 }}>
               <TenantIcon kind={tenant.kind} size={44} />
               <Box sx={{ flexGrow: 1, minWidth: 0 }}>

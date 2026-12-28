@@ -15,7 +15,7 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 - Graustufen, Rahmen und Flächen sind Mischungen oder Transparenzen dieser Farben, keine eigenen Töne.
 - Fehler, Erfolg und Hinweise haben keine eigene Farbe. Sie müssen über Icon und Text erkennbar sein.
 - Gold nicht für kleinen Text auf Weiß: Der Kontrast reicht nicht.
-- Text erreicht mindestens 4,5:1, auch zurückgenommener Text, `text.disabled` und inaktive Zeilen (80 % Deckkraft). Rahmen von Eingabefeldern erreichen mindestens 3:1. Ausgenommen sind gesperrte Bedienelemente und `text.disabled` innerhalb inaktiver Zeilen. Wer Mischungen in `theme.ts` ändert, rechnet das in beiden Modi nach.
+- Text erreicht mindestens 4,5:1, auch zurückgenommener Text, Platzhalter, `text.disabled` und inaktive Zeilen (85 % Deckkraft). Rahmen von Eingabefeldern erreichen mindestens 3:1. Ausgenommen sind gesperrte Bedienelemente und `text.disabled` innerhalb inaktiver Zeilen. Wer Mischungen in `theme.ts` ändert, rechnet das in beiden Modi nach.
 - Goldene Knöpfe werden beim Überfahren etwas heller und beim Drücken etwas dunkler, die Schrift bleibt Navy. Der Tastaturfokus auf Knöpfen ist ein Rahmen in der Textfarbe.
 - Hexwerte stehen nur in `frontend/src/app/theme.ts`. Komponenten nutzen Theme-Tokens:
 
@@ -23,7 +23,7 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 | --- | --- |
 | `primary.main` | Navy auf hell, Weiß auf dunkel |
 | `secondary.main` | Gold |
-| `meter` | Füllung von Balken: Gold, auf hell abgedunkelt, damit der Kontrast reicht |
+| `meter` | Füllung von Balken, eingeschaltete Schalter und gesetzte Häkchen: Gold, auf hell abgedunkelt, damit der Kontrast reicht |
 | `highlight` | Gold mit 18 % Deckkraft: Flächen für Icons, Auswahl, Chips |
 | `text.primary`, `text.secondary`, `text.disabled` | Text, zurückgenommener Text, Text für fehlende Angaben |
 | `background.default`, `background.paper` | Seite (Weiß mit 10 % Gold bzw. Navy mit 5 % Weiß), Karten und Dialoge |

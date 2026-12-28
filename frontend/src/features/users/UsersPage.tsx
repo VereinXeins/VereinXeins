@@ -89,7 +89,7 @@ export function UsersPage() {
                 </TableHead>
                 <TableBody>
                   {pages.rows.map((user) => (
-                    <TableRow key={user.id} hover sx={{ opacity: user.active ? 1 : 0.8 }}>
+                    <TableRow key={user.id} hover sx={{ opacity: user.active ? 1 : 0.85 }}>
                       <TableCell sx={{ py: 1.5 }}>
                         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
                           <UserAvatar name={user.displayName} size={36} />
