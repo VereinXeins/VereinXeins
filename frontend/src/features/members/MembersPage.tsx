@@ -21,7 +21,7 @@ import type { Member } from "../../api/gen";
 import { listMembersOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { targetGroupLabel } from "../../shared/format";
+import { memberChannelLabel, targetGroupLabel } from "../../shared/format";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
@@ -94,9 +94,15 @@ export function MembersPage() {
                   </TableCell>
                   <TableCell sx={{ color: "text.secondary" }}>
                     {m.guardianName && <div>Elternteil: {m.guardianName}</div>}
-                    {m.email && <div>{m.email}</div>}
+                    {m.email && (
+                      <div>
+                        {m.email}
+                        {!m.emailAllowed && " (keine Mails)"}
+                      </div>
+                    )}
                     {m.phone && <div>{m.phone}</div>}
-                    {!m.guardianName && !m.email && !m.phone && "–"}
+                    {m.preferredChannel && <div>Am liebsten: {memberChannelLabel[m.preferredChannel]}</div>}
+                    {!m.guardianName && !m.email && !m.phone && !m.preferredChannel && "–"}
                   </TableCell>
                   {editable && (
                     <TableCell align="right">

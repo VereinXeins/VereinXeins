@@ -15,6 +15,7 @@ make up          # oder ohne Make: docker compose up --build
 | --- | --- | --- |
 | Frontend | http://localhost:15173 | `frontend:5173` |
 | Backend | http://localhost:18080/api/health | `backend:8080` |
+| Mails (Mailpit) | http://localhost:18025 | `mail:1025` |
 | PostgreSQL | `localhost:55432` (User/Passwort/DB: `ehrenamt`) | `db:5432` |
 
 Die Ports sind nur auf `127.0.0.1` gebunden, also nicht aus dem Netzwerk erreichbar. Sie sind bewusst ungewöhnlich gewählt, damit sie nicht mit anderen lokalen Projekten (5432, 8080, 5173) kollidieren. Wer andere Ports möchte: `cp .env.example .env` und dort anpassen.
@@ -24,6 +25,8 @@ Die Ports sind nur auf `127.0.0.1` gebunden, also nicht aus dem Netzwerk erreich
 **Demodaten:** `make seed` legt in einer leeren Datenbank den Verein „Sportverein Beispieldorf“ an: Bereiche und Ämter (auch unbesetzte), 30 Mitglieder aller Zielgruppen, drei genutzte Kanäle, Umfragen als Entwurf und laufend mit Antworten, Aufgaben in jedem Status (auch überfällige), einen laufenden Beispielablauf sowie drei Konten. Die Module Umfragen, Aufgaben und Abläufe sind eingeschaltet, die Ersteinrichtung gilt als abgeschlossen. `admin@example.org` ist Betreiber und Admin, `zuarbeit@example.org` (Jugend) und `bezirk@example.org` (Sport) sind Zuarbeit mit verschiedenen Ressorts und Bereichen; das Passwort ist jeweils `admin-passwort`, `zuarbeit-passwort`, `bezirk-passwort`. Weitere Vereine legt der Betreiber in der App an. Der Seed läuft über die regulären Services, die Einträge erscheinen also auch im Protokoll. Ist die Datenbank nicht leer, bricht er ab; vorher `make reset` und `make up`. Auf einem Testserver entstehen dieselben Daten ohne den Beispielablauf und mit eigenem Passwort, siehe [deployment.md](deployment.md#testkonten).
 
 Der Code liegt in `backend/internal/devseed`: Konten und Ablauf in `devseed.go`, Bereiche, Ämter und Mitglieder in `club.go`, Umfragen in `surveys.go`, Aufgaben in `tasks.go`, Abläufe in `processes.go`. Ein neues Modul bekommt eine eigene Datei und einen Schritt vor `finished setup` in der Liste in `Run`; `principals` liefert die Konten mit ihren echten Rechten.
+
+**Mails:** Alles, was die App lokal verschickt, landet in Mailpit und verlässt den Rechner nicht, egal welcher Mailserver beim Verein eingetragen ist. Anmeldung und Verschlüsselung werden dabei übersprungen, ein erfundenes Passwort genügt. Ohne Docker gilt das nur mit `MAIL_KEY` und `MAIL_SANDBOX`.
 
 **Vorausgefüllte Anmeldung:** Wer sich lokal nicht jedes Mal neu eintippen möchte, setzt in `.env` die Werte `DEV_LOGIN_USERNAME` und `DEV_LOGIN_PASSWORD` (Beispiel in `.env.example`) und startet das Frontend neu (`docker compose up -d frontend`). Das Anmeldeformular ist dann vorausgefüllt, die Anmeldung selbst bleibt ein Klick. Das greift nur im Vite-Entwicklungsserver und nur unter `localhost` bzw. `127.0.0.1`; Produktions-Builds enthalten die Werte nicht. Ohne Docker heißen die Variablen `VITE_DEV_LOGIN_USERNAME` und `VITE_DEV_LOGIN_PASSWORD` (z. B. in `frontend/.env.local`).
 

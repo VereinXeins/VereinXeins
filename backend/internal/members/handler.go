@@ -5,6 +5,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
@@ -38,7 +39,7 @@ func (h *Handler) CreateMember(ctx context.Context, req api.CreateMemberRequestO
 	b := req.Body
 	m, err := h.svc.Create(ctx, p, Input{
 		FirstName: b.FirstName, LastName: b.LastName, Email: value(b.Email), Phone: value(b.Phone), GuardianName: value(b.GuardianName),
-		TargetGroups: groupsFromAPI(b.TargetGroups),
+		TargetGroups: groupsFromAPI(b.TargetGroups), NoEmail: b.EmailAllowed != nil && !*b.EmailAllowed, PreferredChannel: channelFromAPI(b.PreferredChannel),
 	})
 	if err != nil {
 		return nil, err
@@ -83,7 +84,7 @@ func (h *Handler) UpdateMember(ctx context.Context, req api.UpdateMemberRequestO
 	m, err := h.svc.Update(ctx, p, req.MemberId, UpdateInput{
 		Input: Input{
 			FirstName: b.FirstName, LastName: b.LastName, Email: value(b.Email), Phone: value(b.Phone), GuardianName: value(b.GuardianName),
-			TargetGroups: groupsFromAPI(b.TargetGroups),
+			TargetGroups: groupsFromAPI(b.TargetGroups), NoEmail: !b.EmailAllowed, PreferredChannel: channelFromAPI(b.PreferredChannel),
 		},
 		Active:  b.Active,
 		Version: b.Version,
@@ -102,6 +103,13 @@ func groupsFromAPI(in []api.TargetGroup) []TargetGroup {
 	return out
 }
 
+func channelFromAPI(in *api.MemberChannel) channels.Key {
+	if in == nil {
+		return ""
+	}
+	return channels.Key(*in)
+}
+
 func toAPI(m store.Member) api.Member {
 	groups := make([]api.TargetGroup, 0, len(m.TargetGroups))
 	for _, g := range m.TargetGroups {
@@ -110,5 +118,6 @@ func toAPI(m store.Member) api.Member {
 	return api.Member{
 		Id: m.ID, Version: m.Version, FirstName: m.FirstName, LastName: m.LastName,
 		Email: m.Email, Phone: m.Phone, GuardianName: m.GuardianName, TargetGroups: groups, Active: m.Active,
+		EmailAllowed: m.EmailAllowed, PreferredChannel: (*api.MemberChannel)(m.PreferredChannel),
 	}
 }

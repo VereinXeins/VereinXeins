@@ -159,7 +159,7 @@ sudo /opt/vereinxeins/app/backup.sh
 sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
 ```
 
-- `secrets.env` enthält die Datenbankpasswörter und den Einrichtungscode und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
+- `secrets.env` enthält die Datenbankpasswörter, den Einrichtungscode und den Schlüssel für die Passwörter der Postfächer (`MAIL_KEY`) und existiert nur auf der VM. Die Sicherungen enthalten ihn nicht: Auf einem neuen Server oder mit neuem Schlüssel muss jeder Verein sein Postfach-Passwort neu eingeben. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
 - Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sicherungen vor einem [Zurücksetzen](#testserver-zurücksetzen) bleiben zusätzlich in `reset-backups/`. Alle liegen **nur auf der VM** ([offen](#offen-sicherung-und-wiederherstellung)).
 - `restore.sh` bereitet die Sicherung samt fehlender Migrationen in einer eigenen Datenbank vor, verwirft darin alle Hintergrundaufträge, damit nichts doppelt läuft, sichert den aktuellen Stand und tauscht dann beide.
 

@@ -26,6 +26,8 @@ services:
       LOG_FORMAT: text
       COOKIE_SECURE: "false"
       SAMPLE_PROCESS: "true"
+      MAIL_KEY: only-for-local-development-not-a-secret
+      MAIL_SANDBOX: mail:1025
       LOG_LEVEL: ${LOG_LEVEL:-debug}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-18080}:8080"
@@ -36,6 +38,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Takes every mail the app sends and shows it in the browser. Nothing leaves this computer.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-18025}:8025"
 
   frontend:
     build:

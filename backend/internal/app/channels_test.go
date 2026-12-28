@@ -40,8 +40,8 @@ func TestChannelsStartUnusedAndAreRemembered(t *testing.T) {
 
 	var saved api.TenantChannel
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/whatsapp", channelInput(1, true, "  Gruppe Eltern "), &saved)
-	want := api.TenantChannel{Channel: api.Whatsapp, Version: 2, Used: true, Note: "Gruppe Eltern"}
-	if list := listChannels(admin); saved != want || list[api.Whatsapp] != want || list[api.Signal].Used {
+	want := api.TenantChannel{Channel: api.ChannelWhatsapp, Version: 2, Used: true, Note: "Gruppe Eltern"}
+	if list := listChannels(admin); saved != want || list[api.ChannelWhatsapp] != want || list[api.ChannelSignal].Used {
 		t.Errorf("channel was not saved: %+v, %+v", saved, list)
 	}
 
@@ -94,7 +94,7 @@ func TestChannelsAreChangedByAdminsOfTheTenant(t *testing.T) {
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, ""), nil)
 
 	berta, _ := signIn(admin, "berta", api.Contributor)
-	if !listChannels(berta)[api.Email].Used {
+	if !listChannels(berta)[api.ChannelEmail].Used {
 		t.Error("contributors must see which channels the club uses")
 	}
 	berta.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/channels/email", channelInput(2, false, ""))
@@ -108,12 +108,12 @@ func TestChannelsAreChangedByAdminsOfTheTenant(t *testing.T) {
 	}
 
 	e.tenant = foreign
-	if listChannels(admin)[api.Email].Used {
+	if listChannels(admin)[api.ChannelEmail].Used {
 		t.Error("a channel of another tenant is visible")
 	}
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, "fremd"), nil)
 	e.tenant = first
-	if ch := listChannels(admin)[api.Email]; ch.Note != "" || ch.Version != 2 {
+	if ch := listChannels(admin)[api.ChannelEmail]; ch.Note != "" || ch.Version != 2 {
 		t.Errorf("a channel of another tenant was changed: %+v", ch)
 	}
 }

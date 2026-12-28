@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
@@ -38,7 +39,9 @@ func TestEveryTenantTableHasRowLevelSecurity(t *testing.T) {
 
 // Each query below lacks the tenant filter on purpose.
 func TestDatabaseHidesOtherTenants(t *testing.T) {
-	e := newEnvWith(t, processOptions(sample.Definition))
+	opts := processOptions(sample.Definition)
+	opts.Mail = mail.Options{Key: mailKey}
+	e := newEnvWith(t, opts)
 	ctx := context.Background()
 	admin := setupAdmin(t, e)
 	first := e.tenant
@@ -54,6 +57,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 	giveDepartments(admin, adminID(admin), "events")
 	startRun(admin)
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, ""), nil)
+	admin.mustDo(http.StatusOK, "PUT", "/t/mailbox", mailboxInput(0, "geheim"), nil)
 	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
 
 	count := func(tenant uuid.UUID, table string) (n int) {
@@ -71,7 +75,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		}
 		return n
 	}
-	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
+	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tenant_mailboxes", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
 		if count(first, table) == 0 {
 			t.Errorf("%s: own rows are hidden", table)
 		}

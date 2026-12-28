@@ -13,6 +13,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/config"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
@@ -92,7 +93,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	handler, err := app.NewHTTPHandler(pool, logger, app.Options{
 		SessionTTL: cfg.SessionTTL, SetupCode: cfg.SetupCode, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
-		Processes: offered,
+		Processes: offered, Mail: mail.Options{Key: cfg.MailKey, Sandbox: cfg.MailSandbox},
 	})
 	if err != nil {
 		return err

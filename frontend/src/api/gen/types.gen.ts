@@ -133,6 +133,51 @@ export type TenantChannel = {
     note: string;
 };
 
+export type MailboxState = {
+    /**
+     * Whether this server can keep passwords of mailboxes.
+     */
+    available: boolean;
+    mailbox?: Mailbox;
+};
+
+/**
+ * 465 is encrypted from the start, 587 has to switch to encryption.
+ */
+export type MailPort = 465 | 587;
+
+/**
+ * The password is never returned.
+ */
+export type Mailbox = {
+    version: Version;
+    host: string;
+    port: MailPort;
+    username: string;
+    senderAddress: string;
+    senderName: string;
+    /**
+     * Missing until a test mail went out with these settings.
+     */
+    testedAt?: string;
+};
+
+export type UpdateMailboxRequest = {
+    /**
+     * 0 if there is no mailbox yet.
+     */
+    version: number;
+    host: string;
+    port: MailPort;
+    username: string;
+    /**
+     * Required for a new mailbox and whenever host, port or username change.
+     */
+    password?: string;
+    senderAddress: ContactEmail;
+    senderName: string;
+};
+
 export type UpdateTenantChannelRequest = {
     version: Version;
     used: boolean;
@@ -302,8 +347,18 @@ export type Member = {
     phone?: string;
     guardianName?: string;
     targetGroups: Array<TargetGroup>;
+    /**
+     * Whether the club may write to the e-mail address.
+     */
+    emailAllowed: boolean;
+    preferredChannel?: MemberChannel;
     active: boolean;
 };
+
+/**
+ * How a member would like to be reached. Missing if no wish is known.
+ */
+export type MemberChannel = 'email' | 'whatsapp' | 'signal' | 'in_person';
 
 export type CreateMemberRequest = {
     firstName: PersonName;
@@ -312,6 +367,8 @@ export type CreateMemberRequest = {
     phone?: Phone;
     guardianName?: PersonName;
     targetGroups: Array<TargetGroup>;
+    emailAllowed?: boolean;
+    preferredChannel?: MemberChannel;
 };
 
 export type ImportMembersRequest = {
@@ -360,6 +417,8 @@ export type UpdateMemberRequest = {
     phone?: Phone;
     guardianName?: PersonName;
     targetGroups: Array<TargetGroup>;
+    emailAllowed: boolean;
+    preferredChannel?: MemberChannel;
     active: boolean;
 };
 
@@ -1494,6 +1553,114 @@ export type UpdateTenantChannelResponses = {
 };
 
 export type UpdateTenantChannelResponse = UpdateTenantChannelResponses[keyof UpdateTenantChannelResponses];
+
+export type DeleteMailboxData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/mailbox';
+};
+
+export type DeleteMailboxErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type DeleteMailboxError = DeleteMailboxErrors[keyof DeleteMailboxErrors];
+
+export type DeleteMailboxResponses = {
+    /**
+     * Mailbox removed.
+     */
+    204: void;
+};
+
+export type DeleteMailboxResponse = DeleteMailboxResponses[keyof DeleteMailboxResponses];
+
+export type GetMailboxData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/mailbox';
+};
+
+export type GetMailboxErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetMailboxError = GetMailboxErrors[keyof GetMailboxErrors];
+
+export type GetMailboxResponses = {
+    /**
+     * State of the mailbox.
+     */
+    200: MailboxState;
+};
+
+export type GetMailboxResponse = GetMailboxResponses[keyof GetMailboxResponses];
+
+export type UpdateMailboxData = {
+    body: UpdateMailboxRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/mailbox';
+};
+
+export type UpdateMailboxErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateMailboxError = UpdateMailboxErrors[keyof UpdateMailboxErrors];
+
+export type UpdateMailboxResponses = {
+    /**
+     * Saved mailbox.
+     */
+    200: Mailbox;
+};
+
+export type UpdateMailboxResponse = UpdateMailboxResponses[keyof UpdateMailboxResponses];
+
+export type TestMailboxData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/mailbox/test';
+};
+
+export type TestMailboxErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type TestMailboxError = TestMailboxErrors[keyof TestMailboxErrors];
+
+export type TestMailboxResponses = {
+    /**
+     * The mail server accepted the test mail.
+     */
+    200: Mailbox;
+};
+
+export type TestMailboxResponse = TestMailboxResponses[keyof TestMailboxResponses];
 
 export type ListUsersData = {
     body?: never;

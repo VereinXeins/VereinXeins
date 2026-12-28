@@ -12,20 +12,22 @@ import (
 )
 
 const createClubMember = `-- name: CreateClubMember :one
-INSERT INTO members (id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at
+INSERT INTO members (id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, email_allowed, preferred_channel)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel
 `
 
 type CreateClubMemberParams struct {
-	ID           uuid.UUID
-	TenantID     uuid.UUID
-	FirstName    string
-	LastName     string
-	Email        *string
-	Phone        *string
-	GuardianName *string
-	TargetGroups []string
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	FirstName        string
+	LastName         string
+	Email            *string
+	Phone            *string
+	GuardianName     *string
+	TargetGroups     []string
+	EmailAllowed     bool
+	PreferredChannel *string
 }
 
 func (q *Queries) CreateClubMember(ctx context.Context, arg CreateClubMemberParams) (Member, error) {
@@ -38,6 +40,8 @@ func (q *Queries) CreateClubMember(ctx context.Context, arg CreateClubMemberPara
 		arg.Phone,
 		arg.GuardianName,
 		arg.TargetGroups,
+		arg.EmailAllowed,
+		arg.PreferredChannel,
 	)
 	var i Member
 	err := row.Scan(
@@ -52,12 +56,14 @@ func (q *Queries) CreateClubMember(ctx context.Context, arg CreateClubMemberPara
 		&i.Active,
 		&i.Version,
 		&i.CreatedAt,
+		&i.EmailAllowed,
+		&i.PreferredChannel,
 	)
 	return i, err
 }
 
 const listActiveMembersInGroups = `-- name: ListActiveMembersInGroups :many
-SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 AND active AND target_groups && $2::text[] ORDER BY id
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel FROM members WHERE tenant_id = $1 AND active AND target_groups && $2::text[] ORDER BY id
 `
 
 type ListActiveMembersInGroupsParams struct {
@@ -86,6 +92,8 @@ func (q *Queries) ListActiveMembersInGroups(ctx context.Context, arg ListActiveM
 			&i.Active,
 			&i.Version,
 			&i.CreatedAt,
+			&i.EmailAllowed,
+			&i.PreferredChannel,
 		); err != nil {
 			return nil, err
 		}
@@ -98,7 +106,7 @@ func (q *Queries) ListActiveMembersInGroups(ctx context.Context, arg ListActiveM
 }
 
 const listClubMembers = `-- name: ListClubMembers :many
-SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 ORDER BY lower(last_name), lower(first_name), id
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel FROM members WHERE tenant_id = $1 ORDER BY lower(last_name), lower(first_name), id
 `
 
 func (q *Queries) ListClubMembers(ctx context.Context, tenantID uuid.UUID) ([]Member, error) {
@@ -122,6 +130,8 @@ func (q *Queries) ListClubMembers(ctx context.Context, tenantID uuid.UUID) ([]Me
 			&i.Active,
 			&i.Version,
 			&i.CreatedAt,
+			&i.EmailAllowed,
+			&i.PreferredChannel,
 		); err != nil {
 			return nil, err
 		}
@@ -134,7 +144,7 @@ func (q *Queries) ListClubMembers(ctx context.Context, tenantID uuid.UUID) ([]Me
 }
 
 const listClubMembersByID = `-- name: ListClubMembersByID :many
-SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(last_name), lower(first_name), id
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel FROM members WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY lower(last_name), lower(first_name), id
 `
 
 type ListClubMembersByIDParams struct {
@@ -163,6 +173,8 @@ func (q *Queries) ListClubMembersByID(ctx context.Context, arg ListClubMembersBy
 			&i.Active,
 			&i.Version,
 			&i.CreatedAt,
+			&i.EmailAllowed,
+			&i.PreferredChannel,
 		); err != nil {
 			return nil, err
 		}
@@ -175,7 +187,7 @@ func (q *Queries) ListClubMembersByID(ctx context.Context, arg ListClubMembersBy
 }
 
 const lockClubMember = `-- name: LockClubMember :one
-SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at FROM members WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel FROM members WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type LockClubMemberParams struct {
@@ -198,27 +210,32 @@ func (q *Queries) LockClubMember(ctx context.Context, arg LockClubMemberParams) 
 		&i.Active,
 		&i.Version,
 		&i.CreatedAt,
+		&i.EmailAllowed,
+		&i.PreferredChannel,
 	)
 	return i, err
 }
 
 const updateClubMember = `-- name: UpdateClubMember :one
 UPDATE members
-SET first_name = $3, last_name = $4, email = $5, phone = $6, guardian_name = $7, target_groups = $8, active = $9, version = version + 1
+SET first_name = $3, last_name = $4, email = $5, phone = $6, guardian_name = $7, target_groups = $8, active = $9, email_allowed = $10, preferred_channel = $11,
+    version = version + 1
 WHERE tenant_id = $1 AND id = $2
-RETURNING id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at
+RETURNING id, tenant_id, first_name, last_name, email, phone, guardian_name, target_groups, active, version, created_at, email_allowed, preferred_channel
 `
 
 type UpdateClubMemberParams struct {
-	TenantID     uuid.UUID
-	ID           uuid.UUID
-	FirstName    string
-	LastName     string
-	Email        *string
-	Phone        *string
-	GuardianName *string
-	TargetGroups []string
-	Active       bool
+	TenantID         uuid.UUID
+	ID               uuid.UUID
+	FirstName        string
+	LastName         string
+	Email            *string
+	Phone            *string
+	GuardianName     *string
+	TargetGroups     []string
+	Active           bool
+	EmailAllowed     bool
+	PreferredChannel *string
 }
 
 func (q *Queries) UpdateClubMember(ctx context.Context, arg UpdateClubMemberParams) (Member, error) {
@@ -232,6 +249,8 @@ func (q *Queries) UpdateClubMember(ctx context.Context, arg UpdateClubMemberPara
 		arg.GuardianName,
 		arg.TargetGroups,
 		arg.Active,
+		arg.EmailAllowed,
+		arg.PreferredChannel,
 	)
 	var i Member
 	err := row.Scan(
@@ -246,6 +265,8 @@ func (q *Queries) UpdateClubMember(ctx context.Context, arg UpdateClubMemberPara
 		&i.Active,
 		&i.Version,
 		&i.CreatedAt,
+		&i.EmailAllowed,
+		&i.PreferredChannel,
 	)
 	return i, err
 }

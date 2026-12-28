@@ -39,6 +39,10 @@ fi
 if ! grep -q '^SETUP_CODE=' "$ROOT/secrets.env"; then
   printf 'SETUP_CODE=%s\n' "$(secret)" >>"$ROOT/secrets.env"
 fi
+# Encrypts the mailbox passwords in the database. With a new key every club has to enter its password again.
+if ! grep -q '^MAIL_KEY=' "$ROOT/secrets.env"; then
+  printf 'MAIL_KEY=%s\n' "$(secret)" >>"$ROOT/secrets.env"
+fi
 
 # Another web server (such as the pilot) must be stopped deliberately, after saving its data.
 if [[ -z $(docker ps -q --filter label=com.docker.compose.project=vereinxeins --filter label=com.docker.compose.service=caddy) ]] &&

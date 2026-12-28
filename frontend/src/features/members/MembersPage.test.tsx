@@ -7,7 +7,7 @@ import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 
-const mia: Member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasie", targetGroups: ["passive"], active: true };
+const mia: Member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasie", targetGroups: ["passive"], emailAllowed: true, active: true };
 
 function open(departments: Department[]) {
   const me: Me = {
@@ -49,7 +49,36 @@ describe("MembersPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
     const post = vi.mocked(fetch).mock.calls.map(([input]) => input as Request).find((r) => r.method === "POST");
-    expect(await post?.clone().json()).toEqual({ firstName: "Jan", lastName: "Fantasie", targetGroups: ["active_youth"], guardianName: "Petra Fantasie" });
+    expect(await post?.clone().json()).toEqual({ firstName: "Jan", lastName: "Fantasie", targetGroups: ["active_youth"], guardianName: "Petra Fantasie", emailAllowed: true });
+  });
+
+  it("offers e-mail as the preferred way only if mails are possible", async () => {
+    open(["membership"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Mia Fantasie bearbeiten" }));
+    const channel = screen.getByRole("combobox", { name: /Am liebsten/ });
+    fireEvent.mouseDown(channel);
+    expect(screen.getByRole("option", { name: "E-Mail" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("option", { name: "Keine Angabe" }));
+
+    fireEvent.change(screen.getByLabelText("E-Mail-Adresse"), { target: { value: "mia@example.org" } });
+    fireEvent.mouseDown(channel);
+    fireEvent.click(screen.getByRole("option", { name: "E-Mail" }));
+    expect(channel).toHaveTextContent("E-Mail");
+    fireEvent.click(screen.getByRole("switch", { name: /darf Mails/ }));
+    expect(channel).toHaveTextContent("Keine Angabe");
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const put = vi.mocked(fetch).mock.calls.map(([input]) => input as Request).find((r) => r.method === "PUT");
+    expect(await put?.clone().json()).toEqual({
+      version: 1,
+      firstName: "Mia",
+      lastName: "Fantasie",
+      targetGroups: ["passive"],
+      email: "mia@example.org",
+      emailAllowed: false,
+      active: true,
+    });
   });
 
   it("is read-only for other departments", async () => {

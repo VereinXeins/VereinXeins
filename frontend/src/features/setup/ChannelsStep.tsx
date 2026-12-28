@@ -11,7 +11,7 @@ export function ChannelsStep() {
         <Typography variant="h6" component="h3">
           Worüber erreicht ihr eure Leute?
         </Typography>
-        <Typography color="textSecondary">Schalte ein, was ihr nutzt. Ein Kanal genügt für den Anfang. Die App verschickt nichts selbst, sie liefert Text und Link zum Kopieren.</Typography>
+        <Typography color="textSecondary">Schalte ein, was ihr nutzt. Ein Kanal genügt für den Anfang. Bei E-Mail kannst du gleich euer Postfach eintragen oder das später nachholen.</Typography>
       </div>
       <Box sx={{ border: 1, borderColor: "divider", borderRadius: "12px" }}>
         <ChannelList />

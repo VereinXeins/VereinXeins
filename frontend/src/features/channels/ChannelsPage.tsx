@@ -15,7 +15,7 @@ export function ChannelsPage() {
           <ChannelList />
         </Card>
         <Typography variant="body2" color="textSecondary">
-          Änderungen gelten sofort. Die App verschickt nichts selbst, sie liefert Text und Link zum Kopieren.
+          Änderungen gelten sofort. Umfragen verteilt ihr noch selbst, die App liefert Text und Link zum Kopieren.
         </Typography>
       </Stack>
     </>

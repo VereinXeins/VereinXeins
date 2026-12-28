@@ -21,17 +21,19 @@ type Area struct {
 }
 
 type Member struct {
-	ID           uuid.UUID
-	TenantID     uuid.UUID
-	FirstName    string
-	LastName     string
-	Email        *string
-	Phone        *string
-	GuardianName *string
-	TargetGroups []string
-	Active       bool
-	Version      int64
-	CreatedAt    time.Time
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	FirstName        string
+	LastName         string
+	Email            *string
+	Phone            *string
+	GuardianName     *string
+	TargetGroups     []string
+	Active           bool
+	Version          int64
+	CreatedAt        time.Time
+	EmailAllowed     bool
+	PreferredChannel *string
 }
 
 type Membership struct {
@@ -187,6 +189,18 @@ type TenantChannel struct {
 	Used     bool
 	Note     string
 	Version  int64
+}
+
+type TenantMailbox struct {
+	TenantID      uuid.UUID
+	Host          string
+	Port          int32
+	Username      string
+	Password      []byte
+	SenderAddress string
+	SenderName    string
+	TestedAt      *time.Time
+	Version       int64
 }
 
 type User struct {

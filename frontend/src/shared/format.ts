@@ -1,4 +1,4 @@
-import type { Department, Role, TargetGroup, TenantKind } from "../api/gen";
+import type { Department, MemberChannel, Role, TargetGroup, TenantKind } from "../api/gen";
 
 export const roleLabel: Record<Role, string> = {
   admin: "Admin",
@@ -23,6 +23,13 @@ export const targetGroupLabel: Record<TargetGroup, string> = {
   active_youth: "Aktive Jugendliche",
   active_adult: "Aktive Erwachsene",
   passive: "Passive Mitglieder",
+};
+
+export const memberChannelLabel: Record<MemberChannel, string> = {
+  email: "E-Mail",
+  whatsapp: "WhatsApp",
+  signal: "Signal",
+  in_person: "Persönlich",
 };
 
 export const allTargetGroups = Object.keys(targetGroupLabel) as TargetGroup[];

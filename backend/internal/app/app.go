@@ -12,6 +12,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
@@ -31,6 +32,7 @@ type Options struct {
 	TrustedProxies []*net.IPNet
 	// Processes are the ones clubs can run. Without any, operators are not offered the module.
 	Processes []processes.Definition
+	Mail      mail.Options
 }
 
 // Aliases give each embedded handler a distinct field name.
@@ -48,6 +50,7 @@ type (
 	taskHandler    = tasks.Handler
 	runHandler     = processes.Handler
 	channelHandler = channels.Handler
+	mailHandler    = mail.Handler
 )
 
 // server combines the feature handlers into the generated api.StrictServerInterface.
@@ -65,6 +68,7 @@ type server struct {
 	*taskHandler
 	*runHandler
 	*channelHandler
+	*mailHandler
 }
 
 func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http.Handler, error) {
@@ -73,6 +77,10 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 		return nil, err
 	}
 	processSvc, err := processes.NewService(pool, opts.Processes...)
+	if err != nil {
+		return nil, err
+	}
+	mailSvc, err := mail.NewService(pool, logger, opts.Mail)
 	if err != nil {
 		return nil, err
 	}
@@ -97,6 +105,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 			tasks.NewHandler(tasks.NewService(pool)),
 			processes.NewHandler(processSvc),
 			channels.NewHandler(channels.NewService(pool)),
+			mail.NewHandler(mailSvc),
 		},
 		Session:        auth.Middleware(authSvc),
 		Authenticate:   auth.RequireSession,

@@ -15,6 +15,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
@@ -93,6 +94,10 @@ type Input struct {
 	FirstName, LastName        string
 	Email, Phone, GuardianName string
 	TargetGroups               []TargetGroup
+	// NoEmail forbids mails to Email. Without it an address may be used.
+	NoEmail bool
+	// PreferredChannel is empty if no wish is known.
+	PreferredChannel channels.Key
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (store.Member, error) {
@@ -121,7 +126,7 @@ func create(ctx context.Context, q *store.Queries, p access.Principal, in Input,
 	member, err := q.CreateClubMember(ctx, store.CreateClubMemberParams{
 		ID: id, TenantID: p.TenantID, FirstName: in.FirstName, LastName: in.LastName,
 		Email: optional(in.Email), Phone: optional(in.Phone), GuardianName: optional(in.GuardianName),
-		TargetGroups: toStrings(in.TargetGroups),
+		TargetGroups: toStrings(in.TargetGroups), EmailAllowed: !in.NoEmail, PreferredChannel: optional(string(in.PreferredChannel)),
 	})
 	if err != nil {
 		return store.Member{}, fmt.Errorf("create member: %w", err)
@@ -167,6 +172,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 			TenantID: p.TenantID, ID: id, FirstName: details.FirstName, LastName: details.LastName,
 			Email: optional(details.Email), Phone: optional(details.Phone), GuardianName: optional(details.GuardianName),
 			TargetGroups: toStrings(details.TargetGroups), Active: in.Active,
+			EmailAllowed: !details.NoEmail, PreferredChannel: optional(string(details.PreferredChannel)),
 		})
 		if err != nil {
 			return fmt.Errorf("update member: %w", err)
@@ -200,6 +206,9 @@ func normalize(in Input) (Input, error) {
 	if slices.Contains(groups, ActiveYouth) && in.GuardianName == "" {
 		return Input{}, apperr.Invalid("Bitte bei aktiven Jugendlichen ein Elternteil angeben. E-Mail und Telefon gehören dann dieser Person.")
 	}
+	if in.PreferredChannel == channels.Email && (in.Email == "" || in.NoEmail) {
+		return Input{}, apperr.Invalid("Wer am liebsten per E-Mail erreicht wird, braucht eine E-Mail-Adresse, an die der Verein schreiben darf.")
+	}
 	return in, nil
 }
 
@@ -231,6 +240,8 @@ func changedFields(before store.Member, in Input, active bool) []string {
 		{"phone", value(before.Phone) == in.Phone},
 		{"guardianName", value(before.GuardianName) == in.GuardianName},
 		{"targetGroups", slices.Equal(before.TargetGroups, toStrings(in.TargetGroups))},
+		{"emailAllowed", before.EmailAllowed == !in.NoEmail},
+		{"preferredChannel", value(before.PreferredChannel) == string(in.PreferredChannel)},
 		{"active", before.Active == active},
 	} {
 		if !f.same {
