@@ -465,6 +465,8 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - **Abschnitte** fassen die Fragen bis zum nächsten Abschnitt auf einer eigenen Seite zusammen.
 - **Verzweigungen** (`goTo`) führen nur vorwärts oder zum Ende. Es gilt der Reihe nach: Ziel der gewählten Option (nur bei Einzelauswahl), Ziel der Frage, Ziel des Abschnitts nach seiner letzten Frage, sonst die nächste Frage.
 - Angenommen werden nur Antworten auf Fragen, die auf dem Weg durch das Formular lagen. Den Weg berechnen Backend und Frontend getrennt; `visited.testdata.json` prüft beide mit denselben Fällen.
+- **Diagramm:** Einzelauswahl mit höchstens sechs Antworten erscheint als Torte mit Zahlen daneben. Bei Mehrfachauswahl ergeben die Anteile kein Ganzes, dort und bei mehr Antworten stehen Balken.
+- **CSV:** `resultsCsv.ts` baut die Datei im Browser aus dem Ergebnis, das die Person ohnehin sehen darf: eine Zeile je Antwort, E-Mail-Adressen nur für die verantwortliche Person. Anonyme Umfragen liefern nur Summen. Semikolon und BOM sind für Excel. Texte, die wie eine Formel beginnen, bekommen ein `'` davor.
 
 ### Aufgaben
 

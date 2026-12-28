@@ -1,3 +1,4 @@
+import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import PersonSearchOutlinedIcon from "@mui/icons-material/PersonSearchOutlined";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -12,10 +13,12 @@ import { dataWhileAllowed } from "../../api/errors";
 import type { Survey } from "../../api/gen";
 import { getSurveyResultsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
+import { downloadCsv } from "../../shared/csv";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { AnswersCard } from "./AnswersCard";
 import { itemNumber } from "./form";
 import { QuestionResults } from "./QuestionResults";
+import { resultsCsv } from "./resultsCsv";
 
 const LinkButton = createLink(Button);
 
@@ -35,17 +38,24 @@ export function ResultsCard({ survey, responsible }: { survey: Survey; responsib
               <Typography variant="h6" component="h2">
                 {survey.status === "closed" ? "Ergebnis" : "Zwischenstand"}
               </Typography>
-              {firstAnswer && (
-                <LinkButton
-                  to="/vereine/$tenantId/umfragen/$surveyId"
-                  params={{ tenantId, surveyId: survey.id }}
-                  search={{ antwort: firstAnswer.id }}
-                  variant="outlined"
-                  startIcon={<PersonSearchOutlinedIcon />}
-                >
-                  Einzelne Antworten ansehen
-                </LinkButton>
-              )}
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+                {results && results.counted > 0 && (
+                  <Button startIcon={<DownloadOutlinedIcon />} onClick={() => downloadCsv(`Umfrage ${survey.name}`, resultsCsv(survey, results, responsible))}>
+                    CSV herunterladen
+                  </Button>
+                )}
+                {firstAnswer && (
+                  <LinkButton
+                    to="/vereine/$tenantId/umfragen/$surveyId"
+                    params={{ tenantId, surveyId: survey.id }}
+                    search={{ antwort: firstAnswer.id }}
+                    variant="outlined"
+                    startIcon={<PersonSearchOutlinedIcon />}
+                  >
+                    Einzelne Antworten ansehen
+                  </LinkButton>
+                )}
+              </Stack>
             </Stack>
             <ErrorAlert error={query.error} />
             {query.isPending && <CircularProgress />}

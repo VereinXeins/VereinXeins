@@ -192,6 +192,20 @@ describe("SurveyPage", () => {
     expect(await requests().find((r) => r.method === "POST")!.clone().json()).toMatchObject({ version: 2, sendMails: true });
   });
 
+  it("shows a pie and offers the answers as a file", async () => {
+    const createObjectURL = vi.fn<(file: Blob) => string>(() => "blob:x");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.download).toBe("Umfrage Sommerfest.csv");
+    });
+    open("/vereine/t1/umfragen/s1", { [`GET ${api}`]: survey, [`GET ${api}/distribution`]: distribution, [`GET ${api}/results`]: results });
+    expect(await screen.findByRole("img", { name: "Tortendiagramm zu Kommst du?. Ja: 1, Nein: 1" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "CSV herunterladen" }));
+    expect(click).toHaveBeenCalledOnce();
+    expect(await createObjectURL.mock.calls[0]?.[0].text()).toContain('"Joni Jung"');
+    click.mockRestore();
+  });
+
   it("assigns answers to members", async () => {
     open("/vereine/t1/umfragen/s1", {
       [`GET ${api}`]: survey, [`GET ${api}/distribution`]: distribution, [`GET ${api}/results`]: results, [`PUT ${api}/answers/a3/member`]: survey,
