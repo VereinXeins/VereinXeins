@@ -219,6 +219,7 @@ backend/
     platform/
       config/               Umgebungsvariablen
       database/             Pool, Migrationen (go:embed), InTx, InTenant, InTenantSnapshot
+      jobs/                 Hintergrundaufträge mit River; kein anderes Paket kennt River
       httpapi/              Echo, Middleware-Kette, Validator, Fehlerformat
     apperr/                 Fehler mit stabilem Code und deutscher Meldung
     access/                 Principal, Rollen, Bereichssichtbarkeit
@@ -280,6 +281,7 @@ flowchart TB
     subgraph persistence["Datenzugriff"]
         database["platform/database<br/>Transaktion · Migrationen"]
         store["store<br/>sqlc, generiert"]
+        jobs["platform/jobs<br/>Hintergrundaufträge"]
         database --> store
     end
 
@@ -288,6 +290,8 @@ flowchart TB
     app --> domain
     app --> modules
     app --> processes
+    cmd --> jobs
+    jobs --> pg
     processes --> users & tenantmodules
     surveys --> members & users & tenantmodules
     tasks --> areas & users & tenantmodules
@@ -339,7 +343,17 @@ Diese Regeln prüft `make check`:
 | --- | --- |
 | Der Kern importiert kein Modul, Module importieren einander nicht. Prozesse dürfen beide importieren, werden aber von keinem importiert. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
 | `queries/<modul>.sql` nennt nur Tabellen aus dem Schema des Moduls, `processes.sql` nur die aus `processes`, Kern-Queries keine davon | `internal/architecture` |
+| Nur `internal/platform/jobs` importiert River | `internal/architecture` |
 | Ein Modul oder Prozess ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommt es über die Services des Kerns | `internal/architecture` |
+
+**Hintergrundaufträge** ([ADR-0018](adr/0018-hintergrundauftraege-und-mails.md)): `internal/platform/jobs` führt Aufträge im Backend-Prozess aus, PostgreSQL ist die Warteschlange. Bisher legt noch kein Fachpaket Aufträge an; ohne angemeldeten Ausführenden startet sie nicht.
+
+- `Queue.Enqueue` speichert einen Auftrag in der Transaktion der Änderung, die ihn auslöst. `jobs.Handle` meldet an, wer ihn ausführt, `Queue.Every` legt regelmäßig einen an, solange kein gleicher offen ist, erstmals bei jedem Start.
+- Aufträge stehen im Schema `jobs` ohne Row-Level Security. Ihre Angaben dürfen deshalb nur Kennungen sein (`uuid.UUID`, `int64`), `jobs.Handle` lehnt alles andere ab. Was bei einem Fehler genau passiert ist, steht nur im Serverlog.
+- Ein Auftrag kann in seltenen Fällen zweimal laufen und prüft deshalb zuerst, ob noch etwas zu tun ist.
+- **Wiederholung:** bis zu 14 Versuche mit wachsenden Pausen, zusammen etwa ein Tag. `jobs.Permanent` markiert Fehler, bei denen ein weiterer Versuch nichts bringt. Ein Versuch dauert höchstens eine Minute, höchstens zwei Aufträge laufen gleichzeitig.
+- **Neustart:** Laufende Aufträge haben 8 Sekunden, um fertig zu werden, danach bricht die App sie ab und setzt sie nach dem Start ohne Verlust eines Versuchs fort. Nach einem Absturz geht es spätestens nach einigen Minuten weiter.
+- River ändert das Schema nie selbst. Verlangt eine neue Version andere Tabellen, schlägt `TestSchemaMatchesRiver` fehl und es braucht eine eigene Migration.
 
 **Ein neues Fachpaket anlegen:**
 

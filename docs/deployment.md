@@ -161,7 +161,7 @@ sudo /opt/vereinxeins/app/restore.sh /opt/vereinxeins/backups/<datei>.dump
 
 - `secrets.env` enthält die Datenbankpasswörter und den Einrichtungscode und existiert nur auf der VM. Geht die Datei verloren, passt eine neue nicht zur vorhandenen Datenbank.
 - Vor jedem Deployment entsteht eine Sicherung, die letzten 14 bleiben. Sicherungen vor einem [Zurücksetzen](#testserver-zurücksetzen) bleiben zusätzlich in `reset-backups/`. Alle liegen **nur auf der VM** ([offen](#offen-sicherung-und-wiederherstellung)).
-- `restore.sh` bereitet die Sicherung samt fehlender Migrationen in einer eigenen Datenbank vor, sichert den aktuellen Stand und tauscht dann beide.
+- `restore.sh` bereitet die Sicherung samt fehlender Migrationen in einer eigenen Datenbank vor, verwirft darin alle Hintergrundaufträge, damit nichts doppelt läuft, sichert den aktuellen Stand und tauscht dann beide.
 
 **Migration fehlgeschlagen (`Dirty database version N`):** Die alte Version läuft weiter, aber weitere Deployments scheitern. Postgres verwirft eine fehlgeschlagene Migrationsdatei als Ganzes, sofern sie keine eigenen `COMMIT`-Anweisungen enthält. Migration korrigieren, dann auf der VM den Stand auf die Vorgängerversion setzen und neu deployen:
 

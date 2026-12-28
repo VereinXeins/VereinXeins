@@ -21,6 +21,8 @@ const (
 	processesDir  = "internal/processes/"
 	queriesDir    = "internal/store/queries"
 	migrationsDir = "internal/platform/database/migrations"
+	jobsDir       = "internal/platform/jobs/"
+	river         = "github.com/riverqueue/"
 	core          = "core"
 	processes     = "processes"
 )
@@ -44,6 +46,7 @@ func TestModuleBoundaries(t *testing.T) {
 func TestViolationsAreFound(t *testing.T) {
 	const migration = `CREATE TABLE areas (id bigint); CREATE SCHEMA tasks; CREATE TABLE tasks.items (id bigint);
 		CREATE SCHEMA booking; CREATE TABLE IF NOT EXISTS booking.slots (id bigint);
+		CREATE SCHEMA jobs; CREATE TABLE jobs.river_job (id bigint);
 		CREATE SCHEMA processes; CREATE TABLE processes.runs (id bigint);`
 	goFile := func(imports, body string) string { return "package x\nimport " + imports + "\n" + body }
 
@@ -78,6 +81,10 @@ func TestViolationsAreFound(t *testing.T) {
 		"process calls own query":          {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListRuns() }"), false},
 		"process calls module query":       {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListItems() }"), true},
 		"process calls core query":         {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListAreas() }"), true},
+		"core uses River":                  {"internal/areas/a.go", goFile(`_ "github.com/riverqueue/river"`, ""), true},
+		"wiring uses River":                {"internal/app/a.go", goFile(`_ "github.com/riverqueue/river"`, ""), true},
+		"queue uses River":                 {"internal/platform/jobs/a.go", goFile(`_ "github.com/riverqueue/river/rivertype"`, ""), false},
+		"core queries table of the queue":  {queriesDir + "/areas.sql", "-- name: A :many\nSELECT * FROM jobs.river_job", true},
 		"test of module uses other module": {"internal/modules/tasks/a_test.go", goFile(`_ "example.org/internal/modules/booking"`, ""), false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -159,13 +166,17 @@ func checkGoFiles(t *testing.T, project fs.FS, queryOwner map[string]string) []s
 		if err != nil || d.IsDir() || !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
 			return err
 		}
-		isWiring := slices.ContainsFunc(wiring, func(prefix string) bool { return strings.HasPrefix(file, prefix) })
-		if isWiring {
-			return nil
-		}
 		parsed, err := parser.ParseFile(token.NewFileSet(), file, read(t, project, file), parser.SkipObjectResolution)
 		if err != nil {
 			return err
+		}
+		usesRiver := slices.ContainsFunc(parsed.Imports, func(spec *ast.ImportSpec) bool { return strings.HasPrefix(strings.Trim(spec.Path.Value, `"`), river) })
+		if usesRiver && !strings.HasPrefix(file, jobsDir) {
+			found = append(found, file+": only "+jobsDir+" may use River")
+		}
+		isWiring := slices.ContainsFunc(wiring, func(prefix string) bool { return strings.HasPrefix(file, prefix) })
+		if isWiring {
+			return nil
 		}
 		owner := ownerOf(file)
 		for _, spec := range parsed.Imports {
