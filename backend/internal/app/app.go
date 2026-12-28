@@ -15,6 +15,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/httpapi"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/system"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenants"
@@ -27,6 +28,8 @@ type Options struct {
 	SetupCode      string
 	SecureCookie   bool
 	TrustedProxies []*net.IPNet
+	// Processes are the ones clubs can run. Without any, operators are not offered the module.
+	Processes []processes.Definition
 }
 
 // Aliases give each embedded handler a distinct field name.
@@ -42,6 +45,7 @@ type (
 	surveyHandler = surveys.Handler
 	setupHandler  = tenantsetup.Handler
 	taskHandler   = tasks.Handler
+	runHandler    = processes.Handler
 )
 
 // server combines the feature handlers into the generated api.StrictServerInterface.
@@ -57,12 +61,21 @@ type server struct {
 	*surveyHandler
 	*setupHandler
 	*taskHandler
+	*runHandler
 }
 
 func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http.Handler, error) {
 	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SetupCode: opts.SetupCode})
 	if err != nil {
 		return nil, err
+	}
+	processSvc, err := processes.NewService(pool, opts.Processes...)
+	if err != nil {
+		return nil, err
+	}
+	modules := []tenantmodules.Manifest{surveys.Manifest, tasks.Manifest}
+	if len(opts.Processes) > 0 {
+		modules = append(modules, processes.Manifest)
 	}
 
 	return httpapi.New(httpapi.Options{
@@ -75,10 +88,11 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (http
 			audit.NewHandler(audit.NewService(pool)),
 			tenants.NewHandler(tenants.NewService(pool)),
 			members.NewHandler(members.NewService(pool)),
-			tenantmodules.NewHandler(tenantmodules.NewService(pool, surveys.Manifest, tasks.Manifest)),
+			tenantmodules.NewHandler(tenantmodules.NewService(pool, modules...)),
 			surveys.NewHandler(surveys.NewService(pool)),
 			tenantsetup.NewHandler(tenantsetup.NewService(pool)),
 			tasks.NewHandler(tasks.NewService(pool)),
+			processes.NewHandler(processSvc),
 		},
 		Session:        auth.Middleware(authSvc),
 		Authenticate:   auth.RequireSession,

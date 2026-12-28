@@ -84,6 +84,12 @@ type Colleague struct {
 	Active      bool
 	admin       bool
 	areaIDs     []int64
+	departments []access.Department
+}
+
+// HasDepartment is false for deactivated accounts, which keep their departments.
+func (c Colleague) HasDepartment(d access.Department) bool {
+	return c.Active && slices.Contains(c.departments, d)
 }
 
 // CanAccess tells whether the person can see the area and what belongs to it.
@@ -100,7 +106,7 @@ func Directory(ctx context.Context, q *store.Queries, p access.Principal) ([]Col
 	}
 	out := make([]Colleague, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active, admin: r.Admin, areaIDs: r.AreaIds})
+		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active, admin: r.Admin, areaIDs: r.AreaIds, departments: access.DepartmentsFromStrings(r.Departments)})
 	}
 	return out, nil
 }

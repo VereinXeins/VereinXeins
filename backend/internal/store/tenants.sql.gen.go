@@ -200,7 +200,7 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 }
 
 const listMemberNames = `-- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin, m.departments,
        ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -213,6 +213,7 @@ type ListMemberNamesRow struct {
 	DisplayName string
 	Active      bool
 	Admin       bool
+	Departments []string
 	AreaIds     []int64
 }
 
@@ -230,6 +231,7 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 			&i.DisplayName,
 			&i.Active,
 			&i.Admin,
+			&i.Departments,
 			&i.AreaIds,
 		); err != nil {
 			return nil, err

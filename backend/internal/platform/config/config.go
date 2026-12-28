@@ -22,6 +22,8 @@ type Config struct {
 	// MigrateOnStart is off where migrations run as a separate step with their own database role.
 	MigrateOnStart bool
 	TrustedProxies []*net.IPNet
+	// SampleProcess offers an invented process to try out runs locally.
+	SampleProcess bool
 }
 
 func Load() (Config, error) {
@@ -57,6 +59,11 @@ func Load() (Config, error) {
 	cfg.MigrateOnStart, err = strconv.ParseBool(getenv("MIGRATE_ON_START", "true"))
 	if err != nil {
 		return Config{}, fmt.Errorf("MIGRATE_ON_START: %w", err)
+	}
+
+	cfg.SampleProcess, err = strconv.ParseBool(getenv("SAMPLE_PROCESS", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("SAMPLE_PROCESS: %w", err)
 	}
 
 	for cidr := range strings.SplitSeq(os.Getenv("TRUSTED_PROXIES"), ",") {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
@@ -36,7 +37,7 @@ func TestEveryTenantTableHasRowLevelSecurity(t *testing.T) {
 
 // Each query below lacks the tenant filter on purpose.
 func TestDatabaseHidesOtherTenants(t *testing.T) {
-	e := newEnv(t)
+	e := newEnvWith(t, processOptions(sample.Definition))
 	ctx := context.Background()
 	admin := setupAdmin(t, e)
 	first := e.tenant
@@ -44,11 +45,13 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 	area := listAreas(admin)[0]
 	createOffice(admin, area.Id, api.OfficeInput{Name: "Leitung", HolderId: &user.Id})
 	// Switched on without the API, whose platform entry in the log would be visible without a tenant on purpose.
-	if _, err := e.owner.Exec(ctx, "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'tasks', true)", first); err != nil {
+	if _, err := e.owner.Exec(ctx, "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'tasks', true), ($1, 'processes', true)", first); err != nil {
 		t.Fatal(err)
 	}
 	task := addStep(admin, createTask(admin, taskInput(area.Id, "Halle buchen")), "Anrufen")
 	comment(admin, task, "Eilt")
+	giveDepartments(admin, adminID(admin), "events")
+	startRun(admin)
 	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
 
 	count := func(tenant uuid.UUID, table string) (n int) {
@@ -66,7 +69,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		}
 		return n
 	}
-	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tasks.tasks", "tasks.steps", "tasks.comments"} {
+	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tasks.tasks", "tasks.steps", "tasks.comments", "processes.runs", "processes.steps"} {
 		if count(first, table) == 0 {
 			t.Errorf("%s: own rows are hidden", table)
 		}

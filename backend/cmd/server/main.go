@@ -15,6 +15,8 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/config"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 )
 
 func main() {
@@ -83,8 +85,13 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	var offered []processes.Definition
+	if cfg.SampleProcess {
+		offered = append(offered, sample.Definition)
+	}
 	handler, err := app.NewHTTPHandler(pool, logger, app.Options{
 		SessionTTL: cfg.SessionTTL, SetupCode: cfg.SetupCode, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
+		Processes: offered,
 	})
 	if err != nil {
 		return err
