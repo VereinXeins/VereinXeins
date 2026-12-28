@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
 
-// jsdom has no layout, so the router has nothing to scroll.
+// jsdom has no layout, so there is nothing to scroll.
 window.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};

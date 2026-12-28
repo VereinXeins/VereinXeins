@@ -126,6 +126,24 @@ export function describeItem(items: SurveyItem[], index: number): string {
     .join(" · ");
 }
 
+// The first thing that keeps a form from being saved, in the order people fill it in.
+export function missingInItems(items: SurveyItem[]): string | undefined {
+  const isBlank = (text: string) => text.trim() === "";
+  for (const [i, item] of items.entries()) {
+    const where = itemName(items, i);
+    if (isBlank(item.title)) {
+      return item.type === "section" ? `${where} hat noch keinen Titel.` : `${where} hat noch keinen Text.`;
+    }
+    if (item.statements?.some((s) => isBlank(s.label))) {
+      return `${where}: Eine Aussage ist noch leer.`;
+    }
+    if (item.options?.some((o) => isBlank(o.label))) {
+      return `${where}: Eine Antwortoption ist noch leer.`;
+    }
+  }
+  return items.some((i) => i.type !== "section") ? undefined : "Es fehlt noch eine Frage.";
+}
+
 export type Values = Record<string, SurveyValue | undefined>;
 
 const sectionBefore = (items: SurveyItem[], index: number) => items.slice(0, index).findLast((i) => i.type === "section");
