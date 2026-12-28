@@ -24,6 +24,7 @@ func updateOf(m api.Member) api.UpdateMemberRequest {
 	return api.UpdateMemberRequest{
 		Version: m.Version, FirstName: m.FirstName, LastName: m.LastName, Email: m.Email, Phone: m.Phone,
 		GuardianName: m.GuardianName, TargetGroups: m.TargetGroups, Active: m.Active,
+		EmailAllowed: m.EmailAllowed, PreferredChannel: m.PreferredChannel,
 	}
 }
 
@@ -115,6 +116,50 @@ func TestMemberInputIsValidated(t *testing.T) {
 	admin.mustDo(http.StatusCreated, "POST", "/t/members", valid, &m)
 	if m.FirstName != "Jan" || m.GuardianName == nil || *m.GuardianName != "Petra Fantasie" || m.Phone != nil {
 		t.Errorf("unexpected member: %+v", m)
+	}
+}
+
+func TestMemberContactSettings(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	m := createMember(admin, "Mia")
+	path := "/t/members/" + m.Id.String()
+	if !m.EmailAllowed || m.PreferredChannel != nil {
+		t.Fatalf("mails must be allowed by default and no wish assumed: %+v", m)
+	}
+	prefer := func(c api.MemberChannel) *api.MemberChannel { return &c }
+	address, no := "mia@example.org", false
+
+	in := updateOf(m)
+	in.PreferredChannel = prefer("email")
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", path, in)
+	in.Email = &address
+	in.EmailAllowed = false
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", path, in)
+	in.PreferredChannel = prefer("website")
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", path, in)
+	in.PreferredChannel = prefer("whatsapp")
+	admin.mustDo(http.StatusOK, "PUT", path, in, &m)
+	if m.EmailAllowed || m.PreferredChannel == nil || *m.PreferredChannel != "whatsapp" || m.Version != 2 {
+		t.Errorf("settings were not saved: %+v", m)
+	}
+	admin.mustDo(http.StatusOK, "PUT", path, updateOf(m), &m)
+	if m.Version != 2 {
+		t.Error("unchanged settings count as a change")
+	}
+	in = updateOf(m)
+	in.EmailAllowed, in.PreferredChannel = true, nil
+	var reset api.Member
+	admin.mustDo(http.StatusOK, "PUT", path, in, &reset)
+	if !reset.EmailAllowed || reset.PreferredChannel != nil {
+		t.Errorf("settings were not reset: %+v", reset)
+	}
+
+	admin.mustDo(http.StatusCreated, "POST", "/t/members", api.CreateMemberRequest{
+		FirstName: "Jan", LastName: "Fantasie", Email: &address, TargetGroups: []api.TargetGroup{}, EmailAllowed: &no, PreferredChannel: prefer("in_person"),
+	}, &m)
+	if m.EmailAllowed || *m.PreferredChannel != "in_person" {
+		t.Errorf("settings of a new member were ignored: %+v", m)
 	}
 }
 

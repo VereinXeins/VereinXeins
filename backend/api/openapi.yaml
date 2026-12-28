@@ -1803,7 +1803,7 @@ components:
     Member:
       type: object
       description: A person of the club who needs no account. With guardianName, email and phone belong to that parent.
-      required: [id, version, firstName, lastName, targetGroups, active]
+      required: [id, version, firstName, lastName, targetGroups, emailAllowed, active]
       properties:
         id: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/Version" }
@@ -1815,7 +1815,14 @@ components:
         targetGroups:
           type: array
           items: { $ref: "#/components/schemas/TargetGroup" }
+        emailAllowed: { type: boolean, description: Whether the club may write to the e-mail address. }
+        preferredChannel: { $ref: "#/components/schemas/MemberChannel" }
         active: { type: boolean }
+
+    MemberChannel:
+      type: string
+      description: How a member would like to be reached. Missing if no wish is known.
+      enum: [email, whatsapp, signal, in_person]
 
     CreateMemberRequest:
       type: object
@@ -1829,6 +1836,8 @@ components:
         targetGroups:
           type: array
           items: { $ref: "#/components/schemas/TargetGroup" }
+        emailAllowed: { type: boolean, default: true }
+        preferredChannel: { $ref: "#/components/schemas/MemberChannel" }
 
     ImportMembersRequest:
       type: object
@@ -1870,7 +1879,7 @@ components:
 
     UpdateMemberRequest:
       type: object
-      required: [version, firstName, lastName, targetGroups, active]
+      required: [version, firstName, lastName, targetGroups, emailAllowed, active]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         firstName: { $ref: "#/components/schemas/PersonName" }
@@ -1881,6 +1890,8 @@ components:
         targetGroups:
           type: array
           items: { $ref: "#/components/schemas/TargetGroup" }
+        emailAllowed: { type: boolean }
+        preferredChannel: { $ref: "#/components/schemas/MemberChannel" }
         active: { type: boolean }
 
     ModuleKey:

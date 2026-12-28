@@ -347,8 +347,18 @@ export type Member = {
     phone?: string;
     guardianName?: string;
     targetGroups: Array<TargetGroup>;
+    /**
+     * Whether the club may write to the e-mail address.
+     */
+    emailAllowed: boolean;
+    preferredChannel?: MemberChannel;
     active: boolean;
 };
+
+/**
+ * How a member would like to be reached. Missing if no wish is known.
+ */
+export type MemberChannel = 'email' | 'whatsapp' | 'signal' | 'in_person';
 
 export type CreateMemberRequest = {
     firstName: PersonName;
@@ -357,6 +367,8 @@ export type CreateMemberRequest = {
     phone?: Phone;
     guardianName?: PersonName;
     targetGroups: Array<TargetGroup>;
+    emailAllowed?: boolean;
+    preferredChannel?: MemberChannel;
 };
 
 export type ImportMembersRequest = {
@@ -405,6 +417,8 @@ export type UpdateMemberRequest = {
     phone?: Phone;
     guardianName?: PersonName;
     targetGroups: Array<TargetGroup>;
+    emailAllowed: boolean;
+    preferredChannel?: MemberChannel;
     active: boolean;
 };
 

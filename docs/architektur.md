@@ -327,6 +327,8 @@ flowchart TB
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied, ein genutzter Kanal. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
+**Kontakt zu Mitgliedern:** Ist eine E-Mail-Adresse hinterlegt, darf der Verein dorthin schreiben, solange `email_allowed` nicht abgeschaltet ist. Das gilt auch für importierte Mitglieder. `preferred_channel` ist ein Wunsch und bleibt leer, wenn keiner bekannt ist; E-Mail geht nur mit erlaubter Adresse. Bei Mitgliedern mit Elternteil gilt beides für das Elternteil. Noch wertet nichts diese Angaben aus, das kommt mit dem Versand von Einladungen.
+
 **Postfach eines Vereins:** Die App hat keinen eigenen Mailversand, `internal/mail` meldet sich am Mailserver des Vereins an (über `go-mail`).
 
 - Angaben und Testmail sind Admins vorbehalten. Eine Testmail geht an den Anmeldenamen des Admins. `tested_at` heißt nur, dass der Mailserver sie angenommen hat. Jede Änderung der Angaben setzt es zurück.
@@ -553,6 +555,8 @@ erDiagram
         text phone "optional"
         text guardian_name "optional, dann gehören E-Mail und Telefon dem Elternteil"
         text[] target_groups "Zielgruppen"
+        boolean email_allowed "Vorgabe: ja"
+        text preferred_channel "optional: E-Mail, WhatsApp, Signal, persönlich"
         boolean active
         bigint version
         timestamptz created_at
