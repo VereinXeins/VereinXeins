@@ -17,6 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantsetup"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
@@ -56,7 +57,8 @@ func WithPassword(password string) []Account {
 
 var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
 
-func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
+// Run starts one run of each given process. Without any, the module for processes stays off.
+func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account, definitions ...processes.Definition) error {
 	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: time.Minute})
 	if err != nil {
 		return err
@@ -75,7 +77,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 	}
 	y, m, d := time.Now().In(berlin).Date()
 
-	s := &seeder{pool: pool, today: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), auth: authSvc, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
+	s := &seeder{pool: pool, today: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), auth: authSvc, processes: definitions, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
 	for _, a := range accounts {
 		// The services leave this to the API, which would later refuse the login.
 		if n := utf8.RuneCountInString(a.Password); n < 8 || n > 256 {
@@ -95,6 +97,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 		{"members", s.createMembers},
 		{"surveys", s.createSurveys},
 		{"tasks", s.createTasks},
+		{"processes", s.startProcesses},
 		{"finished setup", s.finishSetup},
 	} {
 		if err := step.run(ctx); err != nil {
@@ -107,10 +110,11 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account) error {
 type office struct{ area, name string }
 
 type seeder struct {
-	pool     *pgxpool.Pool
-	auth     *auth.Service
-	accounts map[string]Account
-	tenantID uuid.UUID
+	pool      *pgxpool.Pool
+	auth      *auth.Service
+	processes []processes.Definition
+	accounts  map[string]Account
+	tenantID  uuid.UUID
 	// today is the day in Germany as midnight UTC, the form in which the services expect dates.
 	today   time.Time
 	areaIDs map[string]int64

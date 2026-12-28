@@ -146,6 +146,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Abläufe | `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
@@ -230,7 +231,8 @@ backend/
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
     modules/surveys/        Modul Umfragen (Prozess S01)
     modules/tasks/          Modul Aufgaben
-    architecture/           Test für die Grenzen zwischen Kern und Modulen
+    processes/              Abläufe: Beschreibung, Durchgänge und Schritte; sample/ ist ein erfundener Ablauf
+    architecture/           Test für die Grenzen zwischen Kern, Modulen und Prozessen
     system/                 Health-Check
     devseed/                Demoverein und -konten über die regulären Services
     testsupport/            frische Testdatenbank je Test
@@ -264,6 +266,8 @@ flowchart TB
         tasks["modules/tasks<br/>Aufgaben"]
     end
 
+    processes["processes<br/>Abläufe"]
+
     subgraph core["Gemeinsamer Kern"]
         audit["audit<br/>Protokoll"]
         access["access<br/>Principal · Rollen · Bereiche"]
@@ -280,10 +284,12 @@ flowchart TB
 
     app --> domain
     app --> modules
+    app --> processes
+    processes --> users & tenantmodules
     surveys --> members & users & tenantmodules
     tasks --> areas & users & tenantmodules
-    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks --> core
-    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks --> database
+    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks & processes --> core
+    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks & processes --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -292,7 +298,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,tenantmodules,tenantsetup,surveys,tasks,system navy
+    class tenants,users,auth,areas,members,tenantmodules,tenantsetup,surveys,tasks,processes,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -307,7 +313,7 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen und Aufgaben tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen, Aufgaben und Durchgänge von Abläufen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
@@ -315,7 +321,7 @@ flowchart TB
 
 ### Kern und Module
 
-Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Alles andere ist Kern.
+Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Darüber liegen die [Prozesse](#abläufe) in `internal/processes/` und `frontend/src/processes/` ([ADR-0017](adr/0017-prozessschicht.md)). Alles andere ist Kern.
 
 - **Steckbrief:** Jedes Modul hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
 - **Freischaltung:** Nur Betreiber schalten Module je Verein ein und aus (Admin-Bereich, „Module“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
@@ -326,9 +332,9 @@ Diese Regeln prüft `make check`:
 
 | Regel | Prüfung |
 | --- | --- |
-| Der Kern importiert kein Modul, Module importieren einander nicht. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
-| `queries/<modul>.sql` nennt nur Tabellen aus dem Schema des Moduls, Kern-Queries keine Modultabellen | `internal/architecture` |
-| Ein Modul ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommt es über die Services des Kerns | `internal/architecture` |
+| Der Kern importiert kein Modul, Module importieren einander nicht. Prozesse dürfen beide importieren, werden aber von keinem importiert. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
+| `queries/<modul>.sql` nennt nur Tabellen aus dem Schema des Moduls, `processes.sql` nur die aus `processes`, Kern-Queries keine davon | `internal/architecture` |
+| Ein Modul oder Prozess ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommt es über die Services des Kerns | `internal/architecture` |
 
 **Ein neues Fachpaket anlegen:**
 
@@ -352,6 +358,7 @@ Diese Regeln prüft `make check`:
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
 | `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
 | `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
+| `SAMPLE_PROCESS` | `false` | `true` bietet einen erfundenen Ablauf zum Ausprobieren an; nur lokal, gesetzt in `docker-compose.yml` |
 | `SEED_PASSWORD` | – | nur für `/server seed`: Passwort der Demokonten auf einem Testserver |
 
 Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
@@ -386,6 +393,19 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
 
+### Abläufe
+
+- Ein Ablauf ist ein Go-Wert (`processes.Definition`): verantwortliches Ressort, wer starten darf und die Schritte mit Zuständigkeit, Frist in Tagen zum Stichtag, Bedingung und Reihenfolge. `cmd/server` übergibt die angebotenen an `app.Options.Processes`; eine fehlerhafte Beschreibung verhindert den Start des Servers. Zurzeit gibt es nur den erfundenen Beispielablauf für Tests und lokale Demodaten.
+- Kennt der Server keinen Ablauf, fehlt „Abläufe“ in der Modulliste der Betreiber.
+- Beim Start werden die Schritte in den Durchgang kopiert. Danach zählt nur noch die Kopie: Auch wenn sich der Ablauf ändert oder entfällt, bleibt der Durchgang bearbeitbar.
+- Alle Schritte werden von Hand erledigt, auch grüne. Übernehmen zeigt den anderen im Ressort, wer sich kümmert, und sperrt nichts.
+- Ein Schritt lässt sich erst abschließen, wenn die Schritte davor abgeschlossen sind. Entfallen kann er nur, wenn er eine Bedingung hat. Wieder öffnen geht, solange kein Schritt abgeschlossen ist, der darauf aufbaut.
+- Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften.
+- Ein neuer Stichtag verschiebt die Fristen offener Schritte um dieselbe Zahl von Tagen.
+- Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
+- Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
+- Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können.
+
 ### Startseite
 
 - `app/HomePage.tsx` setzt die Seite aus Kern und Modulen zusammen. Hat kein eigener Verein das Modul Aufgaben, entfällt „Deine Aufgaben“; ohne Aufgaben und Umfragen entfällt auch der Kalender.
@@ -416,6 +436,9 @@ erDiagram
     memberships |o--o{ tasks : "verantwortet, vertritt, legt an"
     tasks ||--o{ steps : "hat"
     tasks ||--o{ comments : "hat"
+    memberships ||--o{ runs : "verantwortet"
+    runs ||--o{ run_steps : "hat"
+    memberships |o--o{ run_steps : "übernimmt, schließt ab"
     memberships ||--o{ comments : "schreibt"
     tenants |o--o{ audit_log : "gehört zu"
     users ||--o{ sessions : "ist angemeldet mit"
@@ -585,6 +608,40 @@ erDiagram
         text text
         timestamptz created_at
     }
+    runs {
+        uuid id PK
+        uuid tenant_id FK
+        text process_key "Schlüssel des Ablaufs im Code"
+        integer process_version
+        text process_name
+        text owner_department "verantwortliches Ressort"
+        text title
+        date event_date "Stichtag"
+        bigint responsible_id FK
+        text state "running | completed | cancelled"
+        timestamptz closed_at "leer: läuft"
+        bigint version
+        timestamptz created_at
+    }
+    run_steps {
+        uuid id PK
+        uuid tenant_id FK
+        uuid run_id FK
+        integer position "eindeutig je Durchgang"
+        text key "eindeutig je Durchgang"
+        text title
+        text instruction
+        text condition "optional"
+        text department "leer: verantwortliche Person"
+        text light "red | yellow | green"
+        date due_date "optional"
+        text[] after_steps "Schlüssel der Schritte davor"
+        text checks_step "optional, geprüfter Schritt"
+        text state "open | done | skipped"
+        bigint claimed_by FK "optional"
+        bigint closed_by FK "leer: offen"
+        timestamptz closed_at "leer: offen"
+    }
     user_areas {
         uuid tenant_id FK
         bigint user_id PK, FK
@@ -641,6 +698,8 @@ erDiagram
 | `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
 | `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge. Werden gelöscht |
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
+| `processes.runs` | Durchgang eines Ablaufs. Wird abgeschlossen oder abgebrochen statt gelöscht |
+| `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
 | `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
@@ -667,6 +726,7 @@ frontend/src/
     errors.ts               Fehlercodes und Meldungen
   features/<feature>/       Seiten, Dialoge, Hooks und Tests eines Fachbereichs
   modules/<modul>/          dasselbe für zuschaltbare Module
+  processes/                Abläufe; darf Kern und Module nutzen
   shared/                   wirklich geteilte UI-Bausteine und Formatierung
 ```
 
@@ -684,6 +744,8 @@ frontend/src/
 | `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | Mitglied, wenn das Modul eingeschaltet ist |
 | `/vereine/{id}/aufgaben/alle` | Alle Aufgaben der eigenen Bereiche mit Filtern, die in der Adresse stehen | wie oben |
 | `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: Admin, Verantwortliche, Vertretung, wer sie angelegt hat) |
+| `/vereine/{id}/ablaeufe` | Abläufe, an denen eigene Ressorts beteiligt sind; `?beendet=true` zeigt auch beendete | Mitglied, wenn das Modul eingeschaltet ist (Starten: vorgesehene Ressorts) |
+| `/vereine/{id}/ablaeufe/{runId}` | Durchgang mit seinen Schritten | verantwortliche Person und beteiligte Ressorts |
 | `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |

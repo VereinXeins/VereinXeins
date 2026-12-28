@@ -68,7 +68,7 @@ Kandidaten: Simulator, KI-Assistent, Asana-Import, Anbindung an den Jugendplaner
 
 [ADR-0017](adr/0017-prozessschicht.md): Abläufe stehen im Code, einzelne Durchgänge in der Datenbank, Prozesse nutzen Module. Als erster Prozess ist S02 Bewirtung vorgeschlagen, danach K01 Heimspieltag.
 
-**Antwort:**
+**Antwort:** Ja. Die Schicht ist gebaut, Kanäle je Verein und Hintergrundaufträge folgen vor S02.
 
 ### F11: Wer sieht einen laufenden Prozess, und wer übernimmt ihn?
 

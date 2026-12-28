@@ -7,6 +7,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 )
 
 func main() {
@@ -31,7 +32,7 @@ func run() error {
 	}
 	defer pool.Close()
 
-	if err := devseed.Run(ctx, pool, devseed.Accounts); err != nil {
+	if err := devseed.Run(ctx, pool, devseed.Accounts, sample.Definition); err != nil {
 		return err
 	}
 	fmt.Println("Demo data created. Accounts (username / password):")

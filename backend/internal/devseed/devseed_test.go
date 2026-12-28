@@ -3,6 +3,7 @@ package devseed_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,8 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/testsupport"
 )
 
@@ -81,6 +84,9 @@ func TestRun(t *testing.T) {
 			t.Errorf("%s: got %+v, want %+v", acc.Username, got, want[i])
 		}
 
+		if slices.Contains(principal.Modules, processes.Manifest.Key) {
+			t.Errorf("%s: processes are switched on although none was given", acc.Username)
+		}
 		if !account.Memberships[0].Setup.Finished {
 			t.Errorf("%s: the demo club still asks for its setup", acc.Username)
 		}
@@ -96,6 +102,39 @@ func TestRun(t *testing.T) {
 
 	if err := devseed.Run(ctx, pool, devseed.Accounts); !errors.Is(err, devseed.ErrNotEmpty) {
 		t.Fatalf("second run: got %v, want ErrNotEmpty", err)
+	}
+}
+
+func TestRunSeedsGivenProcesses(t *testing.T) {
+	pool, _ := testsupport.NewDatabase(t)
+	ctx := context.Background()
+	if err := devseed.Run(ctx, pool, devseed.Accounts, sample.Definition); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, err := processes.NewService(pool, sample.Definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, acc := range devseed.Accounts {
+		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, auth.Client{IP: "127.0.0.1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		principal, err := account.In(account.Memberships[0].TenantID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runs, err := svc.List(ctx, principal, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(runs) != 1 || runs[0].NextStep() == nil || runs[0].NextStep().Key != "approval" {
+			t.Errorf("%s: got %+v, want one run waiting for its approval", acc.Username, runs)
+		}
 	}
 }
 

@@ -1,6 +1,6 @@
 # 0017: Gemeinsame Schicht für Prozesse über Kern und Modulen
 
-- **Status:** vorgeschlagen
+- **Status:** angenommen, Umsetzung schrittweise
 - **Datum:** 2026-12-28
 
 ## Kontext
@@ -51,7 +51,7 @@ Die Vorgabe aus der Schablone bleibt maßgeblich. Vereine ändern Prozesse nicht
 
 Schritte sind **keine** Aufgaben des Moduls `tasks`. Eine Aufgabe gehört zu einem Bereich und Personen, ein Schritt zu einem Ressort; auch die Rechte unterscheiden sich. Als Kopie in beiden Modellen gäbe es zwei Zustände, die auseinanderlaufen. Die Startseite und „Meine Aufgaben“ zeigen beides zusammen, wie der Kalender es heute mit Aufgaben und Umfragen macht.
 
-Eine Person aus dem Ressort übernimmt einen Schritt sichtbar für die anderen. Hat beim Start niemand das nötige Ressort, weist die App darauf hin.
+Eine Person aus dem Ressort übernimmt einen Schritt sichtbar für die anderen. Ein versehentlich abgeschlossener Schritt lässt sich wieder öffnen, solange kein späterer darauf aufbaut. Hat beim Start niemand das nötige Ressort, weist die App darauf hin.
 
 ### Rechte
 
@@ -100,6 +100,8 @@ Je Punkt ein eigener PR, der für sich live gehen kann:
 4. Hintergrundaufträge und danach E-Mail-Versand, zuerst für Umfragen ([ADR-0018](0018-hintergrundauftraege-und-mails.md))
 5. S02 nach seiner Vorgabe; offene Fragen dazu werden erst dann geklärt
 6. K01 mit Umfrage; damit ist auch die Verbindung zu einem Modul belegt
+
+Umgesetzt ist Punkt 1. Angaben beim Start und Ergebnisse an Schritten kommen mit S02 dazu.
 
 Bis S02 fertig ist, prüft ein erfundener Beispielablauf die Schicht. Er ist nur in Tests und in den lokalen Demodaten vorhanden. „Abläufe“ bleibt so lange für alle Vereine ausgeschaltet.
 

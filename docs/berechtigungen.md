@@ -15,7 +15,7 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 
 Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Die Liste ist fest (`access.Department`), Admins ordnen sie unter „Konten“ zu.
 
-Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie regeln den Zugriff auf Mitglieder und wer einen Prozess anstoßen darf, bisher bei [Umfragen](#umfragen). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
+Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie regeln den Zugriff auf Mitglieder und wer einen Prozess anstoßen darf, bei [Umfragen](#umfragen) und [Abläufen](#abläufe). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
 
 ### Umfragen
 
@@ -47,6 +47,18 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet oder Admin ist. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sehen und bearbeiten nur Admins; neue lassen sich dort nicht anlegen.
+
+### Abläufe
+
+Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+
+- Starten kann, wer eines der Ressorts hat, die der Ablauf dafür vorsieht. Wer startet, ist verantwortlich.
+- Sehen können ihn die verantwortliche Person, das verantwortliche Ressort und alle Ressorts mit einem Schritt. Für alle anderen, auch Admins, gibt es ihn nicht (404).
+- Stichtag und Titel ändern, abschließen und abbrechen kann nur die verantwortliche Person.
+- Einen Schritt übernehmen, erledigen, entfallen lassen und wieder öffnen kann jede Person in dessen Ressort. Schritte ohne Ressort gehören der verantwortlichen Person.
+- Wer einen Schritt erledigt hat, kann ihn nicht selbst prüfen oder freigeben.
+- Wer das Ressort verliert, sieht den Ablauf sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
+- Fällt die verantwortliche Person aus, kann bisher niemand für sie einspringen ([F11](offene-fragen.md)).
 
 ### Betreiber
 
@@ -87,6 +99,8 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
+| Abläufe sehen | mit beteiligtem Ressort oder als verantwortliche Person | mit beteiligtem Ressort oder als verantwortliche Person | – | – |
+| Abläufe starten, Schritte erledigen | nur mit dem vorgesehenen Ressort | nur mit dem vorgesehenen Ressort | – | – |
 | Protokoll des Vereins lesen | ✓ | – | – | – |
 
 ## Regeln
