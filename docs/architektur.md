@@ -141,10 +141,11 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
 | Start | `/api/overview`; mit eingeschaltetem Modul `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
-| Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten und Mitglieder | `tenantsetup`, `areas`, `users`, `members` | `tenants` und die Tabellen dieser Seiten |
+| Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder und Kanäle | `tenantsetup`, `areas`, `users`, `members`, `channels` | `tenants` und die Tabellen dieser Seiten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
+| Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
@@ -227,6 +228,7 @@ backend/
     tenants/                Mandanten anlegen und sperren (Betreiber)
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
+    channels/               Kanäle, über die ein Verein Menschen erreicht
     tenantmodules/          Module je Verein ein- und ausschalten
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
     modules/surveys/        Modul Umfragen (Prozess S01)
@@ -255,6 +257,7 @@ flowchart TB
         auth["auth<br/>Anmeldung · Sessions"]
         areas["areas<br/>Bereiche · Ämter"]
         members["members<br/>Mitglieder"]
+        channels["channels<br/>Kanäle"]
         tenantmodules["tenantmodules<br/>Modulfreischaltung"]
         tenantsetup["tenantsetup<br/>Stand der Ersteinrichtung"]
         system["system<br/>Health-Check"]
@@ -288,8 +291,8 @@ flowchart TB
     processes --> users & tenantmodules
     surveys --> members & users & tenantmodules
     tasks --> areas & users & tenantmodules
-    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks & processes --> core
-    tenants & users & auth & areas & members & tenantmodules & tenantsetup & surveys & tasks & processes --> database
+    tenants & users & auth & areas & members & channels & tenantmodules & tenantsetup & surveys & tasks & processes --> core
+    tenants & users & auth & areas & members & channels & tenantmodules & tenantsetup & surveys & tasks & processes --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -298,7 +301,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,tenantmodules,tenantsetup,surveys,tasks,processes,system navy
+    class tenants,users,auth,areas,members,channels,tenantmodules,tenantsetup,surveys,tasks,processes,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -315,7 +318,9 @@ flowchart TB
 
 **Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen, Aufgaben und Durchgänge von Abläufen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
 
-**Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
+**Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied, ein genutzter Kanal. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
+
+**Kanäle eines Vereins:** Die sechs Kanäle (E-Mail, WhatsApp, Signal, Website, Aushang, persönlich) stehen in `internal/channels`, gespeichert wird nur, was der Verein daran ändert. Fehlt die Zeile, gilt der Kanal als nicht genutzt mit Version 1; deshalb sperrt eine Änderung die Zeile des Vereins in `tenants`. Umfragen nennen beim Verteilen die genutzten Kanäle mit ihrem Hinweis. Der Hinweis ist Freitext für alle Konten des Vereins und steht nicht im Protokoll, dort steht nur, dass er geändert wurde. Verschickt wird darüber nichts.
 
 **Profilbild:** Der Browser schneidet das gewählte Foto quadratisch zu und verkleinert es auf 256 × 256 Pixel; dabei entfallen auch die Metadaten des Fotos, etwa der Aufnahmeort. Der Server nimmt höchstens 200 KiB an, erkennt JPEG, PNG und WebP am Inhalt und lehnt alles andere ab, auch SVG. Ausgeliefert wird es mit dem erkannten Typ und `X-Content-Type-Options: nosniff`. Das Frontend lädt es über den API-Client und zeigt es als `data:`-URL, weil die Content Security Policy keine `blob:`-URLs erlaubt. Ob es ein Bild gibt, sagt `pictureUpdatedAt` in `/api/auth/me`.
 
@@ -424,6 +429,7 @@ erDiagram
     tenants ||--o{ areas : "hat"
     tenants ||--o{ members : "hat"
     tenants ||--o{ tenant_modules : "nutzt"
+    tenants ||--o{ tenant_channels : "erreicht Menschen über"
     tenants ||--o{ surveys : "hat"
     memberships ||--o{ surveys : "verantwortet"
     surveys ||--o{ viewers : "gibt Zugriff"
@@ -527,6 +533,13 @@ erDiagram
         uuid tenant_id PK, FK
         text module PK "z. B. surveys"
         boolean enabled
+    }
+    tenant_channels {
+        uuid tenant_id PK, FK
+        text channel PK "z. B. whatsapp"
+        boolean used
+        text note "Hinweis, z. B. welche Gruppe"
+        bigint version
     }
     surveys {
         uuid id PK
@@ -692,6 +705,7 @@ erDiagram
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
+| `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
@@ -740,7 +754,7 @@ frontend/src/
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, eigene Aufgaben, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
-| `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in vier Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
+| `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in fünf Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
 | `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Rolle, Ressorts und Ämtern, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
@@ -755,6 +769,7 @@ frontend/src/
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
+| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
 | `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |

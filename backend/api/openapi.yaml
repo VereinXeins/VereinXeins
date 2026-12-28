@@ -204,6 +204,47 @@ paths:
               schema: { $ref: "#/components/schemas/TenantSetup" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/channels:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listTenantChannels
+      tags: [channels]
+      description: All channels in a fixed order and whether the club uses them. Every member of the club may read them.
+      responses:
+        "200":
+          description: Channels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TenantChannel" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/channels/{channel}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - name: channel
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Channel" }
+    put:
+      operationId: updateTenantChannel
+      tags: [channels]
+      description: Changes whether the club uses a channel and its note. Admins only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTenantChannelRequest" }
+      responses:
+        "200":
+          description: Updated channel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantChannel" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/users:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1451,13 +1492,35 @@ components:
           type: array
           description: Steps left out on purpose. Whether a step is done follows from the data of the tenant.
           uniqueItems: true
-          maxItems: 3
+          maxItems: 4
           items: { $ref: "#/components/schemas/SetupStep" }
         finished: { type: boolean }
 
     SetupStep:
       type: string
-      enum: [areas, people, members]
+      enum: [areas, people, members, channels]
+
+    Channel:
+      type: string
+      description: A way in which a club reaches people.
+      enum: [email, whatsapp, signal, website, notice_board, in_person]
+
+    TenantChannel:
+      type: object
+      required: [channel, version, used, note]
+      properties:
+        channel: { $ref: "#/components/schemas/Channel" }
+        version: { $ref: "#/components/schemas/Version" }
+        used: { type: boolean }
+        note: { type: string, description: "What the club means by this channel, for example which group. Empty if there is nothing to say." }
+
+    UpdateTenantChannelRequest:
+      type: object
+      required: [version, used, note]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        used: { type: boolean }
+        note: { type: string, maxLength: 200 }
 
     TenantOverview:
       type: object

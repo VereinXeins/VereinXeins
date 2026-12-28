@@ -9,6 +9,7 @@ import { ChangePasswordPage } from "../features/auth/ChangePasswordPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { meQueryOptions } from "../features/auth/session";
 import { SetupPage } from "../features/auth/SetupPage";
+import { ChannelsPage } from "../features/channels/ChannelsPage";
 import { canSeeMembers } from "../features/members/access";
 import { MembersPage } from "../features/members/MembersPage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
@@ -160,6 +161,7 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/kanaele", component: ChannelsPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),
     platformRoute.addChildren([

@@ -62,7 +62,7 @@ describe("DashboardPage", () => {
 
   it("guides admins through an empty club", async () => {
     open({ departments: [], modules: [], setup: { version: 2, skippedSteps: ["people"], finished: false } }, { "/api/tenants/t1/areas": [], "/api/tenants/t1/members": [] });
-    expect(await screen.findByText("1 von 4 Schritten")).toBeInTheDocument();
+    expect(await screen.findByText("1 von 5 Schritten")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Einrichtung fortsetzen" })).toHaveAttribute("href", "/vereine/t1/einrichtung");
     expect(screen.queryByRole("button", { name: "Umfrage anlegen" })).not.toBeInTheDocument();
   });

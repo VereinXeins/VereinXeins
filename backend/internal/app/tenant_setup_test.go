@@ -45,8 +45,8 @@ func TestSetupOfANewTenantIsRememberedAndRecorded(t *testing.T) {
 		t.Errorf("unchanged input must not count as a change: %+v", saved)
 	}
 	admin.expectError(http.StatusConflict, "outdated", "PUT", "/t/setup", setupInput(1, true))
-	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(2, true, api.People), nil)
-	if s := setupOf(admin, e.tenant); !s.Finished || s.Version != 3 || len(s.SkippedSteps) != 1 {
+	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(2, true, api.People, api.Channels), nil)
+	if s := setupOf(admin, e.tenant); !s.Finished || s.Version != 3 || len(s.SkippedSteps) != 2 {
 		t.Errorf("setup is not finished: %+v", s)
 	}
 

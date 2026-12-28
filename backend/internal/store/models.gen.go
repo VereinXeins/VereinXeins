@@ -251,6 +251,14 @@ type Tenant struct {
 	SetupVersion      int64
 }
 
+type TenantChannel struct {
+	TenantID uuid.UUID
+	Channel  string
+	Used     bool
+	Note     string
+	Version  int64
+}
+
 type TenantModule struct {
 	TenantID uuid.UUID
 	Module   string

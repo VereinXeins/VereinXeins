@@ -15,6 +15,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useMe, useTenant } from "../features/auth/session";
 import { setupPath } from "../features/setup/access";
 import { AreasStep } from "../features/setup/AreasStep";
+import { ChannelsStep } from "../features/setup/ChannelsStep";
 import { DoneStep } from "../features/setup/DoneStep";
 import { rememberSetupSeen } from "../features/setup/firstVisit";
 import { MembersStep } from "../features/setup/MembersStep";
@@ -69,6 +70,8 @@ export function ClubSetupPage() {
         return <PeopleStep open={open} onAreas={() => go("areas")} />;
       case "members":
         return <MembersStep open={open} />;
+      case "channels":
+        return <ChannelsStep />;
       case "done":
         return <DoneStep steps={steps} nextPages={tenantCategories(tenant).flatMap((c) => c.pages)} onStep={go} />;
     }

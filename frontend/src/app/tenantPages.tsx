@@ -1,4 +1,5 @@
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HistoryIcon from "@mui/icons-material/History";
@@ -8,6 +9,7 @@ import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import type { ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
+import { channelsPath } from "../features/channels/channels";
 import { canSeeMembers } from "../features/members/access";
 import { isSetupOpen, setupPath } from "../features/setup/access";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
@@ -57,6 +59,7 @@ export function tenantAdminPages(tenant: Tenant): (TenantPage & { icon: ReactNod
   return [
     ...(isSetupOpen(tenant) ? [{ path: setupPath, label: "Ersteinrichtung", icon: <ChecklistOutlinedIcon /> }] : []),
     { path: "konten", label: "Konten", icon: <ManageAccountsOutlinedIcon /> },
+    { path: channelsPath, label: "Kanäle", icon: <CampaignOutlinedIcon /> },
     { path: "protokoll", label: "Protokoll", icon: <HistoryIcon /> },
   ];
 }

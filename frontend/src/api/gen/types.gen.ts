@@ -116,7 +116,28 @@ export type TenantSetup = {
     finished: boolean;
 };
 
-export type SetupStep = 'areas' | 'people' | 'members';
+export type SetupStep = 'areas' | 'people' | 'members' | 'channels';
+
+/**
+ * A way in which a club reaches people.
+ */
+export type Channel = 'email' | 'whatsapp' | 'signal' | 'website' | 'notice_board' | 'in_person';
+
+export type TenantChannel = {
+    channel: Channel;
+    version: Version;
+    used: boolean;
+    /**
+     * What the club means by this channel, for example which group. Empty if there is nothing to say.
+     */
+    note: string;
+};
+
+export type UpdateTenantChannelRequest = {
+    version: Version;
+    used: boolean;
+    note: string;
+};
 
 export type TenantOverview = {
     tenant: Tenant;
@@ -1418,6 +1439,61 @@ export type UpdateTenantSetupResponses = {
 };
 
 export type UpdateTenantSetupResponse = UpdateTenantSetupResponses[keyof UpdateTenantSetupResponses];
+
+export type ListTenantChannelsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/channels';
+};
+
+export type ListTenantChannelsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTenantChannelsError = ListTenantChannelsErrors[keyof ListTenantChannelsErrors];
+
+export type ListTenantChannelsResponses = {
+    /**
+     * Channels.
+     */
+    200: Array<TenantChannel>;
+};
+
+export type ListTenantChannelsResponse = ListTenantChannelsResponses[keyof ListTenantChannelsResponses];
+
+export type UpdateTenantChannelData = {
+    body: UpdateTenantChannelRequest;
+    path: {
+        tenantId: string;
+        channel: Channel;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/channels/{channel}';
+};
+
+export type UpdateTenantChannelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTenantChannelError = UpdateTenantChannelErrors[keyof UpdateTenantChannelErrors];
+
+export type UpdateTenantChannelResponses = {
+    /**
+     * Updated channel.
+     */
+    200: TenantChannel;
+};
+
+export type UpdateTenantChannelResponse = UpdateTenantChannelResponses[keyof UpdateTenantChannelResponses];
 
 export type ListUsersData = {
     body?: never;

@@ -78,6 +78,28 @@ afterEach(() => vi.unstubAllGlobals());
 describe("SurveyPage", () => {
   const api = "/api/tenants/t1/surveys/s1";
 
+  it("names the channels the club uses", async () => {
+    const running = { [`GET ${api}`]: survey, [`GET ${api}/distribution`]: distribution, [`GET ${api}/results`]: results };
+    open("/vereine/t1/umfragen/s1", {
+      ...running,
+      "GET /api/tenants/t1/channels": [
+        { channel: "whatsapp", version: 2, used: true, note: "Gruppe Eltern" },
+        { channel: "signal", version: 1, used: false, note: "" },
+      ],
+    });
+    const list = within(await screen.findByRole("list", { name: "Eure Kanäle" }));
+    expect(list.getAllByRole("listitem").map((i) => i.textContent)).toEqual(["WhatsApp: Gruppe Eltern"]);
+  });
+
+  it("says so if the club has not chosen any channel", async () => {
+    open("/vereine/t1/umfragen/s1", {
+      [`GET ${api}`]: survey, [`GET ${api}/distribution`]: distribution, [`GET ${api}/results`]: results,
+      "GET /api/tenants/t1/channels": [{ channel: "signal", version: 1, used: false, note: "" }],
+    });
+    expect(await screen.findByText(/noch kein Kanal eingestellt/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nachricht kopieren" })).toBeInTheDocument();
+  });
+
   it("offers reminder texts and records the reminder", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
