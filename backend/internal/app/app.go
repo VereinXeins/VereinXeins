@@ -88,6 +88,10 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 	if err != nil {
 		return nil, err
 	}
+	surveySvc := surveys.NewService(pool, mailSvc, opts.PublicURL)
+	if err := surveySvc.Schedule(queue); err != nil {
+		return nil, err
+	}
 	modules := []tenantmodules.Manifest{surveys.Manifest, tasks.Manifest}
 	if len(opts.Processes) > 0 {
 		modules = append(modules, processes.Manifest)
@@ -104,7 +108,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			tenants.NewHandler(tenants.NewService(pool)),
 			members.NewHandler(members.NewService(pool)),
 			tenantmodules.NewHandler(tenantmodules.NewService(pool, modules...)),
-			surveys.NewHandler(surveys.NewService(pool, mailSvc, opts.PublicURL)),
+			surveys.NewHandler(surveySvc),
 			tenantsetup.NewHandler(tenantsetup.NewService(pool)),
 			tasks.NewHandler(tasks.NewService(pool)),
 			processes.NewHandler(processSvc),

@@ -147,7 +147,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
-| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
@@ -338,7 +338,7 @@ flowchart TB
 - Adressen im eigenen Netz und auf dem Server selbst sind gesperrt. Geprüft wird die Adresse, zu der die Verbindung wirklich geht, nicht der eingegebene Name.
 - Gesendet wird außerhalb einer Transaktion, höchstens 20 Sekunden je Mail. Fehler werden in vier Arten übersetzt (nicht erreichbar, nicht sicher, Anmeldung abgelehnt, Mail abgelehnt); die Antwort des Servers steht nicht im Log, weil sie Adressen enthalten kann.
 
-**Mails an Mitglieder:** `internal/mail` führt eine Liste (`mail_messages`) mit einer Zeile je Mitglied und Anlass. Bisher nutzen sie die Einladungen zu Umfragen.
+**Mails an Mitglieder:** `internal/mail` führt eine Liste (`mail_messages`) mit einer Zeile je Mitglied und Anlass. Bisher nutzen sie die Einladungen und Erinnerungen zu Umfragen.
 
 - Ein Modul meldet mit `WrittenBy` an, wer die Mails eines Anlasses schreibt, und legt sie mit `Send` in derselben Transaktion an wie die Änderung, die sie auslöst. Dort entsteht auch der Protokolleintrag. `Mails` liest den Stand, `Repeat` verschickt fehlgeschlagene und entfallene erneut.
 - Text und Adresse werden nicht gespeichert, sondern erst beim Versand gelesen. Dabei entfällt eine Mail, wenn das Mitglied inaktiv ist, keine Adresse hat oder keine Mails möchte, der Kanal E-Mail aus ist oder das Modul sie nicht mehr braucht.
@@ -349,6 +349,12 @@ flowchart TB
 - Solange `MAIL_ALL_RECIPIENTS` aus ist, gehen Mails nur an Adressen, die im selben Verein ein aktives Konto haben. Alle anderen entfallen.
 
 **Einladungen zu Umfragen:** Vor dem Start zeigt `…/invitation` den Text an einem Beispiel, wie viele Personen eine Mail bekommen und warum die anderen keine. Verschickt wird nur mit `sendMails` beim Start; ohne bereites Postfach lehnt der Server das ab. Jedes Mitglied bekommt eine eigene Mail, bei Kindern geht sie an das Elternteil und nennt das Kind. Auch wer nicht erreichbar ist, bekommt eine Zeile, damit der Grund sichtbar bleibt. Hat jemand schon geantwortet oder ist die Frist vorbei, entfällt die Mail. „Verschickt“ heißt: vom Mailserver angenommen, nicht zugestellt.
+
+**Erinnerungen an Umfragen:** Startet eine Umfrage mit Mails, erinnert die App selbst (`automatic_reminders`). Alle 15 Minuten sucht ein Auftrag in allen Vereinen, was fällig ist: Tag 3 und Tag 6 nach dem Start, ab 8 Uhr. Dann bekommen alle ohne zugeordnete Antwort eine Mail, bei anonymen Umfragen alle.
+
+- Versäumtes holt er am selben Tag bis 20 Uhr oder an einem der nächsten nach. Er wartet, solange das Postfach nicht bereit ist oder frühere Mails der Umfrage noch warten. Am Tag einer verschickten Mail folgt keine Erinnerung.
+- Die verantwortliche Person kann die Erinnerungen anhalten und fortsetzen. Wartende entfallen dann. Angehalten oder ohne Mails gestartet, zeigt die App fällige Erinnerungen zum Verteilen von Hand.
+- Eine Erinnerung, die nicht mehr vor das Ende der Frist passt, entfällt.
 
 **Postfach mit Microsoft verbinden:** Der Admin meldet sich im Browser bei Microsoft an (OAuth 2.0, Authorization Code mit PKCE). Die App bekommt nie das Passwort, sondern ein Refresh Token, das wie ein Passwort verschlüsselt in `password` liegt. Das geht nur, wenn die App bei Microsoft registriert ist ([deployment.md](deployment.md#anmeldung-bei-microsoft)); sonst fehlt der Knopf.
 
@@ -659,6 +665,7 @@ erDiagram
         timestamptz started_at "leer: Entwurf"
         date deadline "letzter Tag, leer: Entwurf"
         bytea token UK "32 Zufallsbytes, leer: Entwurf"
+        boolean automatic_reminders "leer: ohne Mails gestartet"
         bigint version
         timestamptz created_at
     }
@@ -813,12 +820,12 @@ erDiagram
 | `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Passwort oder Anmeldung bei Microsoft sind mit `MAIL_KEY` verschlüsselt |
 | `mail_messages` | Mails an Mitglieder und was daraus wurde, je Anlass höchstens eine. „sent“ heißt, dass der Mailserver sie angenommen hat |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
-| `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
+| `surveys.surveys` | Umfrage. Nach dem Start unveränderlich bis auf `automatic_reminders`, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
 | `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. `token` und `responded_at` sind unbenutzt und entfallen mit einer späteren Migration |
 | `surveys.answers` | Jede eingegangene Antwort, auch mehrfache und nicht zugeordnete. Welche zählt, wird beim Lesen berechnet: die erste je Person. Geändert wird nur die Zuordnung zum Mitglied |
 | `surveys.options`, `surveys.answer_options`, `surveys.response_options` | Unbenutzt wie `surveys.surveys.multiple_choice`, entfallen mit einer späteren Migration |
-| `surveys.reminders` | Von Hand verschickte Erinnerungen, höchstens zwei je Umfrage |
+| `surveys.reminders` | Verschickte Erinnerungen, höchstens zwei je Umfrage. Bei automatischen steht in `sent_by` die verantwortliche Person, die sie beim Start bestätigt hat |
 | `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
 | `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge. Werden gelöscht |
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |

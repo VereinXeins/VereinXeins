@@ -127,22 +127,23 @@ type SurveysReminder struct {
 }
 
 type SurveysSurvey struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	ResponsibleID  int64
-	Department     string
-	Name           string
-	Description    string
-	MultipleChoice bool
-	Mandatory      bool
-	TargetGroups   []string
-	StartedAt      *time.Time
-	Deadline       *time.Time
-	Version        int64
-	CreatedAt      time.Time
-	Anonymous      bool
-	Token          []byte
-	Form           []byte
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	ResponsibleID      int64
+	Department         string
+	Name               string
+	Description        string
+	MultipleChoice     bool
+	Mandatory          bool
+	TargetGroups       []string
+	StartedAt          *time.Time
+	Deadline           *time.Time
+	Version            int64
+	CreatedAt          time.Time
+	Anonymous          bool
+	Token              []byte
+	Form               []byte
+	AutomaticReminders *bool
 }
 
 type TasksComment struct {

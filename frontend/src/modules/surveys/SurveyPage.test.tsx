@@ -126,11 +126,11 @@ describe("SurveyPage", () => {
   it("shows the invitations and sends failed ones again", async () => {
     const settledAt = "2027-03-01T08:00:00Z";
     const recipients: SurveyDistribution["recipients"] = [
-      { participantId: "p1", name: "Jonas Jung", answered: false, preferredChannel: "whatsapp", invitation: { id: "m1", status: "sent", settledAt } },
-      { participantId: "p2", name: "Mia Fantasie", answered: false, invitation: { id: "m2", status: "failed", reason: "refused", settledAt } },
-      { participantId: "p3", name: "Ole Oben", answered: false, invitation: { id: "m3", status: "failed", reason: "too_late", settledAt } },
-      { participantId: "p4", name: "Pia Post", answered: false, invitation: { id: "m4", status: "dropped", reason: "no_address", settledAt } },
-      { participantId: "p5", name: "Quirin Quer", answered: false, invitation: { id: "m5", status: "waiting" } },
+      { participantId: "p1", name: "Jonas Jung", answered: false, preferredChannel: "whatsapp", mail: { id: "m1", status: "sent", settledAt } },
+      { participantId: "p2", name: "Mia Fantasie", answered: false, mail: { id: "m2", status: "failed", reason: "refused", settledAt } },
+      { participantId: "p3", name: "Ole Oben", answered: false, mail: { id: "m3", status: "failed", reason: "too_late", settledAt } },
+      { participantId: "p4", name: "Pia Post", answered: false, mail: { id: "m4", status: "dropped", reason: "no_address", settledAt } },
+      { participantId: "p5", name: "Quirin Quer", answered: false, mail: { id: "m5", status: "waiting" } },
     ];
     open("/vereine/t1/umfragen/s1", {
       [`GET ${api}`]: survey, [`GET ${api}/distribution`]: { ...distribution, mailsPaused: true, recipients }, [`GET ${api}/results`]: results,
@@ -150,18 +150,39 @@ describe("SurveyPage", () => {
     await waitFor(async () => expect(await repeated()).toEqual([{ mailIds: ["m4"] }, { mailIds: ["m2", "m3"] }]));
   });
 
+  it("shows the automatic reminders and stops them", async () => {
+    const automatic: Survey = { ...survey, automaticReminders: true, nextReminder: "2027-03-07", lastReminder: { number: 1, sentAt: "2027-03-04T07:00:00Z" } };
+    const settledAt = "2027-03-01T08:00:00Z";
+    const recipients: SurveyDistribution["recipients"] = [
+      { participantId: "p1", name: "Jonas Jung", answered: false, mail: { id: "m1", status: "sent", settledAt, reminder: 1 } },
+      { participantId: "p2", name: "Mia Fantasie", answered: true, mail: { id: "m2", status: "failed", reason: "refused", settledAt } },
+    ];
+    open("/vereine/t1/umfragen/s1", {
+      [`GET ${api}`]: automatic, [`GET ${api}/distribution`]: { ...distribution, recipients }, [`GET ${api}/results`]: results,
+      [`PUT ${api}/automatic-reminders`]: automatic,
+    });
+    expect(await screen.findByText(/Die nächste geht am 07\.03\.2027 morgens an alle ohne zugeordnete Antwort/)).toBeInTheDocument();
+    expect((await screen.findByText("1. Erinnerung per E-Mail:")).parentElement).toHaveTextContent("1. Erinnerung per E-Mail: 1 verschickt");
+    expect(screen.getByText(/^1\. Erinnerung verschickt am/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Automatisch erinnern" }));
+    await waitFor(() => expect(requests().some((r) => r.method === "PUT")).toBe(true));
+    expect(await requests().find((r) => r.method === "PUT")!.clone().json()).toEqual({ version: 2, active: false });
+  });
+
   it("shows the e-mail before the start and lets it be left out", async () => {
     const draft: Survey = { ...survey, status: "draft", deadline: undefined };
     open("/vereine/t1/umfragen", {
       "GET /api/tenants/t1/surveys": [draft],
-      [`GET ${api}/invitation`]: { ready: true, subject: "Umfrage: Sommerfest", text: "Hallo Mia,", reached: 24, unreached: [{ reason: "no_address", count: 6 }] },
+      [`GET ${api}/invitation`]: { ready: true, subject: "Umfrage: Sommerfest", text: "Hallo Mia,", reminderText: "Hallo Mia, denk dran", reminderDays: ["2027-03-04", "2027-03-07"], reached: 24, unreached: [{ reason: "no_address", count: 6 }] },
       [`POST ${api}/start`]: survey,
     });
     fireEvent.click(await screen.findByRole("button", { name: "Starten" }));
     expect(await screen.findByText("24 Personen bekommen eine E-Mail")).toBeInTheDocument();
     expect(screen.getByText("6 ohne E-Mail: keine E-Mail-Adresse hinterlegt")).toBeInTheDocument();
     expect(screen.getByText("Hallo Mia,")).toBeInTheDocument();
-    const mails = screen.getByRole("switch", { name: "Einladungen per E-Mail verschicken" });
+    expect(screen.getByText("Hallo Mia, denk dran")).toBeInTheDocument();
+    expect(screen.getByText(/automatisch am 04\.03\.2027 und am 07\.03\.2027 morgens an alle ohne zugeordnete Antwort/)).toBeInTheDocument();
+    const mails = screen.getByRole("switch", { name: "Einladungen und Erinnerungen per E-Mail verschicken" });
     fireEvent.click(mails);
     expect(screen.queryByText("Hallo Mia,")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Starten" })).toBeEnabled();

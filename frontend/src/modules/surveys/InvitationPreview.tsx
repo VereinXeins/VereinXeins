@@ -7,12 +7,13 @@ import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 
 import type { SurveyInvitation } from "../../api/gen";
+import { formatDate } from "../../shared/format";
 import { unreachedLabel } from "./mails";
 
-type Props = { invitation?: SurveyInvitation; checked: boolean; onChange: (checked: boolean) => void };
+type Props = { invitation?: SurveyInvitation; anonymous: boolean; checked: boolean; onChange: (checked: boolean) => void };
 
 // Nobody sends mails without having seen the text and how many people get it.
-export function InvitationPreview({ invitation, checked, onChange }: Props) {
+export function InvitationPreview({ invitation, anonymous, checked, onChange }: Props) {
   if (!invitation) {
     return <CircularProgress size={24} />;
   }
@@ -27,7 +28,7 @@ export function InvitationPreview({ invitation, checked, onChange }: Props) {
     <Stack spacing={1}>
       <FormControlLabel
         control={<Switch checked={checked} disabled={invitation.reached === 0} onChange={(e) => onChange(e.target.checked)} />}
-        label="Einladungen per E-Mail verschicken"
+        label="Einladungen und Erinnerungen per E-Mail verschicken"
       />
       <Box sx={{ typography: "body2", color: "text.secondary" }}>
         <div>{invitation.reached === 1 ? "1 Person bekommt eine E-Mail" : `${invitation.reached} Personen bekommen eine E-Mail`}</div>
@@ -35,6 +36,12 @@ export function InvitationPreview({ invitation, checked, onChange }: Props) {
           <div key={u.reason}>{unreachedLabel(u.reason, u.count)}</div>
         ))}
       </Box>
+      {checked && invitation.reminderDays.length > 0 && (
+        <Typography variant="body2" color="textSecondary">
+          Erinnerungen gehen automatisch am {invitation.reminderDays.map((d) => formatDate(d)).join(" und am ")} morgens an{" "}
+          {anonymous ? "alle, weil die Umfrage anonym ist" : "alle ohne zugeordnete Antwort"}. Du kannst sie jederzeit anhalten.
+        </Typography>
+      )}
       {checked && (
         <Box role="region" aria-label="Vorschau der E-Mail" tabIndex={0} sx={{ border: 1, borderColor: "divider", borderRadius: "12px", p: 2, maxHeight: 260, overflow: "auto" }}>
           <Typography variant="caption" color="textSecondary">
@@ -44,6 +51,14 @@ export function InvitationPreview({ invitation, checked, onChange }: Props) {
           <Typography variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
             {invitation.text}
           </Typography>
+          {invitation.reminderDays.length > 0 && (
+            <>
+              <Typography sx={{ fontWeight: 600, mt: 2, mb: 1 }}>Erinnerung</Typography>
+              <Typography variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+                {invitation.reminderText}
+              </Typography>
+            </>
+          )}
         </Box>
       )}
     </Stack>

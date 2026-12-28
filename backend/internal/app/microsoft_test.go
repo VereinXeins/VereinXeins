@@ -245,7 +245,7 @@ func TestLoginsAtMicrosoftAreRenewedInTime(t *testing.T) {
 	completed := func(n int) func() bool {
 		return func() bool {
 			var got int
-			if err := e.owner.QueryRow(ctx, "SELECT count(*) FROM jobs.river_job WHERE state = 'completed'").Scan(&got); err != nil {
+			if err := e.owner.QueryRow(ctx, "SELECT count(*) FROM jobs.river_job WHERE state = 'completed' AND kind = 'mail.renew_logins'").Scan(&got); err != nil {
 				t.Fatal(err)
 			}
 			return got >= n

@@ -46,6 +46,9 @@ func NewService(pool *pgxpool.Pool, mails *mail.Service, publicURL string) *Serv
 	s := &Service{pool: pool, mails: mails, publicURL: strings.TrimSuffix(publicURL, "/")}
 	if mails != nil {
 		mails.WrittenBy(invitation, s.writeInvitation)
+		for n := 1; n <= maxReminders; n++ {
+			mails.WrittenBy(reminderOccasion(n), s.writeReminder)
+		}
 	}
 	return s
 }
@@ -65,8 +68,10 @@ type Survey struct {
 	// Responded is the number of answers that count.
 	Responded int64
 	Reminders []store.SurveysReminder
-	// DueReminder is 1 or 2, or 0 if none is due.
+	// DueReminder is 1 or 2, or 0 if none is due by hand.
 	DueReminder int
+	// NextReminder is the day on which the app reminds by itself, or nil.
+	NextReminder *time.Time
 }
 
 func (s Survey) visibleTo(p access.Principal) bool {
@@ -230,6 +235,9 @@ func (s *Service) Start(ctx context.Context, p access.Principal, id uuid.UUID, v
 		}
 		if err := s.invite(ctx, q, p, id, participants); err != nil {
 			return err
+		}
+		if err := q.SetAutomaticReminders(ctx, store.SetAutomaticRemindersParams{TenantID: p.TenantID, ID: id, Active: true}); err != nil {
+			return fmt.Errorf("set automatic reminders: %w", err)
 		}
 		return record(ctx, q, p, id, "survey.started", "Umfrage gestartet, Einladungen gehen per E-Mail hinaus", nil)
 	})
@@ -407,7 +415,11 @@ func withDetails(ctx context.Context, q *store.Queries, p access.Principal, rows
 		}
 		survey.Responded = int64(len(counted(answersOf[r.ID])))
 		if survey.Status == Running && int64(len(answeredParticipants(answersOf[r.ID]))) < survey.Participants {
-			survey.DueReminder = dueReminder(*r.StartedAt, sentDays(survey.Reminders), now)
+			if days := sentDays(survey.Reminders); remindsItself(r) {
+				survey.NextReminder = nextReminder(*r.StartedAt, days, *r.Deadline, now)
+			} else {
+				survey.DueReminder = dueReminder(*r.StartedAt, days, now)
+			}
 		}
 		out = append(out, survey)
 	}

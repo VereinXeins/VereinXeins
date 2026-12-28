@@ -80,3 +80,41 @@ func TestRemindersAndMissingListFollowTheCalendar(t *testing.T) {
 		}
 	}
 }
+
+func TestNextReminderFitsBeforeTheDeadline(t *testing.T) {
+	started, deadline := at(t, "2027-03-01T22:30:00Z"), at(t, "2027-03-15T00:00:00Z")
+	day := func(d string) time.Time { return at(t, "2027-03-"+d+"T10:00:00Z") }
+	for name, tc := range map[string]struct {
+		now      time.Time
+		sent     []time.Time
+		deadline time.Time
+		want     string
+	}{
+		"first":                    {day("02"), nil, deadline, "2027-03-04"},
+		"first is late":            {day("06"), nil, deadline, "2027-03-06"},
+		"too late for today":       {at(t, "2027-03-06T19:30:00Z"), nil, deadline, "2027-03-07"},
+		"second":                   {day("04"), []time.Time{day("04")}, deadline, "2027-03-07"},
+		"second after a late one":  {day("09"), []time.Time{day("09")}, deadline, "2027-03-10"},
+		"never a third":            {day("08"), []time.Time{day("04"), day("07")}, deadline, ""},
+		"on the last day":          {day("02"), nil, at(t, "2027-03-04T00:00:00Z"), "2027-03-04"},
+		"not after a short survey": {day("02"), nil, at(t, "2027-03-03T00:00:00Z"), ""},
+	} {
+		got := ""
+		if d := nextReminder(started, tc.sent, tc.deadline, tc.now); d != nil {
+			got = d.Format(time.DateOnly)
+		}
+		if got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestRemindersGoOutDuringTheDay(t *testing.T) {
+	for now, want := range map[string]bool{
+		"2027-01-10T06:59:00Z": false, "2027-01-10T07:00:00Z": true, "2027-07-10T06:00:00Z": true, "2027-01-10T18:59:00Z": true, "2027-01-10T19:00:00Z": false,
+	} {
+		if got := remindingHours(at(t, now)); got != want {
+			t.Errorf("%s: %v", now, got)
+		}
+	}
+}

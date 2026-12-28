@@ -26,7 +26,7 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Sehen können sie die verantwortliche Person und alle mit Zugriff. Für alle anderen, auch Admins und Personen im selben Ressort, gibt es sie nicht (404).
 - Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen, Zugriff vergeben und Einladungen einer laufenden Umfrage erneut senden.
 - Namen sind je Verein eindeutig. Wer einen vergebenen Namen wählt, erfährt dadurch, dass es eine solche Umfrage gibt, sonst nichts.
-- Nach dem Start ist nur noch der Zugriff änderbar.
+- Nach dem Start ist nur noch der Zugriff änderbar, und die verantwortliche Person kann automatische Erinnerungen anhalten und fortsetzen.
 - Link, Kontaktdaten, Stand der Einladungen, angegebene E-Mail-Adressen, das Zuordnen von Antworten und das Vermerken von Erinnerungen gibt es nur für die verantwortliche Person. Das Ergebnis mit Namen sehen auch alle mit Zugriff.
 - Jede Umfrage hat einen allgemeinen Link. Wer ihn kennt, kann bis zum Ende der Frist ohne Konto antworten und gibt dabei Name und E-Mail-Adresse an. Beides ist nicht geprüft.
 - Passen Name und E-Mail-Adresse zu genau einer eingeladenen Person, wird die Antwort ihr zugeordnet. Alle anderen Antworten bleiben erhalten, zählen mit und können von Hand zugeordnet werden. Je Person zählt die erste Antwort, weitere sind als „zählt nicht“ sichtbar.

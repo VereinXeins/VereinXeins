@@ -4,13 +4,13 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import type { SurveyDistribution } from "../../api/gen";
-import { mailCounts } from "./mails";
+import { latestRound } from "./mails";
 
 type Props = { distribution: SurveyDistribution; repeating: boolean; onRepeat: (mailIds: string[]) => void };
 
 export function InvitationStatus({ distribution, repeating, onRepeat }: Props) {
-  const counts = mailCounts(distribution.recipients);
-  const failed = distribution.recipients.flatMap((r) => (r.invitation?.status === "failed" ? [r.invitation.id] : []));
+  const counts = latestRound(distribution.recipients);
+  const failed = distribution.recipients.flatMap((r) => (!r.answered && r.mail?.status === "failed" ? [r.mail.id] : []));
   const parts = [
     `${counts.sent} verschickt`,
     ...(counts.waiting ? [`${counts.waiting} warten`] : []),
@@ -20,7 +20,7 @@ export function InvitationStatus({ distribution, repeating, onRepeat }: Props) {
   return (
     <Stack spacing={1} role="status" sx={{ alignItems: "flex-start" }}>
       <Typography>
-        <strong>Einladungen per E-Mail:</strong> {parts.join(" · ")}
+        <strong>{counts.reminder ? `${counts.reminder}. Erinnerung` : "Einladungen"} per E-Mail:</strong> {parts.join(" · ")}
       </Typography>
       {distribution.mailsPaused && (
         <Alert severity="warning" sx={{ alignSelf: "stretch" }}>

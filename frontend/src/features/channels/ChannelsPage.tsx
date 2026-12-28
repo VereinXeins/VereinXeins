@@ -15,7 +15,7 @@ export function ChannelsPage() {
           <ChannelList />
         </Card>
         <Typography variant="body2" color="textSecondary">
-          Änderungen gelten sofort. Mit einem getesteten Postfach verschickt die App Einladungen zu Umfragen per E-Mail. Über die anderen Kanäle verteilt ihr selbst, die App liefert Text und Link zum Kopieren.
+          Änderungen gelten sofort. Mit einem getesteten Postfach verschickt die App Einladungen und Erinnerungen zu Umfragen per E-Mail. Über die anderen Kanäle verteilt ihr selbst, die App liefert Text und Link zum Kopieren.
         </Typography>
       </Stack>
     </>
