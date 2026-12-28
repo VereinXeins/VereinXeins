@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActOnProcessStepData, ActOnProcessStepErrors, ActOnProcessStepResponses, AddTaskCommentData, AddTaskCommentErrors, AddTaskCommentResponses, AddTaskStepData, AddTaskStepErrors, AddTaskStepResponses, AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloseProcessRunData, CloseProcessRunErrors, CloseProcessRunResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, DeleteTaskStepData, DeleteTaskStepErrors, DeleteTaskStepResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetProcessRunData, GetProcessRunErrors, GetProcessRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, GetTaskData, GetTaskErrors, GetTaskResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyProcessStepsData, ListMyProcessStepsErrors, ListMyProcessStepsResponses, ListMyTasksData, ListMyTasksErrors, ListMyTasksResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListProcessesData, ListProcessesErrors, ListProcessesResponses, ListProcessRunsData, ListProcessRunsErrors, ListProcessRunsResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListTenantChannelsData, ListTenantChannelsErrors, ListTenantChannelsResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, OrderTaskStepsData, OrderTaskStepsErrors, OrderTaskStepsResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, StartProcessRunData, StartProcessRunErrors, StartProcessRunResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, TakeOverProcessRunData, TakeOverProcessRunErrors, TakeOverProcessRunResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateProcessRunData, UpdateProcessRunErrors, UpdateProcessRunResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTaskStatusData, UpdateTaskStatusErrors, UpdateTaskStatusResponses, UpdateTaskStepData, UpdateTaskStepErrors, UpdateTaskStepResponses, UpdateTenantChannelData, UpdateTenantChannelErrors, UpdateTenantChannelResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateTenantSetupData, UpdateTenantSetupErrors, UpdateTenantSetupResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { ActOnProcessStepData, ActOnProcessStepErrors, ActOnProcessStepResponses, AddTaskCommentData, AddTaskCommentErrors, AddTaskCommentResponses, AddTaskStepData, AddTaskStepErrors, AddTaskStepResponses, AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloseProcessRunData, CloseProcessRunErrors, CloseProcessRunResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteMailboxData, DeleteMailboxErrors, DeleteMailboxResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, DeleteTaskStepData, DeleteTaskStepErrors, DeleteTaskStepResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMailboxData, GetMailboxErrors, GetMailboxResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetProcessRunData, GetProcessRunErrors, GetProcessRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, GetTaskData, GetTaskErrors, GetTaskResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyProcessStepsData, ListMyProcessStepsErrors, ListMyProcessStepsResponses, ListMyTasksData, ListMyTasksErrors, ListMyTasksResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListProcessesData, ListProcessesErrors, ListProcessesResponses, ListProcessRunsData, ListProcessRunsErrors, ListProcessRunsResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListTenantChannelsData, ListTenantChannelsErrors, ListTenantChannelsResponses, ListTenantModulesData, ListTenantModulesErrors, ListTenantModulesResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, OrderTaskStepsData, OrderTaskStepsErrors, OrderTaskStepsResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, StartProcessRunData, StartProcessRunErrors, StartProcessRunResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, TakeOverProcessRunData, TakeOverProcessRunErrors, TakeOverProcessRunResponses, TestMailboxData, TestMailboxErrors, TestMailboxResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateMailboxData, UpdateMailboxErrors, UpdateMailboxResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateProcessRunData, UpdateProcessRunErrors, UpdateProcessRunResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTaskStatusData, UpdateTaskStatusErrors, UpdateTaskStatusResponses, UpdateTaskStepData, UpdateTaskStepErrors, UpdateTaskStepResponses, UpdateTenantChannelData, UpdateTenantChannelErrors, UpdateTenantChannelResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantModuleData, UpdateTenantModuleErrors, UpdateTenantModuleResponses, UpdateTenantResponses, UpdateTenantSetupData, UpdateTenantSetupErrors, UpdateTenantSetupResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -199,6 +199,62 @@ export const updateTenantChannel = <ThrowOnError extends boolean = false>(option
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Removes the mailbox including its password. Admins only.
+ */
+export const deleteMailbox = <ThrowOnError extends boolean = false>(options: Options<DeleteMailboxData, ThrowOnError>): RequestResult<DeleteMailboxResponses, DeleteMailboxErrors, ThrowOnError> => (options.client ?? client).delete<DeleteMailboxResponses, DeleteMailboxErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/mailbox',
+    ...options
+});
+
+/**
+ * The mailbox the club sends from, without its password. Admins only.
+ */
+export const getMailbox = <ThrowOnError extends boolean = false>(options: Options<GetMailboxData, ThrowOnError>): RequestResult<GetMailboxResponses, GetMailboxErrors, ThrowOnError> => (options.client ?? client).get<GetMailboxResponses, GetMailboxErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/mailbox',
+    ...options
+});
+
+/**
+ * Sets up or changes the mailbox. Every change requires a new test mail. Admins only.
+ */
+export const updateMailbox = <ThrowOnError extends boolean = false>(options: Options<UpdateMailboxData, ThrowOnError>): RequestResult<UpdateMailboxResponses, UpdateMailboxErrors, ThrowOnError> => (options.client ?? client).put<UpdateMailboxResponses, UpdateMailboxErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/mailbox',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Sends a test mail to the address of the signed-in admin and answers once the mail server has accepted or refused it.
+ */
+export const testMailbox = <ThrowOnError extends boolean = false>(options: Options<TestMailboxData, ThrowOnError>): RequestResult<TestMailboxResponses, TestMailboxErrors, ThrowOnError> => (options.client ?? client).post<TestMailboxResponses, TestMailboxErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/mailbox/test',
+    ...options
 });
 
 export const listUsers = <ThrowOnError extends boolean = false>(options: Options<ListUsersData, ThrowOnError>): RequestResult<ListUsersResponses, ListUsersErrors, ThrowOnError> => (options.client ?? client).get<ListUsersResponses, ListUsersErrors, ThrowOnError>({

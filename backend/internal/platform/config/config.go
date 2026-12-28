@@ -24,6 +24,10 @@ type Config struct {
 	TrustedProxies []*net.IPNet
 	// SampleProcess offers an invented process to try out runs locally.
 	SampleProcess bool
+	// MailKey encrypts the passwords of the mailboxes of the clubs.
+	MailKey string
+	// MailSandbox is a local test server that takes all mails. It must stay empty in production.
+	MailSandbox string
 }
 
 func Load() (Config, error) {
@@ -32,6 +36,8 @@ func Load() (Config, error) {
 		DatabaseURL: os.Getenv("DATABASE_URL"),
 		LogFormat:   getenv("LOG_FORMAT", "json"),
 		SetupCode:   os.Getenv("SETUP_CODE"),
+		MailKey:     os.Getenv("MAIL_KEY"),
+		MailSandbox: os.Getenv("MAIL_SANDBOX"),
 	}
 
 	if cfg.DatabaseURL == "" {

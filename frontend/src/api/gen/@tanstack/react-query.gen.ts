@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { actOnProcessStep, addTaskComment, addTaskStep, answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, closeProcessRun, completeSetup, createArea, createMember, createOffice, createSurvey, createTask, createTenant, createUser, deleteOffice, deleteOwnPicture, deleteTaskStep, getHealth, getMe, getOverview, getOwnPicture, getProcessRun, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, getTask, importMembers, listAreas, listAuditEntries, listMembers, listMyProcessSteps, listMyTasks, listOffices, listPlatformAuditEntries, listProcesses, listProcessRuns, listSurveys, listSurveyViewerCandidates, listTaskAssignees, listTasks, listTenantChannels, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, orderTaskSteps, recordSurveyReminder, resetAccountPassword, resetUserPassword, saveOwnPicture, startProcessRun, startSurvey, takeOverProcessRun, updateArea, updateMember, updateOffice, updateProcessRun, updateSurvey, updateSurveyViewers, updateTask, updateTaskStatus, updateTaskStep, updateTenant, updateTenantChannel, updateTenantModule, updateTenantSetup, updateUser } from '../sdk.gen';
-import type { ActOnProcessStepData, ActOnProcessStepError, ActOnProcessStepResponse, AddTaskCommentData, AddTaskCommentError, AddTaskCommentResponse, AddTaskStepData, AddTaskStepError, AddTaskStepResponse, AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CloseProcessRunData, CloseProcessRunError, CloseProcessRunResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, DeleteTaskStepData, DeleteTaskStepError, DeleteTaskStepResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetProcessRunData, GetProcessRunError, GetProcessRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, GetTaskData, GetTaskError, GetTaskResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListMyProcessStepsData, ListMyProcessStepsError, ListMyProcessStepsResponse, ListMyTasksData, ListMyTasksError, ListMyTasksResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListProcessesData, ListProcessesError, ListProcessesResponse, ListProcessRunsData, ListProcessRunsError, ListProcessRunsResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTaskAssigneesData, ListTaskAssigneesError, ListTaskAssigneesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListTenantChannelsData, ListTenantChannelsError, ListTenantChannelsResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, OrderTaskStepsData, OrderTaskStepsError, OrderTaskStepsResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, StartProcessRunData, StartProcessRunError, StartProcessRunResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, TakeOverProcessRunData, TakeOverProcessRunError, TakeOverProcessRunResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateProcessRunData, UpdateProcessRunError, UpdateProcessRunResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTaskData, UpdateTaskError, UpdateTaskResponse, UpdateTaskStatusData, UpdateTaskStatusError, UpdateTaskStatusResponse, UpdateTaskStepData, UpdateTaskStepError, UpdateTaskStepResponse, UpdateTenantChannelData, UpdateTenantChannelError, UpdateTenantChannelResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateTenantSetupData, UpdateTenantSetupError, UpdateTenantSetupResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { actOnProcessStep, addTaskComment, addTaskStep, answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, closeProcessRun, completeSetup, createArea, createMember, createOffice, createSurvey, createTask, createTenant, createUser, deleteMailbox, deleteOffice, deleteOwnPicture, deleteTaskStep, getHealth, getMailbox, getMe, getOverview, getOwnPicture, getProcessRun, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, getTask, importMembers, listAreas, listAuditEntries, listMembers, listMyProcessSteps, listMyTasks, listOffices, listPlatformAuditEntries, listProcesses, listProcessRuns, listSurveys, listSurveyViewerCandidates, listTaskAssignees, listTasks, listTenantChannels, listTenantModules, listTenants, listUsers, login, logout, openPublicSurvey, type Options, orderTaskSteps, recordSurveyReminder, resetAccountPassword, resetUserPassword, saveOwnPicture, startProcessRun, startSurvey, takeOverProcessRun, testMailbox, updateArea, updateMailbox, updateMember, updateOffice, updateProcessRun, updateSurvey, updateSurveyViewers, updateTask, updateTaskStatus, updateTaskStep, updateTenant, updateTenantChannel, updateTenantModule, updateTenantSetup, updateUser } from '../sdk.gen';
+import type { ActOnProcessStepData, ActOnProcessStepError, ActOnProcessStepResponse, AddTaskCommentData, AddTaskCommentError, AddTaskCommentResponse, AddTaskStepData, AddTaskStepError, AddTaskStepResponse, AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CloseProcessRunData, CloseProcessRunError, CloseProcessRunResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteMailboxData, DeleteMailboxError, DeleteMailboxResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, DeleteTaskStepData, DeleteTaskStepError, DeleteTaskStepResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMailboxData, GetMailboxError, GetMailboxResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetProcessRunData, GetProcessRunError, GetProcessRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, GetTaskData, GetTaskError, GetTaskResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListMembersData, ListMembersError, ListMembersResponse, ListMyProcessStepsData, ListMyProcessStepsError, ListMyProcessStepsResponse, ListMyTasksData, ListMyTasksError, ListMyTasksResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListProcessesData, ListProcessesError, ListProcessesResponse, ListProcessRunsData, ListProcessRunsError, ListProcessRunsResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTaskAssigneesData, ListTaskAssigneesError, ListTaskAssigneesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListTenantChannelsData, ListTenantChannelsError, ListTenantChannelsResponse, ListTenantModulesData, ListTenantModulesError, ListTenantModulesResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, OrderTaskStepsData, OrderTaskStepsError, OrderTaskStepsResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, StartProcessRunData, StartProcessRunError, StartProcessRunResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, TakeOverProcessRunData, TakeOverProcessRunError, TakeOverProcessRunResponse, TestMailboxData, TestMailboxError, TestMailboxResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateMailboxData, UpdateMailboxError, UpdateMailboxResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateProcessRunData, UpdateProcessRunError, UpdateProcessRunResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTaskData, UpdateTaskError, UpdateTaskResponse, UpdateTaskStatusData, UpdateTaskStatusError, UpdateTaskStatusResponse, UpdateTaskStepData, UpdateTaskStepError, UpdateTaskStepResponse, UpdateTenantChannelData, UpdateTenantChannelError, UpdateTenantChannelResponse, UpdateTenantData, UpdateTenantError, UpdateTenantModuleData, UpdateTenantModuleError, UpdateTenantModuleResponse, UpdateTenantResponse, UpdateTenantSetupData, UpdateTenantSetupError, UpdateTenantSetupResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -275,6 +275,75 @@ export const updateTenantChannelMutation = (options?: Partial<Options<UpdateTena
     const mutationOptions: UseMutationOptions<UpdateTenantChannelResponse, UpdateTenantChannelError, Options<UpdateTenantChannelData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateTenantChannel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Removes the mailbox including its password. Admins only.
+ */
+export const deleteMailboxMutation = (options?: Partial<Options<DeleteMailboxData>>): UseMutationOptions<DeleteMailboxResponse, DeleteMailboxError, Options<DeleteMailboxData>> => {
+    const mutationOptions: UseMutationOptions<DeleteMailboxResponse, DeleteMailboxError, Options<DeleteMailboxData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteMailbox({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getMailboxQueryKey = (options: Options<GetMailboxData>) => createQueryKey('getMailbox', options);
+
+/**
+ * The mailbox the club sends from, without its password. Admins only.
+ */
+export const getMailboxOptions = (options: Options<GetMailboxData>) => queryOptions<GetMailboxResponse, GetMailboxError, GetMailboxResponse, ReturnType<typeof getMailboxQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getMailbox({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getMailboxQueryKey(options)
+});
+
+/**
+ * Sets up or changes the mailbox. Every change requires a new test mail. Admins only.
+ */
+export const updateMailboxMutation = (options?: Partial<Options<UpdateMailboxData>>): UseMutationOptions<UpdateMailboxResponse, UpdateMailboxError, Options<UpdateMailboxData>> => {
+    const mutationOptions: UseMutationOptions<UpdateMailboxResponse, UpdateMailboxError, Options<UpdateMailboxData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateMailbox({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Sends a test mail to the address of the signed-in admin and answers once the mail server has accepted or refused it.
+ */
+export const testMailboxMutation = (options?: Partial<Options<TestMailboxData>>): UseMutationOptions<TestMailboxResponse, TestMailboxError, Options<TestMailboxData>> => {
+    const mutationOptions: UseMutationOptions<TestMailboxResponse, TestMailboxError, Options<TestMailboxData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await testMailbox({
                 ...options,
                 ...fnOptions,
                 throwOnError: true

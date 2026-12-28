@@ -189,6 +189,18 @@ type TenantChannel struct {
 	Version  int64
 }
 
+type TenantMailbox struct {
+	TenantID      uuid.UUID
+	Host          string
+	Port          int32
+	Username      string
+	Password      []byte
+	SenderAddress string
+	SenderName    string
+	TestedAt      *time.Time
+	Version       int64
+}
+
 type User struct {
 	ID                 int64
 	Username           string

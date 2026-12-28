@@ -146,6 +146,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
+| Postfach des Vereins | `…/mailbox`, `…/mailbox/test` | `mail` | `tenant_mailboxes` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
@@ -230,6 +231,7 @@ backend/
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
     channels/               Kanäle, über die ein Verein Menschen erreicht
+    mail/                   Postfach des Vereins und Versand darüber
     tenantmodules/          Module je Verein ein- und ausschalten
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
     modules/surveys/        Modul Umfragen (Prozess S01)
@@ -259,6 +261,7 @@ flowchart TB
         areas["areas<br/>Bereiche · Ämter"]
         members["members<br/>Mitglieder"]
         channels["channels<br/>Kanäle"]
+        mail["mail<br/>Postfach"]
         tenantmodules["tenantmodules<br/>Modulfreischaltung"]
         tenantsetup["tenantsetup<br/>Stand der Ersteinrichtung"]
         system["system<br/>Health-Check"]
@@ -324,6 +327,14 @@ flowchart TB
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied, ein genutzter Kanal. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
+**Postfach eines Vereins:** Die App hat keinen eigenen Mailversand, `internal/mail` meldet sich am Mailserver des Vereins an (über `go-mail`).
+
+- Angaben und Testmail sind Admins vorbehalten. Eine Testmail geht an den Anmeldenamen des Admins. `tested_at` heißt nur, dass der Mailserver sie angenommen hat. Jede Änderung der Angaben setzt es zurück.
+- Das Passwort liegt mit AES-256-GCM verschlüsselt in der Datenbank und gehört fest zum Verein. Die API gibt es nie zurück. Ändern sich Server, Port oder Benutzername, muss es neu eingegeben werden, sonst ließe es sich an einen fremden Server schicken.
+- Port 465 ist von Anfang an verschlüsselt, auf 587 ist STARTTLS Pflicht. Das Zertifikat wird geprüft.
+- Adressen im eigenen Netz und auf dem Server selbst sind gesperrt. Geprüft wird die Adresse, zu der die Verbindung wirklich geht, nicht der eingegebene Name.
+- Gesendet wird außerhalb einer Transaktion, höchstens 20 Sekunden je Mail. Fehler werden in vier Arten übersetzt (nicht erreichbar, nicht sicher, Anmeldung abgelehnt, Mail abgelehnt); die Antwort des Servers steht nicht im Log, weil sie Adressen enthalten kann.
+
 **Kanäle eines Vereins:** Die sechs Kanäle (E-Mail, WhatsApp, Signal, Website, Aushang, persönlich) stehen in `internal/channels`, gespeichert wird nur, was der Verein daran ändert. Fehlt die Zeile, gilt der Kanal als nicht genutzt mit Version 1; deshalb sperrt eine Änderung die Zeile des Vereins in `tenants`. Umfragen nennen beim Verteilen die genutzten Kanäle mit ihrem Hinweis. Der Hinweis ist Freitext für alle Konten des Vereins und steht nicht im Protokoll, dort steht nur, dass er geändert wurde. Verschickt wird darüber nichts.
 
 **Profilbild:** Der Browser schneidet das gewählte Foto quadratisch zu und verkleinert es auf 256 × 256 Pixel; dabei entfallen auch die Metadaten des Fotos, etwa der Aufnahmeort. Der Server nimmt höchstens 200 KiB an, erkennt JPEG, PNG und WebP am Inhalt und lehnt alles andere ab, auch SVG. Ausgeliefert wird es mit dem erkannten Typ und `X-Content-Type-Options: nosniff`. Das Frontend lädt es über den API-Client und zeigt es als `data:`-URL, weil die Content Security Policy keine `blob:`-URLs erlaubt. Ob es ein Bild gibt, sagt `pictureUpdatedAt` in `/api/auth/me`.
@@ -374,6 +385,8 @@ Diese Regeln prüft `make check`:
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SESSION_TTL` | `720h` | Gültigkeit einer Anmeldung |
 | `SETUP_CODE` | leer | Code, den die Ersteinrichtung verlangt; leer nur lokal, sonst kann jeder das erste Admin-Konto anlegen |
+| `MAIL_KEY` | leer | Verschlüsselt die Passwörter der Postfächer, mindestens 32 Zeichen. Leer: Vereine können kein Postfach einrichten |
+| `MAIL_SANDBOX` | leer | `host:port` eines Test-Mailservers, der alle Mails statt der echten Mailserver bekommt, ohne Anmeldung und Verschlüsselung; nur lokal, gesetzt in `docker-compose.yml` |
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
 | `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
 | `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
@@ -444,6 +457,7 @@ erDiagram
     tenants ||--o{ members : "hat"
     tenants ||--o{ tenant_modules : "nutzt"
     tenants ||--o{ tenant_channels : "erreicht Menschen über"
+    tenants ||--o| tenant_mailboxes : "verschickt Mails über"
     tenants ||--o{ surveys : "hat"
     memberships ||--o{ surveys : "verantwortet"
     surveys ||--o{ viewers : "gibt Zugriff"
@@ -547,6 +561,17 @@ erDiagram
         uuid tenant_id PK, FK
         text module PK "z. B. surveys"
         boolean enabled
+    }
+    tenant_mailboxes {
+        uuid tenant_id PK, FK
+        text host
+        integer port "465 oder 587"
+        text username
+        bytea password "verschlüsselt"
+        text sender_address
+        text sender_name
+        timestamptz tested_at "leer, bis eine Testmail mit diesen Angaben hinausging"
+        bigint version
     }
     tenant_channels {
         uuid tenant_id PK, FK
@@ -720,6 +745,7 @@ erDiagram
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
 | `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
+| `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Das Passwort ist mit `MAIL_KEY` verschlüsselt |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
@@ -783,7 +809,7 @@ frontend/src/
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
-| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis | Admin des Vereins |
+| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis, und sein Postfach | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
 | `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |

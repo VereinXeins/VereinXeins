@@ -245,6 +245,60 @@ paths:
               schema: { $ref: "#/components/schemas/TenantChannel" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/mailbox:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: getMailbox
+      tags: [mail]
+      description: The mailbox the club sends from, without its password. Admins only.
+      responses:
+        "200":
+          description: State of the mailbox.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailboxState" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateMailbox
+      tags: [mail]
+      description: Sets up or changes the mailbox. Every change requires a new test mail. Admins only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMailboxRequest" }
+      responses:
+        "200":
+          description: Saved mailbox.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mailbox" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteMailbox
+      tags: [mail]
+      description: Removes the mailbox including its password. Admins only.
+      responses:
+        "204":
+          description: Mailbox removed.
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/mailbox/test:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    post:
+      operationId: testMailbox
+      tags: [mail]
+      description: Sends a test mail to the address of the signed-in admin and answers once the mail server has accepted or refused it.
+      responses:
+        "200":
+          description: The mail server accepted the test mail.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mailbox" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/users:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1513,6 +1567,43 @@ components:
         version: { $ref: "#/components/schemas/Version" }
         used: { type: boolean }
         note: { type: string, description: "What the club means by this channel, for example which group. Empty if there is nothing to say." }
+
+    MailboxState:
+      type: object
+      required: [available]
+      properties:
+        available: { type: boolean, description: Whether this server can keep passwords of mailboxes. }
+        mailbox: { $ref: "#/components/schemas/Mailbox" }
+
+    MailPort:
+      type: integer
+      description: 465 is encrypted from the start, 587 has to switch to encryption.
+      enum: [465, 587]
+
+    Mailbox:
+      type: object
+      description: The password is never returned.
+      required: [version, host, port, username, senderAddress, senderName]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        host: { type: string }
+        port: { $ref: "#/components/schemas/MailPort" }
+        username: { type: string }
+        senderAddress: { type: string }
+        senderName: { type: string }
+        testedAt: { type: string, format: date-time, description: Missing until a test mail went out with these settings. }
+
+    UpdateMailboxRequest:
+      type: object
+      required: [version, host, port, username, senderAddress, senderName]
+      properties:
+        version: { type: integer, format: int64, description: 0 if there is no mailbox yet. }
+        host: { type: string, maxLength: 253, pattern: "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$" }
+        port: { $ref: "#/components/schemas/MailPort" }
+        username: { type: string, minLength: 1, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 256, description: "Required for a new mailbox and whenever host, port or username change." }
+        senderAddress: { $ref: "#/components/schemas/ContactEmail" }
+        senderName: { type: string, minLength: 1, maxLength: 100 }
 
     UpdateTenantChannelRequest:
       type: object
