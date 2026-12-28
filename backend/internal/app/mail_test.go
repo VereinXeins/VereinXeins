@@ -105,7 +105,7 @@ func TestMailboxIsSetUpTestedAndRemoved(t *testing.T) {
 	if err := json.Unmarshal(raw, &saved); err != nil {
 		t.Fatal(err)
 	}
-	if saved.Version != 1 || saved.TestedAt != nil || saved.Host != "smtp.example.org" || saved.SenderName != "TTV Musterhausen" {
+	if saved.Version != 1 || saved.TestedAt != nil || *saved.Host != "smtp.example.org" || saved.Kind != api.Smtp || saved.SenderName != "TTV Musterhausen" {
 		t.Errorf("unexpected mailbox: %+v", saved)
 	}
 	if strings.Contains(string(raw), "geheim") || strings.Contains(string(raw), "assword") {

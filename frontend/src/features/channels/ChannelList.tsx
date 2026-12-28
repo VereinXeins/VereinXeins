@@ -5,6 +5,7 @@ import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { TenantChannel } from "../../api/gen";
@@ -24,7 +25,9 @@ export function ChannelList() {
   const update = useMutation({ ...updateTenantChannelMutation(), onSuccess: reload, onError: reload });
   const mail = useQuery(getMailboxOptions({ path: { tenantId } }));
   const mailbox = mail.data?.mailbox;
-  const [mailboxOpen, setMailboxOpen] = useState(false);
+  const cameBack = useLocation({ select: (l) => l.state.showMailbox ?? false });
+  const [mailboxOpen, setMailboxOpen] = useState(cameBack);
+  const navigate = useNavigate();
   const [editing, setEditing] = useState<TenantChannel | null>(null);
 
   const change = (c: TenantChannel, used: boolean) =>
@@ -38,6 +41,14 @@ export function ChannelList() {
         },
       },
     );
+
+  const closeMailbox = () => {
+    setMailboxOpen(false);
+    if (cameBack) {
+      // Otherwise it would open again whenever the page is reloaded.
+      void navigate({ to: ".", search: true, replace: true });
+    }
+  };
 
   return (
     <>
@@ -57,7 +68,7 @@ export function ChannelList() {
                 {c.channel === "email" && mail.data && (c.used || mailbox) && (
                   <Typography variant="body2" color="textSecondary">
                     {mailbox
-                      ? `Postfach: ${mailbox.senderAddress}${mailbox.testedAt ? "" : " (noch nicht getestet)"}`
+                      ? `Postfach: ${mailbox.senderAddress}${mailbox.loginLost ? " (muss neu verbunden werden)" : mailbox.testedAt ? "" : " (noch nicht getestet)"}`
                       : mail.data.available
                         ? "Postfach: noch nicht eingerichtet"
                         : "Ein Postfach lässt sich auf diesem Server noch nicht einrichten."}
@@ -85,7 +96,7 @@ export function ChannelList() {
           );
         })}
       </Box>
-      {mailboxOpen && <MailboxDialog mailbox={mailbox} onClose={() => setMailboxOpen(false)} />}
+      {mailboxOpen && mail.data?.available && <MailboxDialog mailbox={mailbox} microsoft={mail.data.microsoft} onClose={closeMailbox} />}
       {editing && <ChannelNoteDialog channel={editing} onClose={() => setEditing(null)} />}
     </>
   );

@@ -192,15 +192,17 @@ type TenantChannel struct {
 }
 
 type TenantMailbox struct {
-	TenantID      uuid.UUID
-	Host          string
-	Port          int32
-	Username      string
-	Password      []byte
-	SenderAddress string
-	SenderName    string
-	TestedAt      *time.Time
-	Version       int64
+	TenantID       uuid.UUID
+	Host           *string
+	Port           *int32
+	Username       *string
+	Password       []byte
+	SenderAddress  string
+	SenderName     string
+	TestedAt       *time.Time
+	Version        int64
+	Kind           string
+	LoginRenewedAt *time.Time
 }
 
 type User struct {

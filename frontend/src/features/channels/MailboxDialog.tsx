@@ -18,7 +18,7 @@ import { useMe, useTenant } from "../auth/session";
 import { MailboxForm } from "./MailboxForm";
 
 // Leads from the settings to the test mail, so nobody stops with a mailbox that was never tried.
-export function MailboxDialog({ mailbox, onClose }: { mailbox?: Mailbox; onClose: () => void }) {
+export function MailboxDialog({ mailbox, microsoft, onClose }: { mailbox?: Mailbox; microsoft: boolean; onClose: () => void }) {
   const path = { tenantId: useTenant().id };
   const me = useMe();
   const queryClient = useQueryClient();
@@ -44,6 +44,7 @@ export function MailboxDialog({ mailbox, onClose }: { mailbox?: Mailbox; onClose
       {view === "form" || !mailbox ? (
         <MailboxForm
           mailbox={mailbox}
+          microsoft={microsoft}
           onSaved={async () => {
             await reload();
             show("overview");
@@ -75,20 +76,24 @@ export function MailboxDialog({ mailbox, onClose }: { mailbox?: Mailbox; onClose
               <div>
                 <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{mailbox.senderName}</Typography>
                 <Typography variant="body2" color="textSecondary" sx={{ overflowWrap: "anywhere" }}>
-                  {mailbox.senderAddress} · {mailbox.host}
+                  {mailbox.senderAddress} · {mailbox.kind === "microsoft" ? "mit Microsoft verbunden" : mailbox.host}
                 </Typography>
               </div>
-              {mailbox.testedAt ? (
+              {mailbox.loginLost ? (
+                <Alert severity="warning">Microsoft lässt die App nicht mehr in dieses Postfach. Verbinde es neu, damit wieder Mails verschickt werden können.</Alert>
+              ) : mailbox.testedAt ? (
                 <Alert severity="success">Testmail verschickt am {formatDateTime(mailbox.testedAt)}. Schau nach, ob sie bei dir angekommen ist, auch im Spam-Ordner.</Alert>
               ) : (
                 <Alert severity="warning">Noch nicht getestet. Die Testmail geht an {me.user.username}.</Alert>
               )}
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                <Button variant={mailbox.testedAt ? "outlined" : "contained"} loading={test.isPending} onClick={() => test.mutate({ path })}>
-                  {mailbox.testedAt ? "Erneut testen" : "Testmail senden"}
-                </Button>
-                <Button disabled={test.isPending} onClick={() => show("form")}>
-                  Ändern
+                {!mailbox.loginLost && (
+                  <Button variant={mailbox.testedAt ? "outlined" : "contained"} loading={test.isPending} onClick={() => test.mutate({ path })}>
+                    {mailbox.testedAt ? "Erneut testen" : "Testmail senden"}
+                  </Button>
+                )}
+                <Button variant={mailbox.loginLost ? "contained" : "text"} disabled={test.isPending} onClick={() => show("form")}>
+                  {mailbox.loginLost ? "Neu verbinden" : "Ändern"}
                 </Button>
                 <Button disabled={test.isPending} onClick={() => show("remove")}>
                   Entfernen

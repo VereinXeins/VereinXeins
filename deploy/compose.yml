@@ -47,6 +47,10 @@ services:
       GOMEMLIMIT: 200MiB
       SETUP_CODE: ${SETUP_CODE:?}
       MAIL_KEY: ${MAIL_KEY:?}
+      PUBLIC_URL: https://${DOMAIN:?}
+      # Without a registration at Microsoft, clubs only get the way with server and password.
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       DATABASE_URL: postgres://vereinxeins_app:${DB_APP_PASSWORD:?}@db:5432/${DB_NAME:-vereinxeins}?sslmode=disable
       MIGRATE_ON_START: "false"
       TRUSTED_PROXIES: 172.30.10.0/24

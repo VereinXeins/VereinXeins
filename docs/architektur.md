@@ -146,7 +146,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
-| Postfach des Vereins | `…/mailbox`, `…/mailbox/test` | `mail` | `tenant_mailboxes` |
+| Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
 | Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
@@ -212,6 +212,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 backend/
   api/openapi.yaml          API-Vertrag (Quelle der Wahrheit)
   cmd/server/               Einstieg: Konfiguration, Migration, Pool, HTTP-Server
+  cmd/fakemicrosoft/        nachgebautes Microsoft 365 für die lokale Entwicklung
   cmd/seed/                 Demodaten für die lokale Entwicklung (make seed)
   internal/
     app/                    Verdrahtung: Services + Handler → ein http.Handler
@@ -329,13 +330,40 @@ flowchart TB
 
 **Kontakt zu Mitgliedern:** Ist eine E-Mail-Adresse hinterlegt, darf der Verein dorthin schreiben, solange `email_allowed` nicht abgeschaltet ist. Das gilt auch für importierte Mitglieder. `preferred_channel` ist ein Wunsch und bleibt leer, wenn keiner bekannt ist; E-Mail geht nur mit erlaubter Adresse. Bei Mitgliedern mit Elternteil gilt beides für das Elternteil. Noch wertet nichts diese Angaben aus, das kommt mit dem Versand von Einladungen.
 
-**Postfach eines Vereins:** Die App hat keinen eigenen Mailversand, `internal/mail` meldet sich am Mailserver des Vereins an (über `go-mail`).
+**Postfach eines Vereins:** Die App hat keinen eigenen Mailversand, `internal/mail` verschickt über das Postfach des Vereins: am Mailserver mit Passwort (über `go-mail`) oder bei Microsoft 365 mit einer Anmeldung bei Microsoft.
 
 - Angaben und Testmail sind Admins vorbehalten. Eine Testmail geht an den Anmeldenamen des Admins. `tested_at` heißt nur, dass der Mailserver sie angenommen hat. Jede Änderung der Angaben setzt es zurück.
 - Das Passwort liegt mit AES-256-GCM verschlüsselt in der Datenbank und gehört fest zum Verein. Die API gibt es nie zurück. Ändern sich Server, Port oder Benutzername, muss es neu eingegeben werden, sonst ließe es sich an einen fremden Server schicken.
 - Port 465 ist von Anfang an verschlüsselt, auf 587 ist STARTTLS Pflicht. Das Zertifikat wird geprüft.
 - Adressen im eigenen Netz und auf dem Server selbst sind gesperrt. Geprüft wird die Adresse, zu der die Verbindung wirklich geht, nicht der eingegebene Name.
 - Gesendet wird außerhalb einer Transaktion, höchstens 20 Sekunden je Mail. Fehler werden in vier Arten übersetzt (nicht erreichbar, nicht sicher, Anmeldung abgelehnt, Mail abgelehnt); die Antwort des Servers steht nicht im Log, weil sie Adressen enthalten kann.
+
+**Postfach mit Microsoft verbinden:** Der Admin meldet sich im Browser bei Microsoft an (OAuth 2.0, Authorization Code mit PKCE). Die App bekommt nie das Passwort, sondern ein Refresh Token, das wie ein Passwort verschlüsselt in `password` liegt. Das geht nur, wenn die App bei Microsoft registriert ist ([deployment.md](deployment.md#anmeldung-bei-microsoft)); sonst fehlt der Knopf.
+
+```mermaid
+sequenceDiagram
+    actor A as Admin
+    participant F as Frontend
+    participant B as Backend
+    participant M as Microsoft
+    A->>F: Mit Microsoft verbinden
+    F->>B: POST …/mailbox/microsoft/login
+    B-->>F: Adresse mit versiegeltem state
+    F->>M: Browser wechselt zu Microsoft
+    A->>M: anmelden, zustimmen
+    M->>F: zurück auf /postfach/microsoft mit code und state
+    F->>B: POST …/mailbox/microsoft
+    B->>M: code gegen Tokens tauschen, Adresse und Namen lesen
+    B-->>F: verbundenes Postfach, Testmail als nächster Schritt
+```
+
+- Microsoft leitet auf eine Seite des Frontends zurück, nicht auf die API: Das Sitzungs-Cookie ist `SameSite=Strict` und käme bei einem Aufruf von außen nicht mit.
+- `state` ist mit `MAIL_KEY` für den Verein versiegelt und enthält Konto, PKCE-Prüfwert, Ablauf (eine Stunde) und die Version des Postfachs. Nur wer die Anmeldung begonnen hat, kann sie abschließen, und wer inzwischen etwas anderes gespeichert hat, wird nicht überschrieben. In der Datenbank steht dazu nichts.
+- Die App darf nur Mails verschicken und das eigene Profil lesen (`Mail.Send`, `User.Read`), keine Mails lesen. Adresse und Absendername kommen von Microsoft.
+- Verschickt wird über Microsoft Graph (`/me/sendMail`). „Authentifiziertes SMTP“ muss dafür nicht eingeschaltet sein, und die Mail liegt unter „Gesendete Elemente“.
+- Ein Refresh Token gilt 90 Tage und wird bei jeder Benutzung durch ein neues ersetzt. Ein täglicher Hintergrundauftrag erneuert Anmeldungen, die älter als 30 Tage sind. Das erhöht weder die Version noch steht es im Protokoll.
+- Nimmt Microsoft die Anmeldung nicht mehr an, etwa weil jemand den Zugriff entzogen hat, wird `login_renewed_at` leer, die Testmail zählt nicht mehr und das Protokoll bekommt einen Eintrag. Admins sehen beim Kanal E-Mail, dass sie neu verbinden müssen. Ein Ausfall bei Microsoft oder ein abgelaufenes Geheimnis der App ändert daran nichts.
+- Freigegebene Postfächer ohne eigene Anmeldung gehen nicht, nur das Postfach des angemeldeten Kontos.
 
 **Kanäle eines Vereins:** Die sechs Kanäle (E-Mail, WhatsApp, Signal, Website, Aushang, persönlich) stehen in `internal/channels`, gespeichert wird nur, was der Verein daran ändert. Fehlt die Zeile, gilt der Kanal als nicht genutzt mit Version 1; deshalb sperrt eine Änderung die Zeile des Vereins in `tenants`. Umfragen nennen beim Verteilen die genutzten Kanäle mit ihrem Hinweis. Der Hinweis ist Freitext für alle Konten des Vereins und steht nicht im Protokoll, dort steht nur, dass er geändert wurde. Verschickt wird darüber nichts.
 
@@ -389,6 +417,9 @@ Diese Regeln prüft `make check`:
 | `SETUP_CODE` | leer | Code, den die Ersteinrichtung verlangt; leer nur lokal, sonst kann jeder das erste Admin-Konto anlegen |
 | `MAIL_KEY` | leer | Verschlüsselt die Passwörter der Postfächer, mindestens 32 Zeichen. Leer: Vereine können kein Postfach einrichten |
 | `MAIL_SANDBOX` | leer | `host:port` eines Test-Mailservers, der alle Mails statt der echten Mailserver bekommt, ohne Anmeldung und Verschlüsselung; nur lokal, gesetzt in `docker-compose.yml` |
+| `PUBLIC_URL` | leer | Adresse der App im Browser, dorthin leitet Microsoft nach der Anmeldung zurück |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | leer | Registrierung der App bei Microsoft. Fehlt eines davon, `PUBLIC_URL` oder `MAIL_KEY`, gibt es kein „Mit Microsoft verbinden“ |
+| `MICROSOFT_SANDBOX`, `MICROSOFT_SANDBOX_LOGIN` | leer | Adressen des nachgebauten Microsoft für den Server und den Browser; nur lokal, gesetzt in `docker-compose.yml` |
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
 | `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
 | `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
@@ -568,10 +599,12 @@ erDiagram
     }
     tenant_mailboxes {
         uuid tenant_id PK, FK
-        text host
-        integer port "465 oder 587"
-        text username
-        bytea password "verschlüsselt"
+        text kind "smtp oder microsoft"
+        text host "nur smtp"
+        integer port "nur smtp, 465 oder 587"
+        text username "nur smtp"
+        bytea password "verschlüsselt, bei microsoft das Refresh Token"
+        timestamptz login_renewed_at "nur microsoft, leer, wenn die Anmeldung verloren ist"
         text sender_address
         text sender_name
         timestamptz tested_at "leer, bis eine Testmail mit diesen Angaben hinausging"
@@ -749,7 +782,7 @@ erDiagram
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
 | `members` | Mitglied eines Vereins, ohne Konto und unabhängig von `users`. Wird deaktiviert statt gelöscht. Das Protokoll nennt nur die ID und die geänderten Felder |
 | `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
-| `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Das Passwort ist mit `MAIL_KEY` verschlüsselt |
+| `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Passwort oder Anmeldung bei Microsoft sind mit `MAIL_KEY` verschlüsselt |
 | `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
@@ -814,6 +847,7 @@ frontend/src/
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | Admin des Vereins |
+| `/postfach/microsoft` | Rückweg von der Anmeldung bei Microsoft, führt zum Kanal E-Mail oder in die Ersteinrichtung zurück | angemeldet, Abschluss nur als Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
 | `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |

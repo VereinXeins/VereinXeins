@@ -49,7 +49,7 @@ Die App stellt **keinen eigenen Mailversand** bereit. Jeder Verein trägt beim K
 - **Tempo:** Postfächer begrenzen, wie viele Mails sie annehmen. Die App verschickt je Verein nacheinander und mit Abstand.
 - **Testserver:** Solange er mit Testdaten läuft, geht nichts an Adressen, die nicht ausdrücklich freigegeben sind.
 
-**Microsoft 365:** Die Anmeldung mit Benutzername und Passwort schaltet Microsoft Ende Januar 2027 für bestehende Organisationen standardmäßig ab. Admins können sie vorerst wieder einschalten; das endgültige Ende will Microsoft im zweiten Halbjahr 2027 ankündigen. Für Vereine mit Microsoft 365 braucht es deshalb danach „Mit Microsoft verbinden“ statt eines Passworts. Der Versand ist so geschnitten, dass diese zweite Art der Anmeldung dazukommen kann. Zuerst entsteht der allgemeine Weg mit Mailserver und Passwort.
+**Microsoft 365:** Die Anmeldung mit Benutzername und Passwort schaltet Microsoft Ende Januar 2027 für bestehende Organisationen standardmäßig ab. Admins können sie vorerst wieder einschalten; das endgültige Ende will Microsoft im zweiten Halbjahr 2027 ankündigen. Für Vereine mit Microsoft 365 braucht es deshalb danach „Mit Microsoft verbinden“ statt eines Passworts. Die App meldet sich dann mit OAuth 2.0 an und verschickt über Microsoft Graph statt über SMTP: „Authentifiziertes SMTP“ muss niemand einschalten, und die Erlaubnis reicht nur zum Verschicken. Dafür muss VereinXeins die App einmal bei Microsoft registrieren.
 
 Wer angeschrieben werden darf, steht in [F12](../offene-fragen.md).
 
@@ -60,7 +60,7 @@ Wer angeschrieben werden darf, steht in [F12](../offene-fragen.md).
 3. Einladungen und Erinnerungen für Umfragen; Grundsatz in [fachlicher-umfang.md](../fachlicher-umfang.md) und `AGENTS.md` anpassen
 4. „Mit Microsoft verbinden“, bevor Microsoft die Anmeldung mit Passwort endgültig abschaltet
 
-Umgesetzt sind Punkt 1 und von Punkt 2 die Angaben je Verein mit Testmail.
+Umgesetzt sind Punkt 1, von Punkt 2 die Angaben je Verein mit Testmail und Punkt 4. Die Registrierung bei Microsoft steht noch aus.
 
 ## Konsequenzen
 

@@ -81,9 +81,10 @@ Vorschlag: Ihn sehen die verantwortliche Person, das verantwortliche Ressort und
 [ADR-0018](adr/0018-hintergrundauftraege-und-mails.md): Jeder Verein trägt sein eigenes Postfach ein, die App verschickt darüber Einladungen und Erinnerungen.
 
 - Auf welcher Rechtsgrundlage schreiben Vereine ihre Mitglieder an, und wie können diese Mails abbestellen?
-- Welches Postfach nutzen die Pilotvereine? Bei Microsoft 365 muss die Anmeldung mit Passwort ab Februar 2027 ausdrücklich eingeschaltet sein, bis es „Mit Microsoft verbinden“ gibt.
+- Welches Postfach nutzen die Pilotvereine?
+- Mit welchem Konto registriert VereinXeins die App bei Microsoft? Ohne Registrierung bleibt Microsoft 365 nur die Anmeldung mit Passwort, und die muss ab Februar 2027 ausdrücklich eingeschaltet sein. Schritte: [deployment.md](deployment.md#anmeldung-bei-microsoft).
 
-**Antwort:** Vereine schreiben ihre Mitglieder schon heute per E-Mail an, das darf auch die App. Ist eine E-Mail-Adresse hinterlegt, gilt das als erlaubt; bei jedem Mitglied lässt es sich abschalten. Microsoft 365 geht zuerst mit Passwort, danach kommt „Mit Microsoft verbinden“.
+**Antwort:** Vereine schreiben ihre Mitglieder schon heute per E-Mail an, das darf auch die App. Ist eine E-Mail-Adresse hinterlegt, gilt das als erlaubt; bei jedem Mitglied lässt es sich abschalten. Microsoft 365 geht mit Passwort und, sobald die App bei Microsoft registriert ist, mit „Mit Microsoft verbinden“.
 
 ## Kommerzialisierung
 

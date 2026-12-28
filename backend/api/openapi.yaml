@@ -299,6 +299,41 @@ paths:
               schema: { $ref: "#/components/schemas/Mailbox" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/mailbox/microsoft/login:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    post:
+      operationId: startMicrosoftLogin
+      tags: [mail]
+      description: Begins connecting a mailbox at Microsoft 365. Microsoft sends the browser back to the page /postfach/microsoft of the app. Admins only.
+      responses:
+        "200":
+          description: Where the browser has to go next.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MicrosoftLogin" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/mailbox/microsoft:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    post:
+      operationId: connectMicrosoftMailbox
+      tags: [mail]
+      description: Finishes the login and replaces the mailbox of the club. Only the admin who began it can do that.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectMicrosoftRequest" }
+      responses:
+        "200":
+          description: Connected mailbox.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mailbox" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/users:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1570,9 +1605,10 @@ components:
 
     MailboxState:
       type: object
-      required: [available]
+      required: [available, microsoft]
       properties:
         available: { type: boolean, description: Whether this server can keep passwords of mailboxes. }
+        microsoft: { type: boolean, description: Whether a mailbox can be connected with a login at Microsoft. }
         mailbox: { $ref: "#/components/schemas/Mailbox" }
 
     MailPort:
@@ -1580,12 +1616,32 @@ components:
       description: 465 is encrypted from the start, 587 has to switch to encryption.
       enum: [465, 587]
 
+    MailboxKind:
+      type: string
+      description: smtp is a mail server with a password, microsoft a login at Microsoft 365.
+      enum: [smtp, microsoft]
+
+    MicrosoftLogin:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string }
+
+    ConnectMicrosoftRequest:
+      type: object
+      required: [code, state]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 8192 }
+        state: { type: string, minLength: 1, maxLength: 1024 }
+
     Mailbox:
       type: object
-      description: The password is never returned.
-      required: [version, host, port, username, senderAddress, senderName]
+      description: The password is never returned. Host, port and username belong to a mail server and are missing for microsoft.
+      required: [version, kind, loginLost, senderAddress, senderName]
       properties:
         version: { $ref: "#/components/schemas/Version" }
+        kind: { $ref: "#/components/schemas/MailboxKind" }
+        loginLost: { type: boolean, description: Whether Microsoft no longer accepts the login, so an admin has to connect the mailbox again. }
         host: { type: string }
         port: { $ref: "#/components/schemas/MailPort" }
         username: { type: string }

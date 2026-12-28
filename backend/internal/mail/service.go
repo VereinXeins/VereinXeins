@@ -24,7 +24,8 @@ type Options struct {
 	// Key encrypts the passwords of the mailboxes. Without it clubs cannot set one up.
 	Key string
 	// Sandbox is the address of a local test server that takes all mails instead of the real mail servers.
-	Sandbox string
+	Sandbox   string
+	Microsoft MicrosoftOptions
 }
 
 type Service struct {
@@ -32,6 +33,8 @@ type Service struct {
 	logger *slog.Logger
 	box    *box
 	sender sender
+	// microsoft is nil if the app is not registered there.
+	microsoft *microsoft
 }
 
 func NewService(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (*Service, error) {
@@ -44,29 +47,44 @@ func NewService(pool *pgxpool.Pool, logger *slog.Logger, opts Options) (*Service
 		if s.box, err = newBox(opts.Key); err != nil {
 			return nil, err
 		}
+		s.microsoft = newMicrosoft(opts.Microsoft)
 	}
 	return s, nil
 }
 
 // Mailbox leaves out the password on purpose, so it cannot end up in an answer or a log.
 type Mailbox struct {
+	Kind                      string
 	Host, Username            string
 	Port                      int
 	SenderAddress, SenderName string
 	TestedAt                  *time.Time
-	Version                   int64
+	// LoginLost means that Microsoft no longer accepts the login.
+	LoginLost bool
+	Version   int64
 }
 
+const (
+	kindSMTP      = "smtp"
+	kindMicrosoft = "microsoft"
+)
+
 func withoutPassword(m store.TenantMailbox) Mailbox {
-	return Mailbox{
-		Host: m.Host, Port: int(m.Port), Username: m.Username, SenderAddress: m.SenderAddress, SenderName: m.SenderName,
-		TestedAt: m.TestedAt, Version: m.Version,
+	out := Mailbox{
+		Kind: m.Kind, SenderAddress: m.SenderAddress, SenderName: m.SenderName,
+		TestedAt: m.TestedAt, LoginLost: m.Kind == kindMicrosoft && m.LoginRenewedAt == nil, Version: m.Version,
 	}
+	if m.Kind == kindSMTP {
+		out.Host, out.Port, out.Username = *m.Host, int(*m.Port), *m.Username
+	}
+	return out
 }
 
 type State struct {
 	// Available is false if the server has no key for passwords.
 	Available bool
+	// Microsoft is false if the app is not registered there.
+	Microsoft bool
 	Mailbox   *Mailbox
 }
 
@@ -74,7 +92,7 @@ func (s *Service) Mailbox(ctx context.Context, p access.Principal) (State, error
 	if err := access.RequireAdmin(p); err != nil {
 		return State{}, err
 	}
-	state := State{Available: s.box != nil}
+	state := State{Available: s.box != nil, Microsoft: s.microsoft != nil}
 	row, err := s.read(ctx, p)
 	if err != nil || row == nil {
 		return state, err
@@ -144,9 +162,10 @@ func (s *Service) Update(ctx context.Context, p access.Principal, in UpdateInput
 		if before == nil {
 			before = &store.TenantMailbox{}
 		}
-		changed := changedFields(*before, in)
+		old := withoutPassword(*before)
+		changed := changedFields(old, in)
 		if len(changed) == 0 {
-			out = withoutPassword(*before)
+			out = old
 			return nil
 		}
 		if err := apperr.CheckVersion(before.Version, in.Version); err != nil {
@@ -154,13 +173,14 @@ func (s *Service) Update(ctx context.Context, p access.Principal, in UpdateInput
 		}
 		password := before.Password
 		if in.Password != "" {
-			password = s.box.seal(p.TenantID, in.Password)
-		} else if before.Host != in.Host || int(before.Port) != in.Port || before.Username != in.Username {
+			password = s.box.seal(forMailbox, p.TenantID, in.Password)
+		} else if old.Host != in.Host || old.Port != in.Port || old.Username != in.Username {
 			// Otherwise the saved password could be sent to a server of somebody else.
 			return apperr.Invalid("Bitte gib das Passwort neu ein. Das ist nötig, sobald sich Server, Port oder Benutzername ändern.")
 		}
+		port := int32(in.Port)
 		saved, err := q.SaveMailbox(ctx, store.SaveMailboxParams{
-			TenantID: p.TenantID, Host: in.Host, Port: int32(in.Port), Username: in.Username, Password: password,
+			TenantID: p.TenantID, Kind: kindSMTP, Host: &in.Host, Port: &port, Username: &in.Username, Password: password,
 			SenderAddress: in.SenderAddress, SenderName: in.SenderName, Version: before.Version + 1,
 		})
 		if err != nil {
@@ -180,14 +200,14 @@ func (s *Service) Update(ctx context.Context, p access.Principal, in UpdateInput
 	return out, nil
 }
 
-func changedFields(before store.TenantMailbox, in UpdateInput) []string {
+func changedFields(before Mailbox, in UpdateInput) []string {
 	var out []string
 	for _, f := range []struct {
 		name string
 		same bool
 	}{
 		{"host", before.Host == in.Host},
-		{"port", int(before.Port) == in.Port},
+		{"port", before.Port == in.Port},
 		{"username", before.Username == in.Username},
 		{"password", in.Password == ""},
 		{"senderAddress", before.SenderAddress == in.SenderAddress},
@@ -235,16 +255,7 @@ func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error)
 	if row == nil {
 		return Mailbox{}, errNoMailbox
 	}
-	password, err := s.box.open(p.TenantID, row.Password)
-	if err != nil {
-		s.logger.ErrorContext(ctx, "mailbox password cannot be decrypted, was the key replaced?", "tenant", p.TenantID)
-		return Mailbox{}, apperr.Invalid("Das gespeicherte Passwort lässt sich nicht mehr lesen. Bitte gib es neu ein.")
-	}
-
-	// Outside of a transaction, so a slow mail server does not hold a database connection.
-	err = s.sender.send(ctx, account{
-		host: row.Host, port: int(row.Port), username: row.Username, password: password, senderAddress: row.SenderAddress, senderName: row.SenderName,
-	}, message{
+	err = s.deliver(ctx, p, *row, message{
 		to:      p.Username,
 		subject: "Testmail von VereinXeins",
 		text: "Hallo,\n\ndas ist eine Testmail aus der App VereinXeins. Kommt sie an, ist das Postfach eures Vereins richtig eingerichtet.\n\n" +
@@ -252,7 +263,7 @@ func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error)
 	})
 	if err != nil {
 		s.logger.WarnContext(ctx, "test mail failed", "error", err, "tenant", p.TenantID)
-		return Mailbox{}, explain(err)
+		return Mailbox{}, explain(err, row.Kind)
 	}
 
 	var out Mailbox
@@ -270,6 +281,20 @@ func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error)
 	return out, err
 }
 
+// deliver must be called outside of a transaction, so a slow mail server does not hold a database connection.
+func (s *Service) deliver(ctx context.Context, p access.Principal, row store.TenantMailbox, m message) error {
+	if row.Kind == kindMicrosoft {
+		return s.deliverMicrosoft(ctx, p, row, m)
+	}
+	password, err := s.box.open(forMailbox, p.TenantID, row.Password)
+	if err != nil {
+		return err
+	}
+	return s.sender.send(ctx, account{
+		host: *row.Host, port: int(*row.Port), username: *row.Username, password: password, senderAddress: row.SenderAddress, senderName: row.SenderName,
+	}, m)
+}
+
 func record(ctx context.Context, q *store.Queries, p access.Principal, action, summary string, details map[string]any) error {
 	return audit.Record(ctx, q, p, audit.Entry{Action: action, EntityType: "mailbox", EntityID: p.TenantID.String(), Summary: summary, Details: details})
 }
@@ -279,8 +304,13 @@ var (
 	errUnavailable = apperr.Conflict("Auf diesem Server lassen sich noch keine Postfächer einrichten. Bitte melde dich beim Betreiber der App.")
 )
 
-func explain(err error) error {
+func explain(err error, kind string) error {
+	if kind == kindMicrosoft {
+		return explainMicrosoft(err)
+	}
 	switch {
+	case errors.Is(err, errDecrypt):
+		return apperr.Invalid("Das gespeicherte Passwort lässt sich nicht mehr lesen. Bitte gib es neu ein.")
 	case errors.Is(err, errLogin):
 		return apperr.Invalid("Der Mailserver hat die Anmeldung abgelehnt. Prüfe Benutzername und Passwort. Manche Anbieter verlangen, den Zugang für Programme (SMTP) erst freizuschalten oder ein eigenes App-Passwort zu erzeugen.")
 	case errors.Is(err, errInsecure):
