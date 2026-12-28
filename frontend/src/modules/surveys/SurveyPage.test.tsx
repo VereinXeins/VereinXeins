@@ -138,6 +138,7 @@ describe("SurveyPage", () => {
     });
     expect(await screen.findByText(/1 verschickt · 1 warten · 2 fehlgeschlagen · 1 ohne E-Mail/)).toBeInTheDocument();
     expect(screen.getByText(/Der Versand macht Pause/)).toBeInTheDocument();
+    expect(screen.getByText(/3 Personen haben keine E-Mail bekommen. Bitte lade sie über einen anderen eurer Kanäle ein\./)).toBeInTheDocument();
     expect(screen.getByText("Am liebsten: WhatsApp")).toBeInTheDocument();
     expect(screen.getByText(/keine E-Mail-Adresse hinterlegt/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "E-Mail an Jonas Jung erneut senden" })).not.toBeInTheDocument();
@@ -156,6 +157,8 @@ describe("SurveyPage", () => {
     const recipients: SurveyDistribution["recipients"] = [
       { participantId: "p1", name: "Jonas Jung", answered: false, mail: { id: "m1", status: "sent", settledAt, reminder: 1 } },
       { participantId: "p2", name: "Mia Fantasie", answered: true, mail: { id: "m2", status: "failed", reason: "refused", settledAt } },
+      { participantId: "p3", name: "Pia Post", answered: false, mail: { id: "m3", status: "dropped", reason: "no_address", settledAt, reminder: 1 } },
+      { participantId: "p4", name: "Ole Oben", answered: false, mail: { id: "m4", status: "dropped", reason: "not_needed", settledAt, reminder: 1 } },
     ];
     open("/vereine/t1/umfragen/s1", {
       [`GET ${api}`]: automatic, [`GET ${api}/distribution`]: { ...distribution, recipients }, [`GET ${api}/results`]: results,
@@ -164,6 +167,7 @@ describe("SurveyPage", () => {
     expect(await screen.findByText(/Die nächste geht am 07\.03\.2027 morgens an alle ohne zugeordnete Antwort/)).toBeInTheDocument();
     expect((await screen.findByText("1. Erinnerung per E-Mail:")).parentElement).toHaveTextContent("1. Erinnerung per E-Mail: 1 verschickt");
     expect(screen.getByText(/^1\. Erinnerung verschickt am/)).toBeInTheDocument();
+    expect(screen.getByText(/1 Person hat keine E-Mail bekommen. Bitte erinnere sie über einen anderen eurer Kanäle\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Automatisch erinnern" }));
     await waitFor(() => expect(requests().some((r) => r.method === "PUT")).toBe(true));
     expect(await requests().find((r) => r.method === "PUT")!.clone().json()).toEqual({ version: 2, active: false });
