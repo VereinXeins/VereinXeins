@@ -1,0 +1,37 @@
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+
+import type { SurveyDistribution } from "../../api/gen";
+import { mailCounts } from "./mails";
+
+type Props = { distribution: SurveyDistribution; repeating: boolean; onRepeat: (mailIds: string[]) => void };
+
+export function InvitationStatus({ distribution, repeating, onRepeat }: Props) {
+  const counts = mailCounts(distribution.recipients);
+  const failed = distribution.recipients.flatMap((r) => (r.invitation?.status === "failed" ? [r.invitation.id] : []));
+  const parts = [
+    `${counts.sent} verschickt`,
+    ...(counts.waiting ? [`${counts.waiting} warten`] : []),
+    ...(counts.failed ? [`${counts.failed} fehlgeschlagen`] : []),
+    ...(counts.dropped ? [`${counts.dropped} ohne E-Mail`] : []),
+  ];
+  return (
+    <Stack spacing={1} role="status" sx={{ alignItems: "flex-start" }}>
+      <Typography>
+        <strong>Einladungen per E-Mail:</strong> {parts.join(" · ")}
+      </Typography>
+      {distribution.mailsPaused && (
+        <Alert severity="warning" sx={{ alignSelf: "stretch" }}>
+          Der Versand macht Pause, weil das Postfach eures Vereins nicht bereit ist. Ein Admin muss es unter „Kanäle“ prüfen und eine Testmail senden. Danach geht es von selbst weiter.
+        </Alert>
+      )}
+      {failed.length > 1 && (
+        <Button size="small" variant="outlined" loading={repeating} onClick={() => onRepeat(failed)}>
+          Alle fehlgeschlagenen erneut senden
+        </Button>
+      )}
+    </Stack>
+  );
+}

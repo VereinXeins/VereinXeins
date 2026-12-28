@@ -565,6 +565,45 @@ paths:
               schema: { $ref: "#/components/schemas/Survey" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/surveys/{surveyId}/invitation:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    get:
+      operationId: previewSurveyInvitation
+      tags: [surveys]
+      description: For the responsible person, as long as the survey is a draft. What the app would send by e-mail at the start, and to how many people.
+      parameters:
+        - name: deadline
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Preview of the mails.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SurveyInvitation" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/surveys/{surveyId}/mails/repeat:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    post:
+      operationId: repeatSurveyMails
+      tags: [surveys]
+      description: For the responsible person of a running survey. Sends mails again that failed or were dropped. Others are left alone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RepeatSurveyMailsRequest" }
+      responses:
+        "204":
+          description: The mails are waiting to be sent.
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/surveys/{surveyId}/viewer-candidates:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -2113,6 +2152,50 @@ components:
       properties:
         version: { $ref: "#/components/schemas/Version" }
         deadline: { type: string, format: date, description: Last day for answers. Mandatory surveys need at least 8 days. }
+        sendMails: { type: boolean, default: false, description: Whether the app invites everyone who can be reached by e-mail. Needs a tested mailbox. }
+
+    MailStatus:
+      type: string
+      description: sent means that the mail server has accepted the mail, not that it arrived.
+      enum: [waiting, sent, failed, dropped]
+    MailReason:
+      type: string
+      description: The first two belong to failed mails, the others to dropped ones. test_only means that the app only writes to accounts of the club for now.
+      enum: [refused, too_late, no_address, not_allowed, member_inactive, channel_off, not_needed, test_only]
+    SurveyInvitation:
+      type: object
+      required: [ready, subject, text, reached, unreached]
+      properties:
+        ready: { type: boolean, description: "Whether the club can send mails, so it uses the channel and has a tested mailbox." }
+        subject: { type: string }
+        text: { type: string, description: Mail to one of the participants as an example. The secret part of the link is missing. }
+        reached: { type: integer, description: People who would get a mail. }
+        unreached:
+          type: array
+          items: { $ref: "#/components/schemas/UnreachedPeople" }
+    UnreachedPeople:
+      type: object
+      required: [reason, count]
+      properties:
+        reason: { $ref: "#/components/schemas/MailReason" }
+        count: { type: integer }
+    RepeatSurveyMailsRequest:
+      type: object
+      required: [mailIds]
+      properties:
+        mailIds:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items: { type: string, format: uuid }
+    SurveyMail:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/MailStatus" }
+        reason: { $ref: "#/components/schemas/MailReason" }
+        settledAt: { type: string, format: date-time, description: Missing while the mail is waiting. }
     UpdateSurveyViewersRequest:
       type: object
       required: [version, userIds]
@@ -2135,11 +2218,14 @@ components:
         email: { type: string }
         phone: { type: string }
         answered: { type: boolean, description: An answer is assigned to the member. Always false in anonymous surveys. }
+        preferredChannel: { $ref: "#/components/schemas/MemberChannel" }
+        invitation: { $ref: "#/components/schemas/SurveyMail" }
     SurveyDistribution:
       type: object
-      required: [recipients]
+      required: [recipients, mailsPaused]
       properties:
         token: { $ref: "#/components/schemas/SurveyToken" }
+        mailsPaused: { type: boolean, description: Mails are waiting until an admin has put the mailbox in order. }
         recipients:
           type: array
           items: { $ref: "#/components/schemas/SurveyRecipient" }

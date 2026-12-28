@@ -29,7 +29,7 @@ func (s *seeder) createSurveys(ctx context.Context) error {
 	if err := s.switchOn(ctx, surveys.Manifest); err != nil {
 		return err
 	}
-	svc := surveys.NewService(s.pool)
+	svc := surveys.NewService(s.pool, nil, "")
 	for _, d := range demoSurveys() {
 		if err := s.createSurvey(ctx, svc, d); err != nil {
 			return fmt.Errorf("%q: %w", d.input.Name, err)
@@ -56,7 +56,7 @@ func (s *seeder) createSurvey(ctx context.Context, svc *surveys.Service, d demoS
 	if d.runsFor == 0 {
 		return nil
 	}
-	if survey, err = svc.Start(ctx, responsible, survey.ID, survey.Version, s.today.AddDate(0, 0, d.runsFor)); err != nil {
+	if survey, err = svc.Start(ctx, responsible, survey.ID, survey.Version, s.today.AddDate(0, 0, d.runsFor), false); err != nil {
 		return fmt.Errorf("start: %w", err)
 	}
 	token := base64.RawURLEncoding.EncodeToString(survey.Token)

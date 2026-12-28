@@ -24,12 +24,16 @@ type Recipient struct {
 	ParticipantID uuid.UUID
 	Member        store.Member
 	Answered      bool
+	// Invitation is nil if the app has not invited the person by e-mail.
+	Invitation *store.MailMessage
 }
 
 type Distribution struct {
 	// Token is empty once the survey is closed.
-	Token      string
-	Recipients []Recipient
+	Token string
+	// MailsPaused means that mails wait until the mailbox of the club is in order.
+	MailsPaused bool
+	Recipients  []Recipient
 }
 
 // Distribution returns the general link and contact data, which people with mere access to the survey do not get.
@@ -51,10 +55,20 @@ func (s *Service) Distribution(ctx context.Context, p access.Principal, id uuid.
 		}
 		answered := answeredParticipants(answers)
 		people, err := participantsOf(ctx, q, survey.SurveysSurvey)
-		for _, person := range people {
-			out.Recipients = append(out.Recipients, Recipient{ParticipantID: person.id, Member: person.member, Answered: answered[person.id]})
+		if err != nil {
+			return err
 		}
-		return err
+		invitations, paused, err := s.invitations(ctx, q, survey)
+		if err != nil {
+			return err
+		}
+		out.MailsPaused = paused
+		for _, person := range people {
+			out.Recipients = append(out.Recipients, Recipient{
+				ParticipantID: person.id, Member: person.member, Answered: answered[person.id], Invitation: invitations[person.member.ID],
+			})
+		}
+		return nil
 	})
 	return out, err
 }

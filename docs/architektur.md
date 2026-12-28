@@ -147,7 +147,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
-| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
@@ -297,7 +297,7 @@ flowchart TB
     cmd --> jobs
     jobs --> pg
     processes --> users & tenantmodules
-    surveys --> members & users & tenantmodules
+    surveys --> members & users & tenantmodules & mail
     tasks --> areas & users & tenantmodules
     tenants & users & auth & areas & members & channels & tenantmodules & tenantsetup & surveys & tasks & processes --> core
     tenants & users & auth & areas & members & channels & tenantmodules & tenantsetup & surveys & tasks & processes --> database
@@ -328,7 +328,7 @@ flowchart TB
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied, ein genutzter Kanal. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
-**Kontakt zu Mitgliedern:** Ist eine E-Mail-Adresse hinterlegt, darf der Verein dorthin schreiben, solange `email_allowed` nicht abgeschaltet ist. Das gilt auch für importierte Mitglieder. `preferred_channel` ist ein Wunsch und bleibt leer, wenn keiner bekannt ist; E-Mail geht nur mit erlaubter Adresse. Bei Mitgliedern mit Elternteil gilt beides für das Elternteil. Noch wertet nichts diese Angaben aus, das kommt mit dem Versand von Einladungen.
+**Kontakt zu Mitgliedern:** Ist eine E-Mail-Adresse hinterlegt, darf der Verein dorthin schreiben, solange `email_allowed` nicht abgeschaltet ist. Das gilt auch für importierte Mitglieder. `preferred_channel` ist ein Wunsch und bleibt leer, wenn keiner bekannt ist; E-Mail geht nur mit erlaubter Adresse. Bei Mitgliedern mit Elternteil gilt beides für das Elternteil. Einladungen zu Umfragen gehen an jede erlaubte Adresse, auch wenn jemand einen anderen Kanal bevorzugt. Der Wunsch steht dann neben dem Namen.
 
 **Postfach eines Vereins:** Die App hat keinen eigenen Mailversand, `internal/mail` verschickt über das Postfach des Vereins: am Mailserver mit Passwort (über `go-mail`) oder bei Microsoft 365 mit einer Anmeldung bei Microsoft.
 
@@ -338,7 +338,7 @@ flowchart TB
 - Adressen im eigenen Netz und auf dem Server selbst sind gesperrt. Geprüft wird die Adresse, zu der die Verbindung wirklich geht, nicht der eingegebene Name.
 - Gesendet wird außerhalb einer Transaktion, höchstens 20 Sekunden je Mail. Fehler werden in vier Arten übersetzt (nicht erreichbar, nicht sicher, Anmeldung abgelehnt, Mail abgelehnt); die Antwort des Servers steht nicht im Log, weil sie Adressen enthalten kann.
 
-**Mails an Mitglieder:** `internal/mail` führt eine Liste (`mail_messages`) mit einer Zeile je Mitglied und Anlass. Noch benutzt sie niemand, zuerst kommen die Einladungen zu Umfragen.
+**Mails an Mitglieder:** `internal/mail` führt eine Liste (`mail_messages`) mit einer Zeile je Mitglied und Anlass. Bisher nutzen sie die Einladungen zu Umfragen.
 
 - Ein Modul meldet mit `WrittenBy` an, wer die Mails eines Anlasses schreibt, und legt sie mit `Send` in derselben Transaktion an wie die Änderung, die sie auslöst. Dort entsteht auch der Protokolleintrag. `Mails` liest den Stand, `Repeat` verschickt fehlgeschlagene und entfallene erneut.
 - Text und Adresse werden nicht gespeichert, sondern erst beim Versand gelesen. Dabei entfällt eine Mail, wenn das Mitglied inaktiv ist, keine Adresse hat oder keine Mails möchte, der Kanal E-Mail aus ist oder das Modul sie nicht mehr braucht.
@@ -347,6 +347,8 @@ flowchart TB
 - Nimmt er die Anmeldung nicht mehr an, hält der Versand des Vereins an (`login_refused` oder leeres `login_renewed_at`, dazu leeres `tested_at`). Die nächste erfolgreiche Testmail setzt ihn fort; die Pause zählt nicht als Zeit ohne Erfolg. Ein zurückgesicherter Stand hat keine Aufträge mehr, auch dort bringt eine Testmail wartende Mails wieder in Gang.
 - Im Protokoll stehen abgelehnte und aufgegebene Mails sowie eine verlorene Anmeldung. Verschickte und entfallene stehen nur in `mail_messages`, sonst ginge das Protokoll in ihnen unter.
 - Solange `MAIL_ALL_RECIPIENTS` aus ist, gehen Mails nur an Adressen, die im selben Verein ein aktives Konto haben. Alle anderen entfallen.
+
+**Einladungen zu Umfragen:** Vor dem Start zeigt `…/invitation` den Text an einem Beispiel, wie viele Personen eine Mail bekommen und warum die anderen keine. Verschickt wird nur mit `sendMails` beim Start; ohne bereites Postfach lehnt der Server das ab. Jedes Mitglied bekommt eine eigene Mail, bei Kindern geht sie an das Elternteil und nennt das Kind. Auch wer nicht erreichbar ist, bekommt eine Zeile, damit der Grund sichtbar bleibt. Hat jemand schon geantwortet oder ist die Frist vorbei, entfällt die Mail. „Verschickt“ heißt: vom Mailserver angenommen, nicht zugestellt.
 
 **Postfach mit Microsoft verbinden:** Der Admin meldet sich im Browser bei Microsoft an (OAuth 2.0, Authorization Code mit PKCE). Die App bekommt nie das Passwort, sondern ein Refresh Token, das wie ein Passwort verschlüsselt in `password` liegt. Das geht nur, wenn die App bei Microsoft registriert ist ([deployment.md](deployment.md#anmeldung-bei-microsoft)); sonst fehlt der Knopf.
 
@@ -375,7 +377,7 @@ sequenceDiagram
 - Nimmt Microsoft die Anmeldung nicht mehr an, etwa weil jemand den Zugriff entzogen hat, wird `login_renewed_at` leer, die Testmail zählt nicht mehr und das Protokoll bekommt einen Eintrag. Admins sehen beim Kanal E-Mail, dass sie neu verbinden müssen. Ein Ausfall bei Microsoft oder ein abgelaufenes Geheimnis der App ändert daran nichts.
 - Freigegebene Postfächer ohne eigene Anmeldung gehen nicht, nur das Postfach des angemeldeten Kontos.
 
-**Kanäle eines Vereins:** Die sechs Kanäle (E-Mail, WhatsApp, Signal, Website, Aushang, persönlich) stehen in `internal/channels`, gespeichert wird nur, was der Verein daran ändert. Fehlt die Zeile, gilt der Kanal als nicht genutzt mit Version 1; deshalb sperrt eine Änderung die Zeile des Vereins in `tenants`. Umfragen nennen beim Verteilen die genutzten Kanäle mit ihrem Hinweis. Der Hinweis ist Freitext für alle Konten des Vereins und steht nicht im Protokoll, dort steht nur, dass er geändert wurde. Verschickt wird darüber nichts.
+**Kanäle eines Vereins:** Die sechs Kanäle (E-Mail, WhatsApp, Signal, Website, Aushang, persönlich) stehen in `internal/channels`, gespeichert wird nur, was der Verein daran ändert. Fehlt die Zeile, gilt der Kanal als nicht genutzt mit Version 1; deshalb sperrt eine Änderung die Zeile des Vereins in `tenants`. Umfragen nennen beim Verteilen die genutzten Kanäle mit ihrem Hinweis. Der Hinweis ist Freitext für alle Konten des Vereins und steht nicht im Protokoll, dort steht nur, dass er geändert wurde. Verschickt wird nur über E-Mail, siehe „Mails an Mitglieder“.
 
 **Profilbild:** Der Browser schneidet das gewählte Foto quadratisch zu und verkleinert es auf 256 × 256 Pixel; dabei entfallen auch die Metadaten des Fotos, etwa der Aufnahmeort. Der Server nimmt höchstens 200 KiB an, erkennt JPEG, PNG und WebP am Inhalt und lehnt alles andere ab, auch SVG. Ausgeliefert wird es mit dem erkannten Typ und `X-Content-Type-Options: nosniff`. Das Frontend lädt es über den API-Client und zeigt es als `data:`-URL, weil die Content Security Policy keine `blob:`-URLs erlaubt. Ob es ein Bild gibt, sagt `pictureUpdatedAt` in `/api/auth/me`.
 
@@ -428,7 +430,7 @@ Diese Regeln prüft `make check`:
 | `MAIL_KEY` | leer | Verschlüsselt die Passwörter der Postfächer, mindestens 32 Zeichen. Leer: Vereine können kein Postfach einrichten |
 | `MAIL_SANDBOX` | leer | `host:port` eines Test-Mailservers, der alle Mails statt der echten Mailserver bekommt, ohne Anmeldung und Verschlüsselung; nur lokal, gesetzt in `docker-compose.yml` |
 | `MAIL_ALL_RECIPIENTS` | `false` | `true` verschickt an alle Mitglieder. Sonst gehen Mails nur an Konten des Vereins, damit mit Testdaten nichts bei Fremden ankommt |
-| `PUBLIC_URL` | leer | Adresse der App im Browser, dorthin leitet Microsoft nach der Anmeldung zurück |
+| `PUBLIC_URL` | leer | Adresse der App im Browser, steht im Link der Einladungen, und dorthin leitet Microsoft nach der Anmeldung zurück. Fehlt sie, verschickt die App keine Einladungen |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | leer | Registrierung der App bei Microsoft. Fehlt eines davon, `PUBLIC_URL` oder `MAIL_KEY`, gibt es kein „Mit Microsoft verbinden“ |
 | `MICROSOFT_SANDBOX`, `MICROSOFT_SANDBOX_LOGIN` | leer | Adressen des nachgebauten Microsoft für den Server und den Browser; nur lokal, gesetzt in `docker-compose.yml` |
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
@@ -870,7 +872,7 @@ frontend/src/
 | `/vereine/{id}/ablaeufe/{runId}` | Durchgang mit seinen Schritten | verantwortliche Person und beteiligte Ressorts |
 | `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
-| `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
+| `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Stand der Einladungen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | Admin des Vereins |

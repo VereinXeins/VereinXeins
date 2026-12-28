@@ -18,6 +18,7 @@ const survey: Survey = {
 };
 const distribution: SurveyDistribution = {
   token: "geheim",
+  mailsPaused: false,
   recipients: [
     { participantId: "p1", name: "Jonas Jung", guardianName: "Julia Jung", email: "julia@example.org", answered: false },
     { participantId: "p2", name: "Mia Fantasie", email: "mia@example.org", answered: true },
@@ -120,6 +121,54 @@ describe("SurveyPage", () => {
       expect(loaded("/distribution")).toBeGreaterThan(before.distribution);
       expect(loaded("/results")).toBeGreaterThan(before.results);
     });
+  });
+
+  it("shows the invitations and sends failed ones again", async () => {
+    const settledAt = "2027-03-01T08:00:00Z";
+    const recipients: SurveyDistribution["recipients"] = [
+      { participantId: "p1", name: "Jonas Jung", answered: false, preferredChannel: "whatsapp", invitation: { id: "m1", status: "sent", settledAt } },
+      { participantId: "p2", name: "Mia Fantasie", answered: false, invitation: { id: "m2", status: "failed", reason: "refused", settledAt } },
+      { participantId: "p3", name: "Ole Oben", answered: false, invitation: { id: "m3", status: "failed", reason: "too_late", settledAt } },
+      { participantId: "p4", name: "Pia Post", answered: false, invitation: { id: "m4", status: "dropped", reason: "no_address", settledAt } },
+      { participantId: "p5", name: "Quirin Quer", answered: false, invitation: { id: "m5", status: "waiting" } },
+    ];
+    open("/vereine/t1/umfragen/s1", {
+      [`GET ${api}`]: survey, [`GET ${api}/distribution`]: { ...distribution, mailsPaused: true, recipients }, [`GET ${api}/results`]: results,
+      [`POST ${api}/mails/repeat`]: null,
+    });
+    expect(await screen.findByText(/1 verschickt · 1 warten · 2 fehlgeschlagen · 1 ohne E-Mail/)).toBeInTheDocument();
+    expect(screen.getByText(/Der Versand macht Pause/)).toBeInTheDocument();
+    expect(screen.getByText("Am liebsten: WhatsApp")).toBeInTheDocument();
+    expect(screen.getByText(/keine E-Mail-Adresse hinterlegt/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "E-Mail an Jonas Jung erneut senden" })).not.toBeInTheDocument();
+    const repeated = async () => Promise.all(requests().filter((r) => r.method === "POST").map((r) => r.clone().json()));
+    fireEvent.click(screen.getByRole("button", { name: "E-Mail an Pia Post erneut senden" }));
+    await waitFor(async () => expect(await repeated()).toEqual([{ mailIds: ["m4"] }]));
+    const all = screen.getByRole("button", { name: "Alle fehlgeschlagenen erneut senden" });
+    await waitFor(() => expect(all).toBeEnabled());
+    fireEvent.click(all);
+    await waitFor(async () => expect(await repeated()).toEqual([{ mailIds: ["m4"] }, { mailIds: ["m2", "m3"] }]));
+  });
+
+  it("shows the e-mail before the start and lets it be left out", async () => {
+    const draft: Survey = { ...survey, status: "draft", deadline: undefined };
+    open("/vereine/t1/umfragen", {
+      "GET /api/tenants/t1/surveys": [draft],
+      [`GET ${api}/invitation`]: { ready: true, subject: "Umfrage: Sommerfest", text: "Hallo Mia,", reached: 24, unreached: [{ reason: "no_address", count: 6 }] },
+      [`POST ${api}/start`]: survey,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Starten" }));
+    expect(await screen.findByText("24 Personen bekommen eine E-Mail")).toBeInTheDocument();
+    expect(screen.getByText("6 ohne E-Mail: keine E-Mail-Adresse hinterlegt")).toBeInTheDocument();
+    expect(screen.getByText("Hallo Mia,")).toBeInTheDocument();
+    const mails = screen.getByRole("switch", { name: "Einladungen per E-Mail verschicken" });
+    fireEvent.click(mails);
+    expect(screen.queryByText("Hallo Mia,")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Starten" })).toBeEnabled();
+    fireEvent.click(mails);
+    fireEvent.click(screen.getByRole("button", { name: "Starten und einladen" }));
+    await waitFor(() => expect(requests().some((r) => r.method === "POST")).toBe(true));
+    expect(await requests().find((r) => r.method === "POST")!.clone().json()).toMatchObject({ version: 2, sendMails: true });
   });
 
   it("assigns answers to members", async () => {

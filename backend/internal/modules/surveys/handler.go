@@ -77,7 +77,7 @@ func (h *Handler) StartSurvey(ctx context.Context, req api.StartSurveyRequestObj
 	if err != nil {
 		return nil, err
 	}
-	s, err := h.svc.Start(ctx, p, req.SurveyId, req.Body.Version, req.Body.Deadline.Time)
+	s, err := h.svc.Start(ctx, p, req.SurveyId, req.Body.Version, req.Body.Deadline.Time, req.Body.SendMails != nil && *req.Body.SendMails)
 	if err != nil {
 		return nil, err
 	}

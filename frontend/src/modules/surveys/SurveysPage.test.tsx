@@ -149,7 +149,9 @@ describe("SurveysPage", () => {
     fireEvent.change(deadline, { target: { value: dayFromToday(7) } });
     expect(screen.getByRole("button", { name: "Starten" })).toBeDisabled();
     fireEvent.change(deadline, { target: { value: dayFromToday(8) } });
-    fireEvent.click(screen.getByRole("button", { name: "Starten" }));
+    const start = screen.getByRole("button", { name: "Starten" });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
     await dialogClosed();
     expect(await sent("POST")).toEqual({ version: 3, deadline: dayFromToday(8) });
   });
