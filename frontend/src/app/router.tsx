@@ -29,6 +29,9 @@ import { canSeeTasks } from "../modules/tasks/access";
 import { parseTaskFilters } from "../modules/tasks/filters";
 import { TaskPage } from "../modules/tasks/TaskPage";
 import { AllTasksPage, MyTasksPage } from "../modules/tasks/TasksPage";
+import { canSeeProcesses, parseRunFilters } from "../processes/access";
+import { ProcessRunPage } from "../processes/ProcessRunPage";
+import { ProcessRunsPage } from "../processes/ProcessRunsPage";
 import { AppShell } from "./AppShell";
 import { ClubSetupPage } from "./ClubSetupPage";
 import { DashboardPage } from "./DashboardPage";
@@ -153,6 +156,8 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
     ]),
