@@ -26,6 +26,7 @@ Vor „fertig“: `make check` ausführen und das Ergebnis berichten. Was nicht 
 - **Kommentare:** Code soll ohne Kommentar verständlich sein. Kommentare nur für das *Warum* an nicht offensichtlichen Stellen. Keine Was-Kommentare, keine Ticketnummern, keine Änderungsgeschichte. Zusammenhänge gehören in `docs/` ([ADR-0007](docs/adr/0007-doku-statt-kommentare.md)).
 - **Sprache:** Bezeichner, Commits und PRs auf Englisch. Doku, UI-Texte und Fehlermeldungen (`apperr`) auf Deutsch.
 - **Doku pflegen:** Ändert sich Verhalten, API, Konfiguration, Berechtigungen oder Datenmodell, im selben Change die betroffene Seite aktualisieren. Doku beschreibt den aktuellen Stand – Veraltetes ersetzen, nicht mit „UPDATE“ ergänzen. Neue Architekturentscheidung → neuer ADR.
+- **Team-Gedächtnis pflegen:** Ändert sich, was die App kann oder wie sie gebaut ist, nach dem Merge auch die Notizen „VereinXeins-App“ und „Technischer Aufbau der App“ im Repository `VereinXeins/VereinXeins-Gedaechtnis` anpassen. Sie beschreiben nur den aktuellen Stand, ohne Entscheidungen; es gelten die Regeln in dessen `AGENTS.md`. Ohne Zugriff darauf: im PR nennen, was dort anzupassen ist.
 - **Generierter Code** (`backend/internal/api`, `backend/internal/store/*.gen.go`, `frontend/src/api/gen`) wird nie von Hand geändert.
 
 ### Backend
