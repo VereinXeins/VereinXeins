@@ -583,6 +583,25 @@ export type Survey = {
      */
     responded: number;
     dueReminder?: ReminderNumber;
+    /**
+     * Whether the app reminds by itself. Missing if the survey started without mails.
+     */
+    automaticReminders?: boolean;
+    /**
+     * Day of the next automatic reminder.
+     */
+    nextReminder?: string;
+    lastReminder?: SurveyReminder;
+};
+
+export type SurveyReminder = {
+    number: ReminderNumber;
+    sentAt: string;
+};
+
+export type AutomaticRemindersRequest = {
+    version: Version;
+    active: boolean;
 };
 
 export type SurveyInput = {
@@ -625,7 +644,7 @@ export type StartSurveyRequest = {
      */
     deadline: string;
     /**
-     * Whether the app invites everyone who can be reached by e-mail. Needs a tested mailbox.
+     * Whether the app invites and reminds everyone who can be reached by e-mail. Needs a tested mailbox.
      */
     sendMails?: boolean;
 };
@@ -651,6 +670,14 @@ export type SurveyInvitation = {
      */
     text: string;
     /**
+     * The same for a reminder.
+     */
+    reminderText: string;
+    /**
+     * Days of the automatic reminders that fit before the deadline.
+     */
+    reminderDays: Array<string>;
+    /**
      * People who would get a mail.
      */
     reached: number;
@@ -674,6 +701,7 @@ export type SurveyMail = {
      * Missing while the mail is waiting.
      */
     settledAt?: string;
+    reminder?: ReminderNumber;
 };
 
 export type UpdateSurveyViewersRequest = {
@@ -703,13 +731,13 @@ export type SurveyRecipient = {
      */
     answered: boolean;
     preferredChannel?: MemberChannel;
-    invitation?: SurveyMail;
+    mail?: SurveyMail;
 };
 
 export type SurveyDistribution = {
     token?: SurveyToken;
     /**
-     * Mails are waiting until an admin has put the mailbox in order.
+     * Mails or reminders are waiting until an admin has put the mailbox in order.
      */
     mailsPaused: boolean;
     recipients: Array<SurveyRecipient>;
@@ -2322,6 +2350,34 @@ export type AssignSurveyAnswerResponses = {
 };
 
 export type AssignSurveyAnswerResponse = AssignSurveyAnswerResponses[keyof AssignSurveyAnswerResponses];
+
+export type SetAutomaticRemindersData = {
+    body: AutomaticRemindersRequest;
+    path: {
+        tenantId: string;
+        surveyId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/surveys/{surveyId}/automatic-reminders';
+};
+
+export type SetAutomaticRemindersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type SetAutomaticRemindersError = SetAutomaticRemindersErrors[keyof SetAutomaticRemindersErrors];
+
+export type SetAutomaticRemindersResponses = {
+    /**
+     * Survey.
+     */
+    200: Survey;
+};
+
+export type SetAutomaticRemindersResponse = SetAutomaticRemindersResponses[keyof SetAutomaticRemindersResponses];
 
 export type RecordSurveyReminderData = {
     body: RecordSurveyReminderRequest;

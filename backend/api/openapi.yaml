@@ -684,6 +684,27 @@ paths:
               schema: { $ref: "#/components/schemas/Survey" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/surveys/{surveyId}/automatic-reminders:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/SurveyId"
+    put:
+      operationId: setAutomaticReminders
+      tags: [surveys]
+      description: For the responsible person of a running survey that started with mails. Stops the reminders or lets them go on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AutomaticRemindersRequest" }
+      responses:
+        "200":
+          description: Survey.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Survey" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/surveys/{surveyId}/reminders:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -2117,6 +2138,21 @@ components:
         participants: { type: integer, format: int64, description: Zero before the start. }
         responded: { type: integer, format: int64, description: Answers that count. }
         dueReminder: { $ref: "#/components/schemas/ReminderNumber" }
+        automaticReminders: { type: boolean, description: Whether the app reminds by itself. Missing if the survey started without mails. }
+        nextReminder: { type: string, format: date, description: Day of the next automatic reminder. }
+        lastReminder: { $ref: "#/components/schemas/SurveyReminder" }
+    SurveyReminder:
+      type: object
+      required: [number, sentAt]
+      properties:
+        number: { $ref: "#/components/schemas/ReminderNumber" }
+        sentAt: { type: string, format: date-time }
+    AutomaticRemindersRequest:
+      type: object
+      required: [version, active]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        active: { type: boolean }
     SurveyInput:
       type: object
       required: [name, description, department, items, mandatory, anonymous, targetGroups]
@@ -2152,7 +2188,7 @@ components:
       properties:
         version: { $ref: "#/components/schemas/Version" }
         deadline: { type: string, format: date, description: Last day for answers. Mandatory surveys need at least 8 days. }
-        sendMails: { type: boolean, default: false, description: Whether the app invites everyone who can be reached by e-mail. Needs a tested mailbox. }
+        sendMails: { type: boolean, default: false, description: Whether the app invites and reminds everyone who can be reached by e-mail. Needs a tested mailbox. }
 
     MailStatus:
       type: string
@@ -2164,11 +2200,16 @@ components:
       enum: [refused, too_late, no_address, not_allowed, member_inactive, channel_off, not_needed, test_only]
     SurveyInvitation:
       type: object
-      required: [ready, subject, text, reached, unreached]
+      required: [ready, subject, text, reminderText, reminderDays, reached, unreached]
       properties:
         ready: { type: boolean, description: "Whether the club can send mails, so it uses the channel and has a tested mailbox." }
         subject: { type: string }
         text: { type: string, description: Mail to one of the participants as an example. The secret part of the link is missing. }
+        reminderText: { type: string, description: The same for a reminder. }
+        reminderDays:
+          type: array
+          description: Days of the automatic reminders that fit before the deadline.
+          items: { type: string, format: date }
         reached: { type: integer, description: People who would get a mail. }
         unreached:
           type: array
@@ -2196,6 +2237,7 @@ components:
         status: { $ref: "#/components/schemas/MailStatus" }
         reason: { $ref: "#/components/schemas/MailReason" }
         settledAt: { type: string, format: date-time, description: Missing while the mail is waiting. }
+        reminder: { $ref: "#/components/schemas/ReminderNumber" }
     UpdateSurveyViewersRequest:
       type: object
       required: [version, userIds]
@@ -2219,13 +2261,13 @@ components:
         phone: { type: string }
         answered: { type: boolean, description: An answer is assigned to the member. Always false in anonymous surveys. }
         preferredChannel: { $ref: "#/components/schemas/MemberChannel" }
-        invitation: { $ref: "#/components/schemas/SurveyMail" }
+        mail: { $ref: "#/components/schemas/SurveyMail" }
     SurveyDistribution:
       type: object
       required: [recipients, mailsPaused]
       properties:
         token: { $ref: "#/components/schemas/SurveyToken" }
-        mailsPaused: { type: boolean, description: Mails are waiting until an admin has put the mailbox in order. }
+        mailsPaused: { type: boolean, description: Mails or reminders are waiting until an admin has put the mailbox in order. }
         recipients:
           type: array
           items: { $ref: "#/components/schemas/SurveyRecipient" }

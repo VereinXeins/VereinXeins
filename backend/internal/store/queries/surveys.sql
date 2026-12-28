@@ -31,6 +31,12 @@ UPDATE surveys.surveys SET started_at = @started_at::timestamptz, deadline = @de
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
 
+-- name: SetAutomaticReminders :exec
+UPDATE surveys.surveys SET automatic_reminders = @active::boolean, version = version + 1 WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: ListSurveysToRemind :many
+SELECT id FROM surveys.surveys WHERE tenant_id = @tenant_id AND automatic_reminders AND deadline >= @today::date ORDER BY id;
+
 -- name: TouchSurvey :one
 UPDATE surveys.surveys SET version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING *;
 

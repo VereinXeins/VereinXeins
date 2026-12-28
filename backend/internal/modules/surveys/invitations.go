@@ -31,8 +31,11 @@ type InvitationPreview struct {
 	// Ready is false if the club cannot send mails at the moment.
 	Ready bool
 	mail.Letter
-	Reached   int
-	Unreached []Unreached
+	Reminder mail.Letter
+	// ReminderDays are the days of the automatic reminders, as far as they fit before the deadline.
+	ReminderDays []time.Time
+	Reached      int
+	Unreached    []Unreached
 }
 
 // PreviewInvitation shows what would go out if the draft started now. Nothing is sent without someone having seen this.
@@ -78,7 +81,13 @@ func (s *Service) PreviewInvitation(ctx context.Context, p access.Principal, id 
 		slices.SortFunc(out.Unreached, func(a, b Unreached) int { return cmp.Compare(a.Reason, b.Reason) })
 		draft := survey.SurveysSurvey
 		draft.Deadline = &deadline
-		out.Letter = invitationTo(draft, example, s.link(p.TenantID, "…"))
+		link := s.link(p.TenantID, "…")
+		out.Letter, out.Reminder = invitationTo(draft, example, link), reminderTo(draft, example, link)
+		for n := 1; n <= maxReminders; n++ {
+			if day := calendarDay(time.Now()).AddDate(0, 0, n*reminderInterval); !day.After(deadline) {
+				out.ReminderDays = append(out.ReminderDays, day)
+			}
+		}
 		return nil
 	})
 	return out, err
@@ -129,8 +138,8 @@ func (s *Service) RepeatMails(ctx context.Context, p access.Principal, id uuid.U
 	return err
 }
 
-// invitations returns the mails by member and whether some of them wait for the mailbox to be put in order.
-func (s *Service) invitations(ctx context.Context, q *store.Queries, survey Survey) (map[uuid.UUID]*store.MailMessage, bool, error) {
+// latestMails returns the last mail to each member, and whether mails wait for the mailbox to be put in order.
+func (s *Service) latestMails(ctx context.Context, q *store.Queries, survey Survey) (map[uuid.UUID]*store.MailMessage, bool, error) {
 	if s.mails == nil {
 		return nil, false, nil
 	}
@@ -139,12 +148,10 @@ func (s *Service) invitations(ctx context.Context, q *store.Queries, survey Surv
 		return nil, false, err
 	}
 	out := make(map[uuid.UUID]*store.MailMessage, len(list))
-	waiting := false
+	waiting := remindsItself(survey.SurveysSurvey) && survey.NextReminder != nil
 	for i, m := range list {
-		if m.Occasion == invitation {
-			out[m.MemberID] = &list[i]
-			waiting = waiting || mail.Status(m.Status) == mail.Waiting
-		}
+		out[m.MemberID] = &list[i]
+		waiting = waiting || mail.Status(m.Status) == mail.Waiting
 	}
 	if !waiting {
 		return out, false, nil
@@ -154,6 +161,25 @@ func (s *Service) invitations(ctx context.Context, q *store.Queries, survey Surv
 }
 
 func (s *Service) writeInvitation(ctx context.Context, q *store.Queries, tenant, id uuid.UUID, m store.Member) (*mail.Letter, error) {
+	survey, err := s.stillOpen(ctx, q, tenant, id, m)
+	if err != nil || survey == nil {
+		return nil, err
+	}
+	letter := invitationTo(*survey, m, s.link(tenant, base64.RawURLEncoding.EncodeToString(survey.Token)))
+	return &letter, nil
+}
+
+func (s *Service) writeReminder(ctx context.Context, q *store.Queries, tenant, id uuid.UUID, m store.Member) (*mail.Letter, error) {
+	survey, err := s.stillOpen(ctx, q, tenant, id, m)
+	if err != nil || survey == nil || !remindsItself(*survey) {
+		return nil, err
+	}
+	letter := reminderTo(*survey, m, s.link(tenant, base64.RawURLEncoding.EncodeToString(survey.Token)))
+	return &letter, nil
+}
+
+// stillOpen returns the survey if the member can still answer it and has not done so.
+func (s *Service) stillOpen(ctx context.Context, q *store.Queries, tenant, id uuid.UUID, m store.Member) (*store.SurveysSurvey, error) {
 	available, err := tenantmodules.Available(ctx, q, tenant, Manifest.Key)
 	if err != nil || !available {
 		return nil, err
@@ -169,8 +195,7 @@ func (s *Service) writeInvitation(ctx context.Context, q *store.Queries, tenant,
 	if err != nil || answered {
 		return nil, err
 	}
-	letter := invitationTo(survey, m, s.link(tenant, base64.RawURLEncoding.EncodeToString(survey.Token)))
-	return &letter, nil
+	return &survey, nil
 }
 
 func hasAnswered(ctx context.Context, q *store.Queries, survey store.SurveysSurvey, member uuid.UUID) (bool, error) {
@@ -191,11 +216,28 @@ func (s *Service) link(tenant uuid.UUID, token string) string {
 	return s.publicURL + "/umfrage/" + tenant.String() + "#" + token
 }
 
-// invitationTo names the member and the address to enter, because only both together assign the answer.
 func invitationTo(survey store.SurveysSurvey, m store.Member, link string) mail.Letter {
-	greeting, request := m.FirstName, "bitte nimm an der Umfrage „"+survey.Name+"“ teil."
+	request := "bitte nimm an der Umfrage „" + survey.Name + "“ teil."
 	if m.GuardianName != nil {
-		greeting, request = *m.GuardianName, "bitte nimm für "+memberName(m)+" an der Umfrage „"+survey.Name+"“ teil."
+		request = "bitte nimm für " + memberName(m) + " an der Umfrage „" + survey.Name + "“ teil."
+	}
+	return mail.Letter{Subject: "Umfrage: " + survey.Name, Text: letterText(survey, m, link, request)}
+}
+
+// reminderTo allows for people whose answer could not be assigned to them.
+func reminderTo(survey store.SurveysSurvey, m store.Member, link string) mail.Letter {
+	request := "bitte denk an die Teilnahme an der Umfrage „" + survey.Name + "“."
+	if m.GuardianName != nil {
+		request = "bitte denk an die Teilnahme für " + memberName(m) + " an der Umfrage „" + survey.Name + "“."
+	}
+	return mail.Letter{Subject: "Erinnerung an die Umfrage: " + survey.Name, Text: letterText(survey, m, link, request+" Wer schon geantwortet hat, muss nichts mehr tun.")}
+}
+
+// letterText names the member and the address to enter, because only both together assign the answer.
+func letterText(survey store.SurveysSurvey, m store.Member, link, request string) string {
+	greeting := m.FirstName
+	if m.GuardianName != nil {
+		greeting = *m.GuardianName
 	}
 	until := "Antworten ist bis " + survey.Deadline.Format("02.01.2006") + " möglich."
 	if survey.Mandatory {
@@ -205,8 +247,5 @@ func invitationTo(survey store.SurveysSurvey, m store.Member, link string) mail.
 	if !survey.Anonymous {
 		hint = "Bitte gib dort diesen Namen und diese E-Mail-Adresse an, damit die Antwort richtig zugeordnet wird:\n" + memberName(m) + "\n" + *m.Email
 	}
-	return mail.Letter{
-		Subject: "Umfrage: " + survey.Name,
-		Text:    strings.Join([]string{"Hallo " + greeting + ",", request, survey.Description, until, link, hint}, "\n\n") + "\n",
-	}
+	return strings.Join([]string{"Hallo " + greeting + ",", request, survey.Description, until, link, hint}, "\n\n") + "\n"
 }

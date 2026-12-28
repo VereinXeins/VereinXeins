@@ -51,6 +51,21 @@ func Available(ctx context.Context, q *store.Queries, tenantID uuid.UUID, key st
 	return true, nil
 }
 
+// Tenants lists the tenants that are not suspended, for regular work of a module. Each of them still has to be Available.
+func Tenants(ctx context.Context, pool *pgxpool.Pool) ([]uuid.UUID, error) {
+	rows, err := store.New(pool).ListTenants(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list tenants: %w", err)
+	}
+	var out []uuid.UUID
+	for _, r := range rows {
+		if r.Tenant.Active {
+			out = append(out, r.Tenant.ID)
+		}
+	}
+	return out, nil
+}
+
 func (s *Service) List(ctx context.Context, a access.Account, tenantID uuid.UUID) ([]Module, error) {
 	if err := access.RequireOperator(a); err != nil {
 		return nil, err

@@ -73,6 +73,44 @@ func dueReminder(startedAt time.Time, sent []time.Time, now time.Time) int {
 	return number
 }
 
+// nextReminder returns the day of the next automatic reminder, or nil if there is none before the deadline.
+func nextReminder(startedAt time.Time, sent []time.Time, deadline, now time.Time) *time.Time {
+	number := len(sent) + 1
+	if number > maxReminders {
+		return nil
+	}
+	day := calendarDay(startedAt).AddDate(0, 0, number*reminderInterval)
+	if len(sent) > 0 {
+		day = latest(day, calendarDay(sent[len(sent)-1]).AddDate(0, 0, 1))
+	}
+	today := calendarDay(now)
+	if now.In(berlin).Hour() >= remindUntil {
+		today = today.AddDate(0, 0, 1)
+	}
+	if day = latest(day, today); day.After(deadline) {
+		return nil
+	}
+	return &day
+}
+
+func latest(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+const (
+	remindFrom  = 8
+	remindUntil = 20
+)
+
+// remindingHours keeps reminders out of the night. Normally they go out in the morning, after a breakdown also later.
+func remindingHours(now time.Time) bool {
+	hour := now.In(berlin).Hour()
+	return hour >= remindFrom && hour < remindUntil
+}
+
 // missingListed tells whether people without an answer are listed: only if they had to answer, and
 // from the day before the deadline.
 func missingListed(mandatory bool, deadline, now time.Time) bool {

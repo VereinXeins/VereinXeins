@@ -141,6 +141,13 @@ func toAPI(s Survey) api.Survey {
 	if s.DueReminder > 0 {
 		out.DueReminder = &s.DueReminder
 	}
+	out.AutomaticReminders = s.AutomaticReminders
+	if s.NextReminder != nil {
+		out.NextReminder = &openapi_types.Date{Time: *s.NextReminder}
+	}
+	if n := len(s.Reminders); n > 0 {
+		out.LastReminder = &api.SurveyReminder{Number: int(s.Reminders[n-1].Number), SentAt: s.Reminders[n-1].SentAt}
+	}
 	if s.Deadline != nil {
 		out.Deadline = &openapi_types.Date{Time: *s.Deadline}
 	}

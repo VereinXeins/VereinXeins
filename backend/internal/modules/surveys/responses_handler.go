@@ -27,8 +27,11 @@ func (h *Handler) GetSurveyDistribution(ctx context.Context, req api.GetSurveyDi
 			ParticipantId: r.ParticipantID, Name: memberName(r.Member), GuardianName: r.Member.GuardianName,
 			Email: r.Member.Email, Phone: r.Member.Phone, Answered: r.Answered, PreferredChannel: (*api.MemberChannel)(r.Member.PreferredChannel),
 		}
-		if m := r.Invitation; m != nil {
-			recipient.Invitation = &api.SurveyMail{Id: m.ID, Status: api.MailStatus(m.Status), Reason: (*api.MailReason)(m.Reason), SettledAt: m.SettledAt}
+		if m := r.Mail; m != nil {
+			recipient.Mail = &api.SurveyMail{Id: m.ID, Status: api.MailStatus(m.Status), Reason: (*api.MailReason)(m.Reason), SettledAt: m.SettledAt}
+			if n := reminderNumber(*m); n > 0 {
+				recipient.Mail.Reminder = &n
+			}
 		}
 		out.Recipients = append(out.Recipients, recipient)
 	}
@@ -57,6 +60,18 @@ func (h *Handler) RecordSurveyReminder(ctx context.Context, req api.RecordSurvey
 		return nil, err
 	}
 	return api.RecordSurveyReminder200JSONResponse(toAPI(s)), nil
+}
+
+func (h *Handler) SetAutomaticReminders(ctx context.Context, req api.SetAutomaticRemindersRequestObject) (api.SetAutomaticRemindersResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	s, err := h.svc.SetAutomaticReminders(ctx, p, req.SurveyId, req.Body.Version, req.Body.Active)
+	if err != nil {
+		return nil, err
+	}
+	return api.SetAutomaticReminders200JSONResponse(toAPI(s)), nil
 }
 
 func (h *Handler) GetSurveyResults(ctx context.Context, req api.GetSurveyResultsRequestObject) (api.GetSurveyResultsResponseObject, error) {
@@ -133,6 +148,10 @@ func (h *Handler) PreviewSurveyInvitation(ctx context.Context, req api.PreviewSu
 	}
 	out := api.PreviewSurveyInvitation200JSONResponse{
 		Ready: preview.Ready, Subject: preview.Subject, Text: preview.Text, Reached: preview.Reached, Unreached: []api.UnreachedPeople{},
+		ReminderText: preview.Reminder.Text, ReminderDays: []openapi_types.Date{},
+	}
+	for _, day := range preview.ReminderDays {
+		out.ReminderDays = append(out.ReminderDays, openapi_types.Date{Time: day})
 	}
 	for _, u := range preview.Unreached {
 		out.Unreached = append(out.Unreached, api.UnreachedPeople{Reason: api.MailReason(u.Reason), Count: u.Count})

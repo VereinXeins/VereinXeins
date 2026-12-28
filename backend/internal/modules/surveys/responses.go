@@ -24,8 +24,8 @@ type Recipient struct {
 	ParticipantID uuid.UUID
 	Member        store.Member
 	Answered      bool
-	// Invitation is nil if the app has not invited the person by e-mail.
-	Invitation *store.MailMessage
+	// Mail is the latest one, or nil if the app has not written to the person.
+	Mail *store.MailMessage
 }
 
 type Distribution struct {
@@ -58,14 +58,14 @@ func (s *Service) Distribution(ctx context.Context, p access.Principal, id uuid.
 		if err != nil {
 			return err
 		}
-		invitations, paused, err := s.invitations(ctx, q, survey)
+		mails, paused, err := s.latestMails(ctx, q, survey)
 		if err != nil {
 			return err
 		}
 		out.MailsPaused = paused
 		for _, person := range people {
 			out.Recipients = append(out.Recipients, Recipient{
-				ParticipantID: person.id, Member: person.member, Answered: answered[person.id], Invitation: invitations[person.member.ID],
+				ParticipantID: person.id, Member: person.member, Answered: answered[person.id], Mail: mails[person.member.ID],
 			})
 		}
 		return nil

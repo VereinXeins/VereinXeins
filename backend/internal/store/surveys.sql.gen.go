@@ -167,7 +167,7 @@ func (q *Queries) CountSurveyParticipants(ctx context.Context, arg CountSurveyPa
 const createSurvey = `-- name: CreateSurvey :one
 INSERT INTO surveys.surveys (id, tenant_id, responsible_id, department, name, description, form, mandatory, target_groups, anonymous)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
+RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders
 `
 
 type CreateSurveyParams struct {
@@ -214,6 +214,7 @@ func (q *Queries) CreateSurvey(ctx context.Context, arg CreateSurveyParams) (Sur
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
@@ -233,7 +234,7 @@ func (q *Queries) DeleteSurveyViewers(ctx context.Context, arg DeleteSurveyViewe
 }
 
 const getSurvey = `-- name: GetSurvey :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders FROM surveys.surveys WHERE tenant_id = $1 AND id = $2
 `
 
 type GetSurveyParams struct {
@@ -261,6 +262,7 @@ func (q *Queries) GetSurvey(ctx context.Context, arg GetSurveyParams) (SurveysSu
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
@@ -411,7 +413,7 @@ func (q *Queries) ListSurveyViewers(ctx context.Context, arg ListSurveyViewersPa
 }
 
 const listSurveys = `-- name: ListSurveys :many
-SELECT s.id, s.tenant_id, s.responsible_id, s.department, s.name, s.description, s.multiple_choice, s.mandatory, s.target_groups, s.started_at, s.deadline, s.version, s.created_at, s.anonymous, s.token, s.form
+SELECT s.id, s.tenant_id, s.responsible_id, s.department, s.name, s.description, s.multiple_choice, s.mandatory, s.target_groups, s.started_at, s.deadline, s.version, s.created_at, s.anonymous, s.token, s.form, s.automatic_reminders
 FROM surveys.surveys s
 WHERE s.tenant_id = $1
   AND (s.responsible_id = $2::bigint
@@ -450,6 +452,7 @@ func (q *Queries) ListSurveys(ctx context.Context, arg ListSurveysParams) ([]Sur
 			&i.Anonymous,
 			&i.Token,
 			&i.Form,
+			&i.AutomaticReminders,
 		); err != nil {
 			return nil, err
 		}
@@ -461,8 +464,37 @@ func (q *Queries) ListSurveys(ctx context.Context, arg ListSurveysParams) ([]Sur
 	return items, nil
 }
 
+const listSurveysToRemind = `-- name: ListSurveysToRemind :many
+SELECT id FROM surveys.surveys WHERE tenant_id = $1 AND automatic_reminders AND deadline >= $2::date ORDER BY id
+`
+
+type ListSurveysToRemindParams struct {
+	TenantID uuid.UUID
+	Today    time.Time
+}
+
+func (q *Queries) ListSurveysToRemind(ctx context.Context, arg ListSurveysToRemindParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listSurveysToRemind, arg.TenantID, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockSurvey = `-- name: LockSurvey :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type LockSurveyParams struct {
@@ -490,12 +522,28 @@ func (q *Queries) LockSurvey(ctx context.Context, arg LockSurveyParams) (Surveys
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
 
+const setAutomaticReminders = `-- name: SetAutomaticReminders :exec
+UPDATE surveys.surveys SET automatic_reminders = $1::boolean, version = version + 1 WHERE tenant_id = $2 AND id = $3
+`
+
+type SetAutomaticRemindersParams struct {
+	Active   bool
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetAutomaticReminders(ctx context.Context, arg SetAutomaticRemindersParams) error {
+	_, err := q.db.Exec(ctx, setAutomaticReminders, arg.Active, arg.TenantID, arg.ID)
+	return err
+}
+
 const shareSurvey = `-- name: ShareSurvey :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders FROM surveys.surveys WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `
 
 type ShareSurveyParams struct {
@@ -523,12 +571,13 @@ func (q *Queries) ShareSurvey(ctx context.Context, arg ShareSurveyParams) (Surve
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
 
 const shareSurveyByToken = `-- name: ShareSurveyByToken :one
-SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE
+SELECT id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE
 `
 
 type ShareSurveyByTokenParams struct {
@@ -556,6 +605,7 @@ func (q *Queries) ShareSurveyByToken(ctx context.Context, arg ShareSurveyByToken
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
@@ -563,7 +613,7 @@ func (q *Queries) ShareSurveyByToken(ctx context.Context, arg ShareSurveyByToken
 const startSurvey = `-- name: StartSurvey :one
 UPDATE surveys.surveys SET started_at = $1::timestamptz, deadline = $2::date, token = $3, version = version + 1
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
+RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders
 `
 
 type StartSurveyParams struct {
@@ -600,12 +650,13 @@ func (q *Queries) StartSurvey(ctx context.Context, arg StartSurveyParams) (Surve
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
 
 const touchSurvey = `-- name: TouchSurvey :one
-UPDATE surveys.surveys SET version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
+UPDATE surveys.surveys SET version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders
 `
 
 type TouchSurveyParams struct {
@@ -633,6 +684,7 @@ func (q *Queries) TouchSurvey(ctx context.Context, arg TouchSurveyParams) (Surve
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }
@@ -641,7 +693,7 @@ const updateSurvey = `-- name: UpdateSurvey :one
 UPDATE surveys.surveys
 SET department = $3, name = $4, description = $5, form = $6, mandatory = $7, target_groups = $8, anonymous = $9, version = version + 1
 WHERE tenant_id = $1 AND id = $2
-RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form
+RETURNING id, tenant_id, responsible_id, department, name, description, multiple_choice, mandatory, target_groups, started_at, deadline, version, created_at, anonymous, token, form, automatic_reminders
 `
 
 type UpdateSurveyParams struct {
@@ -686,6 +738,7 @@ func (q *Queries) UpdateSurvey(ctx context.Context, arg UpdateSurveyParams) (Sur
 		&i.Anonymous,
 		&i.Token,
 		&i.Form,
+		&i.AutomaticReminders,
 	)
 	return i, err
 }

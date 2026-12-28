@@ -5,7 +5,7 @@ Der Umfang orientiert sich am Pilot [`albrecfa05/ehrenamt-app`](https://github.c
 ## Grundsätze aus dem Pilot
 
 - Die App liefert **Entwürfe, Prüfungen und Übersichten**. Entscheidungen, Unterschriften und Zahlungen bleiben beim Amt.
-- Zahlungen, Lastschriften, Bankvorgänge und Bestellungen sind **technisch gesperrt**. Mails entstehen nur als Entwurf. Ausnahme sind Einladungen zu Umfragen: Wer die Umfrage startet, sieht vorher Text und Anzahl und bestätigt den Versand ([ADR-0018](adr/0018-hintergrundauftraege-und-mails.md)).
+- Zahlungen, Lastschriften, Bankvorgänge und Bestellungen sind **technisch gesperrt**. Mails entstehen nur als Entwurf. Ausnahme sind Einladungen und Erinnerungen zu Umfragen: Wer die Umfrage startet, sieht vorher Texte, Anzahl und Termine und bestätigt den Versand ([ADR-0018](adr/0018-hintergrundauftraege-und-mails.md)).
 - Regeln werden **im Backend** durchgesetzt, nicht nur in der Oberfläche.
 - Das **Protokoll** ist nur anhängend (keine Änderung, keine Löschung).
 - **Bereichstrennung:** Personen sehen nur die Bereiche (Vereine, Bezirk), denen sie zugeordnet sind.
@@ -25,7 +25,7 @@ Der Umfang orientiert sich am Pilot [`albrecfa05/ehrenamt-app`](https://github.c
 | Wissensbasis & Auskunft | Satzung, Ordnungen; Antworten nur mit Fundstelle |
 | Spielbetrieb | Spielpläne (click-TT/nuLiga), Heimspieltage, Hallen-/Platzbuchung |
 | Module | Vorstandsarbeit, Gemeinschaft, Öffentlichkeit, Newsletter/Jahrbuch |
-| Umfragen | Nicht im Pilot. Prozess S01: Umfrage an Mitglieder über einen allgemeinen Link, mit mehreren Fragetypen, Abschnitten und Verzweigungen, auf Wunsch anonym, mit Auswertung. Von Hand vollständig nutzbar; Einladungen gehen auf Wunsch per E-Mail hinaus, Erinnerungen verteilt man von Hand. Diagramm, CSV und automatische Erinnerungen fehlen noch |
+| Umfragen | Nicht im Pilot. Prozess S01: Umfrage an Mitglieder über einen allgemeinen Link, mit mehreren Fragetypen, Abschnitten und Verzweigungen, auf Wunsch anonym, mit Auswertung. Von Hand vollständig nutzbar; Einladungen und zwei Erinnerungen gehen auf Wunsch per E-Mail hinaus. Diagramm und CSV fehlen noch |
 | Protokoll | Unveränderliches Änderungsprotokoll, Verlauf je Aufgabe |
 | Anbindungen | Microsoft 365 (Postfach, Kalender, Ablage), Jugendplaner, optional KI-Assistent |
 

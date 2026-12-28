@@ -82,7 +82,7 @@ func (s *surveyMails) distribution() (out api.SurveyDistribution) {
 func (s *surveyMails) invitationOf(name string) *api.SurveyMail {
 	s.t.Helper()
 	people := s.distribution().Recipients
-	return people[slices.IndexFunc(people, func(r api.SurveyRecipient) bool { return strings.HasPrefix(r.Name, name) })].Invitation
+	return people[slices.IndexFunc(people, func(r api.SurveyRecipient) bool { return strings.HasPrefix(r.Name, name) })].Mail
 }
 
 // work lets the queue run until no mail is waiting any more.
@@ -179,7 +179,7 @@ func TestSurveyCanStartWithoutMails(t *testing.T) {
 	s := newSurveyMails(t)
 	s.prepareMailbox()
 	s.sven.mustDo(http.StatusOK, "POST", surveyPath(s.survey, "/start"), startIn(t, 1, 14), &s.survey)
-	if d := s.distribution(); d.MailsPaused || d.Recipients[0].Invitation != nil {
+	if d := s.distribution(); d.MailsPaused || d.Recipients[0].Mail != nil {
 		t.Errorf("people were invited: %+v", d)
 	}
 }

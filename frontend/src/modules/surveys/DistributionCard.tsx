@@ -23,6 +23,7 @@ import { memberChannelLabel } from "../../shared/format";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
 import { InvitationStatus } from "./InvitationStatus";
+import { ReminderSwitch } from "./ReminderSwitch";
 import { canRepeat, mailLabel } from "./mails";
 import { surveyLink, surveyMessage } from "./message";
 import { useReloadSurvey } from "./queries";
@@ -32,7 +33,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
   const path = { tenantId, surveyId: survey.id };
   const query = useQuery({
     ...getSurveyDistributionOptions({ path }),
-    refetchInterval: ({ state }) => (state.data?.recipients.some((r) => r.invitation?.status === "waiting") && !state.data.mailsPaused ? 5000 : false),
+    refetchInterval: ({ state }) => (state.data?.recipients.some((r) => r.mail?.status === "waiting") && !state.data.mailsPaused ? 5000 : false),
   });
   const distribution = dataWhileAllowed(query);
   const [copied, setCopied] = useState<"message" | "link" | null>(null);
@@ -41,7 +42,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
   const remind = useMutation({ ...recordSurveyReminderMutation(), onSuccess: reload, onError: reload });
   const repeat = useMutation({ ...repeatSurveyMailsMutation(), onSettled: reload });
   const repeatMails = (mailIds: string[]) => repeat.mutate({ path, body: { mailIds } });
-  const invited = distribution?.recipients.some((r) => r.invitation) ?? false;
+  const invited = distribution?.recipients.some((r) => r.mail) ?? false;
   const due = survey.dueReminder;
   const link = distribution?.token && surveyLink(tenantId, distribution.token);
   const recipients = distribution?.recipients.filter((r) => !r.answered);
@@ -67,13 +68,14 @@ export function DistributionCard({ survey }: { survey: Survey }) {
           </Typography>
           <Typography variant="body2" color="textSecondary">
             {invited
-              ? "Die App verschickt die Einladungen per E-Mail. Für alle anderen kopierst du die Nachricht oder den Link und verteilst sie über eure Kanäle."
+              ? "Die App schreibt den Eingeladenen per E-Mail. Für alle anderen kopierst du die Nachricht oder den Link und verteilst sie über eure Kanäle."
               : "Kopiere die Nachricht oder den Link und verteile sie über eure Kanäle."}{" "}
             Der Link ist für alle gleich. Wer ihn kennt, kann antworten.
           </Typography>
           <UsedChannels />
           <ErrorAlert error={query.error ?? remind.error ?? repeat.error} />
           {invited && distribution && <InvitationStatus distribution={distribution} repeating={repeat.isPending} onRepeat={repeatMails} />}
+          {survey.automaticReminders !== undefined && <ReminderSwitch survey={survey} />}
           {due && (
             <Alert
               severity="info"
@@ -105,7 +107,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                 {link}
               </Typography>
               <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
-                <Button variant="contained" onClick={() => void copy("message", surveyMessage(survey, link, due !== undefined))}>
+                <Button variant="contained" onClick={() => void copy("message", surveyMessage(survey, link, due !== undefined || (survey.automaticReminders === true && survey.lastReminder !== undefined)))}>
                   {copied === "message" ? "Kopiert" : "Nachricht kopieren"}
                 </Button>
                 <Button onClick={() => void copy("link", link)}>{copied === "link" ? "Kopiert" : "Link kopieren"}</Button>
@@ -133,17 +135,17 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                       <TableRow key={r.participantId}>
                         <TableCell>
                           {r.name}
-                          {r.invitation && (
+                          {r.mail && (
                             <Typography variant="body2" color="textSecondary">
-                              {mailLabel(r.invitation)}
+                              {mailLabel(r.mail)}
                             </Typography>
                           )}
-                          {r.invitation && !r.answered && canRepeat(r.invitation) && (
+                          {r.mail && !r.answered && canRepeat(r.mail) && (
                             <Button
                               size="small"
                               aria-label={`E-Mail an ${r.name} erneut senden`}
                               disabled={repeat.isPending}
-                              onClick={() => r.invitation && repeatMails([r.invitation.id])}
+                              onClick={() => r.mail && repeatMails([r.mail.id])}
                               sx={{ ml: -0.75 }}
                             >
                               Erneut senden

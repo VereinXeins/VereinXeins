@@ -65,7 +65,7 @@ export function StartDialog({ survey, onClose }: { survey: Survey; onClose: () =
               helperText={survey.mandatory ? "Letzter Tag für Antworten. Bei Teilnahmepflicht frühestens 8 Tage nach dem Start." : "Letzter Tag für Antworten."}
               slotProps={{ htmlInput: { min: earliest }, inputLabel: { shrink: true } }}
             />
-            {!preview.isError && <InvitationPreview invitation={preview.data} checked={sendMails} onChange={setWanted} />}
+            {!preview.isError && <InvitationPreview invitation={preview.data} anonymous={survey.anonymous} checked={sendMails} onChange={setWanted} />}
           </Stack>
         </DialogContent>
         <DialogActions>
