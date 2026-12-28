@@ -192,6 +192,19 @@ describe("SurveyPage", () => {
     expect(await screen.findByText(/Gezählte Antworten/)).toBeInTheDocument();
   });
 
+  it("names the section of a question a branch leads into", async () => {
+    const form: SurveyItem[] = [
+      { ...items[0]!, options: [{ ...options[0]!, goTo: "q3" }, options[1]!] },
+      { id: "sec", type: "section", title: "Essen", required: false },
+      { id: "q2", type: "text", title: "Vorspeise?", required: false },
+      { id: "q3", type: "text", title: "Nachtisch?", required: false },
+    ];
+    open("/vereine/t1/umfragen/s1?antwort=a1", { [`GET ${api}`]: { ...survey, items: form, status: "closed" }, [`GET ${api}/results`]: results, [`GET ${api}/distribution`]: distribution });
+    expect(await screen.findByRole("heading", { name: "3. Nachtisch?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Essen" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Vorspeise/ })).not.toBeInTheDocument();
+  });
+
   it("explains links to answers that do not exist", async () => {
     open("/vereine/t1/umfragen/s1?antwort=weg", { [`GET ${api}`]: { ...survey, status: "closed" }, [`GET ${api}/results`]: results, [`GET ${api}/distribution`]: distribution });
     expect(await screen.findByText("Diese Antwort gibt es nicht")).toBeInTheDocument();

@@ -10,12 +10,14 @@ type Props = {
   // "card": the only list of a ListPage. "stack": the same, but every entry brings its own card.
   // "embedded": a list among other content, limited in height.
   variant?: "card" | "stack" | "embedded";
+  // Tells lists apart that differ only in their filters, so that each one starts at the top.
+  scrollKey?: string;
   children: ReactNode;
 };
 
 const column = { display: "flex", flexDirection: "column", minHeight: 0 };
 
-export function PagedList({ label, pager, variant = "card", children }: Props) {
+export function PagedList({ label, pager, variant = "card", scrollKey, children }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const shown = `${pager?.page} ${pager?.size}`;
   const lastShown = useRef(shown);
@@ -34,7 +36,7 @@ export function PagedList({ label, pager, variant = "card", children }: Props) {
         role="region"
         aria-label={label}
         tabIndex={0}
-        data-scroll-restoration-id={label}
+        data-scroll-restoration-id={[label, scrollKey, pager?.page, pager?.size].join("-")}
         sx={{
           minHeight: 0,
           overflow: "auto",
@@ -55,8 +57,9 @@ export function PagedList({ label, pager, variant = "card", children }: Props) {
     </>
   );
 
-  if (variant === "card") {
-    return <Card sx={column}>{content}</Card>;
+  if (variant === "embedded") {
+    return <Box sx={{ ...column, maxHeight: "min(60dvh, 560px)" }}>{content}</Box>;
   }
-  return <Box sx={{ ...column, ...(variant === "embedded" && { maxHeight: "min(60dvh, 560px)" }) }}>{content}</Box>;
+  // If the header leaves too little room, the page scrolls instead of squeezing the list to nothing.
+  return <Box sx={{ ...column, minHeight: 240 }}>{variant === "card" ? <Card sx={column}>{content}</Card> : content}</Box>;
 }

@@ -76,6 +76,7 @@ export function SurveysPage() {
           <StatusFilter surveys={surveys} selected={filters.status} onChange={show} />
           <SurveyList
             key={filters.status}
+            scrollKey={filters.status}
             surveys={surveys.filter((s) => !filters.status || s.status === filters.status)}
             empty={
               <EmptyState
@@ -124,13 +125,13 @@ function StatusFilter({ surveys, selected, onChange }: StatusFilterProps) {
   );
 }
 
-function SurveyList({ surveys, empty, card }: { surveys: Survey[]; empty: ReactNode; card: (survey: Survey) => ReactNode }) {
+function SurveyList({ surveys, scrollKey, empty, card }: { surveys: Survey[]; scrollKey?: string; empty: ReactNode; card: (survey: Survey) => ReactNode }) {
   const pages = usePages(surveys, 10);
   if (surveys.length === 0) {
     return empty;
   }
   return (
-    <PagedList label="Umfragen" pager={pages.pager} variant="stack">
+    <PagedList label="Umfragen" pager={pages.pager} variant="stack" scrollKey={scrollKey}>
       <Stack spacing={2}>{pages.rows.map(card)}</Stack>
     </PagedList>
   );

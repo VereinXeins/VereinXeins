@@ -14,6 +14,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 import { createLink, useNavigate } from "@tanstack/react-router";
+import { Fragment } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
 import type { Survey, SurveyAnswer, SurveyResults } from "../../api/gen";
@@ -24,7 +25,7 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { AnswerValue } from "./AnswerValue";
-import { itemNumber, visited } from "./form";
+import { itemNumber, pages } from "./form";
 import { MemberSelect } from "./MemberSelect";
 import { QuestionBox } from "./QuestionBox";
 import { useAnswerAssignment } from "./useAnswerAssignment";
@@ -140,18 +141,21 @@ function Respondent({ survey, results, index, answer, responsible }: RespondentP
 
 function AskedQuestions({ survey: { items }, answer }: { survey: Survey; answer: SurveyAnswer }) {
   const values = Object.fromEntries(answer.values.map((v) => [v.questionId, v]));
-  return visited(items, values).map((item) =>
-    item.type === "section" ? (
-      <Typography key={item.id} variant="h6" component="h3" sx={{ pt: 1 }}>
-        {item.title}
-      </Typography>
-    ) : (
-      <QuestionBox key={item.id}>
-        <Typography component="h3" sx={{ fontWeight: 600, mb: 1.5, overflowWrap: "anywhere" }}>
-          {itemNumber(items, items.indexOf(item))}. {item.title}
+  return pages(items, values).map(({ section, questions }) => (
+    <Fragment key={section?.id ?? "start"}>
+      {section && (
+        <Typography variant="h6" component="h3" sx={{ pt: 1 }}>
+          {section.title}
         </Typography>
-        <AnswerValue item={item} value={values[item.id]} />
-      </QuestionBox>
-    ),
-  );
+      )}
+      {questions.map((item) => (
+        <QuestionBox key={item.id}>
+          <Typography component={section ? "h4" : "h3"} sx={{ fontWeight: 600, mb: 1.5, overflowWrap: "anywhere" }}>
+            {itemNumber(items, items.indexOf(item))}. {item.title}
+          </Typography>
+          <AnswerValue item={item} value={values[item.id]} />
+        </QuestionBox>
+      ))}
+    </Fragment>
+  ));
 }

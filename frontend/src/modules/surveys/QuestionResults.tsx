@@ -10,9 +10,12 @@ import Typography from "@mui/material/Typography";
 import type { SurveyCount, SurveyItem, SurveyQuestionResult } from "../../api/gen";
 import { formatDate } from "../../shared/format";
 import { Meter } from "../../shared/Meter";
+import { PagedList } from "../../shared/PagedList";
+import { usePages } from "../../shared/usePages";
 import { formatExact, formatRounded } from "./form";
 
 export function QuestionResults({ item, number, result }: { item: SurveyItem; number: number; result: SurveyQuestionResult }) {
+  const texts = usePages(result.texts, 10);
   const figures = [
     `Antworten: ${result.answered}`,
     result.average !== undefined && `Durchschnitt: ${formatRounded(result.average)}`,
@@ -58,13 +61,15 @@ export function QuestionResults({ item, number, result }: { item: SurveyItem; nu
         </TableContainer>
       )}
       {result.texts.length > 0 && (
-        <Box component="ul" sx={{ my: 1, pl: 2.5 }}>
-          {result.texts.map((text, i) => (
-            <Typography key={i} component="li" variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
-              {text}
-            </Typography>
-          ))}
-        </Box>
+        <PagedList label={`Texte zu ${item.title}`} pager={texts.pager} variant="embedded">
+          <Box component="ul" sx={{ my: 1, pl: 2.5 }}>
+            {texts.rows.map((text, i) => (
+              <Typography key={i} component="li" variant="body2" sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+                {text}
+              </Typography>
+            ))}
+          </Box>
+        </PagedList>
       )}
     </section>
   );
@@ -73,40 +78,48 @@ export function QuestionResults({ item, number, result }: { item: SurveyItem; nu
 function Counts({ item, counts, answered }: { item: SurveyItem; counts: SurveyCount[]; answered: number }) {
   const isRanking = item.type === "ranking";
   const label = (c: SurveyCount) => (item.type === "date" ? formatDate(c.key) : item.type === "text" ? formatExact(Number(c.key)) : c.label);
-  return (
-    <TableContainer>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Antwort</TableCell>
-            <TableCell align="right">{isRanking ? "Mittlerer Platz" : "Anzahl"}</TableCell>
+  // Dates and numbers can have any number of different answers, options cannot.
+  const open = item.type === "date" || item.type === "text";
+  const pages = usePages(counts);
+  const table = (
+    <Table size="small" stickyHeader={open}>
+      <TableHead>
+        <TableRow>
+          <TableCell>Antwort</TableCell>
+          <TableCell align="right">{isRanking ? "Mittlerer Platz" : "Anzahl"}</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {(open ? pages.rows : counts).map((c) => (
+          <TableRow key={c.key}>
+            <TableCell sx={{ py: 1.25 }}>
+              {label(c)}
+              {!isRanking && (
+                <Box sx={{ mt: 0.75 }}>
+                  <Meter value={c.count} max={answered} label={`Anteil ${label(c)}`} />
+                </Box>
+              )}
+            </TableCell>
+            <TableCell align="right" sx={{ width: 130, whiteSpace: "nowrap" }}>
+              {isRanking ? (
+                c.averageRank === undefined ? "–" : formatRounded(c.averageRank)
+              ) : (
+                <>
+                  <strong>{c.count}</strong>
+                  {answered > 0 && ` · ${Math.round((c.count / answered) * 100)} %`}
+                </>
+              )}
+            </TableCell>
           </TableRow>
-        </TableHead>
-        <TableBody>
-          {counts.map((c) => (
-            <TableRow key={c.key}>
-              <TableCell sx={{ py: 1.25 }}>
-                {label(c)}
-                {!isRanking && (
-                  <Box sx={{ mt: 0.75 }}>
-                    <Meter value={c.count} max={answered} label={`Anteil ${label(c)}`} />
-                  </Box>
-                )}
-              </TableCell>
-              <TableCell align="right" sx={{ width: 130, whiteSpace: "nowrap" }}>
-                {isRanking ? (
-                  c.averageRank === undefined ? "–" : formatRounded(c.averageRank)
-                ) : (
-                  <>
-                    <strong>{c.count}</strong>
-                    {answered > 0 && ` · ${Math.round((c.count / answered) * 100)} %`}
-                  </>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+        ))}
+      </TableBody>
+    </Table>
+  );
+  return open ? (
+    <PagedList label={`Antworten zu ${item.title}`} pager={pages.pager} variant="embedded">
+      {table}
+    </PagedList>
+  ) : (
+    <TableContainer>{table}</TableContainer>
   );
 }

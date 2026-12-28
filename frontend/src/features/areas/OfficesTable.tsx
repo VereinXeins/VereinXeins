@@ -8,7 +8,6 @@ import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
@@ -49,8 +48,8 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
           Noch keine Ämter.
         </Typography>
       ) : (
-        <TableContainer sx={{ borderTop: 1, borderColor: "divider" }}>
-          <Table size="small" sx={{ tableLayout: "fixed", "& td, & th": { px: 3 } }}>
+        <Box sx={{ borderTop: 1, borderColor: "divider" }}>
+          <Table size="small" stickyHeader sx={{ tableLayout: "fixed", "& td, & th": { px: 3 } }}>
             <TableHead>
               <TableRow>
                 <TableCell sx={{ width: "30%" }}>Amt</TableCell>
@@ -87,7 +86,7 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </Box>
       )}
       {editable && (
         <Box sx={{ px: 2, py: 1.5, borderTop: offices.data?.length ? 1 : 0, borderColor: "divider" }}>

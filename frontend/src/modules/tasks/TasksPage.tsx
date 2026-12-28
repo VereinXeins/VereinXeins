@@ -35,6 +35,7 @@ export function MyTasksPage() {
     <TasksFrame tab="mine" error={query.error} loading={query.isPending}>
       {tasks && (
         <PagedTasks
+          scrollKey="mine"
           tasks={tasks.filter((t) => isMine(t, me.user.id))}
           empty={<EmptyState icon={<TaskAltOutlinedIcon />} title="Für dich ist gerade nichts zu tun" text="Hier stehen offene Aufgaben, für die du verantwortlich bist oder die du vertrittst." />}
         />
@@ -51,6 +52,7 @@ export function AllTasksPage() {
   const tasks = dataWhileAllowed(query);
   const setFilter = (changed: Record<string, unknown>) =>
     navigate({ to: "/vereine/$tenantId/aufgaben/alle", params: { tenantId }, search: parseTaskFilters({ ...filters, ...changed }), replace: true });
+  const filterKey = [filters.bereich, filters.person, filters.status, filters.frist].join("-");
   const filtered = Object.values(filters).some((value) => value !== undefined);
 
   return (
@@ -58,7 +60,8 @@ export function AllTasksPage() {
       <Filters tasks={tasks ?? []} filters={filters} onChange={setFilter} />
       {tasks && (
         <PagedTasks
-          key={JSON.stringify(filters)}
+          key={filterKey}
+          scrollKey={filterKey}
           tasks={filterTasks(tasks, filters)}
           empty={
             filtered ? (
@@ -113,13 +116,13 @@ function TasksFrame({ tab, error, loading, children }: { tab: "mine" | "all"; er
   );
 }
 
-function PagedTasks({ tasks, empty }: { tasks: Task[]; empty: ReactNode }) {
+function PagedTasks({ tasks, empty, scrollKey }: { tasks: Task[]; empty: ReactNode; scrollKey: string }) {
   const pages = usePages(tasks);
   if (tasks.length === 0) {
     return empty;
   }
   return (
-    <PagedList label="Aufgaben" pager={pages.pager}>
+    <PagedList label="Aufgaben" pager={pages.pager} scrollKey={scrollKey}>
       <TaskList tasks={pages.rows} />
     </PagedList>
   );

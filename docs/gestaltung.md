@@ -72,10 +72,10 @@ Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt
 
 Kopf der Seite, Filter, Spaltenköpfe und Seitenwechsel sind immer zu sehen. Nur die Einträge scrollen. Das gilt für jede Liste, die wachsen kann.
 
-- Eine Seite, die aus einer Liste besteht, nutzt `ListPage` statt `PageHeader`. Sie füllt genau das Fenster; auf dem Handy entfällt die Beschreibung. In Fenstern unter 500 px Höhe scrollt die ganze Seite, weil für die Liste sonst zu wenig Platz bleibt.
+- Eine Seite, die aus einer Liste besteht, nutzt `ListPage` statt `PageHeader`. Sie füllt genau das Fenster; auf dem Handy entfällt die Beschreibung. Bleiben für die Liste weniger als 240 px oder ist das Fenster unter 500 px hoch, scrollt die ganze Seite.
 - Die Liste liegt in `PagedList`: als Karte, mit `variant="stack"` für Stapel eigener Karten, mit `variant="embedded"` für Listen zwischen anderen Inhalten und in Dialogen. Eingebettete Listen haben eine Höchsthöhe.
 - Tabellen darin bekommen `stickyHeader` und keinen `TableContainer`, sonst bleiben die Spaltenköpfe nicht stehen.
-- Nach einem Seitenwechsel beginnt die Liste oben.
+- Nach einem Seitenwechsel oder mit anderen Filtern beginnt die Liste oben; Listen mit Filtern in der Adresse bekommen dafür einen `scrollKey`. Zurück von einer Unterseite steht sie wieder, wo sie war.
 
 Die Startseite ist bewusst schlicht, auch für Menschen, die selten am Computer sitzen: wenige Abschnitte, Text ab 16 px, große Klickflächen, Fristen in Worten, nichts Technisches und keine Ankündigungen.
 
