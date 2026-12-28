@@ -13,7 +13,7 @@ import (
 )
 
 const addProcessStep = `-- name: AddProcessStep :exec
-INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_date, after_steps, checks_step)
+INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_days, after_steps, checks_step)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 `
 
@@ -28,7 +28,7 @@ type AddProcessStepParams struct {
 	Condition   *string
 	Department  *string
 	Light       string
-	DueDate     *time.Time
+	DueDays     *int32
 	AfterSteps  []string
 	ChecksStep  *string
 }
@@ -45,7 +45,7 @@ func (q *Queries) AddProcessStep(ctx context.Context, arg AddProcessStepParams) 
 		arg.Condition,
 		arg.Department,
 		arg.Light,
-		arg.DueDate,
+		arg.DueDays,
 		arg.AfterSteps,
 		arg.ChecksStep,
 	)
@@ -175,7 +175,7 @@ func (q *Queries) ListProcessRuns(ctx context.Context, arg ListProcessRunsParams
 }
 
 const listProcessSteps = `-- name: ListProcessSteps :many
-SELECT id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_date, after_steps, checks_step, state, claimed_by, closed_by, closed_at FROM processes.steps WHERE tenant_id = $1 AND run_id = ANY($2::uuid[]) ORDER BY run_id, position
+SELECT id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_date, after_steps, checks_step, state, claimed_by, closed_by, closed_at, due_days FROM processes.steps WHERE tenant_id = $1 AND run_id = ANY($2::uuid[]) ORDER BY run_id, position
 `
 
 type ListProcessStepsParams struct {
@@ -210,6 +210,7 @@ func (q *Queries) ListProcessSteps(ctx context.Context, arg ListProcessStepsPara
 			&i.ClaimedBy,
 			&i.ClosedBy,
 			&i.ClosedAt,
+			&i.DueDays,
 		); err != nil {
 			return nil, err
 		}
@@ -235,19 +236,21 @@ func (q *Queries) LockProcessRun(ctx context.Context, arg LockProcessRunParams) 
 	return err
 }
 
-const moveOpenProcessSteps = `-- name: MoveOpenProcessSteps :exec
-UPDATE processes.steps SET due_date = due_date + $1::integer
-WHERE tenant_id = $2 AND run_id = $3 AND state = 'open'
+const setProcessDueDates = `-- name: SetProcessDueDates :exec
+UPDATE processes.steps s SET due_date = r.event_date + s.due_days
+FROM processes.runs r
+WHERE s.tenant_id = $1 AND s.run_id = $2 AND s.state = 'open'
+  AND r.tenant_id = s.tenant_id AND r.id = s.run_id
 `
 
-type MoveOpenProcessStepsParams struct {
-	Days     int32
+type SetProcessDueDatesParams struct {
 	TenantID uuid.UUID
 	RunID    uuid.UUID
 }
 
-func (q *Queries) MoveOpenProcessSteps(ctx context.Context, arg MoveOpenProcessStepsParams) error {
-	_, err := q.db.Exec(ctx, moveOpenProcessSteps, arg.Days, arg.TenantID, arg.RunID)
+// Closed steps keep the date that applied when they were closed.
+func (q *Queries) SetProcessDueDates(ctx context.Context, arg SetProcessDueDatesParams) error {
+	_, err := q.db.Exec(ctx, setProcessDueDates, arg.TenantID, arg.RunID)
 	return err
 }
 

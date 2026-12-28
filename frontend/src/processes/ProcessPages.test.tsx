@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Me, Process, ProcessRunDetail, ProcessStep, Tenant } from "../api/gen";
 import { client } from "../api/gen/client.gen";
@@ -174,6 +174,16 @@ describe("process run", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Ablauf abbrechen" }));
     await waitFor(() => expect(requests("PUT")).toHaveLength(1));
     expect(await lastSent("PUT")).toEqual({ path: "/api/tenants/t1/process-runs/r1/state", body: { version: 4, state: "cancelled" } });
+  });
+
+  it("does not count the steps of a cancelled run as progress", async () => {
+    const cancelled: ProcessRunDetail = { ...run, canManage: false, run: { ...run.run, state: "cancelled", stepsClosed: 3, nextStep: undefined } };
+    const router = open(page, { single: cancelled });
+    expect(await screen.findByText(/^Abgebrochen/)).toBeInTheDocument();
+    expect(screen.queryByText(/3 von 3/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    await act(() => router.navigate({ to: list }));
+    expect(await screen.findByRole("link", { name: /Sommerausflug/ })).not.toHaveTextContent("3 von 3");
   });
 
   it("moves the event date", async () => {

@@ -400,8 +400,8 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Beim Start werden die Schritte in den Durchgang kopiert. Danach zählt nur noch die Kopie: Auch wenn sich der Ablauf ändert oder entfällt, bleibt der Durchgang bearbeitbar.
 - Alle Schritte werden von Hand erledigt, auch grüne. Übernehmen zeigt den anderen im Ressort, wer sich kümmert, und sperrt nichts.
 - Ein Schritt lässt sich erst abschließen, wenn die Schritte davor abgeschlossen sind. Entfallen kann er nur, wenn er eine Bedingung hat. Wieder öffnen geht, solange kein Schritt abgeschlossen ist, der darauf aufbaut.
-- Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften.
-- Ein neuer Stichtag verschiebt die Fristen offener Schritte um dieselbe Zahl von Tagen.
+- Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften. Deshalb kann er nicht entfallen, und nicht beide Schritte dürfen der verantwortlichen Person gehören; `Definition.Validate` prüft das.
+- Fristen offener Schritte ergeben sich aus dem Stichtag und `due_days`. Sie werden neu berechnet, wenn sich der Stichtag ändert oder ein Schritt wieder geöffnet wird. Abgeschlossene Schritte behalten ihre Frist.
 - Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
 - Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
 - Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können.
@@ -635,6 +635,7 @@ erDiagram
         text department "leer: verantwortliche Person"
         text light "red | yellow | green"
         date due_date "optional"
+        int due_days "Tage zum Stichtag, optional"
         text[] after_steps "Schlüssel der Schritte davor"
         text checks_step "optional, geprüfter Schritt"
         text state "open | done | skipped"

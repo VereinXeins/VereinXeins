@@ -44,6 +44,10 @@ type RunStep struct {
 
 func (s RunStep) open() bool { return s.State == stepOpen }
 
+func (s RunStep) claimedBy(p access.Principal) bool {
+	return s.open() && s.ClaimedBy != nil && *s.ClaimedBy == p.ID
+}
+
 func (s RunStep) CanReopen() bool { return s.CanAct && !s.open() && !s.builtOn }
 
 func stepsFor(p access.Principal, run store.ProcessesRun, rows []store.ProcessesStep) []RunStep {
@@ -107,6 +111,9 @@ func (s *Service) Act(ctx context.Context, p access.Principal, runID, stepID uui
 			}
 			return nil, apperr.Forbidden("Diesen Schritt erledigt das zuständige Ressort.")
 		}
+		if action == Claim && step.claimedBy(p) {
+			return nil, nil
+		}
 		if err := checkEditable(run, version); err != nil {
 			return nil, err
 		}
@@ -126,20 +133,19 @@ func act(ctx context.Context, q *store.Queries, p access.Principal, s RunStep, a
 		if s.builtOn {
 			return nil, apperr.Conflict("Ein späterer Schritt baut darauf auf und ist schon abgeschlossen.")
 		}
-		return &change{action: "process.step_reopened", summary: "Schritt wieder geöffnet"}, setState(ctx, q, p, s, stepOpen)
+		if err := setState(ctx, q, p, s, stepOpen); err != nil {
+			return nil, err
+		}
+		return &change{action: "process.step_reopened", summary: "Schritt wieder geöffnet"}, setDueDates(ctx, q, p, s.RunID)
 	}
 	if !s.open() {
 		return nil, apperr.Conflict("Dieser Schritt ist schon abgeschlossen.")
 	}
-	claimedByMe := s.ClaimedBy != nil && *s.ClaimedBy == p.ID
 	switch action {
 	case Claim:
-		if claimedByMe {
-			return nil, nil
-		}
 		return &change{action: "process.step_claimed", summary: "Schritt übernommen"}, setClaim(ctx, q, s, &p.ID)
 	case Release:
-		if !claimedByMe {
+		if !s.claimedBy(p) {
 			return nil, apperr.Conflict("Du hast diesen Schritt nicht übernommen.")
 		}
 		return &change{action: "process.step_released", summary: "Schritt zurückgegeben"}, setClaim(ctx, q, s, nil)

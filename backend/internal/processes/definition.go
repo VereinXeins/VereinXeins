@@ -93,5 +93,11 @@ func (s Step) validate(earlier map[string]Step) error {
 	if earlier[s.Checks].Condition != "" {
 		return errors.New("a checked step must not be skippable")
 	}
+	if s.Condition != "" {
+		return errors.New("a checking step must not be skippable")
+	}
+	if s.Department == "" && earlier[s.Checks].Department == "" {
+		return errors.New("the responsible person cannot check their own step")
+	}
 	return nil
 }

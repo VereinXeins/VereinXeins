@@ -416,6 +416,48 @@ func TestMovingTheEventDate(t *testing.T) {
 	}
 }
 
+func moveRun(c *client, d api.ProcessRunDetail, date string) api.ProcessRunDetail {
+	c.env.t.Helper()
+	var out api.ProcessRunDetail
+	c.mustDo(http.StatusOK, "PUT", runPath(d, ""), updateOfRun(d, d.Run.Title, date), &out)
+	return out
+}
+
+func TestReopenedStepsFollowTheEventDate(t *testing.T) {
+	e := newProcessEnv(t)
+	d := moveRun(e.eva, act(e.eva, startRun(e.eva), "plan", "complete"), "2027-06-19")
+	d = act(e.eva, d, "plan", "reopen")
+	if got := step(d, "plan").DueDate.String(); got != "2027-05-08" {
+		t.Errorf("plan is due %s, want 2027-05-08", got)
+	}
+}
+
+func TestCorrectingAMistypedYear(t *testing.T) {
+	e := newProcessEnv(t)
+	d := moveRun(e.eva, startRun(e.eva), "0027-06-19")
+	d = moveRun(e.eva, d, "2027-06-19")
+	for key, want := range map[string]string{"plan": "2027-05-08", "accounting": "2027-06-26"} {
+		if got := step(d, key).DueDate.String(); got != want {
+			t.Errorf("%s is due %s, want %s", key, got, want)
+		}
+	}
+}
+
+func TestRepeatingAChangeIsNoConflict(t *testing.T) {
+	e := newProcessEnv(t)
+	d := startRun(e.eva)
+	moved := moveRun(e.eva, d, "2027-06-19")
+	if again := moveRun(e.eva, d, "2027-06-19"); again.Run.Version != moved.Run.Version {
+		t.Error("repeating an edit raised the version")
+	}
+	var claimed, again api.ProcessRunDetail
+	e.eva.mustDo(http.StatusOK, "POST", actionPath(moved, "plan"), action(moved, "claim"), &claimed)
+	e.eva.mustDo(http.StatusOK, "POST", actionPath(moved, "plan"), action(moved, "claim"), &again)
+	if again.Run.Version != claimed.Run.Version {
+		t.Error("repeating a claim raised the version")
+	}
+}
+
 func TestClosingARun(t *testing.T) {
 	e := newProcessEnv(t)
 	d := act(e.eva, startRun(e.eva), "plan", "complete")

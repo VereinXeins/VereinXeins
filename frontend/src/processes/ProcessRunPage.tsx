@@ -76,12 +76,14 @@ function RunContent({ detail: { run, canManage, steps } }: { detail: ProcessRunD
       />
       <Stack spacing={2.5}>
         {run.state !== "running" && <Alert severity="info">{runStateLabel[run.state]}. Hier lässt sich nichts mehr ändern.</Alert>}
-        <div>
-          <Typography variant="body2" sx={{ mb: 0.75 }}>
-            {run.stepsClosed} von {run.stepsTotal} Schritten abgeschlossen
-          </Typography>
-          <Meter value={run.stepsClosed} max={run.stepsTotal} label="Fortschritt" />
-        </div>
+        {run.state !== "cancelled" && (
+          <div>
+            <Typography variant="body2" sx={{ mb: 0.75 }}>
+              {run.stepsClosed} von {run.stepsTotal} Schritten abgeschlossen
+            </Typography>
+            <Meter value={run.stepsClosed} max={run.stepsTotal} label="Fortschritt" />
+          </div>
+        )}
         <Box component="ol" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1.5 }}>
           {steps.map((step) => (
             <StepCard

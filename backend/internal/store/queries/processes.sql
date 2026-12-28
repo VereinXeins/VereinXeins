@@ -29,12 +29,15 @@ UPDATE processes.runs SET version = version + 1 WHERE tenant_id = $1 AND id = $2
 SELECT * FROM processes.steps WHERE tenant_id = @tenant_id AND run_id = ANY(@run_ids::uuid[]) ORDER BY run_id, position;
 
 -- name: AddProcessStep :exec
-INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_date, after_steps, checks_step)
+INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_days, after_steps, checks_step)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
 
--- name: MoveOpenProcessSteps :exec
-UPDATE processes.steps SET due_date = due_date + @days::integer
-WHERE tenant_id = @tenant_id AND run_id = @run_id AND state = 'open';
+-- name: SetProcessDueDates :exec
+-- Closed steps keep the date that applied when they were closed.
+UPDATE processes.steps s SET due_date = r.event_date + s.due_days
+FROM processes.runs r
+WHERE s.tenant_id = @tenant_id AND s.run_id = @run_id AND s.state = 'open'
+  AND r.tenant_id = s.tenant_id AND r.id = s.run_id;
 
 -- name: ClaimProcessStep :exec
 UPDATE processes.steps SET claimed_by = $3 WHERE tenant_id = $1 AND id = $2;

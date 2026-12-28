@@ -137,9 +137,12 @@ func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) 
 			return fmt.Errorf("create run: %w", err)
 		}
 		for i, step := range d.Steps {
-			if err := addStep(ctx, q, p, id, i+1, step, in.EventDate); err != nil {
+			if err := addStep(ctx, q, p, id, i+1, step); err != nil {
 				return err
 			}
+		}
+		if err := setDueDates(ctx, q, p, id); err != nil {
+			return err
 		}
 		if err := record(ctx, q, p, id, "process.started", "Ablauf gestartet", map[string]any{"process": d.Key, "version": d.Version}); err != nil {
 			return err
@@ -150,22 +153,29 @@ func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) 
 	return out, err
 }
 
-func addStep(ctx context.Context, q *store.Queries, p access.Principal, runID uuid.UUID, position int, s Step, eventDate time.Time) error {
+func addStep(ctx context.Context, q *store.Queries, p access.Principal, runID uuid.UUID, position int, s Step) error {
 	id, err := uuid.NewV7()
 	if err != nil {
 		return fmt.Errorf("generate id: %w", err)
 	}
-	var due *time.Time
+	var dueDays *int32
 	if s.DueDays != nil {
-		day := eventDate.AddDate(0, 0, *s.DueDays)
-		due = &day
+		days := int32(*s.DueDays)
+		dueDays = &days
 	}
 	if err := q.AddProcessStep(ctx, store.AddProcessStepParams{
 		ID: id, TenantID: p.TenantID, RunID: runID, Position: int32(position), Key: s.Key, Title: s.Title, Instruction: s.Instruction,
-		Condition: optional(s.Condition), Department: optional(string(s.Department)), Light: string(s.Light), DueDate: due,
+		Condition: optional(s.Condition), Department: optional(string(s.Department)), Light: string(s.Light), DueDays: dueDays,
 		AfterSteps: append([]string{}, s.After...), ChecksStep: optional(s.Checks),
 	}); err != nil {
 		return fmt.Errorf("add step %q: %w", s.Key, err)
+	}
+	return nil
+}
+
+func setDueDates(ctx context.Context, q *store.Queries, p access.Principal, runID uuid.UUID) error {
+	if err := q.SetProcessDueDates(ctx, store.SetProcessDueDatesParams{TenantID: p.TenantID, RunID: runID}); err != nil {
+		return fmt.Errorf("set due dates: %w", err)
 	}
 	return nil
 }
@@ -196,27 +206,29 @@ func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Ru
 
 // Update moves the due dates of open steps along with the event date.
 func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, version int64, title string, eventDate time.Time) (Run, error) {
-	return s.manage(ctx, p, id, version, func(q *store.Queries, run Run) (*change, error) {
+	return s.manage(ctx, p, id, func(q *store.Queries, run Run) (*change, error) {
 		title, err := validTitle(title)
 		if err != nil {
 			return nil, err
 		}
-		days := int32(eventDate.Sub(run.EventDate).Hours() / 24)
 		var changed []string
 		if title != run.Title {
 			changed = append(changed, "title")
 		}
-		if days != 0 {
+		if !eventDate.Equal(run.EventDate) {
 			changed = append(changed, "eventDate")
 		}
 		if len(changed) == 0 {
 			return nil, nil
 		}
+		if err := checkEditable(run, version); err != nil {
+			return nil, err
+		}
 		if err := q.UpdateProcessRun(ctx, store.UpdateProcessRunParams{TenantID: p.TenantID, ID: id, Title: title, EventDate: eventDate}); err != nil {
 			return nil, fmt.Errorf("update run: %w", err)
 		}
-		if err := q.MoveOpenProcessSteps(ctx, store.MoveOpenProcessStepsParams{TenantID: p.TenantID, RunID: id, Days: days}); err != nil {
-			return nil, fmt.Errorf("move steps: %w", err)
+		if err := setDueDates(ctx, q, p, id); err != nil {
+			return nil, err
 		}
 		return &change{"process.updated", "Ablauf geändert", map[string]any{"changedFields": changed}}, nil
 	})
@@ -224,7 +236,10 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 
 // Close is final. Completing needs all steps closed, cancelling skips the open ones.
 func (s *Service) Close(ctx context.Context, p access.Principal, id uuid.UUID, version int64, state State) (Run, error) {
-	return s.manage(ctx, p, id, version, func(q *store.Queries, run Run) (*change, error) {
+	return s.manage(ctx, p, id, func(q *store.Queries, run Run) (*change, error) {
+		if err := checkEditable(run, version); err != nil {
+			return nil, err
+		}
 		done := change{"process.completed", "Ablauf abgeschlossen", nil}
 		if state == Cancelled {
 			done = change{"process.cancelled", "Ablauf abgebrochen", nil}
@@ -247,13 +262,10 @@ type change struct {
 	details         map[string]any
 }
 
-func (s *Service) manage(ctx context.Context, p access.Principal, id uuid.UUID, version int64, apply func(q *store.Queries, run Run) (*change, error)) (Run, error) {
+func (s *Service) manage(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, run Run) (*change, error)) (Run, error) {
 	return s.locked(ctx, p, id, func(q *store.Queries, run Run) (*change, error) {
 		if run.ResponsibleID != p.ID {
 			return nil, apperr.Forbidden("Das kann nur die verantwortliche Person.")
-		}
-		if err := checkEditable(run, version); err != nil {
-			return nil, err
 		}
 		return apply(q, run)
 	})

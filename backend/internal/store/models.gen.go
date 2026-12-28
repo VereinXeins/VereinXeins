@@ -111,6 +111,7 @@ type ProcessesStep struct {
 	ClaimedBy   *int64
 	ClosedBy    *int64
 	ClosedAt    *time.Time
+	DueDays     *int32
 }
 
 type Session struct {

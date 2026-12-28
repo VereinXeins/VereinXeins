@@ -40,6 +40,8 @@ func TestInvalidDefinitionsAreFound(t *testing.T) {
 		"after later step":        func(d *processes.Definition) { d.Steps[0].After = []string{"check"} },
 		"checks without waiting":  func(d *processes.Definition) { d.Steps[1].After = nil },
 		"checks a skippable step": func(d *processes.Definition) { d.Steps[0].Condition = "Nur manchmal" },
+		"skippable check":         func(d *processes.Definition) { d.Steps[1].Condition = "Nur manchmal" },
+		"checks their own step":   func(d *processes.Definition) { d.Steps[0].Department = "" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := validDefinition()

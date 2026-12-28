@@ -106,9 +106,11 @@ function PagedRuns({ runs, scrollKey }: { runs: ProcessRun[]; scrollKey: string 
                   <PersonOutlinedIcon />
                   <Typography variant="body2">{r.responsible.displayName}</Typography>
                 </Stack>
-                <Typography variant="body2">
-                  {r.stepsClosed} von {r.stepsTotal} Schritten
-                </Typography>
+                {r.state !== "cancelled" && (
+                  <Typography variant="body2">
+                    {r.stepsClosed} von {r.stepsTotal} Schritten
+                  </Typography>
+                )}
               </Stack>
               {r.nextStep && (
                 <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 2, rowGap: 0.75, mt: 1 }}>
