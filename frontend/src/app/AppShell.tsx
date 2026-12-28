@@ -23,6 +23,7 @@ import { Link, Outlet, useMatches, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
+import { AccountChangedDialog } from "../features/auth/AccountChangedDialog";
 import { useMe } from "../features/auth/session";
 import { useOwnPicture } from "../features/profile/useOwnPicture";
 import { BrandMark } from "../shared/BrandMark";
@@ -126,6 +127,7 @@ export function AppShell() {
           <Outlet />
         </Container>
       </Box>
+      <AccountChangedDialog />
     </Box>
   );
 }

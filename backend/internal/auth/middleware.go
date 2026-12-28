@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -13,7 +14,11 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 )
 
-const CookieName = "ehrenamt_session"
+const (
+	CookieName = "ehrenamt_session"
+	// All tabs of a browser share the cookie, so a page names the account it was loaded for.
+	expectedAccountHeader = "X-Expected-Account"
+)
 
 type (
 	tokenKey  struct{}
@@ -58,6 +63,9 @@ func Middleware(svc *Service) echo.MiddlewareFunc {
 					return next(c)
 				}
 				return err
+			}
+			if expected := c.Request().Header.Get(expectedAccountHeader); expected != "" && expected != strconv.FormatInt(a.ID, 10) {
+				return apperr.New(apperr.CodeAccountChanged, "In diesem Browser ist inzwischen ein anderes Konto angemeldet. Es wurde nichts gespeichert.")
 			}
 			if a.MustChangePassword && !passwordChangeAllowlist[c.Path()] {
 				return apperr.New(apperr.CodePasswordChangeRequired, "Bitte ändere zuerst dein vorläufiges Passwort.")

@@ -19,6 +19,8 @@ export const meQueryOptions = queryOptions({
     return data;
   },
   staleTime: 60_000,
+  // Another tab may have signed in with a different account.
+  refetchOnWindowFocus: "always",
 });
 
 export function useMe(): Me {

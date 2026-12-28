@@ -2,7 +2,7 @@ import { Blob as NodeBlob } from "node:buffer";
 
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Me, TenantOverview } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
@@ -122,15 +122,6 @@ describe("ProfilePage", () => {
     show();
     expect(await screen.findByRole("heading", { name: "Dein Anmeldename" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Deine E-Mail-Adresse" })).not.toBeInTheDocument();
-  });
-
-  it("starts over when another account signed in meanwhile", async () => {
-    const { show, router, changeUser } = openProfile();
-    show();
-    fireEvent.change(await screen.findByLabelText(/Vor- und Nachname/), { target: { value: "Berta Neu" } });
-    changeUser({ id: 3, displayName: "Carla" });
-    await act(() => router.options.context.queryClient.invalidateQueries({ queryKey: ["me"] }));
-    await waitFor(() => expect(screen.getByLabelText(/Vor- und Nachname/)).toHaveValue("Carla"));
   });
 
   it("keeps the saved name if the account cannot be loaded again", async () => {

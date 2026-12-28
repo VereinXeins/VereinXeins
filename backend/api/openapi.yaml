@@ -1081,6 +1081,9 @@ components:
       type: apiKey
       in: cookie
       name: ehrenamt_session
+      description: >-
+        A request may name the account it is meant for in the header X-Expected-Account.
+        If the session belongs to another account, it fails with 409 and the code account_changed.
 
   parameters:
     AuditLimit:

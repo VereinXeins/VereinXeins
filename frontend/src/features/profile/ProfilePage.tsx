@@ -15,9 +15,8 @@ import { PictureEditor } from "./PictureEditor";
 export function ProfilePage() {
   const me = useMe();
 
-  // Another tab can sign in as someone else; the key keeps input of one account from ending up in the other.
   return (
-    <Box key={me.user.id} sx={{ maxWidth: 720 }}>
+    <Box sx={{ maxWidth: 720 }}>
       <PageHeader icon={<AccountCircleOutlinedIcon />} title="Mein Profil" description="Dein Bild, dein Name und dein Passwort." />
       <Stack spacing={3}>
         <Panel title="Dein Bild">
