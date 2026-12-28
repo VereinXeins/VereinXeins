@@ -46,6 +46,7 @@ Vor „fertig“: `make check` ausführen und das Ergebnis berichten. Was nicht 
 
 - Komponenten aus MUI, Styling über das Theme (`src/app/theme.ts`) und die `sx`-Prop. Keine eigenen Basiskomponenten, wenn MUI eine hat.
 - **Farben:** in der ganzen App nur die drei Logofarben Navy `#14203a`, Weiß `#ffffff` und Gold (`#b8934f` auf hell, `#cbab6c` auf dunkel) sowie Mischungen daraus. Keine weiteren Farben, auch nicht für Fehler oder Erfolg. Hexwerte nur in `src/app/theme.ts`, sonst Theme-Tokens. Alles muss in Hell und Dunkel funktionieren.
+- **Listen:** Kopf, Filter, Spaltenköpfe und Seitenwechsel bleiben stehen, nur die Einträge scrollen. Immer über `ListPage` und `PagedList` ([docs/gestaltung.md](docs/gestaltung.md#listen)).
 - **Logo:** immer über `BrandMark` aus `src/shared/`, nie nachbauen, umfärben oder durch ein anderes Icon ersetzen. Regeln und Dateien: [docs/gestaltung.md](docs/gestaltung.md).
 - API-Zugriffe nur über die generierten Optionen aus `src/api/gen/@tanstack/react-query.gen` bzw. das SDK. Nach Mutationen die betroffenen Query-Keys invalidieren.
 - Neue Seiten in `src/features/<feature>/`, Route in `src/app/router.tsx`, Navigation in `src/app/tenantPages.tsx`. Tests daneben (`*.test.tsx`).

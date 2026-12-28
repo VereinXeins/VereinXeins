@@ -10,7 +10,6 @@ import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
@@ -20,7 +19,7 @@ import type { MemberImportResult, MemberImportRow, TargetGroup } from "../../../
 import { ErrorAlert } from "../../../shared/ErrorAlert";
 import { targetGroupLabel } from "../../../shared/format";
 import { IconBadge } from "../../../shared/IconBadge";
-import { TablePager } from "../../../shared/TablePager";
+import { PagedList } from "../../../shared/PagedList";
 import { usePages } from "../../../shared/usePages";
 import { lacksLeadingZero } from "./columns";
 
@@ -134,27 +133,28 @@ function Rows({ title, text, rows }: { title: string; text?: string; rows: Check
         {title}
       </Typography>
       {text && <Typography color="textSecondary">{text}</Typography>}
-      <TableContainer sx={{ mt: 1.5 }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>Zeile</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>{rows[0]?.status === "new" ? "Zielgruppen und Kontakt" : "Grund"}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {pages.rows.map((r) => (
-              <TableRow key={r.line}>
-                <TableCell>{r.line}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{`${r.firstName} ${r.lastName}`.trim() || "–"}</TableCell>
-                <TableCell>{r.reason ?? details(r)}</TableCell>
+      <Box sx={{ mt: 1.5 }}>
+        <PagedList label={`Zeilen: ${title}`} pager={pages.pager} variant="embedded">
+          <Table size="small" stickyHeader>
+            <TableHead>
+              <TableRow>
+                <TableCell>Zeile</TableCell>
+                <TableCell>Name</TableCell>
+                <TableCell>{rows[0]?.status === "new" ? "Zielgruppen und Kontakt" : "Grund"}</TableCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <TablePager {...pages.pager} />
+            </TableHead>
+            <TableBody>
+              {pages.rows.map((r) => (
+                <TableRow key={r.line}>
+                  <TableCell>{r.line}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{`${r.firstName} ${r.lastName}`.trim() || "–"}</TableCell>
+                  <TableCell>{r.reason ?? details(r)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </PagedList>
+      </Box>
     </section>
   );
 }

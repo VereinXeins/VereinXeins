@@ -1,5 +1,4 @@
 import type { SurveyItem, SurveyItemType, SurveyTextFormat, SurveyValue } from "../../api/gen";
-import { formatDate } from "../../shared/format";
 
 export const toEnd = "end";
 export const maxItems = 100;
@@ -218,21 +217,3 @@ const exact = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 20 });
 // For calculated figures. What people typed in must stay as it is.
 export const formatRounded = (n: number) => rounded.format(n);
 export const formatExact = (n: number) => exact.format(n);
-
-export function valueText(item: SurveyItem, value: SurveyValue): string {
-  const label = (id: string) => item.options?.find((o) => o.id === id)?.label ?? "";
-  switch (item.type) {
-    case "choice":
-      return [...(value.optionIds ?? []).map(label), ...(value.other ? [`Sonstiges: ${value.other}`] : [])].join(", ");
-    case "ranking":
-      return (value.optionIds ?? []).map((id, i) => `${i + 1}. ${label(id)}`).join(", ");
-    case "likert":
-      return (value.statements ?? []).map((s) => `${item.statements?.find((t) => t.id === s.statementId)?.label}: ${label(s.optionId)}`).join("; ");
-    case "date":
-      return value.date ? formatDate(value.date) : "";
-    case "rating":
-      return `${value.number} von ${item.levels}`;
-    default:
-      return value.number === undefined ? (value.text ?? "") : formatExact(value.number);
-  }
-}

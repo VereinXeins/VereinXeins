@@ -12,7 +12,7 @@ import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { Panel } from "../../shared/Panel";
-import { TablePager } from "../../shared/TablePager";
+import { PagedList } from "../../shared/PagedList";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { usePages } from "../../shared/usePages";
 import { useTaskUpdates } from "./queries";
@@ -48,22 +48,27 @@ export function CommentsPanel({ detail: { task, comments } }: { detail: TaskDeta
           </Button>
         </Stack>
         {comments.length === 0 && <Typography color="textSecondary">Noch keine Kommentare.</Typography>}
-        {pages.rows.map((c) => (
-          <Stack key={c.id} direction="row" spacing={1.5}>
-            <UserAvatar name={c.author.displayName} />
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" color="textSecondary">
-                <Box component="strong" sx={{ color: "text.primary" }}>
-                  {c.author.displayName}
-                </Box>
-                {" · "}
-                {formatDateTime(c.createdAt)}
-              </Typography>
-              <Typography sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{c.text}</Typography>
-            </Box>
-          </Stack>
-        ))}
-        <TablePager {...pages.pager} />
+        {comments.length > 0 && (
+          <PagedList label="Bisherige Kommentare" pager={pages.pager} variant="embedded">
+            <Stack spacing={2.5}>
+              {pages.rows.map((c) => (
+                <Stack key={c.id} direction="row" spacing={1.5}>
+                  <UserAvatar name={c.author.displayName} />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" color="textSecondary">
+                      <Box component="strong" sx={{ color: "text.primary" }}>
+                        {c.author.displayName}
+                      </Box>
+                      {" · "}
+                      {formatDateTime(c.createdAt)}
+                    </Typography>
+                    <Typography sx={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{c.text}</Typography>
+                  </Box>
+                </Stack>
+              ))}
+            </Stack>
+          </PagedList>
+        )}
       </Stack>
     </Panel>
   );

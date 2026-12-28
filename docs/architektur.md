@@ -684,9 +684,9 @@ frontend/src/
 | `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | Mitglied, wenn das Modul eingeschaltet ist |
 | `/vereine/{id}/aufgaben/alle` | Alle Aufgaben der eigenen Bereiche mit Filtern, die in der Adresse stehen | wie oben |
 | `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: Admin, Verantwortliche, Vertretung, wer sie angelegt hat) |
-| `/vereine/{id}/umfragen` | Umfragen | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
+| `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
-| `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen | verantwortliche Person; mit Zugriff nur das Ergebnis |
+| `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |

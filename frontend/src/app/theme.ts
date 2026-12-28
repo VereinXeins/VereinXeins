@@ -147,7 +147,9 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme: t }) => ({ borderColor: t.vars.palette.divider }),
         head: ({ theme: t }) => ({
-          backgroundColor: t.vars.palette.action.hover,
+          // Opaque, because rows scroll underneath.
+          backgroundColor: t.vars.palette.background.paper,
+          backgroundImage: `linear-gradient(${t.vars.palette.action.hover}, ${t.vars.palette.action.hover})`,
           color: t.vars.palette.text.secondary,
           fontWeight: 600,
           fontSize: "0.72rem",

@@ -20,6 +20,7 @@ import { TenantsPage } from "../features/platform/TenantsPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { UsersPage } from "../features/users/UsersPage";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
+import { parseAnswerSearch, parseSurveyFilters } from "../modules/surveys/filters";
 import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
 import { EditSurveyPage, NewSurveyPage } from "../modules/surveys/SurveyEditorPage";
 import { SurveyPage } from "../modules/surveys/SurveyPage";
@@ -145,10 +146,10 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/einrichtung", component: ClubSetupPage, validateSearch: validateSetupSearch, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/bereiche", component: AreasPage }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/mitglieder", component: MembersPage, beforeLoad: onlyIf(canSeeMembers) }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen", component: SurveysPage, beforeLoad: onlyIf(canSeeSurveys) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen", component: SurveysPage, beforeLoad: onlyIf(canSeeSurveys), validateSearch: parseSurveyFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/neu", component: NewSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys), validateSearch: parseAnswerSearch }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
@@ -172,7 +173,7 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  return createRouter({ routeTree, history, context: { queryClient }, defaultPreload: "intent" });
+  return createRouter({ routeTree, history, context: { queryClient }, defaultPreload: "intent", scrollRestoration: true });
 }
 
 declare module "@tanstack/react-router" {

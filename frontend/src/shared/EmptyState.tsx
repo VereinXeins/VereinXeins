@@ -6,7 +6,7 @@ import { IconBadge } from "./IconBadge";
 
 export function EmptyState({ icon, title, text, action }: { icon: ReactNode; title: string; text?: string; action?: ReactNode }) {
   return (
-    <Card sx={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 1.5, px: 3, py: 6 }}>
+    <Card sx={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 1.5, px: 3, py: 6 }}>
       <IconBadge size={56}>{icon}</IconBadge>
       <Typography variant="h6" component="p">
         {title}

@@ -192,6 +192,24 @@ describe("SurveysPage", () => {
     }
   });
 
+  it("filters by status", async () => {
+    const running: Survey = { ...draft, id: "s2", name: "Sommerfest", status: "running", deadline: "2027-01-20" };
+    open([draft, running]);
+    expect(await screen.findByText("Weihnachtsfeier")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Läuft (1)" }));
+    await waitFor(() => expect(screen.queryByText("Weihnachtsfeier")).not.toBeInTheDocument());
+    expect(screen.getByText("Sommerfest")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Beendet (0)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Alle anzeigen" }));
+    expect(await screen.findByText("Weihnachtsfeier")).toBeInTheDocument();
+  });
+
+  it("takes the filter from the address", async () => {
+    open([draft], {}, "/vereine/t1/umfragen?status=closed");
+    expect(await screen.findByText("Keine Umfragen mit dem Status „Beendet“")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Beendet (0)" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("is hidden while the module is off", async () => {
     open([draft], { modules: [] });
     expect(await screen.findByRole("heading", { name: "Hallo Sven" })).toBeInTheDocument();

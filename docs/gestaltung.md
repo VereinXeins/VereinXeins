@@ -57,15 +57,25 @@ Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt
 | --- | --- |
 | `HeroBanner` | Kopf von Start, Übersicht eines Vereins und öffentlicher Umfrage: Navy mit goldenen Ringen |
 | `PageHeader` | Kopf aller übrigen Seiten, mit eigenem Icon |
+| `ListPage`, `PagedList` | Seite, die aus einer Liste besteht, und die Liste darin ([Listen](#listen)) |
 | `DialogHeader` | Kopf von Dialogen mit Formular: Navy mit goldenem Icon |
 | `Panel`, `StatTile` | Karte mit Titel, Karte mit Kennzahl |
 | `Meter` | Anteil als goldener Balken, Zahl immer als Text daneben. Nicht für die Beteiligung an Umfragen: Mehrfache und nicht zugeordnete Antworten zählen mit |
 | `IconBadge`, `EmptyState` | Icon auf goldener Fläche, leere Liste mit nächstem Schritt |
-| `TablePager` | Seitenwechsel unter jeder Liste, die wachsen kann; bis 10 Einträge ausgeblendet. Mit `usePages` für vollständig geladene Listen, beim Protokoll mit dem Cursor der API |
+| `TablePager` | Seitenwechsel unter jeder Liste, die wachsen kann; bis 10 Einträge ausgeblendet. Wird immer über `PagedList` eingebunden. Mit `usePages` für vollständig geladene Listen, beim Protokoll mit dem Cursor der API |
 | `LinkRow` | Große Zeile, die als Ganzes zu einer Seite führt: Aufgabe, Verein, Eintrag im Kalender |
 | `ShortList` | Liste, die nur die ersten Einträge zeigt und den Rest an Ort und Stelle aufklappt |
 | `MonthCalendar` | Monatskalender mit Liste daneben: erst die nächsten Einträge, nach Auswahl eines Tages dessen Einträge. Nur Tage mit Einträgen sind Knöpfe. Auf dem Handy nur die Liste |
 | `TargetGroupPicker` | Auswahl von Zielgruppen als Chips |
+
+### Listen
+
+Kopf der Seite, Filter, Spaltenköpfe und Seitenwechsel sind immer zu sehen. Nur die Einträge scrollen. Das gilt für jede Liste, die wachsen kann.
+
+- Eine Seite, die aus einer Liste besteht, nutzt `ListPage` statt `PageHeader`. Sie füllt genau das Fenster; auf dem Handy entfällt die Beschreibung. Bleiben für die Liste weniger als 240 px oder ist das Fenster unter 500 px hoch, scrollt die ganze Seite.
+- Die Liste liegt in `PagedList`: als Karte, mit `variant="stack"` für Stapel eigener Karten, mit `variant="embedded"` für Listen zwischen anderen Inhalten und in Dialogen. Eingebettete Listen haben eine Höchsthöhe.
+- Tabellen darin bekommen `stickyHeader` und keinen `TableContainer`, sonst bleiben die Spaltenköpfe nicht stehen.
+- Nach einem Seitenwechsel oder mit anderen Filtern beginnt die Liste oben; Listen mit Filtern in der Adresse bekommen dafür einen `scrollKey`. Zurück von einer Unterseite steht sie wieder, wo sie war.
 
 Die Startseite ist bewusst schlicht, auch für Menschen, die selten am Computer sitzen: wenige Abschnitte, Text ab 16 px, große Klickflächen, Fristen in Worten, nichts Technisches und keine Ankündigungen.
 
