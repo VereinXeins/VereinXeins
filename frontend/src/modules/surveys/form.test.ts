@@ -1,5 +1,5 @@
 import type { SurveyItem, SurveyValue } from "../../api/gen";
-import { answersToSend, describeItem, duplicate, newItem, pages, problemOf, visited } from "./form";
+import { answersToSend, describeItem, duplicate, missingInItems, newItem, pages, problemOf, visited } from "./form";
 import cases from "./visited.testdata.json";
 
 const byQuestion = (values: SurveyValue[]) => Object.fromEntries(values.map((v) => [v.questionId, v]));
@@ -30,6 +30,22 @@ describe("problemOf", () => {
   it("wants every statement rated", () => {
     const likert = { ...newItem("likert"), required: true, statements: [{ id: "a", label: "A" }, { id: "b", label: "B" }] };
     expect(problemOf(likert, { questionId: likert.id, statements: [{ statementId: "a", optionId: "x" }] })).toBeDefined();
+  });
+});
+
+describe("missingInItems", () => {
+  const choice = { ...newItem("choice"), title: "Kommst du?", options: [{ id: "a", label: "Ja" }, { id: "b", label: "Nein" }] };
+  const section = { ...newItem("section"), title: "Essen" };
+
+  it.each([
+    [[choice, section], undefined],
+    [[choice, newItem("text")], "Frage 2 hat noch keinen Text."],
+    [[choice, newItem("section")], "Abschnitt 1 hat noch keinen Titel."],
+    [[{ ...choice, options: [{ id: "a", label: " " }] }], "Frage 1: Eine Antwortoption ist noch leer."],
+    [[{ ...newItem("likert"), title: "Wie war es?" }], "Frage 1: Eine Aussage ist noch leer."],
+    [[section], "Es fehlt noch eine Frage."],
+  ])("names the first gap", (items, expected) => {
+    expect(missingInItems(items)).toBe(expected);
   });
 });
 

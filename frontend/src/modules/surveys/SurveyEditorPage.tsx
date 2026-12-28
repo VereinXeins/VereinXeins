@@ -22,7 +22,7 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate, useParams } from "@tanstack/react-router";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
 import type { Department, Survey, SurveyItem, SurveyItemType, TargetGroup } from "../../api/gen";
@@ -36,6 +36,7 @@ import {
 } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
 import { canSeeMembers } from "../../features/members/access";
+import { ActionBar } from "../../shared/ActionBar";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { departmentLabel, targetGroupLabel } from "../../shared/format";
@@ -43,7 +44,7 @@ import { LatestState } from "../../shared/LatestState";
 import { PageHeader } from "../../shared/PageHeader";
 import { TargetGroupPicker } from "../../shared/TargetGroupPicker";
 import { useEditBase } from "../../shared/useEditBase";
-import { describeItem, dropImpossibleTargets, duplicate, itemName, itemTypeLabel, maxItems, newItem } from "./form";
+import { describeItem, dropImpossibleTargets, duplicate, itemName, itemTypeLabel, maxItems, missingInItems, newItem } from "./form";
 import { FormFiller } from "./FormFiller";
 import { ItemEditor } from "./ItemEditor";
 import { itemTypeIcon } from "./itemTypeIcon";
@@ -117,6 +118,15 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
   );
   const update = useMutation({ ...updateSurveyMutation(), onError, onSuccess });
   const mutation = base ? update : create;
+  const formId = useId();
+  const latestState = useRef<HTMLDivElement>(null);
+
+  // Saving works from anywhere on the page, so what someone else saved may be out of sight.
+  useEffect(() => {
+    if (latest) {
+      latestState.current?.scrollIntoView();
+    }
+  }, [latest]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -143,11 +153,13 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
     }
   };
 
-  const filled = (text: string) => text.trim() !== "";
-  const formValid =
-    items.some((i) => i.type !== "section") &&
-    items.every((i) => filled(i.title) && (i.options ?? []).every((o) => filled(o.label)) && (i.statements ?? []).every((s) => filled(s.label)));
-  const valid = filled(name) && filled(description) && department !== "" && targetGroups.length > 0 && formValid;
+  const missingInForm = missingInItems(items);
+  const missing =
+    (!name.trim() && "Der Name fehlt noch.") ||
+    (!description.trim() && "Die Beschreibung fehlt noch.") ||
+    (!department && "Das Ressort fehlt noch.") ||
+    (targetGroups.length === 0 && "Es fehlt noch eine Zielgruppe.") ||
+    missingInForm;
 
   return (
     <>
@@ -156,9 +168,41 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
         title={base ? "Umfrage bearbeiten" : "Umfrage anlegen"}
         description="Wird als Entwurf gespeichert. Eingeladen wird erst nach dem Start."
       />
+      <ActionBar
+        label="Speichern und Vorschau"
+        title={name.trim() || "Neue Umfrage"}
+        hint={missing || "Alles Nötige ist ausgefüllt."}
+        busy={mutation.isPending}
+        error={Boolean(mutation.error) && <ErrorAlert error={mutation.error} />}
+      >
+        <Button onClick={() => void toList()}>Abbrechen</Button>
+        {!hasLivePreview && (
+          <Button variant="outlined" startIcon={<VisibilityOutlinedIcon />} disabled={Boolean(missingInForm)} onClick={() => setPreview(true)}>
+            Vorschau
+          </Button>
+        )}
+        <Button type="submit" form={formId} variant="contained" loading={mutation.isPending} disabled={Boolean(missing)}>
+          {latest ? "Trotzdem speichern" : "Speichern"}
+        </Button>
+      </ActionBar>
       <Box sx={{ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 360px" } }}>
-        <form onSubmit={submit} noValidate>
-          <Stack spacing={2} inert={mutation.isPending}>
+        <form id={formId} onSubmit={submit} noValidate>
+          <Stack spacing={2} inert={mutation.isPending} sx={{ "& :is(input, textarea, button, [role=combobox])": { scrollMarginTop: 180 } }}>
+            {latest && (
+              <Box ref={latestState} sx={{ scrollMarginTop: 220 }}>
+                <LatestState
+                  fields={{
+                    Name: latest.name,
+                    Beschreibung: latest.description,
+                    Ressort: departmentLabel[latest.department],
+                    ...Object.fromEntries(latest.items.map((_, i) => [itemName(latest.items, i), describeItem(latest.items, i)])),
+                    Teilnahmepflicht: latest.mandatory ? "ja" : "nein",
+                    Anonym: latest.anonymous ? "ja" : "nein",
+                    Zielgruppen: latest.targetGroups.map((g) => targetGroupLabel[g]).join(", "),
+                  }}
+                />
+              </Box>
+            )}
             <Step number={1} title="Worum geht es?">
               <TextField
                 label="Name"
@@ -265,31 +309,6 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
                 ))}
               </Menu>
             </div>
-            <ErrorAlert error={mutation.error} />
-            {latest && (
-              <LatestState
-                fields={{
-                  Name: latest.name,
-                  Beschreibung: latest.description,
-                  Ressort: departmentLabel[latest.department],
-                  ...Object.fromEntries(latest.items.map((_, i) => [itemName(latest.items, i), describeItem(latest.items, i)])),
-                  Teilnahmepflicht: latest.mandatory ? "ja" : "nein",
-                  Anonym: latest.anonymous ? "ja" : "nein",
-                  Zielgruppen: latest.targetGroups.map((g) => targetGroupLabel[g]).join(", "),
-                }}
-              />
-            )}
-            <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
-              <Button type="submit" variant="contained" loading={mutation.isPending} disabled={!valid}>
-                {latest ? "Trotzdem speichern" : "Speichern"}
-              </Button>
-              {!hasLivePreview && (
-                <Button variant="outlined" startIcon={<VisibilityOutlinedIcon />} disabled={!formValid} onClick={() => setPreview(true)}>
-                  Vorschau
-                </Button>
-              )}
-              <Button onClick={() => void toList()}>Abbrechen</Button>
-            </Stack>
           </Stack>
         </form>
         {hasLivePreview && <LivePreview items={items} />}
@@ -314,7 +333,7 @@ function Preview({ items, onClose }: { items: SurveyItem[]; onClose: () => void 
 function LivePreview({ items }: { items: SurveyItem[] }) {
   const [round, setRound] = useState(0);
   return (
-    <Box component="aside" aria-label="Vorschau" sx={{ position: "sticky", top: 24, maxHeight: "calc(100vh - 48px)", overflowY: "auto", borderRadius: "14px", border: 1, borderColor: "divider" }}>
+    <Box component="aside" aria-label="Vorschau" sx={{ position: "sticky", top: 96, maxHeight: "calc(100dvh - 120px)", overflowY: "auto", borderRadius: "14px", border: 1, borderColor: "divider" }}>
       <Box data-color-scheme="dark" sx={{ px: 2.5, py: 2, bgcolor: "AppBar.defaultBg", color: "text.primary", borderBottom: 3, borderColor: "secondary.main" }}>
         <Typography variant="overline" component="h2" sx={{ color: "secondary.main", lineHeight: 1.6 }}>
           Vorschau

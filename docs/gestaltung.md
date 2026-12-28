@@ -58,6 +58,7 @@ Alle liegen in `frontend/src/shared/`. Neue Seiten und Dialoge nutzen sie, statt
 | `HeroBanner` | Kopf von Start, Übersicht eines Vereins und öffentlicher Umfrage: Navy mit goldenen Ringen |
 | `PageHeader` | Kopf aller übrigen Seiten, mit eigenem Icon |
 | `ListPage`, `PagedList` | Seite, die aus einer Liste besteht, und die Liste darin ([Listen](#listen)) |
+| `ActionBar` | Schmale Leiste über langen Formularen, bisher beim Bauen einer Umfrage: Speichern und weitere Aktionen, dazu was noch fehlt. Bleibt beim Scrollen stehen, der `PageHeader` darüber nicht. Kurze Seiten brauchen keine; dort steht jeder Knopf bei seinen Feldern |
 | `DialogHeader` | Kopf von Dialogen mit Formular: Navy mit goldenem Icon |
 | `Panel`, `StatTile` | Karte mit Titel, Karte mit Kennzahl |
 | `Meter` | Anteil als goldener Balken, Zahl immer als Text daneben. Nicht für die Beteiligung an Umfragen: Mehrfache und nicht zugeordnete Antworten zählen mit |

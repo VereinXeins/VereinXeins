@@ -55,7 +55,9 @@ describe("SurveysPage", () => {
   it("creates a survey", async () => {
     open([]);
     fireEvent.click(await within(await screen.findByRole("main")).findByRole("link", { name: "Umfrage anlegen" }));
-    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Sommerfest" } });
+    expect(await screen.findByText("Der Name fehlt noch.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Sommerfest" } });
+    expect(screen.getByText("Die Beschreibung fehlt noch.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Beschreibung/), { target: { value: "Wer kommt?" } });
     fireEvent.change(screen.getByLabelText(/^Antwortoption 1 \*|^Antwortoption 1$/), { target: { value: "Ja" } });
     fireEvent.click(screen.getByRole("button", { name: "Passive Mitglieder" }));
@@ -65,7 +67,9 @@ describe("SurveysPage", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Anonym" }));
     expect(screen.getByRole("switch", { name: "Teilnahme ist Pflicht" })).toBeDisabled();
     expect(save).toBeDisabled();
+    expect(screen.getByText("Frage 1 hat noch keinen Text.")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: /^Frage/ }), { target: { value: "Kommst du?" } });
+    expect(screen.getByText("Alles Nötige ist ausgefüllt.")).toBeInTheDocument();
     fireEvent.click(save);
     expect(await within(await screen.findByRole("main")).findByRole("link", { name: "Umfrage anlegen" })).toBeInTheDocument();
     expect(await sent("POST")).toMatchObject({
