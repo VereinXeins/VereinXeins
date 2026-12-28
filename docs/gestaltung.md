@@ -26,7 +26,7 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 | `meter` | Füllung von Balken, eingeschaltete Schalter und gesetzte Häkchen: Gold, auf hell abgedunkelt, damit der Kontrast reicht |
 | `highlight` | Gold mit 18 % Deckkraft: Flächen für Icons, Auswahl, Chips |
 | `text.primary`, `text.secondary`, `text.disabled` | Text, zurückgenommener Text, Text für fehlende Angaben |
-| `background.default`, `background.paper` | Seite (Weiß mit 10 % Gold bzw. Navy mit 5 % Weiß), Karten und Dialoge |
+| `background.default`, `background.paper` | Seite (Weiß mit 10 % Gold bzw. Navy mit 7 % Weiß), Karten und Dialoge |
 | `AppBar.defaultBg` | Navigation, Kopfleiste, Dialogköpfe, Banner und linke Fläche der Anmeldeseite: reines Navy |
 | `divider`, `action.hover`, `action.selected` | Rahmen, Hover, Auswahl |
 

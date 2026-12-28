@@ -72,9 +72,9 @@ export const theme = createTheme({
     },
     dark: {
       palette: brandPalette(white, navy, goldOnDark, goldOnDark, {
-        page: lighten(navy, 0.05),
-        paper: lighten(navy, 0.11),
-        raised: lighten(navy, 0.16),
+        page: lighten(navy, 0.07),
+        paper: lighten(navy, 0.13),
+        raised: lighten(navy, 0.17),
       }),
     },
   },
