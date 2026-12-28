@@ -30,35 +30,42 @@ Das Kernpaket `internal/mail` verschickt Mails und zeigt ihren Stand.
 
 - **Ausgelöst wird der Versand immer von einer Person**, etwa durch den Start einer Umfrage. Vorher zeigt die App Text und Anzahl der Empfänger. Erinnerungen gehören zum bestätigten Versand. Das ändert den Grundsatz „Mails nur als Entwurf“ für Einladungen und Erinnerungen, für alles andere gilt er weiter.
 - Je Empfänger gibt es eine Zeile in `mail_messages` (mit `tenant_id` und Row-Level Security) und einen Auftrag. Gespeichert werden Anlass, Mitglied und Stand, nicht Text und Adresse. Beides liest der Versand frisch.
-- **Stand:** wartet, an den Anbieter übergeben, fehlgeschlagen, entfallen. „Übergeben“ heißt nicht „zugestellt“ und wird auch nicht so genannt. Rückmeldungen des Anbieters über unzustellbare Mails sind ein späterer Schritt.
+- **Stand:** wartet, an den Mailserver übergeben, fehlgeschlagen, entfallen. „Übergeben“ heißt nicht „zugestellt“ und wird auch nicht so genannt. Meldungen über unzustellbare Mails kommen im Postfach des Vereins an, die App liest sie nicht.
 - **Wiederholung:** bei vorübergehenden Fehlern bis zu 14 Versuche mit wachsenden Pausen, zusammen etwa ein Tag. Der Standard von River wären rund drei Wochen. Eine abgelehnte Adresse schlägt sofort endgültig fehl. Danach sieht die verantwortliche Person die Mail als fehlgeschlagen und kann sie erneut senden.
 - **Entfallen:** Vor jedem Versand prüft die App, ob die Mail noch sinnvoll ist: Umfrage läuft noch, Person hat nicht geantwortet, Mitglied und Verein sind aktiv.
 - **Ohne E-Mail-Adresse:** Diese Mitglieder werden aufgelistet, damit sie über einen anderen Kanal erreicht werden.
 - **Doppelte Mails** sind möglich, wenn die App genau zwischen Übergabe und Vermerk abstürzt. Eine doppelte Einladung ist harmloser als eine fehlende.
 
-### Anbieter und Absender
+### Postfach des Vereins
 
-Vorschlag: **Scaleway Transactional Email**, angebunden über SMTP. So bleibt der Anbieter austauschbar.
+Die App stellt **keinen eigenen Mailversand** bereit. Jeder Verein trägt beim Kanal E-Mail den Mailserver seines eigenen Postfachs ein. Mails gehen von dessen Adresse aus, Antworten kommen dort an.
 
-- Anbieter aus der EU, nur für solche Mails gedacht, Abrechnung nach Menge: 300 Mails im Monat frei, danach ab 2027 0,40 € je 1000.
-- Vor dem Vertrag zu prüfen: Auftragsverarbeitung, Speicherort, Dauer der Speicherung, Grenzen für neue Konten.
-- Absender ist eine Adresse der App-Domain mit dem Vereinsnamen als Anzeigename. Antworten gehen an die verantwortliche Person. Die Domain braucht SPF, DKIM und DMARC.
-- Das Passwort liegt nur auf der VM. Ohne Einstellung ist der Versand aus, und E-Mail verhält sich wie jeder andere Kanal: Text zum Kopieren.
+- **Angaben:** Server, Port, Benutzername, Passwort, Absenderadresse und Anzeigename. Eintragen dürfen sie nur Admins des Vereins.
+- **Testmail:** Der Versand lässt sich erst einschalten, wenn eine Testmail an die Adresse des angemeldeten Admins übergeben wurde. Ändern sich die Angaben, ist eine neue nötig.
+- **Ohne Angaben** verhält sich E-Mail wie jeder andere Kanal: Text zum Kopieren.
+- **Passwort:** verschlüsselt in der Datenbank, der Schlüssel liegt nur auf der VM. Die App zeigt es nie wieder an, auch nicht Admins und Betreibern, und es steht weder im Protokoll noch in Logs. Wer Server, Port oder Benutzername ändert, muss es neu eingeben; sonst ließe es sich an einen fremden Server schicken.
+- **Verbindung:** nur verschlüsselt und nur über Port 465 oder 587. Adressen im internen Netz lehnt die App ab, damit niemand über diese Angaben Dienste auf dem Server erreicht.
+- **Falsches Passwort oder Server nicht erreichbar:** Der Versand dieses Vereins hält an, statt jede Mail einzeln scheitern zu lassen. Admins sehen den Grund, nach der Korrektur geht es weiter. Andere Vereine sind nicht betroffen.
+- **Tempo:** Postfächer begrenzen, wie viele Mails sie annehmen. Die App verschickt je Verein nacheinander und mit Abstand.
 - **Testserver:** Solange er mit Testdaten läuft, geht nichts an Adressen, die nicht ausdrücklich freigegeben sind.
 
-Offen sind Absender, Rechtsgrundlage und Vertrag ([F12](../offene-fragen.md)).
+**Microsoft 365:** Die Anmeldung mit Benutzername und Passwort schaltet Microsoft Ende Januar 2027 für bestehende Organisationen standardmäßig ab. Admins können sie vorerst wieder einschalten; das endgültige Ende will Microsoft im zweiten Halbjahr 2027 ankündigen. Für Vereine mit Microsoft 365 braucht es deshalb danach „Mit Microsoft verbinden“ statt eines Passworts. Der Versand ist so geschnitten, dass diese zweite Art der Anmeldung dazukommen kann. Zuerst entsteht der allgemeine Weg mit Mailserver und Passwort.
+
+Offen ist die Rechtsgrundlage für Mails an Mitglieder ([F12](../offene-fragen.md)).
 
 ## Umsetzung
 
 1. River, Migrationen, `internal/platform/jobs` und Grenzprüfung, noch ohne fachlichen Auftrag
-2. `internal/mail` mit Stand und erneutem Senden, lokal gegen einen Test-Mailserver
+2. `internal/mail` mit den Angaben je Verein, Testmail, Stand und erneutem Senden, lokal gegen einen Test-Mailserver
 3. Einladungen und Erinnerungen für Umfragen; Grundsatz in [fachlicher-umfang.md](../fachlicher-umfang.md) und `AGENTS.md` anpassen
-
-Schritt 1 und 2 brauchen noch keinen Anbieter.
+4. „Mit Microsoft verbinden“, bevor Microsoft die Anmeldung mit Passwort endgültig abschaltet
 
 ## Konsequenzen
 
 - Kein zusätzlicher Server, eine Sicherung für alles, und Aufträge lassen sich mit der Testdatenbank prüfen.
+- Vereine behalten ihre gewohnte Adresse, und die App braucht keinen Vertrag mit einem Mailanbieter. Dafür muss jeder Verein die Angaben beschaffen, und ob Mails im Spam landen, hängt von seinem Postfach ab.
+- Die App verwahrt Zugangsdaten der Vereine. Geht der Schlüssel auf der VM verloren, müssen alle ihr Passwort neu eingeben.
+- Mails der App selbst, etwa zum Zurücksetzen eines Passworts, sind damit nicht möglich. Das bleibt wie heute bei Admins und Betreibern.
 - Aufträge teilen sich mit der App Speicher (256 MB) und Datenbank. Es laufen nur wenige gleichzeitig.
 - **Wiederherstellen einer Sicherung** bringt alte Aufträge zurück und könnte Mails erneut verschicken. `restore.sh` muss wartende Aufträge vor dem Start verwerfen und offene Mails auf „entfallen“ setzen.
 - River steht noch vor Version 1; Aktualisierungen können Anpassungen und Migrationen verlangen. Weil nur ein Paket es kennt, bleibt der Aufwand begrenzt.
@@ -69,6 +76,5 @@ Schritt 1 und 2 brauchen noch keinen Anbieter.
 - **Temporal** – merkt sich lange automatische Abläufe und setzt sie nach einem Absturz fort. Solche haben wir nicht; der Stand eines Prozesses liegt in der Prozessschicht. Dagegen stehen ein eigener Server mit eigener Datenhaltung und die Lücke zwischen zwei Systemen: Umfrage und Versandauftrag ließen sich nicht in einer Transaktion speichern. Neu zu prüfen, wenn Prozesse viele automatische Schritte über mehrere fremde Systeme brauchen, die sich bei Fehlern gegenseitig rückgängig machen.
 - **Eigene Auftragstabelle** – keine Abhängigkeit, aber Sperren, Wiederholung und Wiederaufnahme nach Abstürzen sind leicht falsch gebaut.
 - **Regelmäßiger Aufruf durch Cron** – reicht für den Tageslauf, nicht für Wiederholungen je Mail.
-- **Azure Communication Services** – läge nahe, nimmt aber seit Oktober 2026 keine neuen Kunden mehr an und endet 2028.
-- **Brevo** – ebenfalls aus der EU und eine gute zweite Wahl; der Schwerpunkt liegt auf Newslettern und Marketing.
+- **Zentraler Mailanbieter der App** – einheitlich und mit Rückmeldung zur Zustellung, aber Mails kämen von einer fremden Adresse, und wir bräuchten Vertrag, Kosten und Auftragsverarbeitung für alle Vereine.
 - **Eigener Mailserver** – Mails landen ohne aufgebauten Ruf leicht im Spam, dazu dauerhafte Pflege.

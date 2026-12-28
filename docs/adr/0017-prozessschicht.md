@@ -75,7 +75,7 @@ Admins haben hier keine Sonderrechte. Bei „Prüfen & freigeben“ gibt eine an
 
 Jeder Prozess nennt die Kanäle, über die er Menschen erreicht. Welche davon ein Verein nutzt, stellt er einmal ein: im Kern, Paket `internal/channels`, geändert von Admins, auch als Schritt der Ersteinrichtung.
 
-- Kanäle sind E-Mail, WhatsApp, Signal, Website, Aushang und persönlich. Je Kanal speichert der Verein, ob er ihn nutzt, und auf Wunsch einen Hinweis, etwa welche Gruppe gemeint ist. Einladungslinks zu Gruppen und Zugangsdaten gehören nicht hinein.
+- Kanäle sind E-Mail, WhatsApp, Signal, Website, Aushang und persönlich. Je Kanal speichert der Verein, ob er ihn nutzt, und auf Wunsch einen Hinweis, etwa welche Gruppe gemeint ist. Einladungslinks zu Gruppen gehören nicht hinein. Für E-Mail kommt das eigene Postfach des Vereins dazu, beschrieben in ADR-0018.
 - Zur Auswahl stehen in einem Durchgang nur Kanäle, die der Prozess vorsieht **und** der Verein nutzt. Bleibt keiner übrig, weist die App darauf hin.
 - Alle Kanäle liefern zuerst Text und Link zum Kopieren; dass verteilt wurde, vermerkt eine Person. Nur E-Mail verschickt die App später selbst ([ADR-0018](0018-hintergrundauftraege-und-mails.md)). WhatsApp bleibt von Hand: Der automatische Weg kostet je Nachricht und setzt für Gruppen ein offizielles Unternehmenskonto voraus.
 - Umfragen nutzen dieselben Kanäle.
