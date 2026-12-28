@@ -15,12 +15,19 @@ const me = (id: number, displayName: string) => ({
 
 // Behaves like the server: one session for all tabs, and requests meant for another account are refused.
 function openProfile() {
-  let signedIn = me(2, "Berta");
+  let signedIn: ReturnType<typeof me> | null = me(2, "Berta");
   const saved: string[] = [];
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/api/setup") {
+        return json(200, { required: false });
+      }
+      if (!signedIn) {
+        return json(401, { code: "unauthenticated", message: "Bitte melde dich an." });
+      }
       const expected = request.headers.get("X-Expected-Account");
       if (expected && expected !== String(signedIn.user.id)) {
         return json(409, { code: "account_changed", message: "Es wurde nichts gespeichert." });
@@ -29,21 +36,28 @@ function openProfile() {
         saved.push(await request.text());
         return new Response(null, { status: 204 });
       }
-      return new URL(request.url).pathname === "/api/auth/me" ? json(200, signedIn) : json(200, []);
+      return pathname === "/api/auth/me" ? json(200, signedIn) : json(200, []);
     }),
   );
-  const queryClient = createAppQueryClient(() => undefined);
+  const queryClient = createAppQueryClient((to) => void router.navigate({ to }));
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/profil"] }));
   const interceptor = client.interceptors.request.use(nameExpectedAccount(queryClient));
   cleanUp = () => client.interceptors.request.eject(interceptor);
   render(
     <Providers queryClient={queryClient}>
-      <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/profil"] }))} />
+      <RouterProvider router={router} />
     </Providers>,
   );
-  return { saved, signInElsewhere: () => (signedIn = me(3, "Carla")) };
+  return { saved, signInElsewhere: () => (signedIn = me(3, "Carla")), signOutElsewhere: () => (signedIn = null) };
 }
 
 let cleanUp = () => {};
+
+const comeBackToTab = () =>
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
@@ -68,11 +82,25 @@ describe("a different account in another tab", () => {
     const { signInElsewhere } = openProfile();
     await screen.findByLabelText(/Vor- und Nachname/);
     signInElsewhere();
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
+    comeBackToTab();
     expect(await screen.findByRole("dialog", { name: "Anderes Konto angemeldet" })).toBeInTheDocument();
+  });
+
+  it("stays signed in when this tab tries to sign out", async () => {
+    const { signInElsewhere } = openProfile();
+    const account = (await screen.findAllByRole("button", { name: "Konto Berta" }))[0]!;
+    signInElsewhere();
+    fireEvent.click(account);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Abmelden" }));
+    expect(await screen.findByRole("dialog", { name: "Anderes Konto angemeldet" })).toBeInTheDocument();
+  });
+
+  it("leads to the login after signing out there", async () => {
+    const { signOutElsewhere } = openProfile();
+    await screen.findByLabelText(/Vor- und Nachname/);
+    signOutElsewhere();
+    comeBackToTab();
+    expect(await screen.findByRole("button", { name: "Anmelden" })).toBeInTheDocument();
   });
 
   it("does not get in the way of the same account", async () => {

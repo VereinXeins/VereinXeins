@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { hashKey, MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../api/errors";
 import { reportChangedAccount } from "../features/auth/accountGuard";
@@ -17,7 +17,15 @@ export function createAppQueryClient(navigate: (to: "/anmelden" | "/passwort") =
     }
   };
   const queryClient = new QueryClient({
-    queryCache: new QueryCache({ onError }),
+    queryCache: new QueryCache({
+      onError,
+      // Loading the own account does not fail after signing out in another tab, it just finds nobody.
+      onSuccess: (data, query) => {
+        if (data === null && query.queryHash === hashKey(meQueryKey)) {
+          navigate("/anmelden");
+        }
+      },
+    }),
     mutationCache: new MutationCache({ onError }),
     defaultOptions: { queries: { retry: (count, err) => !("code" in Object(err)) && count < 2 } },
   });

@@ -18,10 +18,11 @@ import MenuItem from "@mui/material/MenuItem";
 import type { PaperProps } from "@mui/material/Paper";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, Outlet, useMatches, useNavigate } from "@tanstack/react-router";
+import { useMutation } from "@tanstack/react-query";
+import { Link, Outlet, useMatches } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { hasErrorCode } from "../api/errors";
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
 import { AccountChangedDialog } from "../features/auth/AccountChangedDialog";
 import { useMe } from "../features/auth/session";
@@ -135,14 +136,14 @@ export function AppShell() {
 function UserMenu({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const me = useMe();
   const picture = useOwnPicture();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const logout = useMutation({
     ...logoutMutation(),
-    onSettled: async () => {
-      queryClient.clear();
-      await navigate({ to: "/anmelden" });
+    // Loading the page anew ends work that is still running for this account.
+    onSettled: (_, error) => {
+      if (!hasErrorCode(error, "account_changed")) {
+        window.location.assign("/anmelden");
+      }
     },
   });
 
