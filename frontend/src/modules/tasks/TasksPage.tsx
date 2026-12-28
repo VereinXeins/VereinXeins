@@ -20,29 +20,9 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
-import { isMine } from "./access";
 import { dueFilterLabel, filterTasks, needsClosed, parseTaskFilters, statusFilterLabel, type TaskFilters } from "./filters";
 import { TaskDialog } from "./TaskDialog";
 import { TaskList } from "./TaskList";
-
-export function MyTasksPage() {
-  const me = useMe();
-  const { id: tenantId } = useTenant();
-  const query = useQuery(listTasksOptions({ path: { tenantId } }));
-  const tasks = dataWhileAllowed(query);
-
-  return (
-    <TasksFrame tab="mine" error={query.error} loading={query.isPending}>
-      {tasks && (
-        <PagedTasks
-          scrollKey="mine"
-          tasks={tasks.filter((t) => isMine(t, me.user.id))}
-          empty={<EmptyState icon={<TaskAltOutlinedIcon />} title="Für dich ist gerade nichts zu tun" text="Hier stehen offene Aufgaben, für die du verantwortlich bist oder die du vertrittst." />}
-        />
-      )}
-    </TasksFrame>
-  );
-}
 
 export function AllTasksPage() {
   const { id: tenantId } = useTenant();
@@ -80,7 +60,16 @@ export function AllTasksPage() {
   );
 }
 
-function TasksFrame({ tab, error, loading, children }: { tab: "mine" | "all"; error: unknown; loading: boolean; children: ReactNode }) {
+type FrameProps = {
+  tab: "mine" | "all";
+  error: unknown;
+  loading: boolean;
+  /** Set if there is something to show even for people without an area. */
+  worksWithoutArea?: boolean;
+  children: ReactNode;
+};
+
+export function TasksFrame({ tab, error, loading, worksWithoutArea = false, children }: FrameProps) {
   const { id: tenantId } = useTenant();
   const base = `/vereine/${tenantId}/aufgaben`;
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
@@ -106,7 +95,7 @@ function TasksFrame({ tab, error, loading, children }: { tab: "mine" | "all"; er
       </Tabs>
       <ErrorAlert error={error ?? areas.error} />
       {loading && <CircularProgress />}
-      {areas.data?.length === 0 ? (
+      {areas.data?.length === 0 && !worksWithoutArea ? (
         <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
       ) : (
         children

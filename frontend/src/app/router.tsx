@@ -28,7 +28,7 @@ import { SurveysPage } from "../modules/surveys/SurveysPage";
 import { canSeeTasks } from "../modules/tasks/access";
 import { parseTaskFilters } from "../modules/tasks/filters";
 import { TaskPage } from "../modules/tasks/TaskPage";
-import { AllTasksPage, MyTasksPage } from "../modules/tasks/TasksPage";
+import { AllTasksPage } from "../modules/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
 import { ProcessRunPage } from "../processes/ProcessRunPage";
 import { ProcessRunsPage } from "../processes/ProcessRunsPage";
@@ -36,6 +36,7 @@ import { AppShell } from "./AppShell";
 import { ClubSetupPage } from "./ClubSetupPage";
 import { DashboardPage } from "./DashboardPage";
 import { HomePage } from "./HomePage";
+import { MyTasksPage } from "./MyTasksPage";
 import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };

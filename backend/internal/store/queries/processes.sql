@@ -19,6 +19,13 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 -- name: UpdateProcessRun :exec
 UPDATE processes.runs SET title = $3, event_date = $4 WHERE tenant_id = $1 AND id = $2;
 
+-- name: SetProcessRunResponsible :exec
+UPDATE processes.runs SET responsible_id = $3 WHERE tenant_id = $1 AND id = $2;
+
+-- name: ReleaseStepsOfResponsible :exec
+UPDATE processes.steps SET claimed_by = NULL
+WHERE tenant_id = $1 AND run_id = $2 AND state = 'open' AND department IS NULL;
+
 -- name: CloseProcessRun :exec
 UPDATE processes.runs SET state = $3, closed_at = now() WHERE tenant_id = $1 AND id = $2;
 

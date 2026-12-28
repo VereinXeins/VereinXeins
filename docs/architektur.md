@@ -146,7 +146,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/start`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members` | `surveys.*`, `memberships`, `users`, `members` |
-| Abläufe | `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
+| Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
@@ -402,15 +402,18 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Ein Schritt lässt sich erst abschließen, wenn die Schritte davor abgeschlossen sind. Entfallen kann er nur, wenn er eine Bedingung hat. Wieder öffnen geht, solange kein Schritt abgeschlossen ist, der darauf aufbaut.
 - Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften. Deshalb kann er nicht entfallen, und nicht beide Schritte dürfen der verantwortlichen Person gehören; `Definition.Validate` prüft das.
 - Fristen offener Schritte ergeben sich aus dem Stichtag und `due_days`. Sie werden neu berechnet, wenn sich der Stichtag ändert oder ein Schritt wieder geöffnet wird. Abgeschlossene Schritte behalten ihre Frist.
+- `/api/my-process-steps` liefert die Schritte, die das angemeldete Konto jetzt erledigen kann, aus allen eigenen Vereinen mit eingeschaltetem Modul. Es fehlen Schritte, die auf andere warten, die jemand anderes übernommen hat oder die eigene Arbeit prüfen würden. Ein nicht übernommener Schritt steht bei allen im Ressort.
+- Startseite, Übersicht und „Meine Aufgaben“ zeigen diese Schritte zusammen mit den Aufgaben, nach Frist sortiert. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`), weil das Modul Aufgaben keine Abläufe kennen darf. Ohne das Modul Aufgaben gibt es die Seite „Meine Aufgaben“ nicht; die Schritte stehen dann auf Startseite und Übersicht.
+- Übernimmt jemand die Verantwortung für einen Durchgang, werden übernommene Schritte der verantwortlichen Person wieder frei.
 - Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
 - Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
 - Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können.
 
 ### Startseite
 
-- `app/HomePage.tsx` setzt die Seite aus Kern und Modulen zusammen. Hat kein eigener Verein das Modul Aufgaben, entfällt „Deine Aufgaben“; ohne Aufgaben und Umfragen entfällt auch der Kalender.
-- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite einmal `/api/my-tasks` und je Verein mit dem Modul Umfragen einmal `…/surveys` ab.
-- `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jedes Modul übersetzt seine Daten selbst (`modules/<modul>/calendar.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
+- `app/HomePage.tsx` setzt die Seite aus Kern und Modulen zusammen. Hat kein eigener Verein das Modul Aufgaben oder Abläufe, entfällt „Deine Aufgaben“; ohne Aufgaben, Abläufe und Umfragen entfällt auch der Kalender.
+- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und Schritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` und `/api/my-process-steps` und je Verein mit dem Modul Umfragen einmal `…/surveys` ab.
+- `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jede Quelle übersetzt ihre Daten selbst (`modules/<modul>/calendar.ts`, `processes/todos.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
 
 ## Datenmodell
 

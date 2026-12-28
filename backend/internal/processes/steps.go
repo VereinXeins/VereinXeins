@@ -74,6 +74,40 @@ func stepsFor(p access.Principal, run store.ProcessesRun, rows []store.Processes
 	return out
 }
 
+// OwnStep is a step that is waiting for the caller, with the run and tenant it belongs to.
+type OwnStep struct {
+	RunStep
+	Run    Run
+	Tenant access.Membership
+}
+
+// Mine has the steps the account can do now in all its tenants, except those somebody else has taken over.
+func (s *Service) Mine(ctx context.Context, a access.Account) ([]OwnStep, error) {
+	var out []OwnStep
+	for _, m := range a.Memberships {
+		p, err := a.In(m.TenantID)
+		if err != nil {
+			return nil, err
+		}
+		if access.RequireModule(p, Manifest.Key) != nil {
+			continue
+		}
+		runs, err := s.List(ctx, p, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, run := range runs {
+			for _, step := range run.Steps {
+				if step.CanAct && step.open() && len(step.WaitingFor) == 0 && !step.ChecksOwnWork && (step.ClaimedBy == nil || step.claimedBy(p)) {
+					out = append(out, OwnStep{RunStep: step, Run: run, Tenant: m})
+				}
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b OwnStep) int { return compareDue(a.DueDate, b.DueDate) })
+	return out, nil
+}
+
 // NextStep is the most urgent step that somebody can do now.
 func (r Run) NextStep() *RunStep {
 	var next *RunStep

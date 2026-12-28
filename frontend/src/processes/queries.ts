@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../api/errors";
 import type { ProcessRunDetail } from "../api/gen";
-import { getProcessRunQueryKey, listProcessRunsQueryKey } from "../api/gen/@tanstack/react-query.gen";
+import { getProcessRunQueryKey, listMyProcessStepsQueryKey, listProcessRunsQueryKey } from "../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../features/auth/session";
 
 // Callbacks for every mutation that answers with the changed run.
@@ -13,6 +13,7 @@ export function useRunUpdates() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: getProcessRunQueryKey({ path: { tenantId, runId } }) }),
       queryClient.invalidateQueries({ queryKey: listProcessRunsQueryKey({ path: { tenantId } }) }),
+      queryClient.invalidateQueries({ queryKey: listMyProcessStepsQueryKey() }),
     ]);
 
   return {

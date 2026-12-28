@@ -576,6 +576,21 @@ paths:
                 items: { $ref: "#/components/schemas/MyTask" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/my-process-steps:
+    get:
+      operationId: listMyProcessSteps
+      tags: [processes]
+      description: Steps the signed-in account can do now, across all its tenants with the module switched on. Steps that somebody else has taken over are left out.
+      responses:
+        "200":
+          description: Steps by due date, those without one last.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MyProcessStep" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/tasks:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -864,6 +879,27 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/UpdateProcessRunRequest" }
+      responses:
+        "200":
+          description: Changed run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessRunDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/process-runs/{runId}/responsible:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/ProcessRunId"
+    put:
+      operationId: takeOverProcessRun
+      tags: [processes]
+      description: Makes the caller responsible for a running run. Needs the department that owns the process.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TakeOverProcessRunRequest" }
       responses:
         "200":
           description: Changed run.
@@ -2073,13 +2109,31 @@ components:
         checksOwnWork: { type: boolean, description: True if the caller did the step that this one checks. Somebody else has to do it then. }
     ProcessRunDetail:
       type: object
-      required: [run, canManage, steps]
+      required: [run, canManage, canTakeOver, steps]
       properties:
         run: { $ref: "#/components/schemas/ProcessRun" }
         canManage: { type: boolean, description: Whether the caller may change and close the run. }
+        canTakeOver: { type: boolean, description: Whether the caller may become responsible instead of somebody else. }
         steps:
           type: array
           items: { $ref: "#/components/schemas/ProcessStep" }
+    MyProcessStep:
+      type: object
+      required: [id, tenant, runId, runTitle, title, claimed]
+      properties:
+        id: { type: string, format: uuid }
+        tenant: { $ref: "#/components/schemas/TaskTenant" }
+        runId: { type: string, format: uuid }
+        runTitle: { type: string }
+        title: { type: string }
+        department: { $ref: "#/components/schemas/Department" }
+        dueDate: { type: string, format: date }
+        claimed: { type: boolean, description: True if the caller has taken over the step. }
+    TakeOverProcessRunRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
     StartProcessRunRequest:
       type: object
       required: [process, title, eventDate]

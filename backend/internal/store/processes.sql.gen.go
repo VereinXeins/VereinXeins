@@ -236,6 +236,21 @@ func (q *Queries) LockProcessRun(ctx context.Context, arg LockProcessRunParams) 
 	return err
 }
 
+const releaseStepsOfResponsible = `-- name: ReleaseStepsOfResponsible :exec
+UPDATE processes.steps SET claimed_by = NULL
+WHERE tenant_id = $1 AND run_id = $2 AND state = 'open' AND department IS NULL
+`
+
+type ReleaseStepsOfResponsibleParams struct {
+	TenantID uuid.UUID
+	RunID    uuid.UUID
+}
+
+func (q *Queries) ReleaseStepsOfResponsible(ctx context.Context, arg ReleaseStepsOfResponsibleParams) error {
+	_, err := q.db.Exec(ctx, releaseStepsOfResponsible, arg.TenantID, arg.RunID)
+	return err
+}
+
 const setProcessDueDates = `-- name: SetProcessDueDates :exec
 UPDATE processes.steps s SET due_date = r.event_date + s.due_days
 FROM processes.runs r
@@ -251,6 +266,21 @@ type SetProcessDueDatesParams struct {
 // Closed steps keep the date that applied when they were closed.
 func (q *Queries) SetProcessDueDates(ctx context.Context, arg SetProcessDueDatesParams) error {
 	_, err := q.db.Exec(ctx, setProcessDueDates, arg.TenantID, arg.RunID)
+	return err
+}
+
+const setProcessRunResponsible = `-- name: SetProcessRunResponsible :exec
+UPDATE processes.runs SET responsible_id = $3 WHERE tenant_id = $1 AND id = $2
+`
+
+type SetProcessRunResponsibleParams struct {
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+	ResponsibleID int64
+}
+
+func (q *Queries) SetProcessRunResponsible(ctx context.Context, arg SetProcessRunResponsibleParams) error {
+	_, err := q.db.Exec(ctx, setProcessRunResponsible, arg.TenantID, arg.ID, arg.ResponsibleID)
 	return err
 }
 

@@ -5,19 +5,23 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { dataWhileAllowed } from "../api/errors";
-import { listMyTasksOptions, listSurveysOptions } from "../api/gen/@tanstack/react-query.gen";
+import { listMyProcessStepsOptions, listMyTasksOptions, listSurveysOptions } from "../api/gen/@tanstack/react-query.gen";
 import { useMe } from "../features/auth/session";
 import { OwnClubsPanel } from "../features/home/OwnClubsPanel";
 import { canSeeSurveys } from "../modules/surveys/access";
 import { surveyEntries } from "../modules/surveys/calendar";
 import { canSeeTasks } from "../modules/tasks/access";
 import { taskEntries } from "../modules/tasks/calendar";
-import { NextTasksPanel } from "../modules/tasks/NextTasksPanel";
+import { taskTodos } from "../modules/tasks/todos";
+import { canSeeProcesses } from "../processes/access";
+import { stepEntries, stepTodos } from "../processes/todos";
 import { formatLongDate } from "../shared/format";
 import { HeroBanner } from "../shared/HeroBanner";
 import { MonthCalendar } from "../shared/MonthCalendar";
 import { Panel } from "../shared/Panel";
+import { byDueDate } from "../shared/todo";
 import { useToday } from "../shared/useToday";
+import { TodoPanel } from "./TodoPanel";
 
 export function HomePage() {
   const { user, tenants } = useMe();
@@ -26,14 +30,18 @@ export function HomePage() {
   const showClub = !onlyTenant;
 
   const seesTasks = tenants.some(canSeeTasks);
+  const seesSteps = tenants.some(canSeeProcesses);
   const surveyTenants = tenants.filter(canSeeSurveys);
   const tasks = useQuery({ ...listMyTasksOptions(), enabled: seesTasks });
+  const steps = useQuery({ ...listMyProcessStepsOptions(), enabled: seesSteps });
   const surveys = useQueries({ queries: surveyTenants.map((t) => listSurveysOptions({ path: { tenantId: t.id } })) });
 
-  // Cached tasks survive a failed refetch, but not the loss of access to their club.
-  const myTasks = dataWhileAllowed(tasks)?.filter((task) => tenants.some((t) => t.id === task.tenant.id && canSeeTasks(t)));
-  const entries = [...taskEntries(myTasks ?? [], showClub), ...surveys.flatMap((q, i) => surveyEntries(surveyTenants[i]!, dataWhileAllowed(q) ?? [], showClub))];
-  const sources = [...(seesTasks ? [tasks] : []), ...surveys];
+  // Cached entries survive a failed refetch, but not the loss of access to their club.
+  const myTasks = dataWhileAllowed(tasks)?.filter((task) => tenants.some((t) => t.id === task.tenant.id && canSeeTasks(t))) ?? [];
+  const mySteps = dataWhileAllowed(steps)?.filter((step) => tenants.some((t) => t.id === step.tenant.id && canSeeProcesses(t))) ?? [];
+  const todoSources = [...(seesTasks ? [tasks] : []), ...(seesSteps ? [steps] : [])];
+  const entries = [...taskEntries(myTasks, showClub), ...stepEntries(mySteps, showClub), ...surveys.flatMap((q, i) => surveyEntries(surveyTenants[i]!, dataWhileAllowed(q) ?? [], showClub))];
+  const sources = [...todoSources, ...surveys];
   const failed = sources.some((q) => q.isError);
   const pending = sources.some((q) => q.isPending);
 
@@ -47,7 +55,13 @@ export function HomePage() {
         )}
       </HeroBanner>
 
-      {seesTasks && <NextTasksPanel tasks={myTasks} error={tasks.error} showClub={showClub} />}
+      {todoSources.length > 0 && (
+        <TodoPanel
+          todos={[...taskTodos(myTasks, showClub), ...stepTodos(mySteps, showClub)].sort(byDueDate)}
+          pending={todoSources.some((q) => q.isPending)}
+          error={todoSources.find((q) => q.error)?.error}
+        />
+      )}
 
       {sources.length > 0 && (
         <Panel title="Kalender">

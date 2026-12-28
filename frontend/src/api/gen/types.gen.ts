@@ -762,7 +762,29 @@ export type ProcessRunDetail = {
      * Whether the caller may change and close the run.
      */
     canManage: boolean;
+    /**
+     * Whether the caller may become responsible instead of somebody else.
+     */
+    canTakeOver: boolean;
     steps: Array<ProcessStep>;
+};
+
+export type MyProcessStep = {
+    id: string;
+    tenant: TaskTenant;
+    runId: string;
+    runTitle: string;
+    title: string;
+    department?: Department;
+    dueDate?: string;
+    /**
+     * True if the caller has taken over the step.
+     */
+    claimed: boolean;
+};
+
+export type TakeOverProcessRunRequest = {
+    version: Version;
 };
 
 export type StartProcessRunRequest = {
@@ -1957,6 +1979,31 @@ export type ListMyTasksResponses = {
 
 export type ListMyTasksResponse = ListMyTasksResponses[keyof ListMyTasksResponses];
 
+export type ListMyProcessStepsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/my-process-steps';
+};
+
+export type ListMyProcessStepsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListMyProcessStepsError = ListMyProcessStepsErrors[keyof ListMyProcessStepsErrors];
+
+export type ListMyProcessStepsResponses = {
+    /**
+     * Steps by due date, those without one last.
+     */
+    200: Array<MyProcessStep>;
+};
+
+export type ListMyProcessStepsResponse = ListMyProcessStepsResponses[keyof ListMyProcessStepsResponses];
+
 export type ListTasksData = {
     body?: never;
     path: {
@@ -2412,6 +2459,34 @@ export type UpdateProcessRunResponses = {
 };
 
 export type UpdateProcessRunResponse = UpdateProcessRunResponses[keyof UpdateProcessRunResponses];
+
+export type TakeOverProcessRunData = {
+    body: TakeOverProcessRunRequest;
+    path: {
+        tenantId: string;
+        runId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/process-runs/{runId}/responsible';
+};
+
+export type TakeOverProcessRunErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type TakeOverProcessRunError = TakeOverProcessRunErrors[keyof TakeOverProcessRunErrors];
+
+export type TakeOverProcessRunResponses = {
+    /**
+     * Changed run.
+     */
+    200: ProcessRunDetail;
+};
+
+export type TakeOverProcessRunResponse = TakeOverProcessRunResponses[keyof TakeOverProcessRunResponses];
 
 export type CloseProcessRunData = {
     body: CloseProcessRunRequest;

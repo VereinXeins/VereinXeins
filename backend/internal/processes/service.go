@@ -58,6 +58,8 @@ type Run struct {
 	Steps []RunStep
 	// CanManage is true for the responsible person while the run is running.
 	CanManage bool
+	// CanTakeOver is true for others in the owning department, in case the responsible person drops out.
+	CanTakeOver bool
 	// Names has everyone who is mentioned in the run.
 	Names map[int64]string
 }
@@ -234,6 +236,28 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 	})
 }
 
+// TakeOver makes the caller responsible. The steps of the responsible person move along without a claim.
+func (s *Service) TakeOver(ctx context.Context, p access.Principal, id uuid.UUID, version int64) (Run, error) {
+	return s.locked(ctx, p, id, func(q *store.Queries, run Run) (*change, error) {
+		if run.ResponsibleID == p.ID && run.State == string(Running) {
+			return nil, nil
+		}
+		if !p.HasDepartment(access.Department(run.OwnerDepartment)) {
+			return nil, apperr.Forbidden("Das kann nur jemand aus dem verantwortlichen Ressort.")
+		}
+		if err := checkEditable(run, version); err != nil {
+			return nil, err
+		}
+		if err := q.SetProcessRunResponsible(ctx, store.SetProcessRunResponsibleParams{TenantID: p.TenantID, ID: id, ResponsibleID: p.ID}); err != nil {
+			return nil, fmt.Errorf("set responsible: %w", err)
+		}
+		if err := q.ReleaseStepsOfResponsible(ctx, store.ReleaseStepsOfResponsibleParams{TenantID: p.TenantID, RunID: id}); err != nil {
+			return nil, fmt.Errorf("release steps: %w", err)
+		}
+		return &change{"process.taken_over", "Verantwortung für Ablauf übernommen", nil}, nil
+	})
+}
+
 // Close is final. Completing needs all steps closed, cancelling skips the open ones.
 func (s *Service) Close(ctx context.Context, p access.Principal, id uuid.UUID, version int64, state State) (Run, error) {
 	return s.manage(ctx, p, id, func(q *store.Queries, run Run) (*change, error) {
@@ -362,7 +386,8 @@ func visible(ctx context.Context, q *store.Queries, p access.Principal, id *uuid
 	for _, r := range rows {
 		out = append(out, Run{
 			ProcessesRun: r, Steps: stepsFor(p, r, byRun[r.ID]), Names: names,
-			CanManage: r.ResponsibleID == p.ID && r.State == string(Running),
+			CanManage:   r.ResponsibleID == p.ID && r.State == string(Running),
+			CanTakeOver: r.ResponsibleID != p.ID && r.State == string(Running) && p.HasDepartment(access.Department(r.OwnerDepartment)),
 		})
 	}
 	return out, nil

@@ -16,6 +16,7 @@ const step = (title: string, change: Partial<ProcessStep> = {}): ProcessStep => 
 });
 const run: ProcessRunDetail = {
   canManage: true,
+  canTakeOver: false,
   run: {
     id: "r1", version: 4, processName: "Vereinsausflug", title: "Sommerausflug", eventDate: "2027-06-12", state: "running", responsible: eva,
     stepsClosed: 1, stepsTotal: 3, nextStep: { title: "Kosten freigeben", department: "board", dueDate: dayFromToday(-2) },
@@ -184,6 +185,17 @@ describe("process run", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     await act(() => router.navigate({ to: list }));
     expect(await screen.findByRole("link", { name: /Sommerausflug/ })).not.toHaveTextContent("3 von 3");
+  });
+
+  it("lets somebody from the owning department take over", async () => {
+    open(page, { single: { ...run, canManage: false, canTakeOver: true, run: { ...run.run, responsible: emil } } });
+    fireEvent.click(await screen.findByRole("button", { name: "Verantwortung übernehmen" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/Bisher ist Emil verantwortlich/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("button", { name: "Übernehmen" }));
+    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
+    expect(await lastSent("PUT")).toEqual({ path: "/api/tenants/t1/process-runs/r1/responsible", body: { version: 4 } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("moves the event date", async () => {
