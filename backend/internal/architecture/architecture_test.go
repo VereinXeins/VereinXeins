@@ -1,4 +1,4 @@
-// Package architecture checks the boundaries between core and modules described in docs/architektur.md.
+// Package architecture checks the boundaries between core, modules and processes described in docs/architektur.md.
 package architecture
 
 import (
@@ -18,12 +18,14 @@ import (
 
 const (
 	modulesDir    = "internal/modules/"
+	processesDir  = "internal/processes/"
 	queriesDir    = "internal/store/queries"
 	migrationsDir = "internal/platform/database/migrations"
 	core          = "core"
+	processes     = "processes"
 )
 
-// These packages put core and modules together and therefore know both.
+// These packages put core, modules and processes together and therefore know them all.
 var wiring = []string{"cmd/", "internal/app/", "internal/devseed/"}
 
 var (
@@ -41,7 +43,8 @@ func TestModuleBoundaries(t *testing.T) {
 
 func TestViolationsAreFound(t *testing.T) {
 	const migration = `CREATE TABLE areas (id bigint); CREATE SCHEMA tasks; CREATE TABLE tasks.items (id bigint);
-		CREATE SCHEMA booking; CREATE TABLE IF NOT EXISTS booking.slots (id bigint);`
+		CREATE SCHEMA booking; CREATE TABLE IF NOT EXISTS booking.slots (id bigint);
+		CREATE SCHEMA processes; CREATE TABLE processes.runs (id bigint);`
 	goFile := func(imports, body string) string { return "package x\nimport " + imports + "\n" + body }
 
 	for name, tc := range map[string]struct {
@@ -62,6 +65,19 @@ func TestViolationsAreFound(t *testing.T) {
 		"module opens store itself":        {"internal/modules/tasks/a.go", goFile(`"example.org/internal/store"`, "func f() { store.New(nil).ListAreas() }"), true},
 		"module calls service of core":     {"internal/modules/tasks/a.go", goFile(`"example.org/internal/areas"`, "func f(s *areas.Service) { s.ListAreas() }"), false},
 		"module calls query of booking":    {"internal/modules/tasks/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListSlots() }"), true},
+		"process uses module":              {"internal/processes/a.go", goFile(`_ "example.org/internal/modules/tasks"`, ""), false},
+		"process uses core package":        {"internal/processes/a.go", goFile(`_ "example.org/internal/areas"`, ""), false},
+		"process uses own subpackage":      {"internal/processes/a.go", goFile(`_ "example.org/internal/processes/sample"`, ""), false},
+		"core uses process":                {"internal/areas/a.go", goFile(`_ "example.org/internal/processes"`, ""), true},
+		"module uses process":              {"internal/modules/tasks/a.go", goFile(`_ "example.org/internal/processes/sample"`, ""), true},
+		"process queries own table":        {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM processes.runs", false},
+		"process queries module table":     {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM tasks.items", true},
+		"process queries core table":       {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM areas", true},
+		"module queries process table":     {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT * FROM processes.runs", true},
+		"core queries process table":       {queriesDir + "/areas.sql", "-- name: A :many\nSELECT * FROM processes.runs", true},
+		"process calls own query":          {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListRuns() }"), false},
+		"process calls module query":       {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListItems() }"), true},
+		"process calls core query":         {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListAreas() }"), true},
 		"test of module uses other module": {"internal/modules/tasks/a_test.go", goFile(`_ "example.org/internal/modules/booking"`, ""), false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -71,6 +87,7 @@ func TestViolationsAreFound(t *testing.T) {
 				"internal/modules/booking/doc.go":  {Data: []byte("package booking")},
 				queriesDir + "/areas.sql":          {Data: []byte("-- name: ListAreas :many\nSELECT * FROM areas")},
 				queriesDir + "/tasks.sql":          {Data: []byte("-- name: ListItems :many\nSELECT * FROM tasks.items")},
+				queriesDir + "/processes.sql":      {Data: []byte("-- name: ListRuns :many\nSELECT * FROM processes.runs")},
 				queriesDir + "/booking.sql":        {Data: []byte("-- name: ListSlots :many\nSELECT * FROM booking.slots")},
 			}
 			project[tc.file] = &fstest.MapFile{Data: []byte(tc.content)}
@@ -119,7 +136,7 @@ func checkQueries(t *testing.T, project fs.FS, modules []string) (found []string
 	queryOwner = map[string]string{}
 	for _, file := range glob(t, project, queriesDir+"/*.sql") {
 		owner := strings.TrimSuffix(path.Base(file), ".sql")
-		if !slices.Contains(modules, owner) {
+		if owner != processes && !slices.Contains(modules, owner) {
 			owner = core
 		}
 		sql := read(t, project, file)
@@ -150,10 +167,10 @@ func checkGoFiles(t *testing.T, project fs.FS, queryOwner map[string]string) []s
 		if err != nil {
 			return err
 		}
-		owner := moduleOf(file)
+		owner := ownerOf(file)
 		for _, spec := range parsed.Imports {
-			if imported := moduleOf(strings.Trim(spec.Path.Value, `"`)); imported != core && imported != owner {
-				found = append(found, fmt.Sprintf("%s: %s imports module %s", file, owner, imported))
+			if imported := ownerOf(strings.Trim(spec.Path.Value, `"`)); !mayImport(owner, imported) {
+				found = append(found, fmt.Sprintf("%s: %s imports %s", file, owner, imported))
 			}
 		}
 		if owner != core {
@@ -169,8 +186,18 @@ func checkGoFiles(t *testing.T, project fs.FS, queryOwner map[string]string) []s
 	return found
 }
 
-func moduleOf(p string) string {
-	_, rest, ok := strings.Cut("/"+p, "/"+modulesDir)
+// Processes sit on top of core and modules, which do not know them.
+func mayImport(owner, imported string) bool {
+	return imported == core || imported == owner || owner == processes
+}
+
+// ownerOf returns the name of the module, processes or core.
+func ownerOf(p string) string {
+	p = "/" + p + "/"
+	if strings.Contains(p, "/"+processesDir) {
+		return processes
+	}
+	_, rest, ok := strings.Cut(p, "/"+modulesDir)
 	if !ok {
 		return core
 	}
@@ -178,7 +205,7 @@ func moduleOf(p string) string {
 	return name
 }
 
-// foreignQueries relies on the convention that modules receive *store.Queries as a parameter, from database.InTenant.
+// foreignQueries relies on the convention that modules and processes receive *store.Queries as a parameter, from database.InTenant.
 func foreignQueries(file *ast.File, owner string, queryOwner map[string]string) []string {
 	params := map[string]bool{}
 	ast.Inspect(file, func(n ast.Node) bool {

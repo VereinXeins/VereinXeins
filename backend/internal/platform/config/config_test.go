@@ -13,7 +13,7 @@ func TestLoadDeploymentSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.MigrateOnStart || len(cfg.TrustedProxies) != 0 {
+	if !cfg.MigrateOnStart || cfg.SampleProcess || len(cfg.TrustedProxies) != 0 {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 

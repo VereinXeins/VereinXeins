@@ -22,6 +22,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CloseProcessRunRequestState.
+const (
+	CloseProcessRunRequestStateCancelled CloseProcessRunRequestState = "cancelled"
+	CloseProcessRunRequestStateCompleted CloseProcessRunRequestState = "completed"
+)
+
+// Valid indicates whether the value is a known member of the CloseProcessRunRequestState enum.
+func (e CloseProcessRunRequestState) Valid() bool {
+	switch e {
+	case CloseProcessRunRequestStateCancelled:
+		return true
+	case CloseProcessRunRequestStateCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Department.
 const (
 	Board           Department = "board"
@@ -123,16 +141,109 @@ func (e MemberImportStatus) Valid() bool {
 
 // Defines values for ModuleKey.
 const (
-	Surveys ModuleKey = "surveys"
-	Tasks   ModuleKey = "tasks"
+	Processes ModuleKey = "processes"
+	Surveys   ModuleKey = "surveys"
+	Tasks     ModuleKey = "tasks"
 )
 
 // Valid indicates whether the value is a known member of the ModuleKey enum.
 func (e ModuleKey) Valid() bool {
 	switch e {
+	case Processes:
+		return true
 	case Surveys:
 		return true
 	case Tasks:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessRunState.
+const (
+	ProcessRunStateCancelled ProcessRunState = "cancelled"
+	ProcessRunStateCompleted ProcessRunState = "completed"
+	ProcessRunStateRunning   ProcessRunState = "running"
+)
+
+// Valid indicates whether the value is a known member of the ProcessRunState enum.
+func (e ProcessRunState) Valid() bool {
+	switch e {
+	case ProcessRunStateCancelled:
+		return true
+	case ProcessRunStateCompleted:
+		return true
+	case ProcessRunStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessStepActionRequestAction.
+const (
+	Claim    ProcessStepActionRequestAction = "claim"
+	Complete ProcessStepActionRequestAction = "complete"
+	Release  ProcessStepActionRequestAction = "release"
+	Reopen   ProcessStepActionRequestAction = "reopen"
+	Skip     ProcessStepActionRequestAction = "skip"
+)
+
+// Valid indicates whether the value is a known member of the ProcessStepActionRequestAction enum.
+func (e ProcessStepActionRequestAction) Valid() bool {
+	switch e {
+	case Claim:
+		return true
+	case Complete:
+		return true
+	case Release:
+		return true
+	case Reopen:
+		return true
+	case Skip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessStepLight.
+const (
+	Green  ProcessStepLight = "green"
+	Red    ProcessStepLight = "red"
+	Yellow ProcessStepLight = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the ProcessStepLight enum.
+func (e ProcessStepLight) Valid() bool {
+	switch e {
+	case Green:
+		return true
+	case Red:
+		return true
+	case Yellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcessStepState.
+const (
+	ProcessStepStateDone    ProcessStepState = "done"
+	ProcessStepStateOpen    ProcessStepState = "open"
+	ProcessStepStateSkipped ProcessStepState = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ProcessStepState enum.
+func (e ProcessStepState) Valid() bool {
+	switch e {
+	case ProcessStepStateDone:
+		return true
+	case ProcessStepStateOpen:
+		return true
+	case ProcessStepStateSkipped:
 		return true
 	default:
 		return false
@@ -216,19 +327,19 @@ func (e SurveyItemType) Valid() bool {
 
 // Defines values for SurveyStatus.
 const (
-	Closed  SurveyStatus = "closed"
-	Draft   SurveyStatus = "draft"
-	Running SurveyStatus = "running"
+	SurveyStatusClosed  SurveyStatus = "closed"
+	SurveyStatusDraft   SurveyStatus = "draft"
+	SurveyStatusRunning SurveyStatus = "running"
 )
 
 // Valid indicates whether the value is a known member of the SurveyStatus enum.
 func (e SurveyStatus) Valid() bool {
 	switch e {
-	case Closed:
+	case SurveyStatusClosed:
 		return true
-	case Draft:
+	case SurveyStatusDraft:
 		return true
-	case Running:
+	case SurveyStatusRunning:
 		return true
 	default:
 		return false
@@ -303,25 +414,25 @@ func (e TaskPriority) Valid() bool {
 
 // Defines values for TaskStatus.
 const (
-	Discarded  TaskStatus = "discarded"
-	Done       TaskStatus = "done"
-	InProgress TaskStatus = "in_progress"
-	Open       TaskStatus = "open"
-	Waiting    TaskStatus = "waiting"
+	TaskStatusDiscarded  TaskStatus = "discarded"
+	TaskStatusDone       TaskStatus = "done"
+	TaskStatusInProgress TaskStatus = "in_progress"
+	TaskStatusOpen       TaskStatus = "open"
+	TaskStatusWaiting    TaskStatus = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the TaskStatus enum.
 func (e TaskStatus) Valid() bool {
 	switch e {
-	case Discarded:
+	case TaskStatusDiscarded:
 		return true
-	case Done:
+	case TaskStatusDone:
 		return true
-	case InProgress:
+	case TaskStatusInProgress:
 		return true
-	case Open:
+	case TaskStatusOpen:
 		return true
-	case Waiting:
+	case TaskStatusWaiting:
 		return true
 	default:
 		return false
@@ -445,6 +556,17 @@ type ChangePasswordRequest struct {
 	CurrentPassword string   `json:"currentPassword"`
 	NewPassword     Password `json:"newPassword"`
 }
+
+// CloseProcessRunRequest defines model for CloseProcessRunRequest.
+type CloseProcessRunRequest struct {
+	State CloseProcessRunRequestState `json:"state"`
+
+	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+	Version Version `json:"version"`
+}
+
+// CloseProcessRunRequestState defines model for CloseProcessRunRequest.State.
+type CloseProcessRunRequestState string
 
 // ContactEmail defines model for ContactEmail.
 type ContactEmail = string
@@ -696,6 +818,101 @@ type PersonName = string
 // Phone defines model for Phone.
 type Phone = string
 
+// Process defines model for Process.
+type Process struct {
+	Description string `json:"description"`
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+
+	// UnstaffedDepartments Departments with a step that no active person has.
+	UnstaffedDepartments []Department `json:"unstaffedDepartments"`
+}
+
+// ProcessNextStep defines model for ProcessNextStep.
+type ProcessNextStep struct {
+	// Department What an account is responsible for in one tenant. Independent of Role.
+	Department *Department         `json:"department,omitempty"`
+	DueDate    *openapi_types.Date `json:"dueDate,omitempty"`
+	Title      string              `json:"title"`
+}
+
+// ProcessRun defines model for ProcessRun.
+type ProcessRun struct {
+	EventDate   openapi_types.Date `json:"eventDate"`
+	Id          openapi_types.UUID `json:"id"`
+	NextStep    *ProcessNextStep   `json:"nextStep,omitempty"`
+	ProcessName string             `json:"processName"`
+	Responsible UserRef            `json:"responsible"`
+	State       ProcessRunState    `json:"state"`
+	StepsClosed int                `json:"stepsClosed"`
+	StepsTotal  int                `json:"stepsTotal"`
+	Title       string             `json:"title"`
+
+	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+	Version Version `json:"version"`
+}
+
+// ProcessRunDetail defines model for ProcessRunDetail.
+type ProcessRunDetail struct {
+	// CanManage Whether the caller may change and close the run.
+	CanManage bool          `json:"canManage"`
+	Run       ProcessRun    `json:"run"`
+	Steps     []ProcessStep `json:"steps"`
+}
+
+// ProcessRunState defines model for ProcessRunState.
+type ProcessRunState string
+
+// ProcessRunTitle defines model for ProcessRunTitle.
+type ProcessRunTitle = string
+
+// ProcessStep defines model for ProcessStep.
+type ProcessStep struct {
+	// CanAct Whether the step belongs to the caller and the run is still running.
+	CanAct    bool `json:"canAct"`
+	CanReopen bool `json:"canReopen"`
+
+	// ChecksOwnWork True if the caller did the step that this one checks. Somebody else has to do it then.
+	ChecksOwnWork bool       `json:"checksOwnWork"`
+	ClaimedBy     *UserRef   `json:"claimedBy,omitempty"`
+	ClosedAt      *time.Time `json:"closedAt,omitempty"`
+	ClosedBy      *UserRef   `json:"closedBy,omitempty"`
+
+	// Condition When the step is needed. Only then it can be skipped.
+	Condition *string `json:"condition,omitempty"`
+
+	// Department What an account is responsible for in one tenant. Independent of Role.
+	Department  *Department         `json:"department,omitempty"`
+	DueDate     *openapi_types.Date `json:"dueDate,omitempty"`
+	Id          openapi_types.UUID  `json:"id"`
+	Instruction string              `json:"instruction"`
+
+	// Light red is work of a person, yellow needs a decision or check, green can run automatically one day.
+	Light ProcessStepLight `json:"light"`
+	State ProcessStepState `json:"state"`
+	Title string           `json:"title"`
+
+	// WaitingFor Titles of open steps that come first.
+	WaitingFor []string `json:"waitingFor"`
+}
+
+// ProcessStepActionRequest defines model for ProcessStepActionRequest.
+type ProcessStepActionRequest struct {
+	Action ProcessStepActionRequestAction `json:"action"`
+
+	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+	Version Version `json:"version"`
+}
+
+// ProcessStepActionRequestAction defines model for ProcessStepActionRequest.Action.
+type ProcessStepActionRequestAction string
+
+// ProcessStepLight red is work of a person, yellow needs a decision or check, green can run automatically one day.
+type ProcessStepLight string
+
+// ProcessStepState defines model for ProcessStepState.
+type ProcessStepState string
+
 // PublicSurvey defines model for PublicSurvey.
 type PublicSurvey struct {
 	Anonymous bool `json:"anonymous"`
@@ -751,6 +968,13 @@ type SetupStatus struct {
 
 // SetupStep defines model for SetupStep.
 type SetupStep string
+
+// StartProcessRunRequest defines model for StartProcessRunRequest.
+type StartProcessRunRequest struct {
+	EventDate openapi_types.Date `json:"eventDate"`
+	Process   string             `json:"process"`
+	Title     ProcessRunTitle    `json:"title"`
+}
 
 // StartSurveyRequest defines model for StartSurveyRequest.
 type StartSurveyRequest struct {
@@ -1207,6 +1431,15 @@ type UpdateOfficeRequest struct {
 	Version Version `json:"version"`
 }
 
+// UpdateProcessRunRequest defines model for UpdateProcessRunRequest.
+type UpdateProcessRunRequest struct {
+	EventDate openapi_types.Date `json:"eventDate"`
+	Title     ProcessRunTitle    `json:"title"`
+
+	// Version Counts the changes of an object. An update must send the version it is based on; if the object has changed since, it fails with 409 outdated.
+	Version Version `json:"version"`
+}
+
 // UpdateSurveyRequest defines model for UpdateSurveyRequest.
 type UpdateSurveyRequest struct {
 	// Anonymous Not possible for mandatory surveys.
@@ -1361,6 +1594,12 @@ type MemberId = openapi_types.UUID
 // OfficeId defines model for OfficeId.
 type OfficeId = int64
 
+// ProcessRunId defines model for ProcessRunId.
+type ProcessRunId = openapi_types.UUID
+
+// ProcessStepId defines model for ProcessStepId.
+type ProcessStepId = openapi_types.UUID
+
 // SurveyId defines model for SurveyId.
 type SurveyId = openapi_types.UUID
 
@@ -1399,6 +1638,12 @@ type ListAuditEntriesParams struct {
 
 	// Before Return entries with an id lower than this (pagination cursor).
 	Before *AuditBefore `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListProcessRunsParams defines parameters for ListProcessRuns.
+type ListProcessRunsParams struct {
+	// IncludeClosed Also return runs that are completed or cancelled.
+	IncludeClosed *bool `form:"includeClosed,omitempty" json:"includeClosed,omitempty"`
 }
 
 // ListTaskAssigneesParams defines parameters for ListTaskAssignees.
@@ -1462,6 +1707,18 @@ type UpdateMemberJSONRequestBody = UpdateMemberRequest
 
 // UpdateOfficeJSONRequestBody defines body for UpdateOffice for application/json ContentType.
 type UpdateOfficeJSONRequestBody = UpdateOfficeRequest
+
+// StartProcessRunJSONRequestBody defines body for StartProcessRun for application/json ContentType.
+type StartProcessRunJSONRequestBody = StartProcessRunRequest
+
+// UpdateProcessRunJSONRequestBody defines body for UpdateProcessRun for application/json ContentType.
+type UpdateProcessRunJSONRequestBody = UpdateProcessRunRequest
+
+// CloseProcessRunJSONRequestBody defines body for CloseProcessRun for application/json ContentType.
+type CloseProcessRunJSONRequestBody = CloseProcessRunRequest
+
+// ActOnProcessStepJSONRequestBody defines body for ActOnProcessStep for application/json ContentType.
+type ActOnProcessStepJSONRequestBody = ProcessStepActionRequest
 
 // UpdateTenantSetupJSONRequestBody defines body for UpdateTenantSetup for application/json ContentType.
 type UpdateTenantSetupJSONRequestBody = TenantSetup
@@ -1615,6 +1872,27 @@ type ServerInterface interface {
 
 	// (PUT /api/tenants/{tenantId}/offices/{officeId})
 	UpdateOffice(ctx echo.Context, tenantId TenantId, officeId OfficeId) error
+
+	// (GET /api/tenants/{tenantId}/process-runs)
+	ListProcessRuns(ctx echo.Context, tenantId TenantId, params ListProcessRunsParams) error
+
+	// (POST /api/tenants/{tenantId}/process-runs)
+	StartProcessRun(ctx echo.Context, tenantId TenantId) error
+
+	// (GET /api/tenants/{tenantId}/process-runs/{runId})
+	GetProcessRun(ctx echo.Context, tenantId TenantId, runId ProcessRunId) error
+
+	// (PUT /api/tenants/{tenantId}/process-runs/{runId})
+	UpdateProcessRun(ctx echo.Context, tenantId TenantId, runId ProcessRunId) error
+
+	// (PUT /api/tenants/{tenantId}/process-runs/{runId}/state)
+	CloseProcessRun(ctx echo.Context, tenantId TenantId, runId ProcessRunId) error
+
+	// (POST /api/tenants/{tenantId}/process-runs/{runId}/steps/{stepId}/actions)
+	ActOnProcessStep(ctx echo.Context, tenantId TenantId, runId ProcessRunId, stepId ProcessStepId) error
+
+	// (GET /api/tenants/{tenantId}/processes)
+	ListProcesses(ctx echo.Context, tenantId TenantId) error
 
 	// (PUT /api/tenants/{tenantId}/setup)
 	UpdateTenantSetup(ctx echo.Context, tenantId TenantId) error
@@ -2229,6 +2507,167 @@ func (w *ServerInterfaceWrapper) UpdateOffice(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.UpdateOffice(ctx, tenantId, officeId)
+	return err
+}
+
+// ListProcessRuns converts echo context to params.
+func (w *ServerInterfaceWrapper) ListProcessRuns(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProcessRunsParams
+	// ------------- Optional query parameter "includeClosed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeClosed", ctx.QueryParams(), &params.IncludeClosed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter includeClosed: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListProcessRuns(ctx, tenantId, params)
+	return err
+}
+
+// StartProcessRun converts echo context to params.
+func (w *ServerInterfaceWrapper) StartProcessRun(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.StartProcessRun(ctx, tenantId)
+	return err
+}
+
+// GetProcessRun converts echo context to params.
+func (w *ServerInterfaceWrapper) GetProcessRun(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runId ProcessRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", ctx.Param("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter runId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetProcessRun(ctx, tenantId, runId)
+	return err
+}
+
+// UpdateProcessRun converts echo context to params.
+func (w *ServerInterfaceWrapper) UpdateProcessRun(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runId ProcessRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", ctx.Param("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter runId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.UpdateProcessRun(ctx, tenantId, runId)
+	return err
+}
+
+// CloseProcessRun converts echo context to params.
+func (w *ServerInterfaceWrapper) CloseProcessRun(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runId ProcessRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", ctx.Param("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter runId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.CloseProcessRun(ctx, tenantId, runId)
+	return err
+}
+
+// ActOnProcessStep converts echo context to params.
+func (w *ServerInterfaceWrapper) ActOnProcessStep(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runId ProcessRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", ctx.Param("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter runId: %s", err))
+	}
+
+	// ------------- Path parameter "stepId" -------------
+	var stepId ProcessStepId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stepId", ctx.Param("stepId"), &stepId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter stepId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ActOnProcessStep(ctx, tenantId, runId, stepId)
+	return err
+}
+
+// ListProcesses converts echo context to params.
+func (w *ServerInterfaceWrapper) ListProcesses(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId TenantId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", ctx.Param("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter tenantId: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.ListProcesses(ctx, tenantId)
 	return err
 }
 
@@ -2949,6 +3388,13 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.DELETE(options.BaseURL+"/api/tenants/:tenantId/tasks/:taskId/steps/:stepId", wrapper.DeleteTaskStep, options.OperationMiddlewares["deleteTaskStep"]...)
 	router.PUT(options.BaseURL+"/api/tenants/:tenantId/tasks/:taskId/steps/:stepId", wrapper.UpdateTaskStep, options.OperationMiddlewares["updateTaskStep"]...)
 	router.POST(options.BaseURL+"/api/tenants/:tenantId/tasks/:taskId/comments", wrapper.AddTaskComment, options.OperationMiddlewares["addTaskComment"]...)
+	router.GET(options.BaseURL+"/api/tenants/:tenantId/processes", wrapper.ListProcesses, options.OperationMiddlewares["listProcesses"]...)
+	router.GET(options.BaseURL+"/api/tenants/:tenantId/process-runs", wrapper.ListProcessRuns, options.OperationMiddlewares["listProcessRuns"]...)
+	router.POST(options.BaseURL+"/api/tenants/:tenantId/process-runs", wrapper.StartProcessRun, options.OperationMiddlewares["startProcessRun"]...)
+	router.GET(options.BaseURL+"/api/tenants/:tenantId/process-runs/:runId", wrapper.GetProcessRun, options.OperationMiddlewares["getProcessRun"]...)
+	router.PUT(options.BaseURL+"/api/tenants/:tenantId/process-runs/:runId", wrapper.UpdateProcessRun, options.OperationMiddlewares["updateProcessRun"]...)
+	router.PUT(options.BaseURL+"/api/tenants/:tenantId/process-runs/:runId/state", wrapper.CloseProcessRun, options.OperationMiddlewares["closeProcessRun"]...)
+	router.POST(options.BaseURL+"/api/tenants/:tenantId/process-runs/:runId/steps/:stepId/actions", wrapper.ActOnProcessStep, options.OperationMiddlewares["actOnProcessStep"]...)
 	router.POST(options.BaseURL+"/api/public/tenants/:tenantId/survey", wrapper.OpenPublicSurvey, options.OperationMiddlewares["openPublicSurvey"]...)
 	router.POST(options.BaseURL+"/api/public/tenants/:tenantId/survey/response", wrapper.AnswerPublicSurvey, options.OperationMiddlewares["answerPublicSurvey"]...)
 	router.GET(options.BaseURL+"/api/tenants/:tenantId/areas", wrapper.ListAreas, options.OperationMiddlewares["listAreas"]...)
@@ -4313,6 +4759,289 @@ func (response UpdateOfficedefaultJSONResponse) VisitUpdateOfficeResponse(w http
 	return err
 }
 
+type ListProcessRunsRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	Params   ListProcessRunsParams
+}
+
+type ListProcessRunsResponseObject interface {
+	VisitListProcessRunsResponse(w http.ResponseWriter) error
+}
+
+type ListProcessRuns200JSONResponse []ProcessRun
+
+func (response ListProcessRuns200JSONResponse) VisitListProcessRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessRunsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListProcessRunsdefaultJSONResponse) VisitListProcessRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProcessRunRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+	Body     *StartProcessRunJSONRequestBody
+}
+
+type StartProcessRunResponseObject interface {
+	VisitStartProcessRunResponse(w http.ResponseWriter) error
+}
+
+type StartProcessRun201JSONResponse ProcessRunDetail
+
+func (response StartProcessRun201JSONResponse) VisitStartProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProcessRundefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartProcessRundefaultJSONResponse) VisitStartProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProcessRunRequestObject struct {
+	TenantId TenantId     `json:"tenantId"`
+	RunId    ProcessRunId `json:"runId"`
+}
+
+type GetProcessRunResponseObject interface {
+	VisitGetProcessRunResponse(w http.ResponseWriter) error
+}
+
+type GetProcessRun200JSONResponse ProcessRunDetail
+
+func (response GetProcessRun200JSONResponse) VisitGetProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProcessRundefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetProcessRundefaultJSONResponse) VisitGetProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProcessRunRequestObject struct {
+	TenantId TenantId     `json:"tenantId"`
+	RunId    ProcessRunId `json:"runId"`
+	Body     *UpdateProcessRunJSONRequestBody
+}
+
+type UpdateProcessRunResponseObject interface {
+	VisitUpdateProcessRunResponse(w http.ResponseWriter) error
+}
+
+type UpdateProcessRun200JSONResponse ProcessRunDetail
+
+func (response UpdateProcessRun200JSONResponse) VisitUpdateProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProcessRundefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateProcessRundefaultJSONResponse) VisitUpdateProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProcessRunRequestObject struct {
+	TenantId TenantId     `json:"tenantId"`
+	RunId    ProcessRunId `json:"runId"`
+	Body     *CloseProcessRunJSONRequestBody
+}
+
+type CloseProcessRunResponseObject interface {
+	VisitCloseProcessRunResponse(w http.ResponseWriter) error
+}
+
+type CloseProcessRun200JSONResponse ProcessRunDetail
+
+func (response CloseProcessRun200JSONResponse) VisitCloseProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProcessRundefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CloseProcessRundefaultJSONResponse) VisitCloseProcessRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActOnProcessStepRequestObject struct {
+	TenantId TenantId      `json:"tenantId"`
+	RunId    ProcessRunId  `json:"runId"`
+	StepId   ProcessStepId `json:"stepId"`
+	Body     *ActOnProcessStepJSONRequestBody
+}
+
+type ActOnProcessStepResponseObject interface {
+	VisitActOnProcessStepResponse(w http.ResponseWriter) error
+}
+
+type ActOnProcessStep200JSONResponse ProcessRunDetail
+
+func (response ActOnProcessStep200JSONResponse) VisitActOnProcessStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActOnProcessStepdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ActOnProcessStepdefaultJSONResponse) VisitActOnProcessStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessesRequestObject struct {
+	TenantId TenantId `json:"tenantId"`
+}
+
+type ListProcessesResponseObject interface {
+	VisitListProcessesResponse(w http.ResponseWriter) error
+}
+
+type ListProcesses200JSONResponse []Process
+
+func (response ListProcesses200JSONResponse) VisitListProcessesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProcessesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListProcessesdefaultJSONResponse) VisitListProcessesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateTenantSetupRequestObject struct {
 	TenantId TenantId `json:"tenantId"`
 	Body     *UpdateTenantSetupJSONRequestBody
@@ -5510,6 +6239,27 @@ type StrictServerInterface interface {
 
 	// (PUT /api/tenants/{tenantId}/offices/{officeId})
 	UpdateOffice(ctx context.Context, request UpdateOfficeRequestObject) (UpdateOfficeResponseObject, error)
+
+	// (GET /api/tenants/{tenantId}/process-runs)
+	ListProcessRuns(ctx context.Context, request ListProcessRunsRequestObject) (ListProcessRunsResponseObject, error)
+
+	// (POST /api/tenants/{tenantId}/process-runs)
+	StartProcessRun(ctx context.Context, request StartProcessRunRequestObject) (StartProcessRunResponseObject, error)
+
+	// (GET /api/tenants/{tenantId}/process-runs/{runId})
+	GetProcessRun(ctx context.Context, request GetProcessRunRequestObject) (GetProcessRunResponseObject, error)
+
+	// (PUT /api/tenants/{tenantId}/process-runs/{runId})
+	UpdateProcessRun(ctx context.Context, request UpdateProcessRunRequestObject) (UpdateProcessRunResponseObject, error)
+
+	// (PUT /api/tenants/{tenantId}/process-runs/{runId}/state)
+	CloseProcessRun(ctx context.Context, request CloseProcessRunRequestObject) (CloseProcessRunResponseObject, error)
+
+	// (POST /api/tenants/{tenantId}/process-runs/{runId}/steps/{stepId}/actions)
+	ActOnProcessStep(ctx context.Context, request ActOnProcessStepRequestObject) (ActOnProcessStepResponseObject, error)
+
+	// (GET /api/tenants/{tenantId}/processes)
+	ListProcesses(ctx context.Context, request ListProcessesRequestObject) (ListProcessesResponseObject, error)
 
 	// (PUT /api/tenants/{tenantId}/setup)
 	UpdateTenantSetup(ctx context.Context, request UpdateTenantSetupRequestObject) (UpdateTenantSetupResponseObject, error)
@@ -6829,6 +7579,279 @@ func (sh *strictHandler) UpdateOffice(ctx echo.Context, tenantId TenantId, offic
 	return nil
 }
 
+// ListProcessRuns operation middleware
+func (sh *strictHandler) ListProcessRuns(ctx echo.Context, tenantId TenantId, params ListProcessRunsParams) error {
+	var request ListProcessRunsRequestObject
+
+	request.TenantId = tenantId
+	request.Params = params
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ListProcessRuns(ctx.Request().Context(), request.(ListProcessRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProcessRuns")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListProcessRunsResponseObject); ok {
+		return validResponse.VisitListProcessRunsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// StartProcessRun operation middleware
+func (sh *strictHandler) StartProcessRun(ctx echo.Context, tenantId TenantId) error {
+	var request StartProcessRunRequestObject
+
+	request.TenantId = tenantId
+
+	var body StartProcessRunJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.StartProcessRun(ctx.Request().Context(), request.(StartProcessRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartProcessRun")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(StartProcessRunResponseObject); ok {
+		return validResponse.VisitStartProcessRunResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetProcessRun operation middleware
+func (sh *strictHandler) GetProcessRun(ctx echo.Context, tenantId TenantId, runId ProcessRunId) error {
+	var request GetProcessRunRequestObject
+
+	request.TenantId = tenantId
+	request.RunId = runId
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.GetProcessRun(ctx.Request().Context(), request.(GetProcessRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProcessRun")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetProcessRunResponseObject); ok {
+		return validResponse.VisitGetProcessRunResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// UpdateProcessRun operation middleware
+func (sh *strictHandler) UpdateProcessRun(ctx echo.Context, tenantId TenantId, runId ProcessRunId) error {
+	var request UpdateProcessRunRequestObject
+
+	request.TenantId = tenantId
+	request.RunId = runId
+
+	var body UpdateProcessRunJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.UpdateProcessRun(ctx.Request().Context(), request.(UpdateProcessRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProcessRun")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(UpdateProcessRunResponseObject); ok {
+		return validResponse.VisitUpdateProcessRunResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// CloseProcessRun operation middleware
+func (sh *strictHandler) CloseProcessRun(ctx echo.Context, tenantId TenantId, runId ProcessRunId) error {
+	var request CloseProcessRunRequestObject
+
+	request.TenantId = tenantId
+	request.RunId = runId
+
+	var body CloseProcessRunJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.CloseProcessRun(ctx.Request().Context(), request.(CloseProcessRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloseProcessRun")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(CloseProcessRunResponseObject); ok {
+		return validResponse.VisitCloseProcessRunResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ActOnProcessStep operation middleware
+func (sh *strictHandler) ActOnProcessStep(ctx echo.Context, tenantId TenantId, runId ProcessRunId, stepId ProcessStepId) error {
+	var request ActOnProcessStepRequestObject
+
+	request.TenantId = tenantId
+	request.RunId = runId
+	request.StepId = stepId
+
+	var body ActOnProcessStepJSONRequestBody
+	var err error
+	if binder, ok := ctx.Echo().Binder.(*echo.DefaultBinder); ok {
+		// A request validator built on kin-openapi's openapi3filter with
+		// KeepValidatedValue leaves the value it validated on the body. Bind
+		// that value, matching member names exactly, so the handler receives
+		// what was validated instead of a second, case-insensitive decode.
+		// Otherwise bind only the request body, so that path and query
+		// parameters are not also bound into the body struct.
+		if vb, ok := ctx.Request().Body.(interface{ ValidatedValue() any }); !ok || runtime.BindJSONValue(vb.ValidatedValue(), &body) != nil {
+			err = binder.BindBody(ctx, &body)
+		}
+	} else {
+		// A custom binder is installed on the Echo instance; defer to it
+		// entirely, since echo.Binder does not expose body-only binding and
+		// the binder may do more than decode (for example call ctx.Validate).
+		err = ctx.Bind(&body)
+	}
+	if err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ActOnProcessStep(ctx.Request().Context(), request.(ActOnProcessStepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActOnProcessStep")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ActOnProcessStepResponseObject); ok {
+		return validResponse.VisitActOnProcessStepResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// ListProcesses operation middleware
+func (sh *strictHandler) ListProcesses(ctx echo.Context, tenantId TenantId) error {
+	var request ListProcessesRequestObject
+
+	request.TenantId = tenantId
+
+	handler := func(ctx echo.Context, request any) (any, error) {
+		return sh.ssi.ListProcesses(ctx.Request().Context(), request.(ListProcessesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProcesses")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(ListProcessesResponseObject); ok {
+		return validResponse.VisitListProcessesResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // UpdateTenantSetup operation middleware
 func (sh *strictHandler) UpdateTenantSetup(ctx echo.Context, tenantId TenantId) error {
 	var request UpdateTenantSetupRequestObject
@@ -7901,170 +8924,189 @@ func (sh *strictHandler) ResetUserPassword(ctx echo.Context, tenantId TenantId, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"V7L99Mun/x8AAP//",
+	"7H1dl9s2luBfwdH2w+6OSmUnTp9Z56UrtpP2dmJ7XZXO9CZpD4q8KqGLAtgAWLKOj//7HNwLkCAFUlSV",
+	"KLszyUtsiySAi/v9+WGWqXWpJEhrZk8/zEqu+RosaPzbhQb+Mnd/EnL2dFZyu5rNZ5KvYfZ0xunH+UzD",
+	"PyuhIZ89tbqC+cxkK1hz99ZS6TW3s6czIe0fn8zmM7stgf4KN6BnHz/OZxdVLuw3sFQa3Cs5mEyL0grl",
+	"VnwLttKSgbRagGEbYVeMSyZyVqgNaGZXXDK7Eob9z5LfCMndeyyrtFH6fy1mc9r3PyvQ22bj17TYvTb6",
+	"vVgLWwOk8+ECf4y/m8OSV4WdPf3q0Xy25u/FulrPnn7xyP1NSPrb4+RqP8D6GnQv8Nfh51HgryqRN4cy",
+	"Vgt5Q6uovCrgL7DtW6b+fWidP2hYzp7O/sd5g0vn9Ks5b1Zw671eLkUGvadS4eeHItUbrTIw5m0le9fS",
+	"+NvDwOeXubRQ9q5j6MeHLXRZ6TvY9q8Rfn7YKlfc3PauYenHh68wPbSuQHJp+08Sfn7YKj+aAfqszHjq",
+	"7MXjj+51UyppANnxC62Vdn/IlLQgkQ/xsixEhnzv/B/GMc0PIymTvoartJku/rDAM/pnURZkmaqkfcON",
+	"2SiN5y61KkFbQbuzsC6V5nobP9IB2xwBs29nDrJvYRkeJ5B+SFxBA9yf6cPRC/PEhn6tgayu/wGZdStc",
+	"5LnDymdqvQZp38I/KzA2dbr3+K9r/v57kDd2NXv6+NEjz8jrf5nv2SR+ZWAXjjb6tyBsAftg575yhQ9+",
+	"nM/uQBtBODH0zl/9Y93dhtfnfunkxqXZgCb+FO28jVGv+BoYlzmDszUXBeN5rsEYxjWwsCCrZOH+za6A",
+	"ET9jwjAuldyuVWWcMG+DA9yn9h3tmZKWZ/YFPvsxkGfrGlEa7+CpVbewF3B07Ct81IGbFxXtTVhYm3Fv",
+	"/9W95N5e8/cv6bXH0Y641ny7i0e4ZL1i8mI08F0c4pkVdzE1XStVAMfti3wUW2qAuAO0B+IbMtoG6TwZ",
+	"+y33nfGlLKsEsSQu+vEXB1IrfiO5rjHiRtL9EQH0Em3JtRWZKGuB1KaMH4QxQt4wDWt1B4T9HL/uuJFD",
+	"+j2C6GhEnjynU3lfSKu3aUyiVeE9X5dFkHqLTAO3kNwqz6zyMnMEmuHTr/w9tsH2rNIapGW5MGXBt8zd",
+	"1NcM1qXdsqXSzGyNhTWjPSLv2N1LbduM2EoOlouCzp3nwn2VF28ieJBw3wEgSCus19t2dkA/XuE/d6GY",
+	"2vFo+lRZ5uCTX9jWCzm3cGYFycbux02Fmx4PbiaWiK10CuLVjJOSsGAvgsWmhbUgGdlcZKotBRQ5g/fC",
+	"WMhZxrXe4pfoq9JLgPWa6+0ivVX8bXebf67WXJ5p4Dm/LoB9B3rNZfgUGo+qsriMYWrJStAmjR0pvhQB",
+	"NUbNeSCE1n02m2xwp5fA3vAb2KUvb/OOliYRrX7sSo/5TML7XiPbqUeMG/afdEn/yaxiheI5U0UOOhjf",
+	"XzN+bRwSKLqhghvLSn4DLSY1YJPFEA2HS8Hk2YrLG3hOqOZg3Mtb8+aZfdCJPndUxSjeQv9hggLae5KM",
+	"CCzWnGMN5as/7hFc7oI38dtDp6qf6x6ru4v2V5PHK5SBxtjuPZ+x3BKXk9Ual1KO2ZGYyLjMoCggXuLo",
+	"4m3u95A8RawkdkH/ZO5MOwvakcrff/77L7+YP/36b38Kf/jll0X44x9SzOoZSkPy5vSC516q7FJoY8fg",
+	"/hvkcwH1byquc8Hl4W86ij/8rXKl5P5X8CHHt7i+AfudVlU5nvVdNS/t8r4OPjRQiw7UWTeJI3iP5Fno",
+	"vUeer4V8fm+uhK//GFm8Q+9+r25EDeRbIfeSPe39L+7JSIff/watkVKN/brdjc934dAPUbL1++CJOlob",
+	"EUboP13hl4PTwtfBxz0Kp57X7yS/eO871mq/Df9WkfleHY4KCaeIv5N4y34bbcjMa3D331ZOKNGD+WP8",
+	"Oj8Ju7raccw4ENdfHnQnc8lv6m3sulfwnz0Cps9BMu5H74YaVCjur4GvK2Pboj9tcrvFuSWnXscw5Fu2",
+	"xsMyOpVZsO+0+z+TyunZ6CtRThUTmuXc8kiPjVYoRWYrDT+WTvv3FkF7pQtS64J6zFmp1VIUwPyrLf1u",
+	"0IYYcNYd2zfQi9g1RJOXkMKIiNJ3YPPTitvIrnFWjvfICmdhOFNTSKZkuKQFeylzKEHmqCkvmSPlBdoG",
+	"pPdcK46K1VJIp/U4taRUGqlvqyr0IMOdJ8eN0rfv8gqRcz4rq+tCZO80FOjsdf9EQSCzEqX7Is9EIfzD",
+	"uEWFoE/pVB0RdZCPZN64oTs6rMoTxsWlRVtszbOVkNAYZ+7pOYPFzYJVkld25aynzOHo3IH1WuQ5yDmT",
+	"yr5bqkrmcybkHS9EPmeZkstCZHbOVGVzekVzC+8w/ub+Vvr7fpfh9b8LiJQ0J9dgjLfABs1J/5y7cLIs",
+	"9xuOCJJmhRT2/Rl44QC9w4q45dfctJRmdeswX2rg2cptKXm3Ts2tzM5rOdxonid17M6m/QfmzRZS+37p",
+	"WLglvdb0W2h6+7aSCYfCCrJb8nZptTE18zH8TsgbxuXWroS8SbM098ZoOe7jqLjbt2rTdrR+ERz4wfG6",
+	"R3n0x/FbSIGlEcU7Z37R8n1/HXiKYd5h1vhIuGW6KoDdApSewasiR8eFg0jXPNlDrrilAf/kvU3Oo6on",
+	"5RCLbkv9g5zaHriHuMI6Ur7P73q4zu35dUIEB1SgBAcU7qPcKofr8RM56YMhQDfRHDW+gOTNQirUhvrO",
+	"ePPPK4O7avqYYGOsEPbEFMOG0gdwB01cqXcvOiXAsbmsqK7ZZqWYBMiDDke+UqcSs9gsnzMgViFzhuYz",
+	"u4ZCyRvS97hlJdc+OjCeEGofww4itxwJO792/QX3JZfYe7DzY+0k2I3DHd0hcGwKGONRGIxitUQUGMwX",
+	"6tJEIVrwiRiABu7D/m0E9N5vC+8tIY2FoiCR69CabVbbIH+dWlvA0jp9Ku1xr3WKsaL2kt7ogg6PUX9v",
+	"LzDUJhFLVpZ5RY+tQMOcGU8VnF1rdQsSj3QD1jBhDVMbyQhGC3YRTouaJBNLJlCn5/4fEs66gbjzsQlp",
+	"kEICArSB8b2QdcgEbTbPbTAQNxtOMrsX1e0+OaQv+evuoRACZNhGB0AjXHIJfNsBkITNU7zhPId8QUEn",
+	"IW+eMs5IRDGlnYEHXBcCNOLHivssBL72Qand1IU5EzcSDSyWceOfeG81Z6bkGZhFMFeesmsN/NbhGOp0",
+	"zmT0wjG2CyVs3N/89jBxEV9PqviUU5fQtuOjJwOOzmrocUXcUhLgyFy+3iSADgbcwrZREuL9NbtJXm2c",
+	"lxhgRFkhBlHD3BoiTKcqtQJJEZi2V9zcpr2KY9JoMIOC3IeVTYQbr3RVR0EzXhSgGT4qDNrgS14Y/D3y",
+	"GCxmT2VVFCmrJq/guQ+StNTUB2ioEt7bSwtlYuvCNswCyZMZi8YGR4YolWW5kpCUBqUWSgu7HQPDN+HZ",
+	"0VKE0qBIeswxH9A8V33CD3++UpYX6d/HORUxZ6pRIkOa1c7BN1w46vw25a/7aaWY2oBhRq2BjFf2WhZb",
+	"tlk5vuxfHRlrbvyYDgXDluaNaV5fQY2dMahacEmRF6Xh9vnbR+dEBLIYmcu3wnjyAS98bglJdcZ7b2KQ",
+	"z29OpyQRwEbDl8D18lAYTJLw9FrnoEOCohkI80Lp4zUda6gokMGYwHMcB/eKi9BMwoYptwSm7O9Eevr4",
+	"22DG3FEjx3SsJGQ2coiaevW5PqHy0wrsCisbIPY6u7/SK0xIY4HnAZKEJmlP2UMJKEUOIcQXDlcfJQWd",
+	"kQkN/5643CiKfLiL+k3QbKP3nox4jfSJwzUrrzztSuC+66+ksXy5hPx5OzbZRoboR+8aisQ0uhCcURk8",
+	"DStuWvRz3/DmeBUueYokHhBgX0UKyQ5vjIIw43d+iNbUJ9i7QcTeXOcm0SWRwnEH0k6pwA2mT3TA+7FW",
+	"jXv5T6SUHiCR6zyeEbt5W8lLfDzoaZgslN9TketVyo4r4mOwNXpXc7kBBG0Atg+4V/1qAPQccwMTsTQu",
+	"yec9LCC81bHmW0aRLrRDM7cN8u1UsieEUsnxt1jfz2j/W1QXtZe9aAyoNAcOaw0D7rKbUKYrKclyHp9a",
+	"1nzuKqBXty5gnMBI87SMy4vMDt8gsnPy7oZwfrhVd5X+Ep0GYKwoCuaPmb7VjMu3oEqQPaEQDLq93sif",
+	"lL4dZ86KvNklORFXwmC8mz62YJdqDdcq3zJw1i66ThTLFRPuWehBv6zgYg35N4dYD4jVB8Vx6I3DFlGS",
+	"sruTtyYbYDgbGQB9SmjlubO6M2dcsmtg5laUZU+8+RSibqR8caqkrrJetaYQNyt7ALF/j88fKCfci7Wg",
+	"uJ/xjeSLtoXDfm9pIL5mau0dHC3V6DA3JgHPy4IYZgFCjVTwNB/TYmvrXSoc4HIOLhe4Tn9+XFODEfJq",
+	"HWWhdCqAG4jYodvkLWaKaNrXpMm2fmd7jvd9wK/2dWrIHYFtlL51d8q9gjtnWygKtfEhNM5yyIRbjylN",
+	"/GjObjSARCp0bJNXVq25FY6dbZFt5Xwbu101Sgn67Gw+w7eHREWDq3F+Bd1y7l0vRPrpr2AOD9UNJW4z",
+	"1Lr1sO9afeogP5qGPC+EJAZccmNavCf2MvoHE6EEbqwDD3qoORY1mZ3UrzQ/G7aNDqiFI2seLXuZc6v0",
+	"Ng2KceZq0mSh3cQrzCPARwCqAZ7C4beQKZ2Hqse1kPlAFqusQoh4MOnTf+YVPb1zGPrn9GZab5IW4zsN",
+	"7AsBvQUDtlPa23uQIyZ8JM/hU2M7LSBUAWj8dhLtMMWTGQCDmhLlShoGd6ApecjJZA1fs0xJq8V1ZZWm",
+	"x5UT2FRkBznjGngrFEO5o6gLhPeSxHwJtionqE0pDy7jmM+M28uzZALe21BfK5aYdNf83TCrq25G0eMv",
+	"Us4Y2+SxHJTxYpvMk4NyVMZiWp1zns4EDmZcs6eBzNHBDCS87CbIuJv5+LZefFDdB33nVHtzayh51BqG",
+	"d4dX02OrRV/u/tq1pcKf5+09DZyIDJca9x0xOFiAKos4jydJAJZrO6L45zDXSNn44CK0/Gq/LTaqPL5r",
+	"8nUhGFZP2f5JKDoY7FS/d31bB8lc9kMQTb4OnkwNxi1zOp1l/+5eGSebj1fnFs6QBMIYhWY3i6NUpkmj",
+	"XncPfUL95Z722B69J68gSOZDZf94A+5kutU8rmRPXOj/B62aDFZnJXNtR+YwkistTzFPqq6vjblKHvbN",
+	"e/g39YHZouOi2nQHTVz7c0hrm8/uBGx8QuqoDUSQ2m8w7+SIthXxiOz2a+WdZLo6Dt52wobjdHA1RrB+",
+	"9kWYlhLulbQp1Pw25HdE6UPEd0JoDhOIfHCGEnzTTK3OKOvgvmHu2ZyhOopaq+Nt6BOMilBogW5mycG+",
+	"oDWMsVJiWPnU14hnDO1fKsvuQIulcLZp32Y1ZCDuDqPAh7Vd2Y/IHn2jrdVrzmv02IdYTZ5wuk/JELt9",
+	"mY/rSNVSZFqvD6Qs0CafuWMkJPgdaH4Db7lEh/FjZzRcY1akv8D2jb8OOKq5vCVvfHOFqiIq9TuQtazL",
+	"wtq7XNzHVdurvHweCEwFZuLJAm/FKdVQLOstKqd99yJcwa+hGJvHRg+HHfdD87kwZDp6dtwGqoZMlOKg",
+	"atSgYfoXU9z/8IZFO8ZDva3+k/Wktkyi6R1FLeuUdFF8Ar21iDE3ihc1u8btdOzhJ49GhIEmVMP2fzHY",
+	"zMdQKcaXQh1Zpg9gnIV1qrwCjS3v/MU8GOC5kDfkMDaA/ucF+3/+KdMqofDdS/xTkdq6XrBLsFZgNM6p",
+	"nLnCXMglhbNQnmHXMsz+JSdrhxKKQm1eE8vZ0RjQT61EBgt2kaMLe6kBKEefY7Mz9BQQW+sjixZ6t+OV",
+	"qUZmgQGPYgzw3n5Lz3+cz27UlRr5Hl5lo2x0i/2UAcmut74QRoztbFXAHRQmDUfNQz5l7ex8HHdV/SJd",
+	"ll1YUaa8jNHVJMFOV2KGXpwHqYf+yELcgsZ6YP9HPHzNCHmwaxR5LIklhZ5fB/CT17SRVjbcV4lkuCEv",
+	"kg9f9SQhuRP60xy2tcvw0f27s4n4+1cjGK/1zbPG8V1szZQO7lHTpuDz0YOOs/b34gR1CGFBwgh0Pb53",
+	"vJCwlWpqcYFaPyLIOgWt7PGyRWLjMHUBOedumuQAjw+r3TPrroWROzrCp2cnQdU7KMkjhS70pX7kCFKn",
+	"r5qLqD9lVD4jcyLmD5hyEaTdIt0pj9T0tsk0rG8fikxkICT0zrCzl+PMTJMle5C9AsveaLVWFjS7dM+w",
+	"pVZrdvb40SMHhMePHi3GWRNDrKy2Tx7Gz/y1JoBhqvXIS3CMIcVsgz5gmJCMF+WKXwMGsBMJ0odlMUQX",
+	"NW8wsEaHFuTC/vpRvLFFDsDuCxk8JMI0ETivkpEDYsEuig3fGubLZ2TTAnbYXugvy+sW3nW732Frw81K",
+	"Uc0gbSW0esBU62QaT9rnQWY+fg2PeNuTBHSodd9frDfG7o/ue+hGHVabvvvsyer3P86xWaCxPteGvahb",
+	"cSav7wCq8365BLH1eubIjY6WQNJ9nFAMqQ1runMxJhb5QFjTJkdGIWRcxWeCJU3cOXEzzOLn29hPHgIa",
+	"hxB2w3QP5eIdwTTsRG5DwruN28ay+6OJO9ZGdtZ9+kI2PuNwufFZ5zUq9mNxo3Tu4PG/qDLRFTtpD/XR",
+	"5Pnocv5RfrPohLWkGXFU8s7unJSssLGaRvjYfdyn8cvzZt3hrafcX5RE5Kx7o5TjGS2q7+RrBUMi13yJ",
+	"ZkOT1NzNRepq3V5nTnewypTjYhLe22710FIVhdo4o9XhzoK9EHWuArlZOSu408ncz0xp9ssMZP7LbMG+",
+	"xXQaarDMhGU4iAAM40tLHxCavCyx6hoRy5d/7D9L44aIrauVQkPJsRcn2LoJUTtfCQ7RTkMqyDRgCw0b",
+	"gHADEjQvWCGkTzj0rkD2Z46tOgrcM7UdME3DAbLcfaU2Qwdso0Ng8OfJoydJ8R/tsL/d/0MduvSBfpSt",
+	"iSwVcnVamZLQ3B67Cv4vD7XaAZdDJnIwbLMS2cp3dxaGVSblH8t9Hkh7zb/97W9/O/vhh7PnzzvZSCmP",
+	"VpNPt6tnR86g8F/kFDqL/3VHJQ9UbnrFhPcCEfLX3p6iCD/MMTiSyDc+oJQx5R5RwZ/YdY/sfOdQa6xl",
+	"LN3HFkqML0g6eHbHZzxJ+Sv7bZYUHsfe64hTrNT19fZdWfAttu+hKrl3ob+e/yvPnTCltK92Z5YGPMfp",
+	"H5Bx+SIX9tBSnrpMlsucEsUslD3GT0bTS8xRS7exfh+Dy/9a/QlUXY+773S+cvcBPQ0OSDNpg/NTNEM4",
+	"Wg3dRK0Q6s86paVHlRGGeWPtAf0VuoNt6kYLUV+FOsekp69CRHQNiaeZlGcFJx3GMlS63d+KKpqElNhu",
+	"ZVfqkP4N0/XeC+JkxKH9rmtX/HA/OgeA3qLMqAKtpzYM+fWGG2ROTl3Ohcm4zkkTGlm2FvHyjvsydrGM",
+	"9aLEV5pyohx+R/6Vgwrr9iVLHlZfGjpRJPMgvMze9/6uuuz+sRvRpn21ab0+/hhk6kuYOLzTSmp80Cuq",
+	"hIq7QWNBw8gkyeFgckq/PEQLUNGwx2QaRjskf8C+jyCtJ4DmofPZkn0HughY95ypz9yHaX1tSCaTJH0b",
+	"8UrOwd3VV9xcZCH3vyfXEoPoPqOSS7TNlbwBrOypOfCDmqGkjtsuFGn22QuBCD/rDm9uYac2CGxYR/2d",
+	"7kBv3zX/0GeD9DmXvNbD1sCld3KbVj12Ww1rJEendFHId6VWN5oqH/xXm5LGWogNbDDZ1KOtqsZZLErC",
+	"ISLHPX+QvBmrR4xrCdIqAMZT9d18X4visRbRkUgw1c/gyxH5FM32u+lWVENFni2MepyJpi1+08Ag4fA5",
+	"+vCN6fozY9fBBJ1RO0JPYVwDMxthsxXkjNya4zqRx90Td+ZzHVwid8ggESwxG/d5LAsbNB98q+fkBJEA",
+	"wSRetmoIm4L16ppYjNUi62GBrSrCA5NS6OXXd6DvBGzSmtgBU9a8T2fHQ4fCN6Wz0w89hLNSRW7QTgiN",
+	"I0ejU9N4LKUEj+t7uG+Kiq8GDIfrv9XLgGAdPU9t2JKTg+umEjnkvtoRneyepQjjLXksvDXsBiwTib67",
+	"SyGFWfVmsFHZ/WWwI7pTKKBsehwzJVlZ6VIZWLDghON1Yw+03SgwYuK4reV19zqqQR4dyK5LLVt+0i87",
+	"9zafVVL8swL/s9UVHLWLXQyheQPO1K3SuBiH7IO9J/qcF/J+pHq0o+53dNAB94xlG9VO/feRbZ9fh/Yj",
+	"Nmf3iIJyrb/Cub+x8s7gy/6mx7QUMfWBYuLPronosQm3HzZHLza/X8340Qer76syp9PvKTP/vQbnN1+D",
+	"c3wROWX9Toy1f6XS3MHWMkeY9Hg08IT99J/Lmdl7Blc+2L17gZ2Rvb9L/u7rPaKv95igPdTxO4H8uI/T",
+	"uMFj8i8OTm8+NFZ93JBy3bTICa8Q62UvqQiPYXrMRpid6WhJtB6MMYdPVrJwuBCFlVtZSfszV9pzpyuz",
+	"9wZgoJdUrx/1c8C8PneoP9yeickDJtb0Q42PL0/bc9D6wTI89ngAKP/NRyJPMri/dmbW4+vGz0UOg4R3",
+	"C128i48bZgAkOZKiBnYDw9v2TwRY8ba4Eib67GRIc49cgcnx7P4zmgtuLHYqPOQ8Ywc7H+SdX/F0tVRh",
+	"VNwbOpSHe7+poioqycLI4wV7FYZVhV52GCTF3sTYPuYafHJhzq63rVeTaPM5zHPuUqYHVvIm+uh2X55G",
+	"iBtONQ98X0i5b0/pWek7eGK7jyBe0FRvHzKvmVGhgedbmoOGlUs5pitRS8w8b6rx+riUTe0nORp2TLQ2",
+	"PXGzDx5yxFzdOSMnOuOZVsZgdnY9QP0ZN3AmpAFphMOnOTMW1T0hWaE2oHGYW2rGbsmtBe2W+/vPf//l",
+	"F/OnX//tT+EPv/yyCH/8Q4pn/LWvpOoZDX3F9F/EZEM1a4yOvWAXklWoLjCH7cyAbwnv6cZPL7zmBiOR",
+	"X4fbptdRSARyN0JmMHcvLLko/DSRJ4/+Tz1Ce2y1loGschbFpbtFbx6Acbt5ptStSNUTME2KDiY34zy9",
+	"1nAbyukEx9L8PPXQzgM0+4+zF+9LyCzkZxdhXupL7yqiZVMc0n87dd7QVT9Teb0HPyYcYSCwaIeOEhTK",
+	"Gaw0SL627/yaDWh4KTCi+xG7qS9Vwv69unrDLt68DB6uF/5bjJflgl2qSmeU6awru0IIXPPs1t30isu8",
+	"AG3qPS+1khZwwkOoU/MGwKz+6sWblxFjfTp7tHi8eETVDSB5KWZPZ18uHi2+xMx3u8ILPOelOOeVXZ17",
+	"rnQWKM3nrnWLIQhXEdU2kvmX6GqxarkhuXoiv69J8C8/b/N4wo9vVL6lejZ3SlwYi4oyfPv8Hz6piPjH",
+	"3tBLd52gbX9ssxwfZfPeAkLoLx49SVeCshpRULVZcl+Pl9pI/cVzmpf/Ed2DNwbbrFZ2NfvV/UsD+sKp",
+	"IghzRTZBG26oqUwEq9aE8FHweXS0tX8AWrETr6XCWoHZFcQKcOVLsGcNn2lW6NriH+93P4G5zZ7+/Ove",
+	"21I+r7PvutzvYxDr0vMxkD5N+HTnHTohMQBfU9g+3Hdgf4DZyZHiKplCEZij5zhhCEcYon58wMT9uUfx",
+	"x1oZxyGxMielhCSVFyi9jDLSbafjkt3G7/dlkbX+OSGbLEVmq9BBBOdaJJyFa3UXw18rnI3sX12wyyrL",
+	"0OMbivmdWc4N20BR7F7Ec1zm9Ua+8UuPkhYqLBdUTC63bK00HAko81my3Peq78x+8zQkJVaSjCMXqawz",
+	"DrVvdrFD7kOn75K9WPMbOP/fbSSsVctrITmGknZYWJfc/++bF9/N2ZtX3zlL9ye4fsPwyx0O+R9nz2jp",
+	"s6ttCWevmz5dU3PLeZr6L8FiRpeGsuDZEBpeNQ3hc7CQWcOaMztegYeuE5A8iPEXDf/A56NpB1AYmAcs",
+	"dv9fU4sJLtkXjx6xv4hvdm/2kt91EXsMj1GZBXtmrAa+vsc134ezBFrid0dnKyvghbPz+oXdn+mJCQWe",
+	"XyFBBd94Y8Ddes4tv8Zp4xppNVtxnCn9cT776tGXJ9yMMKwq581+qCJzMaBDma2xsI6gvt6e0RTvBu6d",
+	"xMkSJGbz9+VOCtNqg+wspziRch57AIQ1tYKApiB2+cGknlYuL7vCBYVkOaDLidswIgSBHjIId0npe2Es",
+	"DRz3/af5GizyqJ93ihmwnjWvMKcQnN0qZFZUOSzYT25vQD0YsNvA3IOgbjvTvNfdD1qu/6xAbxvDNa/g",
+	"W63Ws3mKRtOx3I/zdGf9xHb7F71SBy356wNJa1z+NY2D322TtatoIsivt/Wh58yulIGWvlBwYx/KiYgC",
+	"GqJQUZZykihetKbbJIiiUX378D8t38PCp7iITkb2iAt5LYGBtHrLytr//WApgMnNDezLgluHp+e88sX6",
+	"fTdAPjtuo5wGqfyu5kzCJuqD9do72MnFmmYbb/zKF27hF9JqAQkekjpf88g5vvy9YxkzR8Fjnv4Gu1DN",
+	"Hkx9g/nybqE3/CZp0F2wkt+g8wthjlcs4MFGW7jJ1OUGW+xMg4GW/Z7Q4jirvd2NEUc9zbYt+xONOprl",
+	"4825vRefGrw1kZE3NOPrxN6e7oETSPEKNgmwz5lZOSVayQymxA/PJHvJ/yIOJ4wh7iv/wZNIOJyBloey",
+	"jhGCLoiEowF03kNPzzAAZ5qqD9TCHMlQdw+s/cCAB4amsK+OJ7BbgJKoS3bDm/uvgNa9ChUtk/hQoiUO",
+	"IqvHR95CffG7F+0fCMAPHWUI6tOT0/kH+sPL/COy3IMk25V/FQVV0uR+pbDitdF9cDZoo7/T4l/jkbGM",
+	"Rxh2C+UI8RznME2EPqk0qVP74Nt8Yxd9aI/5kTSvwxDmPKrK7HV5+WcofLqtZ0SOZ9C+wvM0bBrXGsOf",
+	"nbTxR5vHdqozdMngPiLfvi9RHnCH5x/WoQj2QYxgv4IbFdv2cY0XMi+VcMo8ViN6b0DoMNVAexnayLIn",
+	"j548lIn4u5+SlbRrlU7NSjxu9/MQgvMUPASHK6ewzzTzCR8geZJ6zbdKJ1sDh1yFH+WtdHor9mJ0RFyZ",
+	"EgN9tTvKyeKAbGcO2QIv43V35Z1+km38el2CbE2Wnga7Ej0rT4xcrUMmUCz+/b4I1uO+pCqpA7Ct/vgk",
+	"aBfGInINbCkkLyiaoKEstkzCHXpJisKwTZQ86osdhFOPCGedHMFUUt8d3DemXrBvO0kzoadrq111Gwtp",
+	"SyfAQ1qoXQx337iC73UaRrtNjTR1H4a+SEM8ZnhCQoqXSdBRnHEcmWe1RWasKApEHCzsYT67crE/h2Kf",
+	"edis2DUTWzuYszW/9Y83fpg6m5V4qrihxsTOrsT+AnUFJLUMlKp+F23OVAxercsCLFB7g4nYajxG/MR2",
+	"YzrP4gJB7S+1huXnmo6T4MB1S4+0CwejOXeCcMGnu1L71QW7oB4UvDAKW0oJSZnHzZj4XQviwrfJmN5y",
+	"SHcfSdwgbfY4DvL5McRXyitzQT03J5ERGjh13jsxRdEN9TtgqKrwuJGLPgo4/0AJ8BObWhdUbBjZWSnz",
+	"Z8LL3m1Wcmqvds+lB5Pnk1z6edSSKKluONbluxOdhHn1dStKhPt8zySfMX1M8M1PRAgDbM/DYRpaoI9/",
+	"EtYX7ref+RFGnoISBkO4r1oRWi/x+x2Ev4dljxOWpUs5iqsx5WEkJ8wgt/vBP3MSJ289HH2Uk9e7kCiz",
+	"BsexBMVTSfADJ3x/NAw434HeKkkZKRjtCHVvD72lAMcj6X273rLoFORQCDsPQFiJsi+O54E6ZRyv3RLs",
+	"5PYYIU0/C/VD8o52yfsp6pza007mPR2FDzQu2Y94Fzn27mhohsqqNZeG00BnHMAL/M7pEJWN0u212pgF",
+	"e4UOslByx6OYcwBvF/1eIgxi/nF8/GutMaEmewD7oi31DYtLOY64ZSteluDnOgLPVg7o81DWh0Msg2Ln",
+	"oYhDkjnL9ZbpSs7Zxn1lo6oi9986Kbp/oD9MbjZ5CA+Ete/PLePuhtPGmg7nlo9OwC3rWNPpuKW3ts4/",
+	"hE5IH9slKsmaksYS2OeopkcZfS//V7CGXoeOUHscA5OaQ6mWiifG0n6zKGDpycyikhoZnulK9rtH31bS",
+	"xBOp0mn2G8yHjtotYChKyDtV3EHek+da91HcmyKPrS802EpLJxOiztuZd8nnbhcZlxkURVS53UlF95nq",
+	"z2h6YpySXkMa5wzvdr84TU56A5Ix4vUtjYNEk4DM1zk197jeMmwgicnqDw6t055gIhvAD9mIRRle7ppv",
+	"mbFcU495vwkKa3pMvAaaY9lFR1QlKpkob3Kfi0A8UQCnvconMh2aDfjxRamqardTyAlYx0OSkRzn/IOu",
+	"pJeL/ZynLk/s8hYNThelUaphAliqlKFz31OlIowA99tKNvFLP7zvcyDN/bK7Od2QflqPuyZdviFKSjRY",
+	"MOqx2HAm1tTlhsoauvASZDPdMKUkTE7Eff2FT53hMgKtnvmWLp+Wis+xf++0JtKR0NBH8Z3k9I0+i4LQ",
+	"jdFIt3lQJNwj5laUvmi3xL5ZYBbsG2VXUbLNrnvKfWdyJO2s8juO7sdRKM35B/c/DAtkdXH4qZB29POX",
+	"uMcBvamF5pHyFBpnWyjnTifupwQmlkxQWyipkilcmX0to/1MhMbRChd4I78j8i4iDyS8vwlPdAcHo/o8",
+	"aHudKNTrVxtj0zSHEZJxthTv0bTLH+62OZIdM3BVdTrfsQta3kKdU4wz1UlYeUrPiuraj9HZgAbm57pQ",
+	"Lz+fuUdN1cKIlz1Bzjg/fcpMt/aAqZOS+s7SaU8MQvWheEdYMUjjITO0j8IpuXWMG4YbdiPuQDbdYBfs",
+	"G8DyOelzJv24bJCqulmluYNf7yS8IaRv72cNfledkuqH3k6dlDuBb6Opcsw1X9oFI2dHR2ITcYb8yqXS",
+	"X8cXnfBy9IVDT5Du/0kySfoz/EMY1Dwox78/QbufVs8/0B+GHBiBbOtCEF+MWFcPJR0W0S1Ole7dC8/L",
+	"I8NxSqeER8g9AbO06jsP/Y+X1BQJ+nSleGbJpK6Ge9QvnAIhakn4KQnsnCjGnH+gPzTh2WlNtwbD5h8o",
+	"nFBy7PvkowlhN7PuXSV73aTnkt4DeRfswlA1A2ZD4ibmqO7ViQ1RVyOsE6sr5aHTHNkqHAeMqUMrhfoD",
+	"N7epiA2tSSChMpmpcrV3FvrsqOLyk1IDzUa9rsLonqTsGeZ9GUTTtdADYCgWQAGWG5CgecEKIW+jDsk4",
+	"vLAefNnknK0UFpGl8aaWaM/jbU9+ba3VElf4fThaCap8eP3pyUXeYSijYS1kqNI5lUjuTfHqY2tvIVM6",
+	"98Fdeoi2XVdh5xUgj8Je9tdbbImd6qXjvhMkKn1isl46u0v9zq46uGeqYqCFTj9GRPTpE1t9J7MhBtbP",
+	"gN76jUx+B2Gh3qvwD/zGmQ7eyGfNcL4V773X1BnjIhNlXYJfqCx0mqxHUCayCaY1uZsVPj+e4nMHPq1h",
+	"cIdjJM8yLnOB4eN7cJkFu/AlnaEBcmuqN6o3GZfsGlqutbmTP6hX95eKxLMunzV7PIVbLcywGVNwEM4d",
+	"/BQ9cPptcytCpZMqSIf6LLAKuem9MMJl4cesnsBz0Rno+t/ZgWG5uT3jaMXCAEfqcp1Iw4lnjnb4jLPP",
+	"toEfdSMA2NaVm9uewvQrbm4v6n3tUGEqYbKeHDrCwdE7JejXz5Xhecgeq23vNFHF4bbY2IAyNKkOONOK",
+	"FMXTL/qw4qAE3NCE22fg5koCdtoWJuM6/9dNvv1s20FPl3WbnHCc7JjpYDNRGJib208SVnILD2R6hBaZ",
+	"3Nweu693H5Wff3D/Gwop1f3oicwPiyzVlzhVVH0QoFdHBOSUGiTi4/gyrCVVP2AJYTsoP2+GD2BxQkAo",
+	"Z1ogLHoSL6Yjtd1J9afOuxjEkLqt6KcgOffhei7tabCr11/Rcq07+W0ABvDmIs/dZ5/RAaYKy7QW+URV",
+	"Dfs5TBP4krBh/k5Pj0zNiPzfNqOKetNNya5omd+ZVgLPoDzD9MjfKq69docjHIByKkxrL/I7niXx7HOQ",
+	"jEfBsaZ7hDsW88FGSIUSvdSbMPs9WuGzFKqfAd7VFRtDUx6n40BUnN9Cg98MBziFITXuybjgZVIJgxku",
+	"1FQ2JMQTH6BqROobS14uGm72rtTqRif9Z7GGMhmHaC/yu3D6eF6Zfa29fjSnauzlVhrb1iv4+jsFGA+D",
+	"FwFjwr6seMIpe2yR6/6TyD639E/Crq7ChKmhUVQXYaieZym+2ZqScGbFGhJjqo51t/to4fyD+9/kPYp+",
+	"NMMdip6HITuh4MQDTPsJzMLS+FrMU2039QwjWl5GU9OcSsYqWYCpx3hTq/Ha3UmtAcIYmjR3nhB9mwU+",
+	"EVcm5jPQadbPnTg1Gqbm6p0EK4eG98meSXL1CPYa70Kj2Wik31LpDCt5yvZQ855Jfm5PrTF+EyLAaP41",
+	"/Si9GlHa3do/zDxoQ3P4n3/92HRw/xAChH4osLvyEH6u7Cr+O30/fgC7HLXeyH1vVf8P9WSYj79+/K8A",
+	"AAD//w==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -1,3 +1,4 @@
+import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import HistoryIcon from "@mui/icons-material/History";
@@ -11,6 +12,7 @@ import { canSeeMembers } from "../features/members/access";
 import { isSetupOpen, setupPath } from "../features/setup/access";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { canSeeTasks } from "../modules/tasks/access";
+import { canSeeProcesses } from "../processes/access";
 
 type TenantPage = { path: string; label: string };
 type TenantCategory = { label: string; icon: ReactNode; pages: TenantPage[] };
@@ -25,6 +27,9 @@ export function tenantCategories(tenant: Tenant): TenantCategory[] {
       pages: [...(canSeeMembers(tenant) ? [{ path: "mitglieder", label: "Mitglieder" }] : []), { path: "bereiche", label: "Bereiche & Ämter" }],
     },
   ];
+  if (canSeeProcesses(tenant)) {
+    categories.unshift({ label: "Abläufe", icon: <AccountTreeOutlinedIcon />, pages: [{ path: "ablaeufe", label: "Alle Abläufe" }] });
+  }
   if (canSeeTasks(tenant)) {
     categories.unshift({
       label: "Aufgaben",

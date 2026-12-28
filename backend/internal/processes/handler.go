@@ -1,0 +1,160 @@
+package processes
+
+import (
+	"context"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+)
+
+type Handler struct {
+	svc *Service
+}
+
+func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
+
+func (h *Handler) ListProcesses(ctx context.Context, req api.ListProcessesRequestObject) (api.ListProcessesResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.Startable(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListProcesses200JSONResponse, 0, len(list))
+	for _, s := range list {
+		out = append(out, api.Process{Key: s.Key, Name: s.Name, Description: s.Description, UnstaffedDepartments: access.DepartmentsToAPI(s.Unstaffed)})
+	}
+	return out, nil
+}
+
+func (h *Handler) ListProcessRuns(ctx context.Context, req api.ListProcessRunsRequestObject) (api.ListProcessRunsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.List(ctx, p, req.Params.IncludeClosed != nil && *req.Params.IncludeClosed)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListProcessRuns200JSONResponse, 0, len(list))
+	for _, r := range list {
+		out = append(out, runToAPI(r))
+	}
+	return out, nil
+}
+
+func (h *Handler) StartProcessRun(ctx context.Context, req api.StartProcessRunRequestObject) (api.StartProcessRunResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.svc.Start(ctx, p, StartInput{Process: req.Body.Process, Title: req.Body.Title, EventDate: req.Body.EventDate.Time})
+	if err != nil {
+		return nil, err
+	}
+	return api.StartProcessRun201JSONResponse(detailToAPI(r)), nil
+}
+
+func (h *Handler) GetProcessRun(ctx context.Context, req api.GetProcessRunRequestObject) (api.GetProcessRunResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.svc.Get(ctx, p, req.RunId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetProcessRun200JSONResponse(detailToAPI(r)), nil
+}
+
+func (h *Handler) UpdateProcessRun(ctx context.Context, req api.UpdateProcessRunRequestObject) (api.UpdateProcessRunResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.svc.Update(ctx, p, req.RunId, req.Body.Version, req.Body.Title, req.Body.EventDate.Time)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateProcessRun200JSONResponse(detailToAPI(r)), nil
+}
+
+func (h *Handler) CloseProcessRun(ctx context.Context, req api.CloseProcessRunRequestObject) (api.CloseProcessRunResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.svc.Close(ctx, p, req.RunId, req.Body.Version, State(req.Body.State))
+	if err != nil {
+		return nil, err
+	}
+	return api.CloseProcessRun200JSONResponse(detailToAPI(r)), nil
+}
+
+func (h *Handler) ActOnProcessStep(ctx context.Context, req api.ActOnProcessStepRequestObject) (api.ActOnProcessStepResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	r, err := h.svc.Act(ctx, p, req.RunId, req.StepId, req.Body.Version, Action(req.Body.Action))
+	if err != nil {
+		return nil, err
+	}
+	return api.ActOnProcessStep200JSONResponse(detailToAPI(r)), nil
+}
+
+func runToAPI(r Run) api.ProcessRun {
+	out := api.ProcessRun{
+		Id: r.ID, Version: r.Version, ProcessName: r.ProcessName, Title: r.Title, EventDate: openapi_types.Date{Time: r.EventDate},
+		State: api.ProcessRunState(r.State), Responsible: *r.person(&r.ResponsibleID), StepsTotal: len(r.Steps),
+	}
+	for _, s := range r.Steps {
+		if !s.open() {
+			out.StepsClosed++
+		}
+	}
+	if next := r.NextStep(); next != nil {
+		out.NextStep = &api.ProcessNextStep{Title: next.Title, Department: departmentToAPI(next.Department), DueDate: dayToAPI(next.DueDate)}
+	}
+	return out
+}
+
+func detailToAPI(r Run) api.ProcessRunDetail {
+	out := api.ProcessRunDetail{Run: runToAPI(r), CanManage: r.CanManage, Steps: make([]api.ProcessStep, 0, len(r.Steps))}
+	for _, s := range r.Steps {
+		out.Steps = append(out.Steps, api.ProcessStep{
+			Id: s.ID, Title: s.Title, Instruction: s.Instruction, Condition: s.Condition, Department: departmentToAPI(s.Department),
+			Light: api.ProcessStepLight(s.Light), DueDate: dayToAPI(s.DueDate), State: api.ProcessStepState(s.State),
+			ClaimedBy: r.person(s.ClaimedBy), ClosedBy: r.person(s.ClosedBy), ClosedAt: s.ClosedAt,
+			CanAct: s.CanAct, CanReopen: s.CanReopen(), WaitingFor: append([]string{}, s.WaitingFor...), ChecksOwnWork: s.ChecksOwnWork,
+		})
+	}
+	return out
+}
+
+func (r Run) person(id *int64) *api.UserRef {
+	if id == nil {
+		return nil
+	}
+	return &api.UserRef{Id: *id, DisplayName: r.Names[*id]}
+}
+
+func departmentToAPI(d *string) *api.Department {
+	if d == nil {
+		return nil
+	}
+	out := api.Department(*d)
+	return &out
+}
+
+func dayToAPI(t *time.Time) *openapi_types.Date {
+	if t == nil {
+		return nil
+	}
+	return &openapi_types.Date{Time: *t}
+}

@@ -77,6 +77,43 @@ type Office struct {
 	Version   int64
 }
 
+type ProcessesRun struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	ProcessKey      string
+	ProcessVersion  int32
+	ProcessName     string
+	OwnerDepartment string
+	Title           string
+	EventDate       time.Time
+	ResponsibleID   int64
+	State           string
+	ClosedAt        *time.Time
+	Version         int64
+	CreatedAt       time.Time
+}
+
+type ProcessesStep struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	RunID       uuid.UUID
+	Position    int32
+	Key         string
+	Title       string
+	Instruction string
+	Condition   *string
+	Department  *string
+	Light       string
+	DueDate     *time.Time
+	AfterSteps  []string
+	ChecksStep  *string
+	State       string
+	ClaimedBy   *int64
+	ClosedBy    *int64
+	ClosedAt    *time.Time
+	DueDays     *int32
+}
+
 type Session struct {
 	TokenHash []byte
 	UserID    int64

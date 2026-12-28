@@ -342,7 +342,7 @@ export type UpdateMemberRequest = {
     active: boolean;
 };
 
-export type ModuleKey = 'surveys' | 'tasks';
+export type ModuleKey = 'surveys' | 'tasks' | 'processes';
 
 export type Module = {
     key: ModuleKey;
@@ -686,6 +686,107 @@ export type PublicSurvey = {
     anonymous: boolean;
 };
 
+export type Process = {
+    key: string;
+    name: string;
+    description: string;
+    /**
+     * Departments with a step that no active person has.
+     */
+    unstaffedDepartments: Array<Department>;
+};
+
+export type ProcessRunTitle = string;
+
+export type ProcessRunState = 'running' | 'completed' | 'cancelled';
+
+export type ProcessStepState = 'open' | 'done' | 'skipped';
+
+/**
+ * red is work of a person, yellow needs a decision or check, green can run automatically one day.
+ */
+export type ProcessStepLight = 'red' | 'yellow' | 'green';
+
+export type ProcessNextStep = {
+    title: string;
+    department?: Department;
+    dueDate?: string;
+};
+
+export type ProcessRun = {
+    id: string;
+    version: Version;
+    processName: string;
+    title: string;
+    eventDate: string;
+    state: ProcessRunState;
+    responsible: UserRef;
+    stepsClosed: number;
+    stepsTotal: number;
+    nextStep?: ProcessNextStep;
+};
+
+export type ProcessStep = {
+    id: string;
+    title: string;
+    instruction: string;
+    /**
+     * When the step is needed. Only then it can be skipped.
+     */
+    condition?: string;
+    department?: Department;
+    light: ProcessStepLight;
+    dueDate?: string;
+    state: ProcessStepState;
+    claimedBy?: UserRef;
+    closedBy?: UserRef;
+    closedAt?: string;
+    /**
+     * Whether the step belongs to the caller and the run is still running.
+     */
+    canAct: boolean;
+    canReopen: boolean;
+    /**
+     * Titles of open steps that come first.
+     */
+    waitingFor: Array<string>;
+    /**
+     * True if the caller did the step that this one checks. Somebody else has to do it then.
+     */
+    checksOwnWork: boolean;
+};
+
+export type ProcessRunDetail = {
+    run: ProcessRun;
+    /**
+     * Whether the caller may change and close the run.
+     */
+    canManage: boolean;
+    steps: Array<ProcessStep>;
+};
+
+export type StartProcessRunRequest = {
+    process: string;
+    title: ProcessRunTitle;
+    eventDate: string;
+};
+
+export type UpdateProcessRunRequest = {
+    version: Version;
+    title: ProcessRunTitle;
+    eventDate: string;
+};
+
+export type CloseProcessRunRequest = {
+    version: Version;
+    state: 'completed' | 'cancelled';
+};
+
+export type ProcessStepActionRequest = {
+    version: Version;
+    action: 'claim' | 'release' | 'complete' | 'skip' | 'reopen';
+};
+
 export type TaskTitle = string;
 
 /**
@@ -969,6 +1070,10 @@ export type SurveyId = string;
 export type TaskId = string;
 
 export type TaskStepId = string;
+
+export type ProcessRunId = string;
+
+export type ProcessStepId = string;
 
 export type AreaId = number;
 
@@ -2165,6 +2270,205 @@ export type AddTaskCommentResponses = {
 };
 
 export type AddTaskCommentResponse = AddTaskCommentResponses[keyof AddTaskCommentResponses];
+
+export type ListProcessesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/processes';
+};
+
+export type ListProcessesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListProcessesError = ListProcessesErrors[keyof ListProcessesErrors];
+
+export type ListProcessesResponses = {
+    /**
+     * Processes in a fixed order.
+     */
+    200: Array<Process>;
+};
+
+export type ListProcessesResponse = ListProcessesResponses[keyof ListProcessesResponses];
+
+export type ListProcessRunsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: {
+        /**
+         * Also return runs that are completed or cancelled.
+         */
+        includeClosed?: boolean;
+    };
+    url: '/api/tenants/{tenantId}/process-runs';
+};
+
+export type ListProcessRunsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListProcessRunsError = ListProcessRunsErrors[keyof ListProcessRunsErrors];
+
+export type ListProcessRunsResponses = {
+    /**
+     * Running ones first, then by event date.
+     */
+    200: Array<ProcessRun>;
+};
+
+export type ListProcessRunsResponse = ListProcessRunsResponses[keyof ListProcessRunsResponses];
+
+export type StartProcessRunData = {
+    body: StartProcessRunRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/process-runs';
+};
+
+export type StartProcessRunErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type StartProcessRunError = StartProcessRunErrors[keyof StartProcessRunErrors];
+
+export type StartProcessRunResponses = {
+    /**
+     * Started run.
+     */
+    201: ProcessRunDetail;
+};
+
+export type StartProcessRunResponse = StartProcessRunResponses[keyof StartProcessRunResponses];
+
+export type GetProcessRunData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        runId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/process-runs/{runId}';
+};
+
+export type GetProcessRunErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetProcessRunError = GetProcessRunErrors[keyof GetProcessRunErrors];
+
+export type GetProcessRunResponses = {
+    /**
+     * Run with its steps.
+     */
+    200: ProcessRunDetail;
+};
+
+export type GetProcessRunResponse = GetProcessRunResponses[keyof GetProcessRunResponses];
+
+export type UpdateProcessRunData = {
+    body: UpdateProcessRunRequest;
+    path: {
+        tenantId: string;
+        runId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/process-runs/{runId}';
+};
+
+export type UpdateProcessRunErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateProcessRunError = UpdateProcessRunErrors[keyof UpdateProcessRunErrors];
+
+export type UpdateProcessRunResponses = {
+    /**
+     * Changed run.
+     */
+    200: ProcessRunDetail;
+};
+
+export type UpdateProcessRunResponse = UpdateProcessRunResponses[keyof UpdateProcessRunResponses];
+
+export type CloseProcessRunData = {
+    body: CloseProcessRunRequest;
+    path: {
+        tenantId: string;
+        runId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/process-runs/{runId}/state';
+};
+
+export type CloseProcessRunErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CloseProcessRunError = CloseProcessRunErrors[keyof CloseProcessRunErrors];
+
+export type CloseProcessRunResponses = {
+    /**
+     * Changed run.
+     */
+    200: ProcessRunDetail;
+};
+
+export type CloseProcessRunResponse = CloseProcessRunResponses[keyof CloseProcessRunResponses];
+
+export type ActOnProcessStepData = {
+    body: ProcessStepActionRequest;
+    path: {
+        tenantId: string;
+        runId: string;
+        stepId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/process-runs/{runId}/steps/{stepId}/actions';
+};
+
+export type ActOnProcessStepErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ActOnProcessStepError = ActOnProcessStepErrors[keyof ActOnProcessStepErrors];
+
+export type ActOnProcessStepResponses = {
+    /**
+     * Changed run.
+     */
+    200: ProcessRunDetail;
+};
+
+export type ActOnProcessStepResponse = ActOnProcessStepResponses[keyof ActOnProcessStepResponses];
 
 export type OpenPublicSurveyData = {
     body: SurveyTokenRequest;

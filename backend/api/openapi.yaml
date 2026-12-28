@@ -785,6 +785,136 @@ paths:
               schema: { $ref: "#/components/schemas/TaskDetail" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/processes:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listProcesses
+      tags: [processes]
+      description: Processes the caller may start.
+      responses:
+        "200":
+          description: Processes in a fixed order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Process" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/process-runs:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listProcessRuns
+      tags: [processes]
+      description: Runs the caller is responsible for or whose departments are involved.
+      parameters:
+        - name: includeClosed
+          in: query
+          description: Also return runs that are completed or cancelled.
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Running ones first, then by event date.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ProcessRun" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startProcessRun
+      tags: [processes]
+      description: Needs a department that may start the process. The caller becomes responsible for the run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartProcessRunRequest" }
+      responses:
+        "201":
+          description: Started run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessRunDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/process-runs/{runId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/ProcessRunId"
+    get:
+      operationId: getProcessRun
+      tags: [processes]
+      description: Runs of other departments are reported as missing.
+      responses:
+        "200":
+          description: Run with its steps.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessRunDetail" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateProcessRun
+      tags: [processes]
+      description: Only for the responsible person. A new event date moves the due dates of open steps.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProcessRunRequest" }
+      responses:
+        "200":
+          description: Changed run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessRunDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/process-runs/{runId}/state:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/ProcessRunId"
+    put:
+      operationId: closeProcessRun
+      tags: [processes]
+      description: Only for the responsible person. Completing needs all steps closed, cancelling skips the open ones. Both are final.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CloseProcessRunRequest" }
+      responses:
+        "200":
+          description: Changed run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessRunDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/process-runs/{runId}/steps/{stepId}/actions:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/ProcessRunId"
+      - $ref: "#/components/parameters/ProcessStepId"
+    post:
+      operationId: actOnProcessStep
+      tags: [processes]
+      description: Only for the department of the step, or for the responsible person if it has none.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProcessStepActionRequest" }
+      responses:
+        "200":
+          description: Changed run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProcessRunDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/public/tenants/{tenantId}/survey:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1126,6 +1256,16 @@ components:
       required: true
       schema: { type: string, format: uuid }
     TaskStepId:
+      name: stepId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProcessRunId:
+      name: runId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ProcessStepId:
       name: stepId
       in: path
       required: true
@@ -1555,7 +1695,7 @@ components:
 
     ModuleKey:
       type: string
-      enum: [surveys, tasks]
+      enum: [surveys, tasks, processes]
     Module:
       type: object
       required: [key, name, description, enabled]
@@ -1862,6 +2002,110 @@ components:
         deadline: { type: string, format: date, description: Last day for answers. }
         closed: { type: boolean, description: The deadline has passed. }
         anonymous: { type: boolean }
+
+    Process:
+      type: object
+      required: [key, name, description, unstaffedDepartments]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        unstaffedDepartments:
+          type: array
+          description: Departments with a step that no active person has.
+          items: { $ref: "#/components/schemas/Department" }
+    ProcessRunTitle:
+      type: string
+      minLength: 1
+      maxLength: 200
+    ProcessRunState:
+      type: string
+      enum: [running, completed, cancelled]
+    ProcessStepState:
+      type: string
+      enum: [open, done, skipped]
+    ProcessStepLight:
+      type: string
+      enum: [red, yellow, green]
+      description: red is work of a person, yellow needs a decision or check, green can run automatically one day.
+    ProcessNextStep:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        department: { $ref: "#/components/schemas/Department" }
+        dueDate: { type: string, format: date }
+    ProcessRun:
+      type: object
+      required: [id, version, processName, title, eventDate, state, responsible, stepsClosed, stepsTotal]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: "#/components/schemas/Version" }
+        processName: { type: string }
+        title: { type: string }
+        eventDate: { type: string, format: date }
+        state: { $ref: "#/components/schemas/ProcessRunState" }
+        responsible: { $ref: "#/components/schemas/UserRef" }
+        stepsClosed: { type: integer }
+        stepsTotal: { type: integer }
+        nextStep: { $ref: "#/components/schemas/ProcessNextStep" }
+    ProcessStep:
+      type: object
+      required: [id, title, instruction, light, state, canAct, canReopen, waitingFor, checksOwnWork]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        instruction: { type: string }
+        condition: { type: string, description: When the step is needed. Only then it can be skipped. }
+        department: { $ref: "#/components/schemas/Department" }
+        light: { $ref: "#/components/schemas/ProcessStepLight" }
+        dueDate: { type: string, format: date }
+        state: { $ref: "#/components/schemas/ProcessStepState" }
+        claimedBy: { $ref: "#/components/schemas/UserRef" }
+        closedBy: { $ref: "#/components/schemas/UserRef" }
+        closedAt: { type: string, format: date-time }
+        canAct: { type: boolean, description: Whether the step belongs to the caller and the run is still running. }
+        canReopen: { type: boolean }
+        waitingFor:
+          type: array
+          description: Titles of open steps that come first.
+          items: { type: string }
+        checksOwnWork: { type: boolean, description: True if the caller did the step that this one checks. Somebody else has to do it then. }
+    ProcessRunDetail:
+      type: object
+      required: [run, canManage, steps]
+      properties:
+        run: { $ref: "#/components/schemas/ProcessRun" }
+        canManage: { type: boolean, description: Whether the caller may change and close the run. }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/ProcessStep" }
+    StartProcessRunRequest:
+      type: object
+      required: [process, title, eventDate]
+      properties:
+        process: { type: string, minLength: 1, maxLength: 50 }
+        title: { $ref: "#/components/schemas/ProcessRunTitle" }
+        eventDate: { type: string, format: date }
+    UpdateProcessRunRequest:
+      type: object
+      required: [version, title, eventDate]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        title: { $ref: "#/components/schemas/ProcessRunTitle" }
+        eventDate: { type: string, format: date }
+    CloseProcessRunRequest:
+      type: object
+      required: [version, state]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        state: { type: string, enum: [completed, cancelled] }
+    ProcessStepActionRequest:
+      type: object
+      required: [version, action]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        action: { type: string, enum: [claim, release, complete, skip, reopen] }
 
     TaskTitle:
       type: string
