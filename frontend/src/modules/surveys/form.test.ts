@@ -1,5 +1,5 @@
 import type { SurveyItem, SurveyValue } from "../../api/gen";
-import { answersToSend, describeItem, duplicate, newItem, pages, problemOf, valueText, visited } from "./form";
+import { answersToSend, describeItem, duplicate, newItem, pages, problemOf, visited } from "./form";
 import cases from "./visited.testdata.json";
 
 const byQuestion = (values: SurveyValue[]) => Object.fromEntries(values.map((v) => [v.questionId, v]));
@@ -46,21 +46,5 @@ describe("duplicate", () => {
     const item = newItem("likert");
     const ids = (i: SurveyItem) => [i.id, ...i.options!.map((o) => o.id), ...i.statements!.map((s) => s.id)];
     expect(new Set([...ids(item), ...ids(duplicate(item))]).size).toBe(14);
-  });
-});
-
-describe("valueText", () => {
-  it("shows answers of every type", () => {
-    const options = [{ id: "a", label: "See" }, { id: "b", label: "Halle" }];
-    const text = (item: Partial<SurveyItem>, value: Partial<SurveyValue>) =>
-      valueText({ id: "q", type: "text", title: "", required: false, ...item }, { questionId: "q", ...value });
-    expect(text({ type: "choice", options }, { optionIds: ["a"], other: "Zelt" })).toBe("See, Sonstiges: Zelt");
-    expect(text({ type: "ranking", options }, { optionIds: ["b", "a"] })).toBe("1. Halle, 2. See");
-    expect(text({ type: "likert", options, statements: [{ id: "s", label: "Schön" }] }, { statements: [{ statementId: "s", optionId: "a" }] })).toBe("Schön: See");
-    expect(text({ type: "date" }, { date: "2027-05-01" })).toBe("01.05.2027");
-    expect(text({ type: "rating", levels: 5 }, { number: 4 })).toBe("4 von 5");
-    expect(text({ type: "nps" }, { number: 0 })).toBe("0");
-    expect(text({ format: "number" }, { number: 0.001 })).toBe("0,001");
-    expect(text({}, { text: "Hallo" })).toBe("Hallo");
   });
 });

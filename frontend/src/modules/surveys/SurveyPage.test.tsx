@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Me, PublicSurvey, Survey, SurveyDistribution, SurveyItem, SurveyResults } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
@@ -145,6 +145,64 @@ describe("SurveyPage", () => {
     expect(screen.getByText("Paul Fantasie")).toBeInTheDocument();
     expect(screen.queryByText("Verteilen")).not.toBeInTheDocument();
     expect(requests().some((r) => r.url.endsWith("/distribution"))).toBe(false);
+  });
+
+  it("shows everything one person answered and moves on to the next", async () => {
+    const form: SurveyItem[] = [
+      { ...items[0]!, options: [options[0]!, { ...options[1]!, goTo: "end" }] },
+      { id: "q2", type: "ranking", title: "Was zuerst?", required: false, options: [{ id: "r1", label: "Kuchen" }, { id: "r2", label: "Salat" }] },
+      { id: "q3", type: "likert", title: "Wie war es?", required: false, options: [{ id: "l1", label: "Gut" }], statements: [{ id: "st1", label: "Musik" }, { id: "st2", label: "Essen" }] },
+      { id: "q4", type: "rating", title: "Sterne?", required: false, levels: 5 },
+      { id: "q5", type: "nps", title: "Empfehlung?", required: false },
+      { id: "q6", type: "date", title: "Wann?", required: false },
+      { id: "q7", type: "text", title: "Wie viele?", required: false, format: "number" },
+      { id: "q8", type: "text", title: "Sonst noch?", required: false },
+    ];
+    const [mia, , joni] = results.answers;
+    const full = [
+      ...chose("o1"), { questionId: "q2", optionIds: ["r2", "r1"] }, { questionId: "q3", statements: [{ statementId: "st1", optionId: "l1" }] },
+      { questionId: "q4", number: 4 }, { questionId: "q5", number: 0 }, { questionId: "q6", date: "2027-05-01" }, { questionId: "q7", number: 0.001 },
+    ];
+    open("/vereine/t1/umfragen/s1", {
+      [`GET ${api}`]: { ...survey, items: form, status: "closed" }, [`GET ${api}/distribution`]: distribution,
+      [`GET ${api}/results`]: { ...results, answers: [{ ...mia!, values: full }, joni!] },
+    });
+    fireEvent.click(await screen.findByRole("link", { name: "Antwort von Mia Fantasie ansehen" }));
+
+    expect(await screen.findByText("Antwort 1 von 2")).toBeInTheDocument();
+    expect(screen.queryByText(/Gezählte Antworten/)).not.toBeInTheDocument();
+    const answerTo = (title: string) => screen.getByRole("heading", { name: title }).parentElement!;
+    expect(within(answerTo("1. Kommst du?")).getByRole("img", { name: "Gewählt" }).closest("li")).toHaveTextContent("Ja");
+    expect(within(answerTo("2. Was zuerst?")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["1Salat", "2Kuchen"]);
+    expect(within(answerTo("3. Wie war es?")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["MusikGut", "EssenKeine Antwort"]);
+    expect(answerTo("4. Sterne?")).toHaveTextContent("4 von 5");
+    expect(answerTo("5. Empfehlung?")).toHaveTextContent("0 von 10");
+    expect(answerTo("6. Wann?")).toHaveTextContent("01.05.2027");
+    expect(answerTo("7. Wie viele?")).toHaveTextContent("0,001");
+    expect(answerTo("8. Sonst noch?")).toHaveTextContent("Keine Antwort");
+
+    fireEvent.click(screen.getByRole("button", { name: "Nächste Antwort" }));
+    expect(await screen.findByText("Antwort 2 von 2")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Joni Jung" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nächste Antwort" })).toBeDisabled();
+    // Joni's answer led to the end, so nothing else was asked.
+    expect(screen.queryByRole("heading", { name: /Was zuerst/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Gesamtes Ergebnis" }));
+    expect(await screen.findByText(/Gezählte Antworten/)).toBeInTheDocument();
+  });
+
+  it("explains links to answers that do not exist", async () => {
+    open("/vereine/t1/umfragen/s1?antwort=weg", { [`GET ${api}`]: { ...survey, status: "closed" }, [`GET ${api}/results`]: results, [`GET ${api}/distribution`]: distribution });
+    expect(await screen.findByText("Diese Antwort gibt es nicht")).toBeInTheDocument();
+  });
+
+  it("hides the answer of a person once access is withdrawn", async () => {
+    const { queryClient, routes } = open("/vereine/t1/umfragen/s1?antwort=a3", { [`GET ${api}`]: { ...survey, status: "closed" }, [`GET ${api}/results`]: results });
+    expect(await screen.findByRole("heading", { name: "Joni Jung" })).toBeInTheDocument();
+    delete routes[`GET ${api}/results`];
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(screen.queryByText("Joni Jung")).not.toBeInTheDocument());
   });
 
   it("removes names and answers once access is withdrawn", async () => {

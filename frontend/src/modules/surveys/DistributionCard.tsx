@@ -7,7 +7,6 @@ import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Typography from "@mui/material/Typography";
@@ -19,7 +18,7 @@ import type { Survey } from "../../api/gen";
 import { getSurveyDistributionOptions, recordSurveyReminderMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { TablePager } from "../../shared/TablePager";
+import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
 import { surveyLink, surveyMessage } from "./message";
 import { useReloadSurvey } from "./queries";
@@ -107,8 +106,8 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                   ? "Die Umfrage ist anonym. Deshalb stehen hier immer alle Eingeladenen, auch wenn sie schon geantwortet haben."
                   : "Hier steht, wem noch keine Antwort zugeordnet ist. Prüfe vor einer Erinnerung die nicht zugeordneten Antworten unten."}
               </Typography>
-              <TableContainer>
-                <Table size="small">
+              <PagedList label={survey.anonymous ? "Eingeladen" : "Ohne zugeordnete Antwort"} pager={pages.pager} variant="embedded">
+                <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
                       <TableCell>{survey.anonymous ? "Eingeladen" : "Ohne zugeordnete Antwort"}</TableCell>
@@ -129,8 +128,7 @@ export function DistributionCard({ survey }: { survey: Survey }) {
                     ))}
                   </TableBody>
                 </Table>
-              </TableContainer>
-              <TablePager {...pages.pager} />
+              </PagedList>
             </>
           )}
         </Stack>

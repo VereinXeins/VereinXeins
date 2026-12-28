@@ -69,7 +69,7 @@ export function AppShell() {
   );
 
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh" }}>
+    <Box sx={{ display: "flex", minHeight: "100dvh" }}>
       <AppBar
         data-color-scheme="dark"
         position="fixed"
@@ -122,7 +122,7 @@ export function AppShell() {
 
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
         <Toolbar sx={{ display: { md: hideNav ? "flex" : "none" } }} />
-        <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 }, px: { xs: 2, md: 5 } }}>
+        <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 }, px: { xs: 2, md: 5 }, "--page-inset": { xs: "104px", sm: "112px", md: "96px" } }}>
           <Outlet />
         </Container>
       </Box>

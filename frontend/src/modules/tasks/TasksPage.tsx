@@ -2,10 +2,8 @@ import AddIcon from "@mui/icons-material/Add";
 import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Card from "@mui/material/Card";
 import CircularProgress from "@mui/material/CircularProgress";
 import MenuItem from "@mui/material/MenuItem";
-import Stack from "@mui/material/Stack";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
@@ -19,8 +17,8 @@ import { listAreasOptions, listTasksOptions } from "../../api/gen/@tanstack/reac
 import { useMe, useTenant } from "../../features/auth/session";
 import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { PageHeader } from "../../shared/PageHeader";
-import { TablePager } from "../../shared/TablePager";
+import { ListPage } from "../../shared/ListPage";
+import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
 import { isMine } from "./access";
 import { dueFilterLabel, filterTasks, needsClosed, parseTaskFilters, statusFilterLabel, type TaskFilters } from "./filters";
@@ -87,34 +85,31 @@ function TasksFrame({ tab, error, loading, children }: { tab: "mine" | "all"; er
   const [creating, setCreating] = useState(false);
 
   return (
-    <>
-      <PageHeader
-        icon={<TaskAltOutlinedIcon />}
-        title="Aufgaben"
-        description="Was ist zu tun, wer kümmert sich und bis wann?"
-        action={
-          canCreate && (
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
-              Aufgabe anlegen
-            </Button>
-          )
-        }
-      />
-      <Tabs value={tab} textColor="inherit" indicatorColor="secondary" aria-label="Ansicht" sx={{ mb: 2.5 }}>
+    <ListPage
+      icon={<TaskAltOutlinedIcon />}
+      title="Aufgaben"
+      description="Was ist zu tun, wer kümmert sich und bis wann?"
+      action={
+        canCreate && (
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
+            Aufgabe anlegen
+          </Button>
+        )
+      }
+    >
+      <Tabs value={tab} textColor="inherit" indicatorColor="secondary" aria-label="Ansicht" sx={{ flexShrink: 0 }}>
         <Tab value="mine" label="Meine Aufgaben" component={Link} to={base} />
         <Tab value="all" label="Alle Aufgaben" component={Link} to={`${base}/alle`} />
       </Tabs>
-      <Stack spacing={2}>
-        <ErrorAlert error={error ?? areas.error} />
-        {loading && <CircularProgress />}
-        {areas.data?.length === 0 ? (
-          <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
-        ) : (
-          children
-        )}
-      </Stack>
+      <ErrorAlert error={error ?? areas.error} />
+      {loading && <CircularProgress />}
+      {areas.data?.length === 0 ? (
+        <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
+      ) : (
+        children
+      )}
       {creating && <TaskDialog onClose={() => setCreating(false)} />}
-    </>
+    </ListPage>
   );
 }
 
@@ -124,10 +119,9 @@ function PagedTasks({ tasks, empty }: { tasks: Task[]; empty: ReactNode }) {
     return empty;
   }
   return (
-    <Card>
+    <PagedList label="Aufgaben" pager={pages.pager}>
       <TaskList tasks={pages.rows} />
-      <TablePager {...pages.pager} />
-    </Card>
+    </PagedList>
   );
 }
 
@@ -170,7 +164,7 @@ function Filters({ tasks, filters, onChange }: { tasks: Task[]; filters: TaskFil
   };
 
   return (
-    <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" } }}>
+    <Box sx={{ display: "grid", gap: { xs: 1.5, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" } }}>
       {select("Bereich", "bereich", "Alle Bereiche", areaOptions)}
       {select("Person", "person", "Alle Personen", [["niemand", "Ohne verantwortliche Person"], ...people])}
       {select("Status", "status", "Nicht abgeschlossen", Object.entries(statusFilterLabel))}
