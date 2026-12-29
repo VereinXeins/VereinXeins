@@ -41,6 +41,8 @@ Bei der Umsetzung dazugekommen, noch zu bestätigen:
 - **Ämter besetzen ohne Admin:** Die Liste der Konten bleibt Admins vorbehalten. Wer `areas.manage` hat, bekommt über `GET …/office-holders` die Namen der aktiven Konten, sonst nichts über sie.
 - **Umfrage starten:** verlangt weiter, Mitglieder lesen zu dürfen. Ein Ressort mit nur `surveys.create` kann anlegen, aber nicht starten.
 - **Neu ernannte Admins** kommen nicht von selbst in „Verwaltung“; wer das Konto anlegt, ordnet das Ressort zu. Das ändert sich frühestens mit der Seite „Ressorts & Rechte“.
+- **Bereiche für Admins:** `…/areas` liefert auch Admins nur, was sie öffnen dürfen. Zum Zuordnen unter „Konten“ gibt es `GET …/assignable-areas` nur für Admins.
+- **Zweiter Admin in der Ersteinrichtung:** vorbelegt mit den eigenen Ressorts des Vereins, die die anlegende Person hat (in der Regel „Verwaltung“), nicht mit Standardressorts.
 - **Kanäle:** Die Seite öffnet sich mit `channels.manage` oder `mailbox.manage` und zeigt jeden Teil nur mit seinem Recht.
 
 ## Regeln für alle Aufgaben

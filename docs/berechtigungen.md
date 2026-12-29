@@ -44,13 +44,13 @@ Ressorts regeln außerdem, wer einen Prozess anstoßen darf und wem dessen Schri
 
 ### Admins
 
-Admin ist ein fester Schalter am Konto (`admin`, sonst `contributor`), kein Recht. Admins verwalten Konten und Ressorts und führen die Ersteinrichtung des Vereins durch; das können sie nicht verlieren. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
+Admin ist ein fester Schalter am Konto (`admin`, sonst `contributor`), kein Recht. Admins verwalten Konten und Ressorts, öffnen die Ersteinrichtung des Vereins, überspringen ihre Schritte und schließen sie ab; das können sie nicht verlieren. Was in den Schritten angelegt wird (Bereiche, Ämter, Mitglieder, Kanäle), braucht das jeweilige Recht. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
 
-Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nicht von selbst in „Verwaltung“. Wer das Konto anlegt, ordnet das Ressort zu.
+Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nicht von selbst in „Verwaltung“. Wer das Konto anlegt, ordnet das Ressort zu. Der „zweite Admin“ aus der Ersteinrichtung ist mit den eigenen Ressorts des Vereins vorbelegt, die die anlegende Person selbst hat.
 
 ### Bereiche
 
-Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Admins sehen unter „Konten“ und in der Liste der Bereiche alle Bereiche, um sie zuordnen zu können; die Ämter fremder Bereiche sehen sie nur mit `areas.manage`.
+Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Admins sehen unter „Konten“ die Namen aller Bereiche, um sie zuordnen zu können. Auf „Bereiche & Ämter“ sehen auch sie nur zugeordnete Bereiche, alle erst mit `areas.manage`.
 
 ### Umfragen
 
@@ -128,7 +128,8 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Kanäle des Vereins lesen | Mitglied | – | – |
 | Kanäle ein- und ausschalten, Hinweis ändern | `channels.manage` | – | – |
 | Postfach des Vereins sehen, ändern, mit Microsoft verbinden, testen, entfernen | `mailbox.manage`; das Passwort sieht niemand, eine Anmeldung bei Microsoft schließt nur ab, wer sie begonnen hat | – | – |
-| Bereiche auflisten | Mitglied: zugeordnete aktive; Admin oder `areas.manage`: alle | – | – |
+| Bereiche auflisten | Mitglied: zugeordnete aktive; `areas.manage`: alle | – | – |
+| Namen aller Bereiche lesen, um sie Konten zuzuordnen (`…/assignable-areas`) | Admin | – | – |
 | Bereich anlegen, ändern, (de)aktivieren | `areas.manage` | – | – |
 | Ämter eines Bereichs lesen | Mitglied in zugeordneten aktiven Bereichen; `areas.manage` in allen | – | – |
 | Ämter anlegen, ändern, löschen; dafür die Namen der aktiven Konten lesen | `areas.manage` | – | – |
@@ -160,7 +161,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 - Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.
 - „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat.
-- Ein deaktivierter Bereich verschwindet sofort für alle, die ihn nur zugeordnet haben. Wer `areas.manage` hat, sieht ihn weiter und kann ihn reaktivieren; Admins sehen ihn in der Liste, um Zuordnungen zu pflegen.
+- Ein deaktivierter Bereich verschwindet sofort für alle, die ihn nur zugeordnet haben. Wer `areas.manage` hat, sieht ihn weiter und kann ihn reaktivieren; Admins sehen ihn unter „Konten“, um Zuordnungen zu pflegen.
 
 ## Offen für die nächsten Fachbereiche
 

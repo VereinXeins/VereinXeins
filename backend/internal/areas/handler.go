@@ -26,6 +26,18 @@ func (h *Handler) ListAreas(ctx context.Context, req api.ListAreasRequestObject)
 	return api.ListAreas200JSONResponse(AreasToAPI(areas)), nil
 }
 
+func (h *Handler) ListAssignableAreas(ctx context.Context, req api.ListAssignableAreasRequestObject) (api.ListAssignableAreasResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	areas, err := h.svc.Assignable(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAssignableAreas200JSONResponse(AreasToAPI(areas)), nil
+}
+
 func (h *Handler) GetOverview(ctx context.Context, _ api.GetOverviewRequestObject) (api.GetOverviewResponseObject, error) {
 	a, err := access.MustAccount(ctx)
 	if err != nil {

@@ -65,7 +65,7 @@ Startkatalog, abgeleitet aus der heutigen Matrix:
 
 Ohne Recht für alle Mitglieder des Vereins: eigenes Profil, Übersicht, Kanäle lesen, Bereiche und Ämter lesen, soweit zugeordnet.
 
-Wo heute „oder Admin“ steht, tritt ein Recht an die Stelle: `areas.manage` sieht und ändert alle Bereiche, auch inaktive; `tasks.manage` gilt in allen Bereichen, und wer es hat, kann überall verantwortlich sein oder vertreten. Admins sehen unter „Konten“ weiter alle Bereiche, um sie zuzuordnen, auch sich selbst.
+Wo heute „oder Admin“ steht, tritt ein Recht an die Stelle: `areas.manage` sieht und ändert alle Bereiche, auch inaktive; `tasks.manage` gilt in allen Bereichen, und wer es hat, kann überall verantwortlich sein oder vertreten. Admins sehen unter „Konten“ weiter die Namen aller Bereiche, um sie zuzuordnen, auch sich selbst; auf „Bereiche & Ämter“ sehen sie ohne `areas.manage` nur die zugeordneten.
 
 Ein verwaltendes Recht schließt das Lesen ein: `members.manage` genügt, wo `members.read` verlangt ist, `tasks.manage`, wo `tasks.read` oder `tasks.create` verlangt ist. Eine Umfrage zu starten verlangt außer `surveys.create` im Ressort auch, Mitglieder lesen zu dürfen, weil der Start die Eingeladenen festlegt.
 

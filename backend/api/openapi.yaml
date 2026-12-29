@@ -1297,7 +1297,7 @@ paths:
       operationId: listAreas
       x-access: { members: true }
       tags: [areas]
-      description: Areas visible to the caller. Admins also see inactive areas.
+      description: Areas whose offices and tasks the caller may open. Inactive ones only for those who manage areas.
       responses:
         "200":
           description: Areas.
@@ -1343,6 +1343,24 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Area" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/assignable-areas:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listAssignableAreas
+      x-access: { admin: true }
+      tags: [areas]
+      description: All areas by name, also inactive ones, for assigning them to accounts.
+      responses:
+        "200":
+          description: Areas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Area" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/tenants/{tenantId}/office-holders:

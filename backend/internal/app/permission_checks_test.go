@@ -86,8 +86,13 @@ func TestAdminsWithoutDepartmentOnlyManageAccounts(t *testing.T) {
 	admin.mustDo(http.StatusOK, "GET", "/t/users", nil, nil)
 	admin.mustDo(http.StatusOK, "GET", "/t/departments", nil, nil)
 	createDepartment(admin, "Festausschuss")
-	if got := listAreas(admin); len(got) != 2 {
-		t.Fatalf("an admin assigns areas under accounts and sees %d of 2", len(got))
+	var assignable []api.Area
+	admin.mustDo(http.StatusOK, "GET", "/t/assignable-areas", nil, &assignable)
+	if len(assignable) != 2 {
+		t.Fatalf("an admin assigns areas under accounts and is offered %d of 2", len(assignable))
+	}
+	if got := listAreas(admin); len(got) != 0 {
+		t.Fatalf("an admin without areas lists %+v, although their offices and tasks are closed to them", got)
 	}
 
 	admin.expectMissing("Mitglieder lesen", "GET", "/t/members", nil)

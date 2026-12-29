@@ -39,7 +39,7 @@ async function openDialog(listed: User) {
     "fetch",
     vi.fn((input: Request) => {
       const path = new URL(input.url).pathname;
-      const body = path.endsWith("/auth/me") ? me : path.endsWith("/users") ? [listed] : path.endsWith("/areas") ? [] : path.endsWith("/departments") ? departments : listed;
+      const body = path.endsWith("/auth/me") ? me : path.endsWith("/users") ? [listed] : path.endsWith("areas") ? [] : path.endsWith("/departments") ? departments : listed;
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
     }),
   );
@@ -65,6 +65,9 @@ describe("UserDialog", () => {
     expect(screen.queryByText(/Admins sehen alle Bereiche/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Bereiche" })).toBeEnabled();
     expect(screen.getByText("Aufgaben und Ämter dieser Bereiche sind sichtbar.")).toBeInTheDocument();
+    const requested = vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url).pathname);
+    expect(requested).toContain("/api/tenants/t1/assignable-areas");
+    expect(requested).not.toContain("/api/tenants/t1/areas");
   });
 
   it("warns about lost offices and refreshes them after deactivating", async () => {

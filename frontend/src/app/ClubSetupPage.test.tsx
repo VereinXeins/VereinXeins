@@ -120,6 +120,26 @@ describe("club setup", () => {
     expect(within(await screen.findByRole("dialog")).getByLabelText("Rolle")).toHaveTextContent("Admin");
   });
 
+  it("gives the second admin the own departments of who creates the account, not the standard ones", async () => {
+    const departments = [
+      { key: "board", version: 1, name: "Vorstand", standard: true, active: true },
+      { key: "d-admin", version: 1, name: "Verwaltung", standard: false, active: true },
+    ];
+    open("/vereine/t1/einrichtung?schritt=personen", { departments: ["board", "d-admin"], grants: [granted("board"), granted("d-admin")] }, { "/api/tenants/t1/departments": departments });
+    fireEvent.click(await screen.findByRole("button", { name: "Zweiten Admin anlegen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText("Verwaltung")).toBeInTheDocument();
+    expect(dialog.queryByText("Vorstand")).not.toBeInTheDocument();
+  });
+
+  it("shows the steps to an admin without permissions and asks for nothing they may not read", async () => {
+    open("/vereine/t1/einrichtung", { departments: [], grants: [] });
+    expect(await step("Verein und Bereiche")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const requested = vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url).pathname);
+    expect(requested).not.toContain("/api/tenants/t1/members");
+  });
+
   it("counts the channels a club uses", async () => {
     const channels = [{ channel: "email", version: 2, used: true, note: "" }, { channel: "signal", version: 1, used: false, note: "" }];
     open("/vereine/t1/einrichtung?schritt=kanaele", {}, { "/api/tenants/t1/channels": channels });

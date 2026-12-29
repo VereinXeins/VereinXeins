@@ -27,19 +27,20 @@ import { canControl, sharedAccountHint } from "./control";
 type Props = {
   user?: User;
   initialRole?: Role;
+  initialDepartments?: Department[];
   areas: Area[];
   onClose: () => void;
   onCreated: (result: UserWithTemporaryPassword) => void;
 };
 
-export function UserDialog({ user, initialRole = "contributor", areas, onClose, onCreated }: Props) {
+export function UserDialog({ user, initialRole = "contributor", initialDepartments = [], areas, onClose, onCreated }: Props) {
   const me = useMe();
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState(user?.username ?? "");
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [role, setRole] = useState<Role>(user?.role ?? initialRole);
-  const [departments, setDepartments] = useState<Department[]>(user?.departments ?? []);
+  const [departments, setDepartments] = useState<Department[]>(user?.departments ?? initialDepartments);
   const [active, setActive] = useState(user?.active ?? true);
   const [areaIds, setAreaIds] = useState<number[]>(user?.areaIds ?? []);
   const known = useDepartments(tenantId);
@@ -138,7 +139,7 @@ export function UserDialog({ user, initialRole = "contributor", areas, onClose, 
                   helperText={
                     departments.some(inactive)
                       ? "Inaktive Ressorts zählen zurzeit nicht. Einmal entfernt, lassen sie sich erst nach dem Aktivieren wieder zuordnen."
-                      : "Wofür die Person im Verein zuständig ist. Unabhängig von der Rolle, auch bei Admins."
+                      : "Bestimmen, was die Person darf. Auch Admins dürfen außer Konten und Ressorts nur, was ihre Ressorts erlauben."
                   }
                 />
               )}

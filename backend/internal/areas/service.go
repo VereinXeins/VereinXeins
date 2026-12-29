@@ -23,11 +23,24 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
-// List returns the areas shown in the area overview. Admins also see inactive areas so they can reactivate them.
+// List returns the areas shown in the area overview. Who manages areas also sees inactive ones to reactivate them.
 func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Area, error) {
 	var list []store.Area
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
 		list, err = Listed(ctx, q, p)
+		return err
+	})
+	return list, err
+}
+
+// Assignable lists every area by name, also inactive ones, for admins who assign them to accounts.
+func (s *Service) Assignable(ctx context.Context, p access.Principal) ([]store.Area, error) {
+	if err := access.RequireAdmin(p); err != nil {
+		return nil, err
+	}
+	var list []store.Area
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
+		list, err = All(ctx, q, p)
 		return err
 	})
 	return list, err
@@ -38,10 +51,10 @@ func All(ctx context.Context, q *store.Queries, p access.Principal) ([]store.Are
 	return q.ListAreas(ctx, p.TenantID)
 }
 
-// Listed returns the areas p may see by name: the assigned active ones, or all of them, also inactive, for
-// who manages areas and for admins, who assign them to accounts. It takes part in the transaction of the caller.
+// Listed returns the areas whose offices p may open: the assigned active ones, or all of them, also inactive,
+// for who manages areas. It takes part in the transaction of the caller.
 func Listed(ctx context.Context, q *store.Queries, p access.Principal) (list []store.Area, err error) {
-	if p.IsAdmin() || p.Has(PermManage) {
+	if p.Has(PermManage) {
 		list, err = q.ListAreas(ctx, p.TenantID)
 	} else {
 		list, err = access.AssignedAreas(ctx, q, p)

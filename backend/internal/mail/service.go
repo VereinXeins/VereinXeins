@@ -253,7 +253,7 @@ func (s *Service) Delete(ctx context.Context, p access.Principal) error {
 	})
 }
 
-// Test sends a mail to the signed-in admin. Only a mailbox that passed may be used for mails to members.
+// Test sends a mail to the signed-in person. Only a mailbox that passed may be used for mails to members.
 func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error) {
 	if err := access.Require(p, PermManage); err != nil {
 		return Mailbox{}, err
