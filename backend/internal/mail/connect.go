@@ -33,7 +33,7 @@ type login struct {
 
 // StartMicrosoftLogin returns the address where the admin signs in with the account of the club.
 func (s *Service) StartMicrosoftLogin(ctx context.Context, p access.Principal) (string, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return "", err
 	}
 	if s.microsoft == nil {
@@ -59,7 +59,7 @@ func (s *Service) StartMicrosoftLogin(ctx context.Context, p access.Principal) (
 
 // ConnectMicrosoft exchanges the code from Microsoft for a lasting login and makes the account the mailbox of the club.
 func (s *Service) ConnectMicrosoft(ctx context.Context, p access.Principal, code, state string) (Mailbox, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return Mailbox{}, err
 	}
 	if s.microsoft == nil {

@@ -83,9 +83,9 @@ type Colleague struct {
 	ID          int64
 	DisplayName string
 	Active      bool
-	admin       bool
 	areaIDs     []int64
 	departments []access.Department
+	permissions []string
 }
 
 // HasDepartment is false for deactivated accounts, which keep their departments.
@@ -93,9 +93,15 @@ func (c Colleague) HasDepartment(d access.Department) bool {
 	return c.Active && slices.Contains(c.departments, d)
 }
 
-// CanAccess tells whether the person can see the area and what belongs to it.
-func (c Colleague) CanAccess(area store.Area) bool {
-	return c.Active && (c.admin || area.Active && slices.Contains(c.areaIDs, area.ID))
+// Has is false for deactivated accounts, like HasDepartment.
+func (c Colleague) Has(permission string) bool {
+	return c.Active && slices.Contains(c.permissions, permission)
+}
+
+// CanAccess tells whether the person can see the area and what belongs to it: assigned to the active area, or
+// holding the permission that opens all areas.
+func (c Colleague) CanAccess(area store.Area, everywhere string) bool {
+	return c.Has(everywhere) || c.Active && area.Active && slices.Contains(c.areaIDs, area.ID)
 }
 
 // Directory lists all accounts of the tenant by name, including deactivated ones. It takes part in the
@@ -107,7 +113,7 @@ func Directory(ctx context.Context, q *store.Queries, p access.Principal) ([]Col
 	}
 	out := make([]Colleague, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active, admin: r.Admin, areaIDs: r.AreaIds, departments: access.DepartmentsFromStrings(r.Departments)})
+		out = append(out, Colleague{ID: r.ID, DisplayName: r.DisplayName, Active: r.Active, areaIDs: r.AreaIds, departments: access.DepartmentsFromStrings(r.Departments), permissions: r.Permissions})
 	}
 	return out, nil
 }

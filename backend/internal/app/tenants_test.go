@@ -57,12 +57,29 @@ func addMember(e *env, tenant uuid.UUID, userID int64, role api.Role) {
 
 const memberPassword = "eigenes-passwort"
 
-// signIn creates an account in the first tenant and signs it in with its own password.
+// administrationOf returns the department new tenants get for their admins.
+func administrationOf(admin *client) api.Department {
+	admin.env.t.Helper()
+	for _, d := range listDepartments(admin) {
+		if d.Name == "Verwaltung" {
+			return d.Key
+		}
+	}
+	admin.env.t.Fatal("the tenant has no department for admins")
+	return ""
+}
+
+// signIn creates an account in the first tenant and signs it in with its own password. Admins join the
+// department for admins, as the first one does.
 func signIn(admin *client, username string, role api.Role) (*client, api.User) {
 	admin.env.t.Helper()
+	departments := []api.Department{}
+	if role == api.Admin {
+		departments = append(departments, administrationOf(admin))
+	}
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: username + "@example.org", DisplayName: username, Role: role, Departments: []api.Department{}, AreaIds: []int64{},
+		Username: username + "@example.org", DisplayName: username, Role: role, Departments: departments, AreaIds: []int64{},
 	}, &created)
 	c := admin.env.client()
 	c.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: created.User.Username, Password: *created.TemporaryPassword}, nil)
@@ -241,7 +258,7 @@ func TestLastAdminIsProtectedPerTenant(t *testing.T) {
 	addMember(e, second, adminID(admin), api.Admin)
 	e.tenant = second
 
-	setActive(admin, berta, false)
+	setActive(admin, getUser(admin, berta.Id), false)
 	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/t/users/%d", adminID(admin)), api.UpdateUserRequest{
 		Version: 1, DisplayName: "Ada Admin", Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
 	})

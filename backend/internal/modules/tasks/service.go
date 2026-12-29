@@ -188,7 +188,7 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 	}
 	var out []Person
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
-		area, err := access.RequireArea(ctx, q, p, areaID)
+		area, err := access.RequireArea(ctx, q, p, areaID, PermManage)
 		if err != nil {
 			return err
 		}
@@ -197,7 +197,7 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 			return err
 		}
 		for _, c := range people {
-			if c.CanAccess(area) {
+			if c.CanAccess(area, PermManage) {
 				out = append(out, Person{ID: c.ID, Name: c.DisplayName, HasAccess: true})
 			}
 		}
@@ -373,7 +373,7 @@ func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before
 // checkReferences leaves alone what an edit does not touch, so a task stays editable after someone has lost access.
 func checkReferences(ctx context.Context, q *store.Queries, p access.Principal, before *store.TasksTask, in Input) error {
 	moved := before == nil || before.AreaID != in.AreaID
-	area, err := access.RequireArea(ctx, q, p, in.AreaID)
+	area, err := access.RequireArea(ctx, q, p, in.AreaID, PermManage)
 	if err != nil {
 		return err
 	}
@@ -394,7 +394,7 @@ func checkReferences(ctx context.Context, q *store.Queries, p access.Principal, 
 		return err
 	}
 	canTakeOver := func(id *int64) bool {
-		return id == nil || slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && c.CanAccess(area) })
+		return id == nil || slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && c.CanAccess(area, PermManage) })
 	}
 	keepsResponsible := !moved && equal(before.ResponsibleID, in.ResponsibleID)
 	keepsDeputy := !moved && equal(before.DeputyID, in.DeputyID)

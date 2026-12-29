@@ -130,7 +130,17 @@ func newProcessEnv(t *testing.T) processEnv {
 	return pe
 }
 
+// giveDepartments replaces the departments of an account, except the one for admins.
 func giveDepartments(admin *client, userID int64, departments ...api.Department) {
+	admin.env.t.Helper()
+	user := getUser(admin, userID)
+	if administration := administrationOf(admin); slices.Contains(user.Departments, administration) {
+		departments = append(departments, administration)
+	}
+	onlyDepartments(admin, userID, departments...)
+}
+
+func onlyDepartments(admin *client, userID int64, departments ...api.Department) {
 	admin.env.t.Helper()
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", userID), withDepartments(getUser(admin, userID), append([]api.Department{}, departments...)...), nil)
 }

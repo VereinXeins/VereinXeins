@@ -180,16 +180,14 @@ func RequireOperator(a Account) error {
 	return nil
 }
 
-// VisibleAreas returns the areas p works in: all active areas for admins, assigned active areas otherwise.
-func VisibleAreas(ctx context.Context, q *store.Queries, p Principal) ([]store.Area, error) {
-	if p.IsAdmin() {
-		return q.ListActiveAreas(ctx, p.TenantID)
-	}
+// AssignedAreas returns the active areas the account is assigned to. Being admin adds none.
+func AssignedAreas(ctx context.Context, q *store.Queries, p Principal) ([]store.Area, error) {
 	return q.ListActiveAreasForUser(ctx, store.ListActiveAreasForUserParams{TenantID: p.TenantID, UserID: p.ID})
 }
 
-// RequireArea loads an area and checks that p may access it. Admins may also access inactive areas.
-func RequireArea(ctx context.Context, q *store.Queries, p Principal, areaID int64) (store.Area, error) {
+// RequireArea loads an area and checks that p may access it: an active area p is assigned to, or any area,
+// also an inactive one, with the permission everywhere. An empty everywhere opens nothing.
+func RequireArea(ctx context.Context, q *store.Queries, p Principal, areaID int64, everywhere string) (store.Area, error) {
 	area, err := q.GetArea(ctx, store.GetAreaParams{TenantID: p.TenantID, ID: areaID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return store.Area{}, apperr.NotFound("Bereich nicht gefunden.")
@@ -197,15 +195,15 @@ func RequireArea(ctx context.Context, q *store.Queries, p Principal, areaID int6
 	if err != nil {
 		return store.Area{}, fmt.Errorf("get area: %w", err)
 	}
-	if p.IsAdmin() {
+	if everywhere != "" && p.Has(everywhere) {
 		return area, nil
 	}
 
-	visible, err := q.ListActiveAreasForUser(ctx, store.ListActiveAreasForUserParams{TenantID: p.TenantID, UserID: p.ID})
+	assigned, err := AssignedAreas(ctx, q, p)
 	if err != nil {
 		return store.Area{}, fmt.Errorf("list user areas: %w", err)
 	}
-	for _, a := range visible {
+	for _, a := range assigned {
 		if a.ID == areaID {
 			return area, nil
 		}

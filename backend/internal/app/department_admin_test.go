@@ -323,3 +323,17 @@ func createDepartmentIn(admin *client, tenant uuid.UUID, name string) api.Depart
 	admin.mustDo(http.StatusCreated, "POST", tenantPath(tenant, "departments"), api.CreateDepartmentRequest{Name: name}, &d)
 	return d
 }
+
+func TestNewDepartmentsStartWithCollaboration(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	created := createDepartment(admin, "Festausschuss")
+	if got := permissionsOf(e, e.tenant, created.Key); !slices.Equal(got, collaboration) {
+		t.Fatalf("a new department has %v", got)
+	}
+	var page api.AuditPage
+	admin.mustDo(http.StatusOK, "GET", "/t/audit?limit=1", nil, &page)
+	if got := fmt.Sprint(page.Entries[0].Details); page.Entries[0].Action != "department.created" || !strings.Contains(got, "members.read") {
+		t.Fatalf("the permissions are not recorded: %s", got)
+	}
+}

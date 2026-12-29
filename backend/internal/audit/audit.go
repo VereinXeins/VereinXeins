@@ -75,7 +75,7 @@ type Page struct {
 }
 
 func (s *Service) List(ctx context.Context, p access.Principal, limit int, before *int64) (Page, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermRead); err != nil {
 		return Page{}, err
 	}
 	var rows []store.ListAuditEntriesRow

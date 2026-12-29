@@ -22,7 +22,7 @@ type directory struct {
 
 func loadDirectory(ctx context.Context, q *store.Queries, p access.Principal) (directory, error) {
 	dir := directory{areas: map[int64]store.Area{}, offices: map[int64]string{}, people: map[int64]users.Colleague{}}
-	readable, err := areas.Readable(ctx, q, p)
+	readable, err := readableAreas(ctx, q, p)
 	if err != nil {
 		return directory{}, err
 	}
@@ -62,12 +62,27 @@ func (d directory) dropInactiveAreas() {
 	}
 }
 
+// readableAreas are the assigned active areas, or all of them, also inactive, for who manages all tasks.
+func readableAreas(ctx context.Context, q *store.Queries, p access.Principal) ([]store.Area, error) {
+	var out []store.Area
+	var err error
+	if p.Has(PermManage) {
+		out, err = areas.All(ctx, q, p)
+	} else {
+		out, err = access.AssignedAreas(ctx, q, p)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list areas: %w", err)
+	}
+	return out, nil
+}
+
 func (d directory) person(id *int64, area store.Area) *Person {
 	if id == nil {
 		return nil
 	}
 	c := d.people[*id]
-	return &Person{ID: *id, Name: c.DisplayName, HasAccess: c.CanAccess(area)}
+	return &Person{ID: *id, Name: c.DisplayName, HasAccess: c.CanAccess(area, PermManage)}
 }
 
 // task expects a row of an area the caller may read.

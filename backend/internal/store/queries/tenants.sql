@@ -87,11 +87,16 @@ JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.user_id = $2;
 
 -- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+SELECT u.id, u.display_name, m.active,
        ARRAY(SELECT md.department_key FROM membership_departments md
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
              ORDER BY lower(d.name), d.key)::text[] AS departments,
+       ARRAY(SELECT DISTINCT dp.permission FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             JOIN department_permissions dp ON dp.tenant_id = d.tenant_id AND dp.department_key = d.key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
+             ORDER BY dp.permission)::text[] AS permissions,
        ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id

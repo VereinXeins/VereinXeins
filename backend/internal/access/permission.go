@@ -3,6 +3,9 @@ package access
 import (
 	"fmt"
 	"slices"
+	"sync/atomic"
+
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 )
 
 // Permission is one thing a department can be allowed to do. Packages announce theirs like modules their manifest.
@@ -90,4 +93,39 @@ func (p Principal) Has(permission string) bool {
 // HasIn is for permissions that only count for the department they come from.
 func (p Principal) HasIn(d Department, permission string) bool {
 	return slices.ContainsFunc(p.Grants, func(g Grant) bool { return g.Department == d && slices.Contains(g.Permissions, permission) })
+}
+
+var permissionNames atomic.Pointer[Catalog]
+
+// ShowNames lets refusals name a permission the way people see it in the app. Checks themselves never need the catalogue.
+func ShowNames(c Catalog) { permissionNames.Store(&c) }
+
+func nameOf(permission string) string {
+	if c := permissionNames.Load(); c != nil {
+		if p, ok := c.Find(permission); ok {
+			return p.Name
+		}
+	}
+	return permission
+}
+
+// Require passes if a department of p has one of the permissions. The refusal names the first, which is the
+// smallest that would do.
+func Require(p Principal, permissions ...string) error {
+	if slices.ContainsFunc(permissions, p.Has) {
+		return nil
+	}
+	return missing(permissions[0])
+}
+
+// RequireIn is for what a department may only do for itself.
+func RequireIn(p Principal, d Department, permission string) error {
+	if p.HasIn(d, permission) {
+		return nil
+	}
+	return missing(permission)
+}
+
+func missing(permission string) error {
+	return apperr.Forbidden(fmt.Sprintf("Dafür fehlt dir das Recht „%s“. Admins eures Vereins können es einem deiner Ressorts geben.", nameOf(permission)))
 }

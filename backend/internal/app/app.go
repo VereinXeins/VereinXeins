@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
@@ -84,6 +85,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 	if err != nil {
 		return nil, err
 	}
+	access.ShowNames(catalog)
 	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SessionIdleTTL: opts.SessionIdleTTL, SetupCode: opts.SetupCode, Logger: logger, Catalog: catalog})
 	if err != nil {
 		return nil, err

@@ -192,12 +192,19 @@ func (s *Service) Create(ctx context.Context, p access.Principal, name string) (
 		if err != nil {
 			return fmt.Errorf("create department: %w", err)
 		}
+		// Until admins choose the permissions themselves, a new department can do what own ones always could.
+		permissions := s.catalog.Collaboration()
+		if err := permit(ctx, q, p.TenantID, out.Key, permissions); err != nil {
+			return err
+		}
+		after := state(out)
+		after["permissions"] = permissions
 		return audit.Record(ctx, q, p, audit.Entry{
 			Action:     "department.created",
 			EntityType: "department",
 			EntityID:   out.Key,
 			Summary:    fmt.Sprintf("Ressort %q angelegt", out.Name),
-			Details:    map[string]any{"after": state(out)},
+			Details:    map[string]any{"after": after},
 		})
 	})
 	return out, err
