@@ -7,7 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 )
 
 func withDepartments(u api.User, departments ...api.Department) api.UpdateUserRequest {
@@ -84,5 +88,69 @@ func TestDepartmentsBelongToOneTenant(t *testing.T) {
 		if len(u.Departments) != 0 {
 			t.Errorf("departments leaked into another tenant: %+v", u)
 		}
+	}
+}
+
+func standardDepartments(e *env, tenant uuid.UUID) []string {
+	e.t.Helper()
+	rows, err := e.owner.Query(e.t.Context(), `SELECT name FROM departments WHERE tenant_id = $1 AND standard AND active`, tenant)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	slices.Sort(names)
+	return names
+}
+
+// In byte order, as slices.Sort leaves them.
+var standardDepartmentNames = []string{
+	"Arbeitseinsätze", "Finanzen", "Infrastruktur & Material", "Jugend", "Mitgliederverwaltung",
+	"Sponsoring", "Sport", "Veranstaltungen", "Vorstand", "Öffentlichkeitsarbeit",
+}
+
+func TestNewTenantsGetTheStandardDepartments(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	if got := standardDepartments(e, e.tenant); !slices.Equal(got, standardDepartmentNames) {
+		t.Fatalf("first tenant has %v", got)
+	}
+
+	var created api.CreatedTenant
+	admin.mustDo(http.StatusCreated, "POST", "/api/platform/tenants", api.CreateTenantRequest{
+		Name: "Zweitverein", Kind: api.Club, AdminUsername: "zoe@example.org", AdminDisplayName: "Zoe",
+	}, &created)
+	if got := standardDepartments(e, created.Tenant.Id); !slices.Equal(got, standardDepartmentNames) {
+		t.Fatalf("second tenant has %v", got)
+	}
+}
+
+func TestMigrationKeepsAssignments(t *testing.T) {
+	e := newEnv(t)
+	setupAdmin(t, e)
+	url := e.owner.Config().ConnString()
+	if err := database.MigrateTo(url, 26); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(`UPDATE memberships SET departments = '{board,youth}'`)
+	if err := database.MigrateTo(url, 27); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := e.owner.Query(t.Context(), `SELECT department_key FROM membership_departments WHERE tenant_id = $1 ORDER BY 1`, e.tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(keys, []string{"board", "youth"}) {
+		t.Fatalf("assignments after the migration: %v", keys)
+	}
+	if got := standardDepartments(e, e.tenant); !slices.Equal(got, standardDepartmentNames) {
+		t.Fatalf("departments after the migration: %v", got)
 	}
 }

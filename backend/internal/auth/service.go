@@ -19,6 +19,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/clientip"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
@@ -153,6 +154,9 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 		tenant, err := q.CreateTenant(ctx, store.CreateTenantParams{ID: tenantID, Name: tenantName, Kind: in.TenantKind})
 		if err != nil {
 			return fmt.Errorf("create tenant: %w", err)
+		}
+		if err := departments.CreateStandard(ctx, q, tenant.ID); err != nil {
+			return err
 		}
 		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin), Departments: []string{}}); err != nil {
 			return fmt.Errorf("create membership: %w", err)

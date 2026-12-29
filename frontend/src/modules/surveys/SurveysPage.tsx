@@ -26,7 +26,8 @@ import { listSurveysOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
 import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { departmentLabel, formatDate, targetGroupLabel } from "../../shared/format";
+import { useDepartments } from "../../features/departments/useDepartments";
+import { formatDate, targetGroupLabel } from "../../shared/format";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
@@ -142,10 +143,11 @@ const statusBorder: Record<SurveyStatus, string> = { draft: "divider", running: 
 type SurveyCardProps = { survey: Survey; tenant: Tenant; responsible: boolean; onAction: (action: Action) => void };
 
 function SurveyCard({ survey, tenant, responsible, onAction }: SurveyCardProps) {
+  const departments = useDepartments(tenant.id);
   const started = survey.status !== "draft";
   const questions = survey.items.filter((i) => i.type !== "section");
   const facts = [
-    { icon: <BusinessCenterOutlinedIcon />, text: `Ressort ${departmentLabel[survey.department]}` },
+    { icon: <BusinessCenterOutlinedIcon />, text: `Ressort ${departments.nameOf(survey.department)}` },
     { icon: <PersonOutlinedIcon />, text: `Verantwortlich: ${survey.responsible.displayName}` },
     survey.deadline && {
       icon: <EventOutlinedIcon />,

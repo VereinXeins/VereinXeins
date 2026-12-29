@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import type { Me, User } from "../../api/gen";
+import type { DepartmentInfo, Me, User } from "../../api/gen";
 import { listOfficesQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
@@ -26,12 +26,19 @@ const me: Me = {
   tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [] }],
 };
 
+const departments: DepartmentInfo[] = [
+  { key: "board", version: 1, name: "Vorstand", standard: true, active: true },
+  { key: "youth", version: 1, name: "Jugend", standard: true, active: true },
+  { key: "d1", version: 1, name: "Festausschuss", standard: false, active: true },
+  { key: "d2", version: 2, name: "Chronik", standard: false, active: false },
+];
+
 async function openDialog(listed: User) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request) => {
       const path = new URL(input.url).pathname;
-      const body = path.endsWith("/auth/me") ? me : path.endsWith("/users") ? [listed] : path.endsWith("/areas") ? [] : listed;
+      const body = path.endsWith("/auth/me") ? me : path.endsWith("/users") ? [listed] : path.endsWith("/areas") ? [] : path.endsWith("/departments") ? departments : listed;
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
     }),
   );
@@ -71,7 +78,7 @@ describe("UserDialog", () => {
 
     const field = screen.getByRole("combobox", { name: "Ressorts" });
     fireEvent.mouseDown(field);
-    expect(screen.getAllByRole("option")).toHaveLength(10);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Vorstand", "Jugend", "Festausschuss"]);
     fireEvent.click(screen.getByRole("option", { name: "Vorstand" }));
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -79,6 +86,12 @@ describe("UserDialog", () => {
     const requests = vi.mocked(fetch).mock.calls.map(([input]) => input as Request);
     const put = requests.find((r) => r.method === "PUT");
     expect(await put?.clone().json()).toMatchObject({ departments: ["youth", "board"] });
+  });
+
+  it("keeps an assigned inactive department and says that it does not count", async () => {
+    await openDialog({ ...user, departments: ["youth", "d2"] });
+    expect(await screen.findByText("Chronik (inaktiv)")).toBeInTheDocument();
+    expect(screen.getByText(/Inaktive Ressorts zählen zurzeit nicht/)).toBeInTheDocument();
   });
 
   it("does not let tenant admins rename accounts used elsewhere", async () => {

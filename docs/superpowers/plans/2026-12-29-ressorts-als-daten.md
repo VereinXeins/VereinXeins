@@ -22,6 +22,8 @@
 | Löschen | Gibt es nicht. |
 | Prozesse | `processes.Definition.Validate` prüft weiter gegen die zehn Standardressorts. |
 | Bestehende Vereine | Die Migration legt für jeden Verein die zehn Standardressorts an und überträgt die Zuordnungen. |
+| Row-Level Security | Bei der Umsetzung geändert: `departments` und `membership_departments` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung die Ressorts aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Die Regel unten gilt für sie nicht. |
+| Vorherige Version | Bei der Umsetzung ergänzt: `departments.Reconcile` gleicht bei jedem Start ab, was die vorherige Version nach der Migration noch geschrieben hat. Damit entfällt die Lücke während des Deployments. |
 
 ## Regeln für alle Aufgaben
 
@@ -40,7 +42,7 @@
 
 ---
 
-### Aufgabe 1: Tabellen, Standardressorts, neue Vereine
+### Task 1: Tabellen, Standardressorts, neue Vereine
 
 **Dateien:** `migrations/000027_departments_as_data.{up,down}.sql`, `store/queries/departments.sql`, `internal/departments/service.go`, `internal/access/department.go`, `auth/service.go`, `tenants/service.go`, `app/isolation_test.go`, `app/departments_test.go`
 
@@ -56,7 +58,7 @@
 - [ ] `CreateStandard` in beiden Stellen aufrufen, die `q.CreateTenant` nutzen, in derselben Transaktion.
 - [ ] Tests grün, `make gen-check`, Commit `feat: store departments per tenant`.
 
-### Aufgabe 2: Ressorts lesen und verwalten
+### Task 2: Ressorts lesen und verwalten
 
 **Dateien:** `backend/api/openapi.yaml`, `internal/departments/{service,handler}.go`, `app/app.go`, `app/departments_test.go`
 
@@ -81,7 +83,7 @@
 - [ ] Tests rot, dann Spezifikation, `make gen`, Queries, Service, Handler. Eindeutigkeit über den Index; den Verstoß in `conflict` übersetzen.
 - [ ] Tests grün, Commit `feat: manage the departments of a tenant`.
 
-### Aufgabe 3: Zuordnung über die neue Tabelle
+### Task 3: Zuordnung über die neue Tabelle
 
 **Dateien:** `store/queries/tenants.sql`, `internal/access/access.go`, `internal/users/service.go`, `internal/devseed/*`, `app/departments_test.go`, `app/members_test.go`
 
@@ -94,7 +96,7 @@
 - [ ] Tests rot, umsetzen. Die Reihenfolge der Schlüssel folgt der Liste aus Aufgabe 2; `access.SortDepartments` entfällt, wo die Abfrage sortiert.
 - [ ] Tests grün, Commit `feat: assign departments from the list of the tenant`.
 
-### Aufgabe 4: Umfragen und Abläufe mit Ressorts des Vereins
+### Task 4: Umfragen und Abläufe mit Ressorts des Vereins
 
 **Dateien:** `modules/surveys/{service,handler}.go`, `processes/{service,handler}.go`, `app/surveys_test.go`, `app/processes_test.go`
 
@@ -104,7 +106,7 @@
 - [ ] Tests: `TestSurveysRunForCustomDepartments` (anlegen und starten mit eigenem Ressort); `TestSurveysOfInactiveDepartmentsCannotStart` (Entwurf anlegen, Ressort deaktivieren: Start 403 mit der heutigen Meldung, Lesen geht weiter; eine laufende Umfrage nimmt weiter Antworten an); in `processes_test.go` ein Konto mit eigenem Ressort: sieht und startet nichts.
 - [ ] Tests rot, umsetzen, grün. Commit `feat: run surveys for own departments`.
 
-### Aufgabe 5: Oberfläche
+### Task 5: Oberfläche
 
 **Dateien:** `frontend/src/features/departments/{DepartmentsPage,DepartmentDialog,useDepartments}.tsx` mit Tests, `app/router.tsx`, `app/tenantPages.tsx`, `shared/format.ts`, `features/users/UserDialog.tsx`, `features/users/UsersPage.tsx`, `features/profile/OwnTenants.tsx`, `modules/surveys/*`, `processes/*`
 
@@ -117,7 +119,7 @@
 - [ ] In Hell und Dunkel und bei 390 px Breite ansehen.
 - [ ] Tests grün, Commit `feat: manage departments in the app`.
 
-### Aufgabe 6: Demodaten und Doku
+### Task 6: Demodaten und Doku
 
 **Dateien:** `devseed/club.go`, `devseed/devseed_test.go`, `docs/architektur.md`, `docs/berechtigungen.md`, `docs/adr/0019-rechte-je-ressort.md`, `docs/adr/README.md`
 

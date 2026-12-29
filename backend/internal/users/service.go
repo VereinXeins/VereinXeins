@@ -17,6 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
@@ -135,10 +136,6 @@ func PrepareMember(ctx context.Context, in CreateInput) (_ NewMember, err error)
 	if !in.Role.Valid() {
 		return NewMember{}, apperr.Invalid("Unbekannte Rolle.")
 	}
-	in.Departments, err = validDepartments(in.Departments)
-	if err != nil {
-		return NewMember{}, err
-	}
 	password, hash, err := newTemporaryPassword(ctx)
 	if err != nil {
 		return NewMember{}, err
@@ -153,6 +150,10 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 		return User{}, "", fmt.Errorf("lock accounts: %w", err)
 	}
 	areaIDs, err := validAreaIDs(ctx, q, p, m.in.AreaIDs)
+	if err != nil {
+		return User{}, "", err
+	}
+	departments, err := validDepartments(ctx, q, p, m.in.Departments, nil)
 	if err != nil {
 		return User{}, "", err
 	}
@@ -173,12 +174,15 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 	if err != nil {
 		return User{}, "", fmt.Errorf("find or create account: %w", err)
 	}
-	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(m.in.Role), Departments: toStrings(m.in.Departments)})
+	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(m.in.Role), Departments: toStrings(departments)})
 	if database.IsUniqueViolation(err) {
 		return User{}, "", apperr.Conflict("Diese Person hat hier bereits ein Konto.")
 	}
 	if err != nil {
 		return User{}, "", fmt.Errorf("create membership: %w", err)
+	}
+	if err := setDepartments(ctx, q, p, account.ID, departments); err != nil {
+		return User{}, "", err
 	}
 	if err := setAreas(ctx, q, p, account.ID, areaIDs); err != nil {
 		return User{}, "", err
@@ -198,7 +202,7 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 		EntityType: "user",
 		EntityID:   audit.ID(account.ID),
 		Summary:    summary,
-		Details:    map[string]any{"role": m.in.Role, "departments": m.in.Departments, "areaIds": areaIDs, "existingAccount": exists},
+		Details:    map[string]any{"role": m.in.Role, "departments": departments, "areaIds": areaIDs, "existingAccount": exists},
 	})
 	if err != nil {
 		return User{}, "", err
@@ -247,16 +251,12 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 	if !in.Role.Valid() {
 		return User{}, apperr.Invalid("Unbekannte Rolle.")
 	}
-	departments, err := validDepartments(in.Departments)
-	if err != nil {
-		return User{}, err
-	}
 	if id == p.ID && !in.Active {
 		return User{}, apperr.Invalid("Du kannst dein eigenes Konto nicht deaktivieren.")
 	}
 
 	var user User
-	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		if err := q.LockAccounts(ctx); err != nil {
 			return fmt.Errorf("lock accounts: %w", err)
 		}
@@ -272,9 +272,14 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 		if err != nil {
 			return err
 		}
+		beforeDepartments := access.DepartmentsFromStrings(before.Departments)
+		departments, err := validDepartments(ctx, q, p, in.Departments, beforeDepartments)
+		if err != nil {
+			return err
+		}
 		renamed := before.User.DisplayName != displayName
 		unchanged := !renamed && before.MemberRole == string(in.Role) && before.MemberActive == in.Active &&
-			slices.Equal(before.Departments, toStrings(departments)) && slices.Equal(beforeAreas, areaIDs)
+			slices.Equal(beforeDepartments, departments) && slices.Equal(beforeAreas, areaIDs)
 		if !unchanged {
 			if err := apperr.CheckVersion(before.MemberVersion, in.Version); err != nil {
 				return err
@@ -314,6 +319,9 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			if err != nil {
 				return fmt.Errorf("update membership: %w", err)
 			}
+			if err := setDepartments(ctx, q, p, id, departments); err != nil {
+				return err
+			}
 		}
 		if !in.Active {
 			if err := q.DeleteSessionsWithoutAccess(ctx, id); err != nil {
@@ -341,8 +349,8 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			Summary:    "Konto geändert",
 			Details: map[string]any{
 				"nameChanged": renamed,
-				"before":      map[string]any{"role": before.MemberRole, "active": before.MemberActive, "departments": before.Departments, "areaIds": nonNil(beforeAreas)},
-				"after":       map[string]any{"role": after.MemberRole, "active": after.MemberActive, "departments": after.Departments, "areaIds": areaIDs},
+				"before":      map[string]any{"role": before.MemberRole, "active": before.MemberActive, "departments": beforeDepartments, "areaIds": nonNil(beforeAreas)},
+				"after":       map[string]any{"role": after.MemberRole, "active": after.MemberActive, "departments": departments, "areaIds": areaIDs},
 			},
 		})
 	})
@@ -459,13 +467,41 @@ func getMember(ctx context.Context, q *store.Queries, p access.Principal, id int
 	return m, nil
 }
 
-func validDepartments(in []access.Department) ([]access.Department, error) {
+// validDepartments returns the chosen departments in the order of the list of the tenant.
+// An inactive department can stay with whoever has it, but cannot be given to anyone new.
+func validDepartments(ctx context.Context, q *store.Queries, p access.Principal, in, before []access.Department) ([]access.Department, error) {
+	known, err := departments.List(ctx, q, p.TenantID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]access.Department, 0, len(in))
+	for _, d := range known {
+		key := access.Department(d.Key)
+		if !slices.Contains(in, key) {
+			continue
+		}
+		if !d.Active && !slices.Contains(before, key) {
+			return nil, apperr.Invalid(fmt.Sprintf("Das Ressort %q ist nicht aktiv.", d.Name))
+		}
+		out = append(out, key)
+	}
 	for _, d := range in {
-		if !d.Valid() {
+		if !slices.Contains(out, d) {
 			return nil, apperr.Invalid("Unbekanntes Ressort.")
 		}
 	}
-	return access.SortDepartments(in), nil
+	return out, nil
+}
+
+func setDepartments(ctx context.Context, q *store.Queries, p access.Principal, userID int64, keys []access.Department) error {
+	if err := q.ClearMembershipDepartments(ctx, store.ClearMembershipDepartmentsParams{TenantID: p.TenantID, UserID: userID}); err != nil {
+		return fmt.Errorf("clear departments: %w", err)
+	}
+	err := q.AddMembershipDepartments(ctx, store.AddMembershipDepartmentsParams{TenantID: p.TenantID, UserID: userID, Keys: toStrings(keys)})
+	if err != nil {
+		return fmt.Errorf("set departments: %w", err)
+	}
+	return nil
 }
 
 func toStrings(departments []access.Department) []string {

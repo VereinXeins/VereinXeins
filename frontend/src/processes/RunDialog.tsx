@@ -16,7 +16,7 @@ import { getProcessRunOptions, startProcessRunMutation, updateProcessRunMutation
 import { useTenant } from "../features/auth/session";
 import { DialogHeader } from "../shared/DialogHeader";
 import { ErrorAlert } from "../shared/ErrorAlert";
-import { departmentLabel, formatDate } from "../shared/format";
+import { formatDate, standardDepartmentLabel } from "../shared/format";
 import { LatestState } from "../shared/LatestState";
 import { useEditBase } from "../shared/useEditBase";
 import { runsPath } from "./access";
@@ -59,7 +59,7 @@ export function StartRunDialog({ processes, onClose }: { processes: Process[]; o
       </TextField>
       {process && process.unstaffedDepartments.length > 0 && (
         <Alert severity="warning">
-          Diese Ressorts haben Schritte, aber noch niemanden, der sie erledigt: {process.unstaffedDepartments.map((d) => departmentLabel[d]).join(", ")}. Du kannst trotzdem starten. Admins ordnen Ressorts unter „Konten“ zu.
+          Diese Ressorts haben Schritte, aber noch niemanden, der sie erledigt: {process.unstaffedDepartments.map((d) => standardDepartmentLabel[d] ?? d).join(", ")}. Du kannst trotzdem starten. Admins ordnen Ressorts unter „Konten“ zu.
         </Alert>
       )}
     </RunForm>

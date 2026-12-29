@@ -47,10 +47,10 @@ func (d Definition) Validate() error {
 	if d.Key == "" || d.Name == "" || d.Version < 1 {
 		return errors.New("key, name and version are required")
 	}
-	if !d.Owner.Valid() {
+	if !d.Owner.IsStandard() {
 		return fmt.Errorf("unknown owner %q", d.Owner)
 	}
-	if len(d.StartedBy) == 0 || slices.ContainsFunc(d.StartedBy, func(s access.Department) bool { return !s.Valid() }) {
+	if len(d.StartedBy) == 0 || slices.ContainsFunc(d.StartedBy, func(s access.Department) bool { return !s.IsStandard() }) {
 		return errors.New("startedBy needs known departments")
 	}
 	if len(d.Steps) == 0 {
@@ -73,7 +73,7 @@ func (s Step) validate(earlier map[string]Step) error {
 	if _, taken := earlier[s.Key]; taken {
 		return errors.New("key is used twice")
 	}
-	if s.Department != "" && !s.Department.Valid() {
+	if s.Department != "" && !s.Department.IsStandard() {
 		return fmt.Errorf("unknown department %q", s.Department)
 	}
 	if !slices.Contains([]Light{Red, Yellow, Green}, s.Light) {

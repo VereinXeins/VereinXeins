@@ -22,7 +22,7 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0016](0016-lebenszyklus-und-loeschung.md) | Lebenszyklus, Löschung und personenbezogene Daten im Protokoll | angenommen, teilweise umgesetzt |
 | [0017](0017-prozessschicht.md) | Gemeinsame Schicht für Prozesse über Kern und Modulen | angenommen, teilweise umgesetzt |
 | [0018](0018-hintergrundauftraege-und-mails.md) | Hintergrundaufträge mit River und E-Mail-Versand | angenommen |
-| [0019](0019-rechte-je-ressort.md) | Rechte je Ressort statt fester Rollen | vorgeschlagen |
+| [0019](0019-rechte-je-ressort.md) | Rechte je Ressort statt fester Rollen | angenommen, teilweise umgesetzt |
 
 ## Ablauf
 

@@ -1,6 +1,6 @@
 # 0019: Rechte je Ressort
 
-- **Status:** vorgeschlagen
+- **Status:** angenommen, Umsetzung schrittweise
 - **Datum:** 2026-12-29
 
 ## Kontext
@@ -117,6 +117,8 @@ Je Punkt ein eigener PR, der für sich live gehen kann. Migrationen erst erweite
 3. Seite „Ressorts & Rechte“ mit Zurücksetzen und Vorschlägen
 4. Schritt in der Ersteinrichtung
 5. Rolle Zuarbeit und alte Spalten entfernen; [berechtigungen.md](../berechtigungen.md) neu fassen, F3 beantworten
+
+Umgesetzt ist Punkt 1. `departments` und `membership_departments` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung die Ressorts aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist.
 
 ## Konsequenzen
 

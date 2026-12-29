@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/config"
@@ -86,6 +87,9 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
+	if err := departments.Reconcile(ctx, pool); err != nil {
+		return err
+	}
 
 	var offered []processes.Definition
 	if cfg.SampleProcess {

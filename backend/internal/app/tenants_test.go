@@ -19,6 +19,10 @@ func addTenant(e *env, name string, userID int64, role api.Role) uuid.UUID {
 	if _, err := e.owner.Exec(ctx, "INSERT INTO tenants (id, name, kind) VALUES ($1, $2, 'club')", id, name); err != nil {
 		e.t.Fatal(err)
 	}
+	if _, err := e.owner.Exec(ctx, `INSERT INTO departments (tenant_id, key, name, standard)
+		SELECT $1, key, name, true FROM departments WHERE standard AND tenant_id = (SELECT min(tenant_id::text)::uuid FROM departments)`, id); err != nil {
+		e.t.Fatal(err)
+	}
 	addMember(e, id, userID, role)
 	return id
 }

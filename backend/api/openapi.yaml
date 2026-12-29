@@ -204,6 +204,63 @@ paths:
               schema: { $ref: "#/components/schemas/TenantSetup" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/departments:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listDepartments
+      tags: [departments]
+      description: The ten standard departments in their fixed order, then the own ones by name, including inactive ones. Every member of the club may read them.
+      responses:
+        "200":
+          description: Departments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/DepartmentInfo" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createDepartment
+      tags: [departments]
+      description: Adds an own department. Admins only. Names are unique within the club, ignoring case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateDepartmentRequest" }
+      responses:
+        "201":
+          description: Created department.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepartmentInfo" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/departments/{department}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - name: department
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Department" }
+    put:
+      operationId: updateDepartment
+      tags: [departments]
+      description: Renames an own department or switches it off and on. Admins only. Standard departments cannot be changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateDepartmentRequest" }
+      responses:
+        "200":
+          description: Updated department.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepartmentInfo" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/channels:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1602,8 +1659,41 @@ components:
 
     Department:
       type: string
-      enum: [board, finance, sports, youth, events, work_duties, public_relations, membership, facilities, sponsoring]
-      description: What an account is responsible for in one tenant. Independent of Role.
+      minLength: 1
+      maxLength: 40
+      description: >-
+        Key of a department of the tenant: what an account is responsible for there, independent of Role.
+        The standard departments are board, finance, sports, youth, events, work_duties, public_relations, membership,
+        facilities and sponsoring; own departments have a generated key.
+
+    DepartmentName:
+      type: string
+      minLength: 1
+      maxLength: 60
+
+    DepartmentInfo:
+      type: object
+      required: [key, version, name, standard, active]
+      properties:
+        key: { $ref: "#/components/schemas/Department" }
+        version: { $ref: "#/components/schemas/Version" }
+        name: { $ref: "#/components/schemas/DepartmentName" }
+        standard: { type: boolean, description: "Processes name these. They cannot be renamed or switched off." }
+        active: { type: boolean, description: "An inactive department stays assigned but does not count." }
+
+    CreateDepartmentRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/DepartmentName" }
+
+    UpdateDepartmentRequest:
+      type: object
+      required: [version, name, active]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        name: { $ref: "#/components/schemas/DepartmentName" }
+        active: { type: boolean }
 
     TenantName:
       type: string

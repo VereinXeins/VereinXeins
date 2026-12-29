@@ -13,6 +13,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
@@ -89,6 +90,9 @@ func (s *Service) Create(ctx context.Context, a access.Account, in CreateInput) 
 			return err
 		}
 
+		if err := departments.CreateStandard(ctx, q, id); err != nil {
+			return err
+		}
 		// The platform event had to be written before, because now only rows of the new tenant are accessible.
 		if err := q.SetTenant(ctx, id.String()); err != nil {
 			return fmt.Errorf("set tenant: %w", err)

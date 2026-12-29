@@ -17,6 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
@@ -171,7 +172,14 @@ func (s *seeder) createAccounts(ctx context.Context) error {
 		return fmt.Errorf("%q: %w", admin, err)
 	}
 
-	for _, c := range demoContributors {
+	own, err := departments.NewService(s.pool).Create(ctx, s.principals[admin], ownDepartment)
+	if err != nil {
+		return fmt.Errorf("department %q: %w", ownDepartment, err)
+	}
+	for i, c := range demoContributors {
+		if i == len(demoContributors)-1 {
+			c.departments = append(slices.Clone(c.departments), access.Department(own.Key))
+		}
 		ids := make([]int64, 0, len(c.areas))
 		for _, name := range c.areas {
 			ids = append(ids, s.areaIDs[name])

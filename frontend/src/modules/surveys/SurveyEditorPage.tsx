@@ -39,7 +39,8 @@ import { canSeeMembers } from "../../features/members/access";
 import { ActionBar } from "../../shared/ActionBar";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { departmentLabel, targetGroupLabel } from "../../shared/format";
+import { useDepartments } from "../../features/departments/useDepartments";
+import { targetGroupLabel } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
 import { PageHeader } from "../../shared/PageHeader";
 import { TargetGroupPicker } from "../../shared/TargetGroupPicker";
@@ -77,6 +78,7 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
   const [base] = useState(survey);
   const tenant = useTenant();
   const { id: tenantId, departments } = tenant;
+  const { nameOf } = useDepartments(tenantId);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState(base?.name ?? "");
@@ -194,7 +196,7 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
                   fields={{
                     Name: latest.name,
                     Beschreibung: latest.description,
-                    Ressort: departmentLabel[latest.department],
+                    Ressort: nameOf(latest.department),
                     ...Object.fromEntries(latest.items.map((_, i) => [itemName(latest.items, i), describeItem(latest.items, i)])),
                     Teilnahmepflicht: latest.mandatory ? "ja" : "nein",
                     Anonym: latest.anonymous ? "ja" : "nein",
@@ -226,7 +228,7 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
               <TextField select label="Ressort" required value={department} onChange={(e) => setDepartment(e.target.value as Department)}>
                 {departments.map((d) => (
                   <MenuItem key={d} value={d}>
-                    {departmentLabel[d]}
+                    {nameOf(d)}
                   </MenuItem>
                 ))}
               </TextField>

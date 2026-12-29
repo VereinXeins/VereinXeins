@@ -143,7 +143,8 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Start | `/api/overview`; mit eingeschaltetem Modul `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
 | Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder und Kanäle | `tenantsetup`, `areas`, `users`, `members`, `channels` | `tenants` und die Tabellen dieser Seiten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
-| Konten | `…/users`, `…/areas` | `users`, `areas` | `users`, `memberships`, `user_areas`, `areas`, `sessions` |
+| Konten | `…/users`, `…/areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
+| Ressorts | `…/departments`, `…/departments/{department}` | `departments` | `departments` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
@@ -157,7 +158,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 | Betrieb: Systemstatus | `/api/health` | `system` | – |
 
-`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
+`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `membership_departments`, `departments`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
 ## Ablauf einer Anfrage
 
@@ -210,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `tenant_modules`, `sessions`, `login_failures`. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `tenant_modules`, `sessions`, `login_failures`. `departments` und `membership_departments` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest die Ressorts aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`. Solange `memberships.departments` noch mitgeschrieben wird, gleicht das Backend bei jedem Start ab (`departments.Reconcile`): Vereine ohne Standardressorts bekommen sie, und die Zuordnungen folgen der Spalte. Das fängt ab, was die vorherige Version nach der Migration noch geschrieben hat, etwa nach einem gescheiterten Deployment. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -238,6 +239,7 @@ backend/
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
     channels/               Kanäle, über die ein Verein Menschen erreicht
+    departments/            Ressorts eines Vereins: die zehn aus den Prozessen und eigene
     mail/                   Postfach des Vereins und Versand darüber
     tenantmodules/          Module je Verein ein- und ausschalten
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
@@ -513,6 +515,9 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 ```mermaid
 erDiagram
     tenants ||--o{ memberships : "hat"
+    tenants ||--o{ departments : "hat"
+    memberships ||--o{ membership_departments : "ist in"
+    departments ||--o{ membership_departments : "umfasst"
     users ||--o{ memberships : "gehört zu"
     tenants ||--o{ areas : "hat"
     tenants ||--o{ members : "hat"
@@ -593,10 +598,24 @@ erDiagram
         uuid tenant_id PK, FK
         bigint user_id PK, FK
         text role "admin | contributor"
-        text[] departments "Ressorts"
+        text[] departments "nur noch für die vorherige Version mitgeschrieben"
         boolean active
         bigint version
         timestamptz created_at
+    }
+    departments {
+        uuid tenant_id PK, FK
+        text key PK "board, finance, … oder UUID bei eigenen"
+        text name "je Verein eindeutig"
+        boolean standard
+        boolean active
+        bigint version
+        timestamptz created_at
+    }
+    membership_departments {
+        uuid tenant_id PK, FK
+        bigint user_id PK, FK
+        text department_key PK, FK
     }
     areas {
         bigint id PK
@@ -820,7 +839,9 @@ erDiagram
 | --- | --- |
 | `tenants` | Verein oder Bezirk |
 | `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
-| `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle und Ressorts. Wird deaktiviert statt gelöscht |
+| `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle. Wird deaktiviert statt gelöscht |
+| `departments` | Ressorts eines Mandanten: die zehn Standardressorts, die Prozesse nennen, und eigene. Eigene werden deaktiviert statt gelöscht; ein inaktives Ressort bleibt zugeordnet, zählt aber nicht |
+| `membership_departments` | Welche Ressorts ein Konto in einem Mandanten hat |
 | `user_pictures` | Profilbild eines Kontos, höchstens eines. Personenbezogen: Beim Anonymisieren eines Kontos ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) muss die Zeile gelöscht werden |
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
@@ -891,6 +912,7 @@ frontend/src/
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Stand der Einladungen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
+| `/vereine/{id}/ressorts` | Ressorts des Vereins: eigene anlegen, umbenennen, deaktivieren | Admin des Vereins |
 | `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | Admin des Vereins |
 | `/postfach/microsoft` | Rückweg von der Anmeldung bei Microsoft, führt zum Kanal E-Mail oder in die Ersteinrichtung zurück | angemeldet, Abschluss nur als Admin des Vereins |
 | `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
