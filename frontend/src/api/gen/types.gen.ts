@@ -80,9 +80,35 @@ export type ChangeDisplayNameRequest = {
 export type Role = 'admin' | 'contributor';
 
 /**
- * What an account is responsible for in one tenant. Independent of Role.
+ * Key of a department of the tenant: what an account is responsible for there, independent of Role. The standard departments are board, finance, sports, youth, events, work_duties, public_relations, membership, facilities and sponsoring; own departments have a generated key.
  */
-export type Department = 'board' | 'finance' | 'sports' | 'youth' | 'events' | 'work_duties' | 'public_relations' | 'membership' | 'facilities' | 'sponsoring';
+export type Department = string;
+
+export type DepartmentName = string;
+
+export type DepartmentInfo = {
+    key: Department;
+    version: Version;
+    name: DepartmentName;
+    /**
+     * Processes name these. They cannot be renamed or switched off.
+     */
+    standard: boolean;
+    /**
+     * An inactive department stays assigned but does not count.
+     */
+    active: boolean;
+};
+
+export type CreateDepartmentRequest = {
+    name: DepartmentName;
+};
+
+export type UpdateDepartmentRequest = {
+    version: Version;
+    name: DepartmentName;
+    active: boolean;
+};
 
 export type TenantName = string;
 
@@ -1605,6 +1631,88 @@ export type UpdateTenantSetupResponses = {
 };
 
 export type UpdateTenantSetupResponse = UpdateTenantSetupResponses[keyof UpdateTenantSetupResponses];
+
+export type ListDepartmentsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/departments';
+};
+
+export type ListDepartmentsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListDepartmentsError = ListDepartmentsErrors[keyof ListDepartmentsErrors];
+
+export type ListDepartmentsResponses = {
+    /**
+     * Departments.
+     */
+    200: Array<DepartmentInfo>;
+};
+
+export type ListDepartmentsResponse = ListDepartmentsResponses[keyof ListDepartmentsResponses];
+
+export type CreateDepartmentData = {
+    body: CreateDepartmentRequest;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/departments';
+};
+
+export type CreateDepartmentErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateDepartmentError = CreateDepartmentErrors[keyof CreateDepartmentErrors];
+
+export type CreateDepartmentResponses = {
+    /**
+     * Created department.
+     */
+    201: DepartmentInfo;
+};
+
+export type CreateDepartmentResponse = CreateDepartmentResponses[keyof CreateDepartmentResponses];
+
+export type UpdateDepartmentData = {
+    body: UpdateDepartmentRequest;
+    path: {
+        tenantId: string;
+        department: Department;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/departments/{department}';
+};
+
+export type UpdateDepartmentErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateDepartmentError = UpdateDepartmentErrors[keyof UpdateDepartmentErrors];
+
+export type UpdateDepartmentResponses = {
+    /**
+     * Updated department.
+     */
+    200: DepartmentInfo;
+};
+
+export type UpdateDepartmentResponse = UpdateDepartmentResponses[keyof UpdateDepartmentResponses];
 
 export type ListTenantChannelsData = {
     body?: never;

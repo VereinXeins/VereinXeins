@@ -12,6 +12,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
@@ -54,6 +55,7 @@ type (
 	taskHandler    = tasks.Handler
 	runHandler     = processes.Handler
 	channelHandler = channels.Handler
+	deptHandler    = departments.Handler
 	mailHandler    = mail.Handler
 )
 
@@ -72,6 +74,7 @@ type server struct {
 	*taskHandler
 	*runHandler
 	*channelHandler
+	*deptHandler
 	*mailHandler
 }
 
@@ -114,6 +117,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			tasks.NewHandler(tasks.NewService(pool)),
 			processes.NewHandler(processSvc),
 			channels.NewHandler(channels.NewService(pool)),
+			departments.NewHandler(departments.NewService(pool)),
 			mail.NewHandler(mailSvc),
 		},
 		Session:        auth.Middleware(authSvc),

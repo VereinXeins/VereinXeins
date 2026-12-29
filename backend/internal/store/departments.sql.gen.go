@@ -41,3 +41,90 @@ func (q *Queries) CreateDepartment(ctx context.Context, arg CreateDepartmentPara
 	)
 	return i, err
 }
+
+const listDepartments = `-- name: ListDepartments :many
+SELECT tenant_id, key, name, standard, active, version, created_at FROM departments WHERE tenant_id = $1 ORDER BY lower(name), key
+`
+
+func (q *Queries) ListDepartments(ctx context.Context, tenantID uuid.UUID) ([]Department, error) {
+	rows, err := q.db.Query(ctx, listDepartments, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Department
+	for rows.Next() {
+		var i Department
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.Key,
+			&i.Name,
+			&i.Standard,
+			&i.Active,
+			&i.Version,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDepartment = `-- name: LockDepartment :one
+SELECT tenant_id, key, name, standard, active, version, created_at FROM departments WHERE tenant_id = $1 AND key = $2 FOR UPDATE
+`
+
+type LockDepartmentParams struct {
+	TenantID uuid.UUID
+	Key      string
+}
+
+func (q *Queries) LockDepartment(ctx context.Context, arg LockDepartmentParams) (Department, error) {
+	row := q.db.QueryRow(ctx, lockDepartment, arg.TenantID, arg.Key)
+	var i Department
+	err := row.Scan(
+		&i.TenantID,
+		&i.Key,
+		&i.Name,
+		&i.Standard,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateDepartment = `-- name: UpdateDepartment :one
+UPDATE departments SET name = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND key = $2 RETURNING tenant_id, key, name, standard, active, version, created_at
+`
+
+type UpdateDepartmentParams struct {
+	TenantID uuid.UUID
+	Key      string
+	Name     string
+	Active   bool
+}
+
+func (q *Queries) UpdateDepartment(ctx context.Context, arg UpdateDepartmentParams) (Department, error) {
+	row := q.db.QueryRow(ctx, updateDepartment,
+		arg.TenantID,
+		arg.Key,
+		arg.Name,
+		arg.Active,
+	)
+	var i Department
+	err := row.Scan(
+		&i.TenantID,
+		&i.Key,
+		&i.Name,
+		&i.Standard,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
