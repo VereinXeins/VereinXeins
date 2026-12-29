@@ -189,6 +189,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     put:
       operationId: updateTenantSetup
+      x-access: { admin: true }
       tags: [setup]
       description: Remembers which steps of the club setup were skipped and whether it is finished. Admins only.
       requestBody:
@@ -209,6 +210,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listDepartments
+      x-access: { members: true }
       tags: [departments]
       description: The ten standard departments in their fixed order, then the own ones by name, including inactive ones. Every member of the club may read them.
       responses:
@@ -222,6 +224,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createDepartment
+      x-access: { admin: true }
       tags: [departments]
       description: Adds an own department. Admins only. Names are unique within the club, ignoring case.
       requestBody:
@@ -246,6 +249,7 @@ paths:
         schema: { $ref: "#/components/schemas/Department" }
     put:
       operationId: updateDepartment
+      x-access: { admin: true }
       tags: [departments]
       description: Renames an own department or switches it off and on. Admins only. Standard departments cannot be changed.
       requestBody:
@@ -266,6 +270,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listTenantChannels
+      x-access: { members: true }
       tags: [channels]
       description: All channels in a fixed order and whether the club uses them. Every member of the club may read them.
       responses:
@@ -287,6 +292,7 @@ paths:
         schema: { $ref: "#/components/schemas/Channel" }
     put:
       operationId: updateTenantChannel
+      x-access: { permissions: [channels.manage] }
       tags: [channels]
       description: Changes whether the club uses a channel and its note. Admins only.
       requestBody:
@@ -307,6 +313,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: getMailbox
+      x-access: { permissions: [mailbox.manage] }
       tags: [mail]
       description: The mailbox the club sends from, without its password. Admins only.
       responses:
@@ -318,6 +325,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     put:
       operationId: updateMailbox
+      x-access: { permissions: [mailbox.manage] }
       tags: [mail]
       description: Sets up or changes the mailbox. Every change requires a new test mail. Admins only.
       requestBody:
@@ -334,6 +342,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteMailbox
+      x-access: { permissions: [mailbox.manage] }
       tags: [mail]
       description: Removes the mailbox including its password. Admins only.
       responses:
@@ -346,6 +355,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     post:
       operationId: testMailbox
+      x-access: { permissions: [mailbox.manage] }
       tags: [mail]
       description: Sends a test mail to the address of the signed-in admin and answers once the mail server has accepted or refused it.
       responses:
@@ -361,6 +371,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     post:
       operationId: startMicrosoftLogin
+      x-access: { permissions: [mailbox.manage] }
       tags: [mail]
       description: Begins connecting a mailbox at Microsoft 365. Microsoft sends the browser back to the page /postfach/microsoft of the app. Admins only.
       responses:
@@ -376,6 +387,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     post:
       operationId: connectMicrosoftMailbox
+      x-access: { permissions: [mailbox.manage] }
       tags: [mail]
       description: Finishes the login and replaces the mailbox of the club. Only the admin who began it can do that.
       requestBody:
@@ -396,6 +408,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listUsers
+      x-access: { admin: true }
       tags: [users]
       responses:
         "200":
@@ -408,6 +421,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createUser
+      x-access: { admin: true }
       tags: [users]
       requestBody:
         required: true
@@ -428,6 +442,7 @@ paths:
       - $ref: "#/components/parameters/UserId"
     put:
       operationId: updateUser
+      x-access: { admin: true }
       tags: [users]
       description: Deactivating an account removes it from all offices of the tenant. Its sessions end unless it can still access another tenant.
       requestBody:
@@ -449,6 +464,7 @@ paths:
       - $ref: "#/components/parameters/UserId"
     post:
       operationId: resetUserPassword
+      x-access: { admin: true }
       tags: [users]
       description: Sets a new temporary password, ends all sessions of the account and forces a password change.
       responses:
@@ -464,6 +480,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listMembers
+      x-access: { permissions: [members.read, members.manage] }
       tags: [members]
       responses:
         "200":
@@ -476,6 +493,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createMember
+      x-access: { permissions: [members.manage] }
       tags: [members]
       description: For admins and the department membership.
       requestBody:
@@ -496,6 +514,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     post:
       operationId: importMembers
+      x-access: { permissions: [members.manage] }
       tags: [members]
       description: >-
         For admins and the department membership. Adds the valid new members in one transaction and leaves out all other rows.
@@ -521,6 +540,7 @@ paths:
       - $ref: "#/components/parameters/MemberId"
     put:
       operationId: updateMember
+      x-access: { permissions: [members.manage] }
       tags: [members]
       description: For admins and the department membership.
       requestBody:
@@ -541,6 +561,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listSurveys
+      x-access: { members: true }
       tags: [surveys]
       description: Surveys the caller is responsible for or was given access to. Being an admin is not enough.
       responses:
@@ -554,6 +575,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createSurvey
+      x-access: { permissions: [surveys.create] }
       tags: [surveys]
       description: Creates a draft. Needs the department it is created for; the caller becomes responsible.
       requestBody:
@@ -575,6 +597,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     get:
       operationId: getSurvey
+      x-access: { members: true }
       tags: [surveys]
       description: Surveys without access answer 404.
       responses:
@@ -586,6 +609,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     put:
       operationId: updateSurvey
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person, only before the start.
       requestBody:
@@ -607,6 +631,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     post:
       operationId: startSurvey
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person. Fixes the participants and locks the survey.
       requestBody:
@@ -628,6 +653,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     get:
       operationId: previewSurveyInvitation
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person, as long as the survey is a draft. What the app would send by e-mail at the start, and to how many people.
       parameters:
@@ -649,6 +675,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     post:
       operationId: repeatSurveyMails
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person of a running survey. Sends mails again that failed or were dropped. Others are left alone.
       requestBody:
@@ -667,6 +694,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     get:
       operationId: listSurveyViewerCandidates
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person. Active accounts of the tenant who can be given access, by name only.
       responses:
@@ -685,6 +713,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     put:
       operationId: updateSurveyViewers
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person, also after the start.
       requestBody:
@@ -706,6 +735,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     get:
       operationId: getSurveyDistribution
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person, once the survey has started. The general link and the contact data of everyone who is asked.
       responses:
@@ -726,6 +756,7 @@ paths:
         schema: { type: string, format: uuid }
     put:
       operationId: assignSurveyAnswer
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person. Assigns the answer, and all others with the same name and e-mail address, to someone who was asked.
       requestBody:
@@ -747,6 +778,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     put:
       operationId: setAutomaticReminders
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person of a running survey that started with mails. Stops the reminders or lets them go on.
       requestBody:
@@ -768,6 +800,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     post:
       operationId: recordSurveyReminder
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person. Records that the reminder that is due was sent by hand.
       requestBody:
@@ -789,6 +822,7 @@ paths:
       - $ref: "#/components/parameters/SurveyId"
     get:
       operationId: getSurveyResults
+      x-access: { members: true }
       tags: [surveys]
       description: For the responsible person and people with access, once the survey has started.
       responses:
@@ -843,6 +877,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listTasks
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: All tasks in the areas the caller can access.
       parameters:
@@ -861,6 +896,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createTask
+      x-access: { permissions: [tasks.create, tasks.manage] }
       tags: [tasks]
       description: Needs access to the area.
       requestBody:
@@ -881,6 +917,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listTaskAssignees
+      x-access: { permissions: [tasks.create, tasks.manage] }
       tags: [tasks]
       description: Active accounts with access to the area, by name only. They can be responsible for its tasks.
       parameters:
@@ -904,6 +941,7 @@ paths:
       - $ref: "#/components/parameters/TaskId"
     get:
       operationId: getTask
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: Tasks in areas without access answer 404.
       responses:
@@ -915,6 +953,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     put:
       operationId: updateTask
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For admins and for whoever is responsible, deputises or created the task.
       requestBody:
@@ -936,6 +975,7 @@ paths:
       - $ref: "#/components/parameters/TaskId"
     put:
       operationId: updateTaskStatus
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For admins and for whoever is responsible, deputises or created the task.
       requestBody:
@@ -957,6 +997,7 @@ paths:
       - $ref: "#/components/parameters/TaskId"
     post:
       operationId: addTaskStep
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For admins and for whoever is responsible, deputises or created the task. Adds the step at the end.
       requestBody:
@@ -978,6 +1019,7 @@ paths:
       - $ref: "#/components/parameters/TaskId"
     put:
       operationId: orderTaskSteps
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For admins and for whoever is responsible, deputises or created the task.
       requestBody:
@@ -1000,6 +1042,7 @@ paths:
       - $ref: "#/components/parameters/TaskStepId"
     put:
       operationId: updateTaskStep
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
       requestBody:
@@ -1016,6 +1059,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteTaskStep
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For admins and for whoever is responsible, deputises or created the task.
       responses:
@@ -1032,6 +1076,7 @@ paths:
       - $ref: "#/components/parameters/TaskId"
     post:
       operationId: addTaskComment
+      x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
       description: For everyone who can see the task.
       requestBody:
@@ -1052,6 +1097,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listProcesses
+      x-access: { members: true }
       tags: [processes]
       description: Processes the caller may start.
       responses:
@@ -1069,6 +1115,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listProcessRuns
+      x-access: { members: true }
       tags: [processes]
       description: Runs the caller is responsible for or whose departments are involved.
       parameters:
@@ -1087,6 +1134,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: startProcessRun
+      x-access: { members: true }
       tags: [processes]
       description: Needs a department that may start the process. The caller becomes responsible for the run.
       requestBody:
@@ -1108,6 +1156,7 @@ paths:
       - $ref: "#/components/parameters/ProcessRunId"
     get:
       operationId: getProcessRun
+      x-access: { members: true }
       tags: [processes]
       description: Runs of other departments are reported as missing.
       responses:
@@ -1119,6 +1168,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     put:
       operationId: updateProcessRun
+      x-access: { members: true }
       tags: [processes]
       description: Only for the responsible person. A new event date moves the due dates of open steps.
       requestBody:
@@ -1140,6 +1190,7 @@ paths:
       - $ref: "#/components/parameters/ProcessRunId"
     put:
       operationId: takeOverProcessRun
+      x-access: { members: true }
       tags: [processes]
       description: Makes the caller responsible for a running run. Needs the department that owns the process.
       requestBody:
@@ -1161,6 +1212,7 @@ paths:
       - $ref: "#/components/parameters/ProcessRunId"
     put:
       operationId: closeProcessRun
+      x-access: { members: true }
       tags: [processes]
       description: Only for the responsible person. Completing needs all steps closed, cancelling skips the open ones. Both are final.
       requestBody:
@@ -1183,6 +1235,7 @@ paths:
       - $ref: "#/components/parameters/ProcessStepId"
     post:
       operationId: actOnProcessStep
+      x-access: { members: true }
       tags: [processes]
       description: Only for the department of the step, or for the responsible person if it has none.
       requestBody:
@@ -1242,6 +1295,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listAreas
+      x-access: { members: true }
       tags: [areas]
       description: Areas visible to the caller. Admins also see inactive areas.
       responses:
@@ -1255,6 +1309,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createArea
+      x-access: { permissions: [areas.manage] }
       tags: [areas]
       requestBody:
         required: true
@@ -1275,6 +1330,7 @@ paths:
       - $ref: "#/components/parameters/AreaId"
     put:
       operationId: updateArea
+      x-access: { permissions: [areas.manage] }
       tags: [areas]
       requestBody:
         required: true
@@ -1295,6 +1351,7 @@ paths:
       - $ref: "#/components/parameters/AreaId"
     get:
       operationId: listOffices
+      x-access: { members: true }
       tags: [areas]
       responses:
         "200":
@@ -1307,6 +1364,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       operationId: createOffice
+      x-access: { permissions: [areas.manage] }
       tags: [areas]
       requestBody:
         required: true
@@ -1327,6 +1385,7 @@ paths:
       - $ref: "#/components/parameters/OfficeId"
     put:
       operationId: updateOffice
+      x-access: { permissions: [areas.manage] }
       tags: [areas]
       requestBody:
         required: true
@@ -1342,6 +1401,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteOffice
+      x-access: { permissions: [areas.manage] }
       tags: [areas]
       responses:
         "204": { description: Office deleted. }
@@ -1352,6 +1412,7 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listAuditEntries
+      x-access: { permissions: [audit.read] }
       tags: [audit]
       description: Newest first. Admins only.
       parameters:
