@@ -54,7 +54,7 @@ export function DepartmentsPage() {
             {rows.map((d) => (
               <ListItem key={d.key} aria-label={d.name} divider sx={{ gap: 2, flexWrap: "wrap", py: 1.5 }}>
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
                     <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{d.name}</Typography>
                     {d.standard && <Chip size="small" variant="outlined" color="secondary" label="Standard" />}
                     {!d.active && <Chip size="small" variant="outlined" label="inaktiv" />}
