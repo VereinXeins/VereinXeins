@@ -2,11 +2,11 @@ version: 2
 updates:
   - package-ecosystem: gomod
     directory: /backend
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
     groups: { backend: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /frontend
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
     groups: { frontend: { patterns: ["*"] } }
     ignore:
       # typescript-eslint and openapi-ts do not run with TypeScript 7 yet.
@@ -17,14 +17,14 @@ updates:
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
     groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: docker
     directories: [/backend, /frontend]
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
   - package-ecosystem: docker-compose
     directory: /deploy
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
     ignore:
       # A new major version cannot read the existing data directory.
       - dependency-name: postgres

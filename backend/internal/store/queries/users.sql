@@ -22,7 +22,7 @@ SELECT * FROM users WHERE username = $1;
 UPDATE users SET display_name = $2, version = version + 1 WHERE id = $1;
 
 -- name: SetUserPassword :exec
-UPDATE users SET password_hash = $2, must_change_password = $3 WHERE id = $1;
+UPDATE users SET password_hash = $2, must_change_password = $3, password_set_at = now() WHERE id = $1;
 
 -- name: TouchUserLogin :exec
 UPDATE users SET last_login_at = now() WHERE id = $1;

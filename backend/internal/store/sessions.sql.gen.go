@@ -27,6 +27,7 @@ func (q *Queries) ClearLoginFailures(ctx context.Context, arg ClearLoginFailures
 const countRecentLoginFailures = `-- name: CountRecentLoginFailures :one
 SELECT
     count(*) FILTER (WHERE username = $1)::bigint AS by_username,
+    count(*) FILTER (WHERE username = $1 AND ip = $2)::bigint AS by_username_and_ip,
     count(*) FILTER (WHERE ip = $2)::bigint AS by_ip
 FROM login_failures
 WHERE occurred_at > $3 AND (username = $1 OR ip = $2)
@@ -39,14 +40,15 @@ type CountRecentLoginFailuresParams struct {
 }
 
 type CountRecentLoginFailuresRow struct {
-	ByUsername int64
-	ByIp       int64
+	ByUsername      int64
+	ByUsernameAndIp int64
+	ByIp            int64
 }
 
 func (q *Queries) CountRecentLoginFailures(ctx context.Context, arg CountRecentLoginFailuresParams) (CountRecentLoginFailuresRow, error) {
 	row := q.db.QueryRow(ctx, countRecentLoginFailures, arg.Username, arg.Ip, arg.Since)
 	var i CountRecentLoginFailuresRow
-	err := row.Scan(&i.ByUsername, &i.ByIp)
+	err := row.Scan(&i.ByUsername, &i.ByUsernameAndIp, &i.ByIp)
 	return i, err
 }
 
@@ -137,14 +139,15 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID int64) error {
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, s.last_seen_at
 FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now() AND u.active
 `
 
 type GetSessionUserRow struct {
-	User User
+	User       User
+	LastSeenAt time.Time
 }
 
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
@@ -162,6 +165,8 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 		&i.User.LastLoginAt,
 		&i.User.Operator,
 		&i.User.Version,
+		&i.User.PasswordSetAt,
+		&i.LastSeenAt,
 	)
 	return i, err
 }
@@ -189,4 +194,13 @@ func (q *Queries) RecordLoginFailure(ctx context.Context, arg RecordLoginFailure
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const touchSession = `-- name: TouchSession :exec
+UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1
+`
+
+func (q *Queries) TouchSession(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, touchSession, tokenHash)
+	return err
 }

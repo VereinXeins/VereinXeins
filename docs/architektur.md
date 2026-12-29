@@ -188,9 +188,15 @@ Fehler aus allen Schichten landen im zentralen Error-Handler und werden zu `{"co
 
 Alle Antworten der API tragen `Cache-Control: no-store`.
 
+**Dauer einer Anmeldung:** Eine Sitzung endet nach `SESSION_TTL`, und schon vorher, wenn sie `SESSION_IDLE_TTL` lang nicht benutzt wurde. Dass sie benutzt wird, vermerkt die App höchstens einmal je Stunde (`sessions.last_seen_at`). Ein vorläufiges Passwort gilt sieben Tage (`users.password_set_at`); danach muss ein Admin oder Betreiber es neu setzen.
+
+**Spur der Anmeldungen:** Gelungene, gescheiterte und gesperrte Anmeldungen stehen mit Konto-ID und Adresse im Log des Backends, nicht im Protokoll. Der eingegebene Name steht nicht dabei, weil dort auch Passwörter landen.
+
+**Öffentliche Routen:** `/api/public/*` braucht kein Konto. Je Adresse sind 30 Anfragen auf einmal erlaubt, danach eine alle zwei Sekunden (`httpapi.limitPublic`, Zähler im Speicher des Backends). Eine Umfrage nimmt höchstens 5000 Antworten an.
+
 **Kontowechsel in einem anderen Tab:** Alle Tabs teilen sich das Session-Cookie. Meldet sich in einem zweiten Tab ein anderes Konto an, gehört der erste noch zum alten. Deshalb nennt das Frontend, sobald das eigene Konto geladen ist, bei jeder Anfrage über den API-Client mit `X-Expected-Account` das Konto, für das die Seite geladen wurde (`features/auth/accountGuard.ts`). Passt es nicht zur Sitzung, lehnt `auth.Middleware` jede Anfrage mit `account_changed` ab, auch lesende. Die Seite zeigt dann einen Dialog, der mit dem neuen Konto neu lädt. Beim Zurückkehren in einen Tab wird das eigene Konto immer neu geladen, damit der Hinweis sofort kommt. Abmelden lädt die Seite neu, damit nichts mehr für das alte Konto weiterläuft. Ohne den Header gilt wie bisher das Konto der Sitzung.
 
-**Anmeldung unter Last:** Ein Anmeldeversuch zählt schon vor der Passwortprüfung als Fehlversuch und wird bei Erfolg wieder gelöscht, damit parallele Versuche das Limit nicht umgehen. Dasselbe Limit gilt für das bisherige Passwort beim Passwortwechsel. IPv6-Adressen zählen je /64-Netz. Höchstens zwei Passwörter werden gleichzeitig gehasht, weil jeder Vorgang 19 MiB Speicher braucht; weitere warten.
+**Anmeldung unter Last:** Ein Anmeldeversuch zählt schon vor der Passwortprüfung als Fehlversuch und wird bei Erfolg wieder gelöscht, damit parallele Versuche das Limit nicht umgehen. Innerhalb von 15 Minuten gelten drei Grenzen: 8 Fehlversuche je Anmeldename von derselben Adresse, 30 je Adresse und 100 je Anmeldename insgesamt. Die erste trifft nur, wer rät; so kann niemand ein fremdes Konto mit wenigen Anfragen aussperren. Die dritte bremst Raten von vielen Adressen. Dasselbe Limit gilt für das bisherige Passwort beim Passwortwechsel. IPv6-Adressen zählen je /64-Netz (`platform/clientip`). Höchstens zwei Passwörter werden gleichzeitig gehasht, weil jeder Vorgang 19 MiB Speicher braucht; weitere warten.
 
 ## Mandanten
 
@@ -432,13 +438,14 @@ Diese Regeln prüft `make check`:
 | `LOG_FORMAT` | `json` | `json` (Produktion) oder `text` (lokal) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `SESSION_TTL` | `720h` | Gültigkeit einer Anmeldung |
+| `SESSION_IDLE_TTL` | `336h` | So lange darf eine Anmeldung unbenutzt bleiben |
 | `SETUP_CODE` | leer | Code, den die Ersteinrichtung verlangt; leer nur lokal, sonst kann jeder das erste Admin-Konto anlegen |
 | `MAIL_KEY` | leer | Verschlüsselt die Passwörter der Postfächer, mindestens 32 Zeichen. Leer: Vereine können kein Postfach einrichten |
-| `MAIL_SANDBOX` | leer | `host:port` eines Test-Mailservers, der alle Mails statt der echten Mailserver bekommt, ohne Anmeldung und Verschlüsselung; nur lokal, gesetzt in `docker-compose.yml` |
+| `MAIL_SANDBOX` | leer | `host:port` eines Test-Mailservers, der alle Mails statt der echten Mailserver bekommt, ohne Anmeldung und Verschlüsselung; nur lokal, gesetzt in `docker-compose.yml`. Mit `COOKIE_SECURE=true` oder einer `PUBLIC_URL` mit https startet das Backend damit nicht |
 | `MAIL_ALL_RECIPIENTS` | `false` | `true` verschickt an alle Mitglieder. Sonst gehen Mails nur an Konten des Vereins, damit mit Testdaten nichts bei Fremden ankommt |
 | `PUBLIC_URL` | leer | Adresse der App im Browser, steht im Link der Einladungen, und dorthin leitet Microsoft nach der Anmeldung zurück. Fehlt sie, verschickt die App keine Einladungen |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | leer | Registrierung der App bei Microsoft. Fehlt eines davon, `PUBLIC_URL` oder `MAIL_KEY`, gibt es kein „Mit Microsoft verbinden“ |
-| `MICROSOFT_SANDBOX`, `MICROSOFT_SANDBOX_LOGIN` | leer | Adressen des nachgebauten Microsoft für den Server und den Browser; nur lokal, gesetzt in `docker-compose.yml` |
+| `MICROSOFT_SANDBOX`, `MICROSOFT_SANDBOX_LOGIN` | leer | Adressen des nachgebauten Microsoft für den Server und den Browser; nur lokal, gesetzt in `docker-compose.yml`. Auf einem öffentlichen Server startet das Backend damit nicht, wie bei `MAIL_SANDBOX` |
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
 | `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
 | `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
