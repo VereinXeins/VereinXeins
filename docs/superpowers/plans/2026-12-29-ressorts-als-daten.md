@@ -22,6 +22,8 @@
 | Löschen | Gibt es nicht. |
 | Prozesse | `processes.Definition.Validate` prüft weiter gegen die zehn Standardressorts. |
 | Bestehende Vereine | Die Migration legt für jeden Verein die zehn Standardressorts an und überträgt die Zuordnungen. |
+| Row-Level Security | Bei der Umsetzung geändert: `departments` und `membership_departments` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung die Ressorts aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Die Regel unten gilt für sie nicht. |
+| Vorherige Version | Bei der Umsetzung ergänzt: `departments.Reconcile` gleicht bei jedem Start ab, was die vorherige Version nach der Migration noch geschrieben hat. Damit entfällt die Lücke während des Deployments. |
 
 ## Regeln für alle Aufgaben
 

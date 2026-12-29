@@ -11,6 +11,33 @@ import (
 	"github.com/google/uuid"
 )
 
+const addAssignmentsFromMemberships = `-- name: AddAssignmentsFromMemberships :exec
+INSERT INTO membership_departments (tenant_id, user_id, department_key)
+SELECT m.tenant_id, m.user_id, d FROM memberships m, unnest(m.departments) AS d
+ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) AddAssignmentsFromMemberships(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, addAssignmentsFromMemberships)
+	return err
+}
+
+const addMissingStandardDepartment = `-- name: AddMissingStandardDepartment :exec
+INSERT INTO departments (tenant_id, key, name, standard)
+SELECT t.id, $1, $2, true FROM tenants t
+ON CONFLICT DO NOTHING
+`
+
+type AddMissingStandardDepartmentParams struct {
+	Key  string
+	Name string
+}
+
+func (q *Queries) AddMissingStandardDepartment(ctx context.Context, arg AddMissingStandardDepartmentParams) error {
+	_, err := q.db.Exec(ctx, addMissingStandardDepartment, arg.Key, arg.Name)
+	return err
+}
+
 const createDepartment = `-- name: CreateDepartment :one
 INSERT INTO departments (tenant_id, key, name, standard) VALUES ($1, $2, $3, $4) RETURNING tenant_id, key, name, standard, active, version, created_at
 `
@@ -40,6 +67,17 @@ func (q *Queries) CreateDepartment(ctx context.Context, arg CreateDepartmentPara
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const dropAssignmentsMissingInMemberships = `-- name: DropAssignmentsMissingInMemberships :exec
+DELETE FROM membership_departments md
+WHERE NOT EXISTS (SELECT 1 FROM memberships m
+                  WHERE m.tenant_id = md.tenant_id AND m.user_id = md.user_id AND md.department_key = ANY (m.departments))
+`
+
+func (q *Queries) DropAssignmentsMissingInMemberships(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, dropAssignmentsMissingInMemberships)
+	return err
 }
 
 const listDepartments = `-- name: ListDepartments :many

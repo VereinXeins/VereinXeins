@@ -41,6 +41,27 @@ func CreateStandard(ctx context.Context, q *store.Queries, tenantID uuid.UUID) e
 	return nil
 }
 
+// Reconcile runs at every start. The release before departments were data keeps running after the migration
+// when a deployment fails; it creates tenants without departments and writes assignments only to memberships.
+// This release writes both places, so the column always holds the latest state.
+func Reconcile(ctx context.Context, pool *pgxpool.Pool) error {
+	return database.InTx(ctx, pool, func(q *store.Queries) error {
+		for _, d := range access.StandardDepartments() {
+			err := q.AddMissingStandardDepartment(ctx, store.AddMissingStandardDepartmentParams{Key: string(d), Name: access.StandardName(d)})
+			if err != nil {
+				return fmt.Errorf("add standard department %s: %w", d, err)
+			}
+		}
+		if err := q.DropAssignmentsMissingInMemberships(ctx); err != nil {
+			return fmt.Errorf("drop stale assignments: %w", err)
+		}
+		if err := q.AddAssignmentsFromMemberships(ctx); err != nil {
+			return fmt.Errorf("add missing assignments: %w", err)
+		}
+		return nil
+	})
+}
+
 // List returns the standard departments in the order people know them, then the own ones by name.
 func List(ctx context.Context, q *store.Queries, tenantID uuid.UUID) ([]store.Department, error) {
 	rows, err := q.ListDepartments(ctx, tenantID)

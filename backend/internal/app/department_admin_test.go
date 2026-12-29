@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 )
 
 func listDepartments(c *client) []api.DepartmentInfo {
@@ -274,4 +275,51 @@ func TestOwnDepartmentsTakeNoPartInProcesses(t *testing.T) {
 		t.Fatalf("someone with only an own department sees %d runs", len(runs))
 	}
 	fritz.expectError(http.StatusForbidden, "forbidden", "POST", "/t/process-runs", startRequest("Ausflug"))
+}
+
+// A release from before departments were data may still run after the migration, for example when a deployment fails.
+func TestStartRepairsWhatThePreviousReleaseLeftBehind(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	_, berta := signIn(admin, "berta", api.Contributor)
+	giveDepartments(admin, berta.Id, "youth")
+	late := uuid.New()
+	e.exec(`INSERT INTO tenants (id, name, kind) VALUES ('` + late.String() + `', 'Spät angelegt', 'club')`)
+	e.exec(`UPDATE memberships SET departments = '{board,finance}' WHERE user_id = ` + fmt.Sprint(berta.Id))
+
+	if err := departments.Reconcile(t.Context(), e.app); err != nil {
+		t.Fatal(err)
+	}
+	if got := standardDepartments(e, late); !slices.Equal(got, standardDepartmentNames) {
+		t.Fatalf("the tenant of the previous release has %v", got)
+	}
+	if got := getUser(admin, berta.Id).Departments; !slices.Equal(got, []api.Department{"board", "finance"}) {
+		t.Fatalf("the change of the previous release is lost: %v", got)
+	}
+
+	if err := departments.Reconcile(t.Context(), e.app); err != nil {
+		t.Fatal(err)
+	}
+	if got := standardDepartments(e, e.tenant); !slices.Equal(got, standardDepartmentNames) {
+		t.Fatalf("repairing twice changed the departments: %v", got)
+	}
+}
+
+func TestDatabaseRejectsDepartmentsOfOtherTenants(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	foreign := createDepartmentIn(admin, other, "Fremdes Ressort")
+
+	_, err := e.owner.Exec(t.Context(), `INSERT INTO membership_departments (tenant_id, user_id, department_key) VALUES ($1, $2, $3)`, e.tenant, adminID(admin), foreign.Key)
+	if err == nil {
+		t.Fatal("an account got a department of another tenant")
+	}
+}
+
+func createDepartmentIn(admin *client, tenant uuid.UUID, name string) api.DepartmentInfo {
+	admin.env.t.Helper()
+	var d api.DepartmentInfo
+	admin.mustDo(http.StatusCreated, "POST", tenantPath(tenant, "departments"), api.CreateDepartmentRequest{Name: name}, &d)
+	return d
 }
