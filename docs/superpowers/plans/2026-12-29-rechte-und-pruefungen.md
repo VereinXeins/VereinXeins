@@ -36,6 +36,13 @@ Mit „eigene Festlegung“ markierte Zeilen beantwortet der ADR nicht; sie sind
 | Meldungen | Fehlt ein Recht: 403 mit „Dafür fehlt dir das Recht „<Name des Rechts>“. Admins eures Vereins können es einem deiner Ressorts geben.“ |
 | API | `Tenant` in `/api/auth/me` bekommt `grants: [{department, permissions}]` für die aktiven Ressorts des Kontos. `departments` und `role` bleiben. Keine neuen Endpunkte. |
 
+Bei der Umsetzung dazugekommen, noch zu bestätigen:
+
+- **Ämter besetzen ohne Admin:** Die Liste der Konten bleibt Admins vorbehalten. Wer `areas.manage` hat, bekommt über `GET …/office-holders` die Namen der aktiven Konten, sonst nichts über sie.
+- **Umfrage starten:** verlangt weiter, Mitglieder lesen zu dürfen. Ein Ressort mit nur `surveys.create` kann anlegen, aber nicht starten.
+- **Neu ernannte Admins** kommen nicht von selbst in „Verwaltung“; wer das Konto anlegt, ordnet das Ressort zu. Das ändert sich frühestens mit der Seite „Ressorts & Rechte“.
+- **Kanäle:** Die Seite öffnet sich mit `channels.manage` oder `mailbox.manage` und zeigt jeden Teil nur mit seinem Recht.
+
 ## Regeln für alle Aufgaben
 
 - `make check` ohne Fehler. `make gen` nach Änderungen an Spezifikation, Queries oder Migration.
@@ -92,7 +99,7 @@ func (p Principal) HasIn(d Department, permission string) bool
 - Query `ListAccessiblePermissions(user_id)`: Zeilen `(tenant_id, department_key, permission)`.
 - API: `Grant { department: Department, permissions: PermissionKey[] }`, `PermissionKey` als `string` (1–60), `Tenant.grants` Pflichtfeld.
 
-- [ ] **Tests schreiben**
+- [x] **Tests schreiben**
   - `access/permission_test.go`: `TestCatalogRejectsDuplicates`, `TestCatalogRejectsUnknownStandardDepartment`.
   - `TestCatalogMatchesTheDecision` (in `app`, über den Katalog aus `app.go`): genau die zehn Schlüssel; `StandardOf(board)` = `areas.manage, audit.read, channels.manage, members.manage, members.read, surveys.create, tasks.create, tasks.manage, tasks.read`; `StandardOf(membership)` = `members.manage, members.read, surveys.create, tasks.create, tasks.read`; `StandardOf(public_relations)` enthält `channels.manage`; `StandardOf(youth)` = `members.read, surveys.create, tasks.create, tasks.read`; `mailbox.manage` in keinem Standardressort; `Administration()` = die acht Rechte aus „Entscheidungen“.
   - `TestNewTenantsGetTheStandardPermissions`: Ersteinrichtung und `POST /api/platform/tenants` ergeben je Verein die Rechte nach Katalog, ein elftes Ressort „Verwaltung“ (nicht `standard`) mit `Administration()`, das erste Admin-Konto darin, `permissions_seeded`.
@@ -101,13 +108,13 @@ func (p Principal) HasIn(d Department, permission string) bool
   - `TestStartEquipsTenantsOfThePreviousRelease`: Verein per SQL wie von 000027-Code angelegt (zehn Ressorts, Admin, `permissions_seeded = false`, keine Rechte); `Reconcile` zweimal; danach Standard, eine „Verwaltung“ mit dem Admin. Dazwischen ein Recht per SQL entfernen: Der zweite Lauf stellt es nicht wieder her.
   - `TestMeListsGrants`: Zuarbeit mit `youth` und einem deaktivierten eigenen Ressort sieht in `me` genau einen Eintrag für `youth` mit dessen vier Rechten.
   - `department_permissions` in `platformTables` aufnehmen; in `TestDatabaseRejectsDepartmentsOfOtherTenants` eine Zeile mit Ressort eines anderen Vereins: abgelehnt.
-- [ ] **Tests rot** (`make test-backend`; erwartet: Kompilierfehler für `access.Catalog`, danach fehlende Tabelle).
-- [ ] **Katalog und Anmeldungen** der Pakete; `app.go` baut ihn mit `access.NewCatalog(...)` und gibt ihn an `departments`, `auth`, `tenants` und `Reconcile` in `cmd/server/main.go`.
-- [ ] **Migration** von Hand mit festen Listen: Tabelle; Spalte `tenants.permissions_seeded`; Standard für alle Vereine; vier Rechte für bestehende eigene Ressorts; „Verwaltung“ je Verein mit allen Admins; „Mitarbeit“ nach „Entscheidungen“; `memberships.departments` um die neuen Schlüssel ergänzen und `memberships.version` der betroffenen Zeilen erhöhen; `permissions_seeded = true`. Down: Tabelle und Spalte entfernen, Ressorts bleiben.
-- [ ] **Neue Vereine:** `CreateStandard` in `auth` und `tenants`; das erste Admin-Konto bekommt „Verwaltung“ in `membership_departments` und in `memberships.departments`.
-- [ ] **Laden:** `LoadAccount` füllt `Membership.Grants`; `Account.In` reicht sie an den `Principal`. `me` gibt `grants` aus.
-- [ ] **Tests grün**, `make gen-check`.
-- [ ] **Commit** `feat: store permissions per department`.
+- [x] **Tests rot** (`make test-backend`; erwartet: Kompilierfehler für `access.Catalog`, danach fehlende Tabelle).
+- [x] **Katalog und Anmeldungen** der Pakete; `app.go` baut ihn mit `access.NewCatalog(...)` und gibt ihn an `departments`, `auth`, `tenants` und `Reconcile` in `cmd/server/main.go`.
+- [x] **Migration** von Hand mit festen Listen: Tabelle; Spalte `tenants.permissions_seeded`; Standard für alle Vereine; vier Rechte für bestehende eigene Ressorts; „Verwaltung“ je Verein mit allen Admins; „Mitarbeit“ nach „Entscheidungen“; `memberships.departments` um die neuen Schlüssel ergänzen und `memberships.version` der betroffenen Zeilen erhöhen; `permissions_seeded = true`. Down: Tabelle und Spalte entfernen, Ressorts bleiben.
+- [x] **Neue Vereine:** `CreateStandard` in `auth` und `tenants`; das erste Admin-Konto bekommt „Verwaltung“ in `membership_departments` und in `memberships.departments`.
+- [x] **Laden:** `LoadAccount` füllt `Membership.Grants`; `Account.In` reicht sie an den `Principal`. `me` gibt `grants` aus.
+- [x] **Tests grün**, `make gen-check`.
+- [x] **Commit** `feat: store permissions per department`.
 
 ### Task 2: Prüfungen im Kern
 
@@ -146,18 +153,18 @@ Regeln je Stelle:
 | `audit`: Protokoll des Vereins | Admin | `Require(p, audit.PermRead)` |
 | `users`, `departments`, `tenantsetup` | Admin | unverändert |
 
-- [ ] **Tests schreiben** in `permission_checks_test.go`, je Zeile der Tabelle mit `memberWith`: ohne das Recht 403 mit dem Namen des Rechts in der Meldung, mit dem Recht Erfolg, im anderen Verein 403 bzw. wie heute. Dazu:
+- [x] **Tests schreiben** in `permission_checks_test.go`, je Zeile der Tabelle mit `memberWith`: ohne das Recht 403 mit dem Namen des Rechts in der Meldung, mit dem Recht Erfolg, im anderen Verein 403 bzw. wie heute. Dazu:
   - `TestAdminsWithoutDepartmentOnlyManageAccounts`: Admin ohne Ressort: Konten und Ressorts 200; Mitglieder, Protokoll, Kanäle ändern, Postfach, Bereich anlegen 403; Liste der Bereiche zeigt alle.
   - `TestDeactivatedDepartmentsGrantNothingAtOnce`: Konto angemeldet, Ressort wird deaktiviert, nächste Anfrage 403.
   - `TestManagingMembersIncludesReading`.
   - `TestOfficesOfOtherAreasNeedTheRight`: zugeordneter Bereich lesbar, fremder nur mit `areas.manage`, inaktiver nur mit `areas.manage`.
-- [ ] **Tests rot** (erwartet: 200 statt 403 bzw. 403 statt 200).
-- [ ] **`Require`, `RequireIn`, `AssignedAreas`, `RequireArea`** in `access`; `ListMemberNames` liefert je Konto die Rechte seiner aktiven Ressorts; `Colleague.Has`, `CanAccess`.
-- [ ] **Stellen der Tabelle umstellen.** Aufrufer von `RequireArea` und `CanAccess` im Modul Aufgaben vorerst mit `""` als `everywhere` übersetzen, sodass dort zugeordnete Bereiche gelten und Admins über „Verwaltung“ noch nichts Zusätzliches bekommen; Aufgabe 3 setzt das Recht ein. Schlagen dadurch Tests der Aufgaben fehl, die Admins alles erlauben, in Aufgabe 3 beheben und hier im Commit nennen.
-- [ ] **Unter „Konten“:** Bereiche auch für Admins speichern und zurückgeben (prüfen, ob `users` sie heute verwirft; wenn ja, Test `TestAdminsKeepAssignedAreas` zuerst).
-- [ ] **Bestehende Tests anpassen**, wo sie „Admin darf“ meinen: über den Helfer sind Admins in „Verwaltung“; Erwartungen an Meldungen aktualisieren.
-- [ ] **Tests grün.**
-- [ ] **Commit** `feat: check permissions in the core`.
+- [x] **Tests rot** (erwartet: 200 statt 403 bzw. 403 statt 200).
+- [x] **`Require`, `RequireIn`, `AssignedAreas`, `RequireArea`** in `access`; `ListMemberNames` liefert je Konto die Rechte seiner aktiven Ressorts; `Colleague.Has`, `CanAccess`.
+- [x] **Stellen der Tabelle umstellen.** Aufrufer von `RequireArea` und `CanAccess` im Modul Aufgaben vorerst mit `""` als `everywhere` übersetzen, sodass dort zugeordnete Bereiche gelten und Admins über „Verwaltung“ noch nichts Zusätzliches bekommen; Aufgabe 3 setzt das Recht ein. Schlagen dadurch Tests der Aufgaben fehl, die Admins alles erlauben, in Aufgabe 3 beheben und hier im Commit nennen.
+- [x] **Unter „Konten“:** Bereiche auch für Admins speichern und zurückgeben (prüfen, ob `users` sie heute verwirft; wenn ja, Test `TestAdminsKeepAssignedAreas` zuerst).
+- [x] **Bestehende Tests anpassen**, wo sie „Admin darf“ meinen: über den Helfer sind Admins in „Verwaltung“; Erwartungen an Meldungen aktualisieren.
+- [x] **Tests grün.**
+- [x] **Commit** `feat: check permissions in the core`.
 
 ### Task 3: Prüfungen im Modul Aufgaben
 
@@ -174,11 +181,11 @@ Regeln je Stelle:
 | Verantwortlich oder Vertretung sein | aktiv und Bereich zugeordnet, oder `tasks.manage` |
 | Meldung beim Bearbeiten | „…und wer alle Aufgaben verwalten darf…“ statt „…und Admins…“ |
 
-- [ ] **Tests schreiben:** `TestTasksNeedTheRightToRead` (Konto mit Bereich, ohne Recht: 403; `my-tasks` leer), `TestTasksNeedTheRightToCreate`, `TestManagingTasksCoversAllAreas` (fremder und inaktiver Bereich lesen und bearbeiten; in inaktivem nicht anlegen), `TestAdminsWithoutTheRightSeeOnlyTheirAreas`, `TestPeopleWhoManageTasksCanBeResponsibleAnywhere`, `TestSwitchedOffTasksStayNotFound` (404 auch ohne Recht).
-- [ ] **Tests rot.**
-- [ ] **Umstellen** nach der Tabelle; die Übersetzung mit `""` aus Aufgabe 2 entfernen.
-- [ ] **Tests grün**, alle Tests der Aufgaben.
-- [ ] **Commit** `feat: check permissions for tasks`.
+- [x] **Tests schreiben:** `TestTasksNeedTheRightToRead` (Konto mit Bereich, ohne Recht: 403; `my-tasks` leer), `TestTasksNeedTheRightToCreate`, `TestManagingTasksCoversAllAreas` (fremder und inaktiver Bereich lesen und bearbeiten; in inaktivem nicht anlegen), `TestAdminsWithoutTheRightSeeOnlyTheirAreas`, `TestPeopleWhoManageTasksCanBeResponsibleAnywhere`, `TestSwitchedOffTasksStayNotFound` (404 auch ohne Recht).
+- [x] **Tests rot.**
+- [x] **Umstellen** nach der Tabelle; die Übersetzung mit `""` aus Aufgabe 2 entfernen.
+- [x] **Tests grün**, alle Tests der Aufgaben.
+- [x] **Commit** `feat: check permissions for tasks`.
 
 ### Task 4: Umfragen und neue eigene Ressorts
 
@@ -189,11 +196,11 @@ Regeln je Stelle:
 - `surveys.requireDepartment(p, d)` wird `access.RequireIn(p, d, PermCreate)`, an denselben Stellen (anlegen, Ressort des Entwurfs ändern, starten). Meldung: „Umfragen kannst du nur für ein Ressort anlegen, das Umfragen anlegen darf.“ Lesen, Zugriff, Erinnerungen bleiben beim Eigentum.
 - `departments.Service.Create` schreibt für das neue Ressort `Collaboration()` in `department_permissions`, in derselben Transaktion; der Protokolleintrag `department.created` nennt die Rechte in `details`.
 
-- [ ] **Tests schreiben:** `TestSurveysNeedTheRightInTheirDepartment` (Fall aus „Besonders prüfen“: Recht nur über A, Umfrage für B: 403 beim Anlegen und beim Starten), `TestSurveysStillBelongToTheirOwner` (Konto mit `surveys.create` im selben Ressort sieht fremde Umfrage nicht: 404), `TestNewDepartmentsStartWithCollaboration`.
-- [ ] **Tests rot.**
-- [ ] **Umstellen.**
-- [ ] **Tests grün**, alle Tests der Umfragen.
-- [ ] **Commit** `feat: check permissions for surveys`.
+- [x] **Tests schreiben:** `TestSurveysNeedTheRightInTheirDepartment` (Fall aus „Besonders prüfen“: Recht nur über A, Umfrage für B: 403 beim Anlegen und beim Starten), `TestSurveysStillBelongToTheirOwner` (Konto mit `surveys.create` im selben Ressort sieht fremde Umfrage nicht: 404), `TestNewDepartmentsStartWithCollaboration`.
+- [x] **Tests rot.**
+- [x] **Umstellen.**
+- [x] **Tests grün**, alle Tests der Umfragen.
+- [x] **Commit** `feat: check permissions for surveys`.
 
 ### Task 5: Jeder Endpunkt sagt, wer ihn darf
 
@@ -201,14 +208,14 @@ Regeln je Stelle:
 
 - `x-access` an jeder Operation unter `/api/tenants/{tenantId}/` nach „Entscheidungen“. Operationen, die je nach Fall verschiedene Rechte verlangen, nennen das Recht für den Erfolg ohne Sonderfall (`listMembers`: `members.read`). `members: true` für: Ressorts lesen, Kanäle lesen, Bereiche auflisten, Ämter lesen, alle Operationen der Umfragen außer Anlegen, alle Operationen der Abläufe. Umfrage anlegen: `permission: surveys.create`.
 
-- [ ] **Tests schreiben**
+- [x] **Tests schreiben**
   - `TestEveryTenantEndpointDeclaresAccess`: liest die Spezifikation; jede solche Operation hat genau eine der drei Angaben; jedes genannte Recht steht im Katalog; jedes Recht des Katalogs wird von mindestens einer Operation genannt.
   - `TestDeclaredPermissionsAreEnforced`: Tabelle `operationId → gültige Anfrage`; für jede Operation mit `permission` bekommt ein Mitglied ohne Rechte 403 und ein Mitglied mit genau diesem Recht kein 403. Der Test schlägt fehl, wenn eine solche Operation in der Tabelle fehlt.
   - `TestAdminEndpointsRejectOtherMembers`: dasselbe für `admin: true` mit einem Konto, das alle Rechte hat, aber nicht Admin ist.
-- [ ] **Tests rot** (erwartet: fehlende Angaben).
-- [ ] **Angaben eintragen**, `make gen`; generierter Code darf sich dadurch nicht im Verhalten ändern.
-- [ ] **Tests grün.**
-- [ ] **Commit** `test: require an access declaration for every tenant endpoint`.
+- [x] **Tests rot** (erwartet: fehlende Angaben).
+- [x] **Angaben eintragen**, `make gen`; generierter Code darf sich dadurch nicht im Verhalten ändern.
+- [x] **Tests grün.**
+- [x] **Commit** `test: require an access declaration for every tenant endpoint`.
 
 ### Task 6: Oberfläche blendet nach Rechten aus
 
@@ -232,20 +239,20 @@ export const canIn = (tenant: Tenant, department: Department, permission: Permis
 | `DashboardPage` | unbesetzte Ämter mit `areas.manage`; letzte Änderungen mit `audit.read`; Hinweis zur Ersteinrichtung weiter für Admins |
 | `UserDialog` | Bereiche auch für Admins wählbar. Hilfetext für alle: „Aufgaben und Ämter dieser Bereiche sind sichtbar.“ |
 
-- [ ] **Tests schreiben:** `permissions.test.ts` (`can`, `canIn`, leere `grants`); je geänderter Stelle ein Test „ohne Recht nicht zu sehen, mit Recht zu sehen“; `tenantPages`-Test für Admin ohne Rechte (nur Konten und Ressorts) und Zuarbeit mit `audit.read` (Protokoll im Menü).
-- [ ] **Tests rot.**
-- [ ] **Umstellen.** Kein `tenant.role === "admin"` mehr außer für Konten, Ressorts, Ersteinrichtung und die Anzeige der Rolle.
-- [ ] **Tests grün**, `pnpm lint`, `pnpm typecheck`.
-- [ ] **Commit** `feat: show what the permissions allow`.
+- [x] **Tests schreiben:** `permissions.test.ts` (`can`, `canIn`, leere `grants`); je geänderter Stelle ein Test „ohne Recht nicht zu sehen, mit Recht zu sehen“; `tenantPages`-Test für Admin ohne Rechte (nur Konten und Ressorts) und Zuarbeit mit `audit.read` (Protokoll im Menü).
+- [x] **Tests rot.**
+- [x] **Umstellen.** Kein `tenant.role === "admin"` mehr außer für Konten, Ressorts, Ersteinrichtung und die Anzeige der Rolle.
+- [x] **Tests grün**, `pnpm lint`, `pnpm typecheck`.
+- [x] **Commit** `feat: show what the permissions allow`.
 
 ### Task 7: Demodaten, Doku, Gesamtprüfung
 
 **Dateien:** `backend/internal/devseed/*`, `docs/berechtigungen.md`, `docs/architektur.md`, `docs/lokale-entwicklung.md`, `docs/adr/0019-rechte-je-ressort.md`, `docs/adr/README.md`, `docs/offene-fragen.md`, dieser Plan
 
-- [ ] **Demodaten:** `admin@` bleibt in „Verwaltung“ (kommt mit dem Verein) und im Vorstand; Zugangstexte in `devseed.go` und `lokale-entwicklung.md` anpassen; Test in `devseed_test.go`, dass `admin@` Mitglieder lesen kann und `zuarbeit@` das Protokoll nicht.
-- [ ] **`berechtigungen.md`:** Abschnitt „Rollen“ und die Matrix auf Rechte umstellen (Spalten: Recht bzw. Admin bzw. alle Mitglieder), „Verwaltung“ und „Mitarbeit“ erklären, den Satz „noch nicht umgesetzt“ ersetzen durch: Rechte gelten, einstellbar ab Schritt 3. Die Abschnitte Umfragen, Aufgaben, Abläufe nur dort ändern, wo dieser Plan Verhalten ändert.
-- [ ] **`architektur.md`:** Katalog, `department_permissions` als Plattformtabelle, `x-access`, „Ein neues Fachpaket anlegen“ um „Rechte anmelden“ ergänzen.
-- [ ] **ADR-0019:** „Umgesetzt sind Punkte 1 und 2“; die bestätigten Festlegungen aus „Entscheidungen“ in die passenden Abschnitte übernehmen (einschließen von Lesen, `permissions_seeded`, keine Row-Level Security).
-- [ ] **`make check`**; Ergebnis im PR nennen. Oberfläche in Hell, Dunkel und bei 390 px nur auf Wunsch im Browser prüfen, sonst im PR als offen nennen.
-- [ ] **Commit** `docs: describe permissions per department`.
-- [ ] **Im PR nennen:** Fenster während des Deployments (ein von der vorherigen Version neu angelegter Admin ist nicht in „Verwaltung“ und ordnet sich unter „Konten“ selbst zu); Zuarbeit im Vorstand und in der Öffentlichkeitsarbeit bekommt mehr als bisher (ADR, „Übergang“); Anpassung der Notizen im Team-Gedächtnis nach dem Merge.
+- [x] **Demodaten:** `admin@` bleibt in „Verwaltung“ (kommt mit dem Verein) und im Vorstand; Zugangstexte in `devseed.go` und `lokale-entwicklung.md` anpassen; Test in `devseed_test.go`, dass `admin@` Mitglieder lesen kann und `zuarbeit@` das Protokoll nicht.
+- [x] **`berechtigungen.md`:** Abschnitt „Rollen“ und die Matrix auf Rechte umstellen (Spalten: Recht bzw. Admin bzw. alle Mitglieder), „Verwaltung“ und „Mitarbeit“ erklären, den Satz „noch nicht umgesetzt“ ersetzen durch: Rechte gelten, einstellbar ab Schritt 3. Die Abschnitte Umfragen, Aufgaben, Abläufe nur dort ändern, wo dieser Plan Verhalten ändert.
+- [x] **`architektur.md`:** Katalog, `department_permissions` als Plattformtabelle, `x-access`, „Ein neues Fachpaket anlegen“ um „Rechte anmelden“ ergänzen.
+- [x] **ADR-0019:** „Umgesetzt sind Punkte 1 und 2“; die bestätigten Festlegungen aus „Entscheidungen“ in die passenden Abschnitte übernehmen (einschließen von Lesen, `permissions_seeded`, keine Row-Level Security).
+- [x] **`make check`**; Ergebnis im PR nennen. Oberfläche in Hell, Dunkel und bei 390 px nur auf Wunsch im Browser prüfen, sonst im PR als offen nennen.
+- [x] **Commit** `docs: describe permissions per department`.
+- [x] **Im PR nennen:** Fenster während des Deployments (ein von der vorherigen Version neu angelegter Admin ist nicht in „Verwaltung“ und ordnet sich unter „Konten“ selbst zu); Zuarbeit im Vorstand und in der Öffentlichkeitsarbeit bekommt mehr als bisher (ADR, „Übergang“); Anpassung der Notizen im Team-Gedächtnis nach dem Merge.

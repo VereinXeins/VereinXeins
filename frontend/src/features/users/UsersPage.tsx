@@ -62,7 +62,7 @@ export function UsersPage() {
     <ListPage
       icon={<PeopleOutlinedIcon />}
       title="Konten"
-      description={`Wer auf ${tenantName} zugreifen darf. Admins sehen alle Bereiche, Zuarbeitende nur die zugeordneten.`}
+      description={`Wer auf ${tenantName} zugreifen darf. Was jemand darf, bestimmen die Ressorts; Aufgaben und Ämter sind in den zugeordneten Bereichen sichtbar.`}
       action={
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
           Konto anlegen
@@ -126,11 +126,7 @@ export function UsersPage() {
                     )}
                   </TableCell>
                   <TableCell>
-                    {user.role === "admin" ? (
-                      <Typography variant="body2" color="textSecondary">
-                        alle
-                      </Typography>
-                    ) : user.areaIds.length === 0 ? (
+                    {user.areaIds.length === 0 ? (
                       <Typography variant="body2" color="textDisabled">
                         –
                       </Typography>

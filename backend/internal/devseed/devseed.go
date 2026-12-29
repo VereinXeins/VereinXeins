@@ -43,7 +43,7 @@ const (
 )
 
 var Accounts = []Account{
-	{Username: admin, DisplayName: "Ada Admin (Vorstand)", Password: "admin-passwort", Access: "Betreiber und Admin, Ressort Vorstand"},
+	{Username: admin, DisplayName: "Ada Admin (Vorstand)", Password: "admin-passwort", Access: "Betreiber und Admin, Ressorts Verwaltung und Vorstand"},
 	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit (Jugend)", Password: "zuarbeit-passwort", Access: "Zuarbeit, Ressorts Jugend und Mitgliederverwaltung"},
 	{Username: bezirk, DisplayName: "Ben Zuarbeit (Sport)", Password: "bezirk-passwort", Access: "Zuarbeit, Ressorts Sport und Veranstaltungen"},
 }
@@ -173,7 +173,7 @@ func (s *seeder) createAccounts(ctx context.Context) error {
 	}
 	self := list[0]
 	if _, err := svc.Update(ctx, s.principals[admin], self.ID, users.UpdateInput{
-		Version: self.Version, DisplayName: self.DisplayName, Role: self.Role, Active: true, Departments: adminDepartments,
+		Version: self.Version, DisplayName: self.DisplayName, Role: self.Role, Active: true, Departments: append(slices.Clone(self.Departments), adminDepartments...),
 	}); err != nil {
 		return fmt.Errorf("%q: %w", admin, err)
 	}

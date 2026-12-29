@@ -61,6 +61,8 @@ afterEach(() => vi.unstubAllGlobals());
 describe("UserDialog", () => {
   it("lets areas be chosen for admins too", async () => {
     await openDialog({ ...user, role: "admin" });
+    expect(screen.queryByText("alle")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Admins sehen alle Bereiche/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Bereiche" })).toBeEnabled();
     expect(screen.getByText("Aufgaben und Ämter dieser Bereiche sind sichtbar.")).toBeInTheDocument();
   });

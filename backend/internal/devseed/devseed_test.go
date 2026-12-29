@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
@@ -100,6 +102,14 @@ func TestRun(t *testing.T) {
 		}
 		if len(people) != 30 {
 			t.Errorf("%s sees %d members, want 30", acc.Username, len(people))
+		}
+
+		isAdmin := i == 0
+		if _, err := audit.NewService(pool).List(ctx, principal, 10, nil); (err == nil) != isAdmin {
+			t.Errorf("%s reading the audit log: %v", acc.Username, err)
+		}
+		if principal.Has(mail.PermManage) != isAdmin {
+			t.Errorf("%s: managing the mailbox, which only the administration department allows, is %v", acc.Username, !isAdmin)
 		}
 	}
 
