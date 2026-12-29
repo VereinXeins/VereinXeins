@@ -461,7 +461,7 @@ func getMember(ctx context.Context, q *store.Queries, p access.Principal, id int
 
 func validDepartments(in []access.Department) ([]access.Department, error) {
 	for _, d := range in {
-		if !d.Valid() {
+		if !d.IsStandard() {
 			return nil, apperr.Invalid("Unbekanntes Ressort.")
 		}
 	}

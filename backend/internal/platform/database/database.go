@@ -29,6 +29,15 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 }
 
 func Migrate(databaseURL string) error {
+	return withMigrations(databaseURL, func(m *migrate.Migrate) error { return m.Up() })
+}
+
+// MigrateTo moves the schema forward or back to one version, so tests can check what a migration does with existing data.
+func MigrateTo(databaseURL string, version uint) error {
+	return withMigrations(databaseURL, func(m *migrate.Migrate) error { return m.Migrate(version) })
+}
+
+func withMigrations(databaseURL string, run func(*migrate.Migrate) error) error {
 	source, err := iofs.New(migrations, "migrations")
 	if err != nil {
 		return fmt.Errorf("load migrations: %w", err)
@@ -40,7 +49,7 @@ func Migrate(databaseURL string) error {
 	}
 	defer func() { _, _ = m.Close() }()
 
-	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+	if err := run(m); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return fmt.Errorf("apply migrations: %w", err)
 	}
 	return nil

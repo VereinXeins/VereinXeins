@@ -20,6 +20,16 @@ type Area struct {
 	Version   int64
 }
 
+type Department struct {
+	TenantID  uuid.UUID
+	Key       string
+	Name      string
+	Standard  bool
+	Active    bool
+	Version   int64
+	CreatedAt time.Time
+}
+
 type MailMessage struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
