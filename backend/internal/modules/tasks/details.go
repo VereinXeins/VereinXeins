@@ -90,7 +90,7 @@ func (d directory) task(p access.Principal, row store.TasksTask) Task {
 	area := d.areas[row.AreaID]
 	t := Task{
 		TasksTask: row, Area: area, Responsible: d.person(row.ResponsibleID, area), Deputy: d.person(row.DeputyID, area),
-		CanEdit: p.IsAdmin() || row.CreatedBy == p.ID || equal(row.ResponsibleID, &p.ID) || equal(row.DeputyID, &p.ID),
+		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || equal(row.ResponsibleID, &p.ID) || equal(row.DeputyID, &p.ID),
 	}
 	if row.OfficeID != nil {
 		t.Office = &Office{ID: *row.OfficeID, Name: d.offices[*row.OfficeID]}

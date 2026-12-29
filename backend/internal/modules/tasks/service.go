@@ -97,8 +97,16 @@ type Detail struct {
 	DoneBy map[int64]string
 }
 
-func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool) ([]Task, error) {
+// require answers like an unknown address while the module is off, before it says anything about permissions.
+func require(p access.Principal, permissions ...string) error {
 	if err := access.RequireModule(p, Manifest.Key); err != nil {
+		return err
+	}
+	return access.Require(p, permissions...)
+}
+
+func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool) ([]Task, error) {
+	if err := require(p, PermRead, PermManage); err != nil {
 		return nil, err
 	}
 	var out []Task
@@ -133,7 +141,7 @@ func (s *Service) Mine(ctx context.Context, a access.Account, dueFrom, dueTo *ti
 		if err != nil {
 			return nil, err
 		}
-		if access.RequireModule(p, Manifest.Key) != nil {
+		if require(p, PermRead, PermManage) != nil {
 			continue
 		}
 		err = database.InTenantSnapshot(ctx, s.pool, m.TenantID, func(q *store.Queries) error {
@@ -163,7 +171,7 @@ func (s *Service) Mine(ctx context.Context, a access.Account, dueFrom, dueTo *ti
 }
 
 func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Detail, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := require(p, PermRead, PermManage); err != nil {
 		return Detail{}, err
 	}
 	var out Detail
@@ -183,7 +191,7 @@ func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (De
 
 // Assignees lists who can be responsible for tasks of the area.
 func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int64) ([]Person, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := require(p, PermCreate, PermManage); err != nil {
 		return nil, err
 	}
 	var out []Person
@@ -217,7 +225,7 @@ type Input struct {
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Detail, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := require(p, PermCreate, PermManage); err != nil {
 		return Detail{}, err
 	}
 	in, err := normalize(in)
@@ -323,7 +331,7 @@ func (s *Service) AddComment(ctx context.Context, p access.Principal, id uuid.UU
 func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
 	return s.locked(ctx, p, id, func(q *store.Queries, before Task) error {
 		if !before.CanEdit {
-			return apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und Admins bearbeiten. Du kannst sie kommentieren.")
+			return apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf, bearbeiten. Du kannst sie kommentieren.")
 		}
 		return apply(q, before)
 	})
@@ -331,7 +339,7 @@ func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, 
 
 // locked keeps the task in its area until apply is done, so nobody writes to a task that just moved out of reach.
 func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := require(p, PermRead, PermManage); err != nil {
 		return Detail{}, err
 	}
 	var out Detail
