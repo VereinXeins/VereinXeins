@@ -3,6 +3,7 @@ package app_test
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -144,4 +145,79 @@ func TestDepartmentNamesAreUnique(t *testing.T) {
 	if created.Load() != 1 || refused.Load() != 5 {
 		t.Fatalf("%d created and %d refused, want 1 and 5", created.Load(), refused.Load())
 	}
+}
+
+func ownDepartments(c *client) []api.Department {
+	c.env.t.Helper()
+	var me api.Me
+	c.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
+	return me.Tenants[0].Departments
+}
+
+func TestCustomDepartmentsCanBeAssigned(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	feste := createDepartment(admin, "Festausschuss")
+	berta, user := signIn(admin, "berta", api.Contributor)
+
+	var changed api.User
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", user.Id), withDepartments(user, feste.Key, "youth", "board"), &changed)
+	want := []api.Department{"board", "youth", feste.Key}
+	if !slices.Equal(changed.Departments, want) || !slices.Equal(getUser(admin, user.Id).Departments, want) {
+		t.Fatalf("departments = %v, want standard ones first: %v", changed.Departments, want)
+	}
+	if got := ownDepartments(berta); !slices.Equal(got, want) {
+		t.Fatalf("own departments = %v, want %v", got, want)
+	}
+
+	var created api.UserWithTemporaryPassword
+	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
+		Username: "carl@example.org", DisplayName: "Carl", Role: api.Contributor, Departments: []api.Department{feste.Key}, AreaIds: []int64{},
+	}, &created)
+	if !slices.Equal(created.User.Departments, []api.Department{feste.Key}) {
+		t.Fatalf("new account has %v", created.User.Departments)
+	}
+}
+
+func TestUnknownDepartmentsAreRejected(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	_, user := signIn(admin, "berta", api.Contributor)
+	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	var foreign api.DepartmentInfo
+	admin.mustDo(http.StatusCreated, "POST", tenantPath(other, "departments"), api.CreateDepartmentRequest{Name: "Fremdes Ressort"}, &foreign)
+
+	path := fmt.Sprintf("/t/users/%d", user.Id)
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", path, withDepartments(user, "treasurer"))
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", path, withDepartments(user, foreign.Key))
+	admin.expectError(http.StatusBadRequest, "invalid", "POST", "/t/users", api.CreateUserRequest{
+		Username: "carl@example.org", DisplayName: "Carl", Role: api.Contributor, Departments: []api.Department{foreign.Key}, AreaIds: []int64{},
+	})
+}
+
+func TestInactiveDepartmentsDoNotCount(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	feste := createDepartment(admin, "Festausschuss")
+	berta, user := signIn(admin, "berta", api.Contributor)
+	path := fmt.Sprintf("/t/users/%d", user.Id)
+	admin.mustDo(http.StatusOK, "PUT", path, withDepartments(user, feste.Key), &user)
+	berta.mustDo(http.StatusOK, "GET", "/t/members", nil, nil)
+
+	admin.mustDo(http.StatusOK, "PUT", "/t/departments/"+feste.Key, departmentUpdate(feste, feste.Name, false), nil)
+	if got := ownDepartments(berta); len(got) != 0 {
+		t.Fatalf("an inactive department still counts: %v", got)
+	}
+	berta.expectError(http.StatusForbidden, "forbidden", "GET", "/t/members", nil)
+
+	keep := withDepartments(user, feste.Key)
+	keep.DisplayName = "Berta Beispiel"
+	var kept api.User
+	admin.mustDo(http.StatusOK, "PUT", path, keep, &kept)
+	if !slices.Equal(kept.Departments, []api.Department{feste.Key}) {
+		t.Fatalf("the assignment was lost: %v", kept.Departments)
+	}
+
+	_, zoe := signIn(admin, "zoe", api.Contributor)
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/t/users/%d", zoe.Id), withDepartments(zoe, feste.Key))
 }

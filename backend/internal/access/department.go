@@ -49,7 +49,8 @@ func StandardName(d Department) string {
 
 func (d Department) IsStandard() bool { return StandardName(d) != "" }
 
-// SortDepartments returns the departments once each, in the order people know them. The result is never nil.
+// SortDepartments returns the departments once each: the standard ones in the order people know them,
+// then the own ones as they came. The result is never nil.
 func SortDepartments(in []Department) []Department {
 	out := make([]Department, 0, len(in))
 	for _, d := range StandardDepartments() {
@@ -57,15 +58,21 @@ func SortDepartments(in []Department) []Department {
 			out = append(out, d)
 		}
 	}
+	for _, d := range in {
+		if !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
 	return out
 }
 
+// DepartmentsFromStrings takes keys ordered by name and returns them sorted like SortDepartments.
 func DepartmentsFromStrings(in []string) []Department {
 	out := make([]Department, 0, len(in))
 	for _, d := range in {
 		out = append(out, Department(d))
 	}
-	return out
+	return SortDepartments(out)
 }
 
 func (p Principal) HasDepartment(d Department) bool { return slices.Contains(p.Departments, d) }

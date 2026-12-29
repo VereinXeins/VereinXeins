@@ -21,7 +21,11 @@ SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.role, m.departments,
+SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.role,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        ARRAY(SELECT tm.module FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.module)::text[] AS modules
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
@@ -50,7 +54,11 @@ JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.role = 'admin' AND m.active AND u.active;
 
 -- name: ListMembers :many
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -58,16 +66,31 @@ WHERE m.tenant_id = $1
 ORDER BY lower(u.display_name), u.id;
 
 -- name: GetMember :one
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.user_id = $2;
 
 -- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin, m.departments,
+SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1
 ORDER BY lower(u.display_name), u.id;
+
+-- name: ClearMembershipDepartments :exec
+DELETE FROM membership_departments WHERE tenant_id = $1 AND user_id = $2;
+
+-- name: AddMembershipDepartments :exec
+INSERT INTO membership_departments (tenant_id, user_id, department_key)
+SELECT @tenant_id, @user_id, unnest(@keys::text[]);

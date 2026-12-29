@@ -11,6 +11,36 @@ import (
 	"github.com/google/uuid"
 )
 
+const addMembershipDepartments = `-- name: AddMembershipDepartments :exec
+INSERT INTO membership_departments (tenant_id, user_id, department_key)
+SELECT $1, $2, unnest($3::text[])
+`
+
+type AddMembershipDepartmentsParams struct {
+	TenantID uuid.UUID
+	UserID   int64
+	Keys     []string
+}
+
+func (q *Queries) AddMembershipDepartments(ctx context.Context, arg AddMembershipDepartmentsParams) error {
+	_, err := q.db.Exec(ctx, addMembershipDepartments, arg.TenantID, arg.UserID, arg.Keys)
+	return err
+}
+
+const clearMembershipDepartments = `-- name: ClearMembershipDepartments :exec
+DELETE FROM membership_departments WHERE tenant_id = $1 AND user_id = $2
+`
+
+type ClearMembershipDepartmentsParams struct {
+	TenantID uuid.UUID
+	UserID   int64
+}
+
+func (q *Queries) ClearMembershipDepartments(ctx context.Context, arg ClearMembershipDepartmentsParams) error {
+	_, err := q.db.Exec(ctx, clearMembershipDepartments, arg.TenantID, arg.UserID)
+	return err
+}
+
 const countActiveAdmins = `-- name: CountActiveAdmins :one
 SELECT count(*)
 FROM memberships m
@@ -74,7 +104,11 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 }
 
 const getMember = `-- name: GetMember :one
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, m.role AS member_role, m.active AS member_active, m.version AS member_version,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -150,7 +184,11 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 }
 
 const listAccessibleTenants = `-- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.role, m.departments,
+SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.role,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        ARRAY(SELECT tm.module FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.module)::text[] AS modules
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
@@ -201,7 +239,11 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 }
 
 const listMemberNames = `-- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin, m.departments,
+SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -246,7 +288,11 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, m.role AS member_role, m.active AS member_active, m.version AS member_version,
+       ARRAY(SELECT md.department_key FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
+             ORDER BY lower(d.name), d.key)::text[] AS departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
