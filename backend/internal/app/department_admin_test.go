@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 )
 
@@ -220,4 +222,56 @@ func TestInactiveDepartmentsDoNotCount(t *testing.T) {
 
 	_, zoe := signIn(admin, "zoe", api.Contributor)
 	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/t/users/%d", zoe.Id), withDepartments(zoe, feste.Key))
+}
+
+func TestSurveysRunForCustomDepartments(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	createMemberWithEmail(admin, "Mia", "mia@example.org", "passive")
+	feste := createDepartment(admin, "Festausschuss")
+	sven := signInWith(admin, "sven", feste.Key)
+
+	survey := createSurvey(sven, surveyInput("Sommerfest", feste.Key))
+	sven.mustDo(http.StatusOK, "POST", surveyPath(survey, "/start"), startIn(t, 1, 14), &survey)
+	if survey.Department != feste.Key || survey.Status != api.SurveyStatusRunning {
+		t.Fatalf("unexpected survey: %+v", survey)
+	}
+
+	other := signInWith(admin, "olga", "sports")
+	other.expectError(http.StatusForbidden, "forbidden", "POST", "/t/surveys", surveyInput("Fremd", feste.Key))
+	sven.expectError(http.StatusForbidden, "forbidden", "POST", "/t/surveys", surveyInput("Unbekannt", "treasurer"))
+}
+
+func TestSurveysOfInactiveDepartmentsCannotStart(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	createMemberWithEmail(admin, "Mia", "mia@example.org", "passive")
+	feste := createDepartment(admin, "Festausschuss")
+	sven := signInWith(admin, "sven", feste.Key)
+	draft := createSurvey(sven, surveyInput("Sommerfest", feste.Key))
+	running := createSurvey(sven, surveyInput("Helferabfrage", feste.Key))
+	sven.mustDo(http.StatusOK, "POST", surveyPath(running, "/start"), startIn(t, 1, 14), &running)
+	var d api.SurveyDistribution
+	sven.mustDo(http.StatusOK, "GET", surveyPath(running, "/distribution"), nil, &d)
+
+	admin.mustDo(http.StatusOK, "PUT", "/t/departments/"+feste.Key, departmentUpdate(feste, feste.Name, false), nil)
+
+	sven.expectError(http.StatusForbidden, "forbidden", "POST", surveyPath(draft, "/start"), startIn(t, 1, 14))
+	sven.mustDo(http.StatusOK, "GET", surveyPath(draft, ""), nil, nil)
+	option := api.SurveyValue{QuestionId: running.Items[0].Id, OptionIds: &[]uuid.UUID{(*running.Items[0].Options)[0].Id}}
+	e.client().mustDo(http.StatusNoContent, "POST", publicPath(e.tenant, "/response"), answer(*d.Token, "Mia Fantasie", "mia@example.org", option), nil)
+}
+
+func TestOwnDepartmentsTakeNoPartInProcesses(t *testing.T) {
+	e := newProcessEnv(t)
+	startRun(e.eva)
+	feste := createDepartment(e.admin, "Festausschuss")
+	fritz := signInWith(e.admin, "fritz", feste.Key)
+
+	if runs := listRuns(fritz, ""); len(runs) != 0 {
+		t.Fatalf("someone with only an own department sees %d runs", len(runs))
+	}
+	fritz.expectError(http.StatusForbidden, "forbidden", "POST", "/t/process-runs", startRequest("Ausflug"))
 }

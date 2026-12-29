@@ -263,7 +263,7 @@ func TestRunsBelongToOneTenant(t *testing.T) {
 	run := startRun(e.eva)
 	first := e.tenant
 	second := addTenant(e.env, "Zweitverein", e.evaID, api.Contributor)
-	if _, err := e.owner.Exec(context.Background(), "UPDATE memberships SET departments = '{events}' WHERE tenant_id = $1", second); err != nil {
+	if _, err := e.owner.Exec(context.Background(), "INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", second); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.owner.Exec(context.Background(), "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)", second); err != nil {
@@ -649,7 +649,7 @@ func TestMyStepsCoverAllMyTenants(t *testing.T) {
 	startRun(e.eva)
 	first := e.tenant
 	second := addTenant(e.env, "Zweitverein", e.evaID, api.Contributor)
-	for _, sql := range []string{"UPDATE memberships SET departments = '{events}' WHERE tenant_id = $1", "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)"} {
+	for _, sql := range []string{"INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)"} {
 		if _, err := e.owner.Exec(context.Background(), sql, second); err != nil {
 			t.Fatal(err)
 		}
