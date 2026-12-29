@@ -92,7 +92,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		offered = append(offered, sample.Definition)
 	}
 	options := app.Options{
-		SessionTTL: cfg.SessionTTL, SetupCode: cfg.SetupCode, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
+		SessionTTL: cfg.SessionTTL, SessionIdleTTL: cfg.SessionIdleTTL, SetupCode: cfg.SetupCode, SecureCookie: cfg.CookieSecure, TrustedProxies: cfg.TrustedProxies,
 		Processes: offered, PublicURL: cfg.PublicURL, Mail: mail.Options{Key: cfg.MailKey, Sandbox: cfg.MailSandbox, AllRecipients: cfg.MailAllRecipients, Microsoft: mail.MicrosoftOptions{
 			ClientID: cfg.MicrosoftClientID, ClientSecret: cfg.MicrosoftClientSecret, PublicURL: cfg.PublicURL,
 			Sandbox: cfg.MicrosoftSandbox, SandboxLogin: cfg.MicrosoftSandboxLogin,

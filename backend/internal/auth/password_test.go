@@ -56,18 +56,3 @@ func TestHashingIsLimited(t *testing.T) {
 		t.Fatalf("hashing should wait for a free slot until the request ends, got %v", err)
 	}
 }
-
-func TestRateLimitIP(t *testing.T) {
-	tests := map[string]string{
-		"203.0.113.7":          "203.0.113.7",
-		"::ffff:203.0.113.7":   "::ffff:203.0.113.7",
-		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::/64",
-		"2001:db8:1:2::9":      "2001:db8:1:2::/64",
-		"":                     "",
-	}
-	for ip, want := range tests {
-		if got := rateLimitIP(ip); got != want {
-			t.Errorf("rateLimitIP(%q) = %q, want %q", ip, got, want)
-		}
-	}
-}

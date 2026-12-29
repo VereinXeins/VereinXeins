@@ -33,6 +33,7 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Das Formular verrät nicht, ob jemand Mitglied ist oder schon geantwortet hat: Die Bestätigung ist immer gleich.
 - Anonyme Umfragen speichern weder Name noch E-Mail-Adresse und zeigen nur Summen. Wer fehlt oder mehrfach antwortet, ist nicht erkennbar. Mit Teilnahmepflicht geht das nicht.
 - Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
+- Eine Umfrage nimmt höchstens 5000 Antworten an, und je Adresse sind die Anfragen über den Link begrenzt ([architektur.md](architektur.md)).
 - Das Protokoll hält fest, dass eine Antwort eingegangen ist, nicht von wem und nicht welche.
 
 ### Aufgaben
@@ -71,7 +72,7 @@ Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandan
 | Module je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/modules`) | ✓ | –, auch nicht Admins des Vereins |
 | Betriebsprotokoll lesen (`/api/platform/audit`) | ✓ | – |
 
-Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat.
+Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat. Das vorläufige Passwort gilt sieben Tage.
 
 Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazukommen ([F3](offene-fragen.md)).
 

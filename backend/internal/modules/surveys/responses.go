@@ -209,6 +209,9 @@ func (s *Service) AssignAnswer(ctx context.Context, p access.Principal, id, answ
 	})
 }
 
+// maxAnswers bounds what strangers with the general link can store. Answers and their audit entries cannot be deleted.
+const maxAnswers = 5000
+
 // PublicSurvey is what everyone with the general link sees.
 type PublicSurvey struct {
 	store.SurveysSurvey
@@ -236,6 +239,13 @@ func (s *Service) Answer(ctx context.Context, tenantID uuid.UUID, token string, 
 	return s.public(ctx, tenantID, token, func(q *store.Queries, survey PublicSurvey) error {
 		if survey.Closed {
 			return apperr.Conflict("Die Frist ist abgelaufen. Deine Antwort wurde nicht gespeichert.")
+		}
+		received, err := q.CountSurveyAnswers(ctx, store.CountSurveyAnswersParams{TenantID: tenantID, SurveyID: survey.ID})
+		if err != nil {
+			return fmt.Errorf("count answers: %w", err)
+		}
+		if received >= maxAnswers {
+			return apperr.Conflict("Diese Umfrage nimmt keine weiteren Antworten an. Bitte wende dich an deinen Verein.")
 		}
 		values, err := checkValues(survey.Items, in.Values)
 		if err != nil {

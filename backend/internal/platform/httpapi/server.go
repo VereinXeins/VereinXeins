@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/labstack/echo/v4"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/clientip"
 )
 
 type Options struct {
@@ -44,6 +47,7 @@ func New(opts Options) (*echo.Echo, error) {
 	e.Use(noStore)
 	e.Use(rejectCrossOrigin())
 	e.Use(middleware.BodyLimit("1M"))
+	e.Use(limitPublic())
 	e.Use(opts.Session)
 	e.Use(oapimw.OapiRequestValidatorWithOptions(spec, &oapimw.Options{
 		Options:      openapi3filter.Options{AuthenticationFunc: opts.Authenticate},
@@ -73,6 +77,21 @@ func rejectCrossOrigin() echo.MiddlewareFunc {
 			return next(c)
 		}
 	}
+}
+
+// limitPublic slows down whoever holds a general link: these routes need no account and every answer is stored.
+// The burst leaves room for a club evening where many members answer through one connection.
+func limitPublic() echo.MiddlewareFunc {
+	return middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
+		Skipper: func(c echo.Context) bool { return !strings.HasPrefix(c.Request().URL.Path, "/api/public/") },
+		Store: middleware.NewRateLimiterMemoryStoreWithConfig(middleware.RateLimiterMemoryStoreConfig{
+			Rate: 0.5, Burst: 30, ExpiresIn: 10 * time.Minute,
+		}),
+		IdentifierExtractor: func(c echo.Context) (string, error) { return clientip.LimitKey(c.RealIP()), nil },
+		DenyHandler: func(echo.Context, string, error) error {
+			return apperr.New(apperr.CodeRateLimited, "Zu viele Anfragen. Bitte versuche es in einer Minute noch einmal.")
+		},
+	})
 }
 
 // clientIP ignores X-Forwarded-For unless a trusted reverse proxy is configured, so clients cannot spoof their IP.

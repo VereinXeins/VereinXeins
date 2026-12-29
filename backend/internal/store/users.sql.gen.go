@@ -42,7 +42,7 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, display_name, password_hash, must_change_password, operator)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version
+RETURNING id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version, password_set_at
 `
 
 type CreateUserParams struct {
@@ -74,6 +74,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.LastLoginAt,
 		&i.Operator,
 		&i.Version,
+		&i.PasswordSetAt,
 	)
 	return i, err
 }
@@ -105,7 +106,7 @@ func (q *Queries) DeleteUserPicture(ctx context.Context, userID int64) (int64, e
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version FROM users WHERE id = $1
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version, password_set_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
@@ -123,12 +124,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 		&i.LastLoginAt,
 		&i.Operator,
 		&i.Version,
+		&i.PasswordSetAt,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version FROM users WHERE username = $1
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version, password_set_at FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -146,6 +148,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.LastLoginAt,
 		&i.Operator,
 		&i.Version,
+		&i.PasswordSetAt,
 	)
 	return i, err
 }
@@ -245,7 +248,7 @@ func (q *Queries) LockAccounts(ctx context.Context) error {
 }
 
 const lockUser = `-- name: LockUser :one
-SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version FROM users WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, username, display_name, password_hash, role, active, must_change_password, created_at, last_login_at, operator, version, password_set_at FROM users WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
@@ -263,6 +266,7 @@ func (q *Queries) LockUser(ctx context.Context, id int64) (User, error) {
 		&i.LastLoginAt,
 		&i.Operator,
 		&i.Version,
+		&i.PasswordSetAt,
 	)
 	return i, err
 }
@@ -299,7 +303,7 @@ func (q *Queries) SetUserDisplayName(ctx context.Context, arg SetUserDisplayName
 }
 
 const setUserPassword = `-- name: SetUserPassword :exec
-UPDATE users SET password_hash = $2, must_change_password = $3 WHERE id = $1
+UPDATE users SET password_hash = $2, must_change_password = $3, password_set_at = now() WHERE id = $1
 `
 
 type SetUserPasswordParams struct {

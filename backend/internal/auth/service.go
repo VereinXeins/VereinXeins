@@ -8,7 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/netip"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -19,18 +19,29 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/clientip"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
 const (
-	maxFailuresPerUsername = 8
-	maxFailuresPerIP       = 30
+	maxFailuresPerUsernameAndIP = 8
+	maxFailuresPerIP            = 30
+	// High enough that a stranger cannot keep someone locked out with a few requests,
+	// low enough to stop guessing from many addresses.
+	maxFailuresPerUsername = 100
 	failureWindow          = 15 * time.Minute
+
+	temporaryPasswordTTL = 7 * 24 * time.Hour
+	// Sessions in use note that at most this often, so reading does not write on every request.
+	sessionTouchInterval = time.Hour
 )
 
 type Options struct {
 	SessionTTL time.Duration
+	// SessionIdleTTL ends a session that was not used for this long; zero keeps it until SessionTTL.
+	SessionIdleTTL time.Duration
+	Logger         *slog.Logger
 	// SetupCode protects the first-time setup of a public server; empty means anyone may complete it.
 	SetupCode string
 }
@@ -50,6 +61,9 @@ func NewService(pool *pgxpool.Pool, opts Options) (*Service, error) {
 	dummy, err := HashPassword(context.Background(), "timing-equalizer")
 	if err != nil {
 		return nil, err
+	}
+	if opts.Logger == nil {
+		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	return &Service{pool: pool, opts: opts, dummyHash: dummy}, nil
 }
@@ -188,7 +202,12 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 		return access.Account{}, Session{}, fmt.Errorf("verify password: %w", err)
 	}
 	if !found || !ok || !user.Active {
+		s.logSignIn(ctx, "sign-in failed", user.ID, client)
 		return access.Account{}, Session{}, errWrongCredentials
+	}
+	if user.MustChangePassword && time.Since(user.PasswordSetAt) > temporaryPasswordTTL {
+		s.logSignIn(ctx, "sign-in with expired temporary password", user.ID, client)
+		return access.Account{}, Session{}, apperr.Forbidden("Dein vorläufiges Passwort ist abgelaufen. Bitte lass dir ein neues geben.")
 	}
 
 	var account access.Account
@@ -222,7 +241,14 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 	if err != nil {
 		return access.Account{}, Session{}, err
 	}
+	s.logSignIn(ctx, "signed in", user.ID, client)
 	return account, session, nil
+}
+
+// logSignIn leaves a trace of sign-ins outside the database. The name that was typed stays out of the log,
+// because people type passwords into that field. userID is zero for unknown names.
+func (s *Service) logSignIn(ctx context.Context, msg string, userID int64, client Client) {
+	s.opts.Logger.InfoContext(ctx, msg, "user_id", userID, "ip", client.IP)
 }
 
 // reserveAttempt counts an attempt as failed before the password is checked; a successful check clears it again.
@@ -230,7 +256,7 @@ func (s *Service) Login(ctx context.Context, username, password string, client C
 // the returned id, so later ones that are still being checked keep counting.
 func (s *Service) reserveAttempt(ctx context.Context, username, ip string) (int64, error) {
 	var id int64
-	ip = rateLimitIP(ip)
+	ip = clientip.LimitKey(ip)
 	since := time.Now().Add(-failureWindow)
 	err := database.InTx(ctx, s.pool, func(q *store.Queries) error {
 		if err := q.LockLoginFailures(ctx); err != nil {
@@ -243,7 +269,9 @@ func (s *Service) reserveAttempt(ctx context.Context, username, ip string) (int6
 		if err != nil {
 			return fmt.Errorf("count login failures: %w", err)
 		}
-		if failures.ByUsername >= maxFailuresPerUsername || failures.ByIp >= maxFailuresPerIP {
+		if failures.ByUsernameAndIp >= maxFailuresPerUsernameAndIP || failures.ByIp >= maxFailuresPerIP || failures.ByUsername >= maxFailuresPerUsername {
+			s.opts.Logger.WarnContext(ctx, "sign-in blocked after too many failures", "ip", ip,
+				"by_username_and_ip", failures.ByUsernameAndIp, "by_ip", failures.ByIp, "by_username", failures.ByUsername)
 			return apperr.New(apperr.CodeRateLimited, "Zu viele fehlgeschlagene Anmeldungen. Bitte warte 15 Minuten.")
 		}
 		if id, err = q.RecordLoginFailure(ctx, store.RecordLoginFailureParams{Username: username, Ip: ip}); err != nil {
@@ -252,19 +280,6 @@ func (s *Service) reserveAttempt(ctx context.Context, username, ip string) (int6
 		return nil
 	})
 	return id, err
-}
-
-// rateLimitIP groups IPv6 addresses by /64, the range a single connection usually controls.
-func rateLimitIP(ip string) string {
-	addr, err := netip.ParseAddr(ip)
-	if err != nil || addr.Unmap().Is4() {
-		return ip
-	}
-	prefix, err := addr.WithZone("").Prefix(64)
-	if err != nil {
-		return ip
-	}
-	return prefix.String()
 }
 
 // lockUnchanged locks the account, returns its current state and reports whether it is still active with the password that was verified.
@@ -293,12 +308,21 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Accoun
 	if err != nil {
 		return access.Account{}, fmt.Errorf("get session: %w", err)
 	}
+	idle := time.Since(row.LastSeenAt)
+	if s.opts.SessionIdleTTL > 0 && idle > s.opts.SessionIdleTTL {
+		return access.Account{}, apperr.Unauthenticated()
+	}
 	account, err := access.LoadAccount(ctx, q, row.User)
 	if err != nil {
 		return access.Account{}, err
 	}
 	if !account.CanSignIn() {
 		return access.Account{}, apperr.Unauthenticated()
+	}
+	if idle > sessionTouchInterval {
+		if err := q.TouchSession(ctx, hashToken(token)); err != nil {
+			return access.Account{}, fmt.Errorf("touch session: %w", err)
+		}
 	}
 	return account, nil
 }
