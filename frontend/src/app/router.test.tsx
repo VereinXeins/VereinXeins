@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 
 import { client } from "../api/gen/client.gen";
 import { Providers } from "./Providers";
-import { createAppRouter } from "./router";
+import { createAppRouter, isOwnPath } from "./router";
 
 type Routes = Record<string, { status: number; body: unknown }>;
 
@@ -278,4 +278,11 @@ describe("routing", () => {
     renderAt("/");
     expect(await screen.findByText(/vorläufiges Passwort bekommen/)).toBeInTheDocument();
   });
+});
+
+test("after the login only pages of the app are opened", () => {
+  expect(isOwnPath("/aufgaben?filter=offen")).toBe(true);
+  for (const foreign of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "", undefined]) {
+    expect(isOwnPath(foreign)).toBe(false);
+  }
 });

@@ -28,6 +28,7 @@ import (
 
 type Options struct {
 	SessionTTL     time.Duration
+	SessionIdleTTL time.Duration
 	SetupCode      string
 	SecureCookie   bool
 	TrustedProxies []*net.IPNet
@@ -76,7 +77,7 @@ type server struct {
 
 // NewHTTPHandler also tells the queue who does which work, so it has to run before the queue starts.
 func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, opts Options) (http.Handler, error) {
-	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SetupCode: opts.SetupCode})
+	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SessionIdleTTL: opts.SessionIdleTTL, SetupCode: opts.SetupCode, Logger: logger})
 	if err != nil {
 		return nil, err
 	}

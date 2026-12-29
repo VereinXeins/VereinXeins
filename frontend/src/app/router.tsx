@@ -21,6 +21,7 @@ import { TenantModulesPage } from "../features/platform/TenantModulesPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { UsersPage } from "../features/users/UsersPage";
+import { RouteError } from "./RouteError";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { parseAnswerSearch, parseSurveyFilters } from "../modules/surveys/filters";
 import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
@@ -57,12 +58,17 @@ const setupRoute = createRoute({
   },
 });
 
+// A link to the login page must not be able to send people to another website afterwards.
+export function isOwnPath(value: unknown): value is string {
+  return typeof value === "string" && /^\/(?![/\\])/.test(value);
+}
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/anmelden",
   component: LoginPage,
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
-    typeof search.redirect === "string" ? { redirect: search.redirect } : {},
+    isOwnPath(search.redirect) ? { redirect: search.redirect } : {},
   beforeLoad: async ({ context }) => {
     if (await context.queryClient.ensureQueryData(meQueryOptions)) {
       throw redirect({ to: "/" });
@@ -183,7 +189,14 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  return createRouter({ routeTree, history, context: { queryClient }, defaultPreload: "intent", scrollRestoration: true });
+  return createRouter({
+    routeTree,
+    history,
+    context: { queryClient },
+    defaultPreload: "intent",
+    scrollRestoration: true,
+    defaultErrorComponent: RouteError,
+  });
 }
 
 declare module "@tanstack/react-router" {

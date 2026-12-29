@@ -75,6 +75,9 @@ SELECT * FROM surveys.surveys WHERE tenant_id = $1 AND token = $2 FOR SHARE;
 INSERT INTO surveys.answers (id, tenant_id, survey_id, participant_id, assigned_by_hand, name, email, content, received_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
+-- name: CountSurveyAnswers :one
+SELECT count(*) FROM surveys.answers WHERE tenant_id = $1 AND survey_id = $2;
+
 -- name: ListSurveyAnswers :many
 SELECT * FROM surveys.answers WHERE tenant_id = @tenant_id AND survey_id = ANY(@survey_ids::uuid[]) ORDER BY received_at, id;
 

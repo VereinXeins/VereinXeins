@@ -232,6 +232,7 @@ type User struct {
 	LastLoginAt        *time.Time
 	Operator           bool
 	Version            int64
+	PasswordSetAt      time.Time
 }
 
 type UserPicture struct {

@@ -74,7 +74,7 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 }
 
 const getMember = `-- name: GetMember :one
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -110,6 +110,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 		&i.User.LastLoginAt,
 		&i.User.Operator,
 		&i.User.Version,
+		&i.User.PasswordSetAt,
 		&i.MemberRole,
 		&i.MemberActive,
 		&i.MemberVersion,
@@ -245,7 +246,7 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
+SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.must_change_password, u.created_at, u.last_login_at, u.operator, u.version, u.password_set_at, m.role AS member_role, m.active AS member_active, m.version AS member_version, m.departments,
        EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -283,6 +284,7 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 			&i.User.LastLoginAt,
 			&i.User.Operator,
 			&i.User.Version,
+			&i.User.PasswordSetAt,
 			&i.MemberRole,
 			&i.MemberActive,
 			&i.MemberVersion,

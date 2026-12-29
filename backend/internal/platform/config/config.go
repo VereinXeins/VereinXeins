@@ -12,13 +12,15 @@ import (
 )
 
 type Config struct {
-	Port         string
-	DatabaseURL  string
-	LogFormat    string
-	LogLevel     slog.Level
-	SessionTTL   time.Duration
-	SetupCode    string
-	CookieSecure bool
+	Port        string
+	DatabaseURL string
+	LogFormat   string
+	LogLevel    slog.Level
+	SessionTTL  time.Duration
+	// SessionIdleTTL ends a session that was not used for this long.
+	SessionIdleTTL time.Duration
+	SetupCode      string
+	CookieSecure   bool
 	// MigrateOnStart is off where migrations run as a separate step with their own database role.
 	MigrateOnStart bool
 	TrustedProxies []*net.IPNet
@@ -71,6 +73,11 @@ func Load() (Config, error) {
 	}
 	cfg.SessionTTL = ttl
 
+	cfg.SessionIdleTTL, err = time.ParseDuration(getenv("SESSION_IDLE_TTL", "336h"))
+	if err != nil || cfg.SessionIdleTTL <= 0 {
+		return Config{}, fmt.Errorf("SESSION_IDLE_TTL must be a positive duration like 336h, got %q", os.Getenv("SESSION_IDLE_TTL"))
+	}
+
 	secure, err := strconv.ParseBool(getenv("COOKIE_SECURE", "true"))
 	if err != nil {
 		return Config{}, fmt.Errorf("COOKIE_SECURE: %w", err)
@@ -103,7 +110,26 @@ func Load() (Config, error) {
 		cfg.TrustedProxies = append(cfg.TrustedProxies, network)
 	}
 
+	if err := cfg.checkSandboxes(); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// checkSandboxes keeps the local stand-ins away from a public server: they skip encryption and login for mails.
+func (c Config) checkSandboxes() error {
+	public := c.CookieSecure || strings.HasPrefix(strings.ToLower(c.PublicURL), "https://")
+	if !public {
+		return nil
+	}
+	for name, value := range map[string]string{
+		"MAIL_SANDBOX": c.MailSandbox, "MICROSOFT_SANDBOX": c.MicrosoftSandbox, "MICROSOFT_SANDBOX_LOGIN": c.MicrosoftSandboxLogin,
+	} {
+		if value != "" {
+			return fmt.Errorf("%s is only for local development: it needs COOKIE_SECURE=false and a PUBLIC_URL without https", name)
+		}
+	}
+	return nil
 }
 
 func getenv(key, fallback string) string {

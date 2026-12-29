@@ -191,7 +191,7 @@ sudo /opt/vereinxeins/app/compose.sh exec db psql -U postgres vereinxeins \
 
 - **Header:** CSP, HSTS und weitere Sicherheits-Header setzt `deploy/caddy/Caddyfile`. Skripte sind nur als eigene Dateien erlaubt, nicht inline im HTML.
 - **Container:** Das Backend läuft ohne Linux-Capabilities, mit schreibgeschütztem Dateisystem und höchstens 256 MB Speicher, damit Lastspitzen nicht die Datenbank treffen.
-- **Actions** sind auf Commits festgelegt. Postgres und Caddy stehen mit genauer Version in `deploy/compose.yml`, damit eine Rückkehr zur vorherigen Version auch deren Images zurückholt. Dependabot (`.github/dependabot.yml`) schlägt monatlich neue Versionen von Actions, Paketen und Images als PR vor.
+- **Actions** sind auf Commits festgelegt. Postgres und Caddy stehen mit genauer Version in `deploy/compose.yml`, damit eine Rückkehr zur vorherigen Version auch deren Images zurückholt. Dependabot (`.github/dependabot.yml`) schlägt wöchentlich neue Versionen von Actions, Paketen und Images als PR vor. Der Workflow `security.yml` prüft bei jedem PR und jeden Montag mit `govulncheck` und `pnpm audit --prod` auf bekannte Schwachstellen in den Abhängigkeiten.
 - **Rechte im Workflow:** Der SSH-Schlüssel ist nur im Job `deploy` verfügbar. Das Token, das auf die VM geht, darf Images nur lesen. Die Anmeldung bei Azure erledigt das vorinstallierte `az`, keine fremde Action; die Identität darf nur die eine Regel für Port 22 anlegen und löschen.
 
 ## Offen: Sicherung und Wiederherstellung

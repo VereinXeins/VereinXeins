@@ -127,6 +127,22 @@ func (q *Queries) AssignSurveyAnswers(ctx context.Context, arg AssignSurveyAnswe
 	return err
 }
 
+const countSurveyAnswers = `-- name: CountSurveyAnswers :one
+SELECT count(*) FROM surveys.answers WHERE tenant_id = $1 AND survey_id = $2
+`
+
+type CountSurveyAnswersParams struct {
+	TenantID uuid.UUID
+	SurveyID uuid.UUID
+}
+
+func (q *Queries) CountSurveyAnswers(ctx context.Context, arg CountSurveyAnswersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countSurveyAnswers, arg.TenantID, arg.SurveyID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countSurveyParticipants = `-- name: CountSurveyParticipants :many
 SELECT survey_id, count(*) AS participants
 FROM surveys.participants
