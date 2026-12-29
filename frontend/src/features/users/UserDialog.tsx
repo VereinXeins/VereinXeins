@@ -18,12 +18,11 @@ import { createUserMutation, listUsersOptions, updateUserMutation } from "../../
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
-import { departmentLabel, roleLabel } from "../../shared/format";
+import { useDepartments } from "../departments/useDepartments";
+import { roleLabel } from "../../shared/format";
 import { useEditBase } from "../../shared/useEditBase";
 import { useMe, useTenant } from "../auth/session";
 import { canControl, sharedAccountHint } from "./control";
-
-const allDepartments = Object.keys(departmentLabel) as Department[];
 
 type Props = {
   user?: User;
@@ -43,6 +42,10 @@ export function UserDialog({ user, initialRole = "contributor", areas, onClose, 
   const [departments, setDepartments] = useState<Department[]>(user?.departments ?? []);
   const [active, setActive] = useState(user?.active ?? true);
   const [areaIds, setAreaIds] = useState<number[]>(user?.areaIds ?? []);
+  const known = useDepartments(tenantId);
+  const inactive = (key: Department) => known.list.some((d) => d.key === key && !d.active);
+  // Inactive departments cannot be given to anyone new, but stay with whoever has them.
+  const offered = known.list.filter((d) => d.active || departments.includes(d.key)).map((d) => d.key);
 
   // Names and assignments of accounts also appear in offices, the audit log and the own session.
   const refresh = () => queryClient.invalidateQueries();
@@ -91,7 +94,7 @@ export function UserDialog({ user, initialRole = "contributor", areas, onClose, 
                 fields={{
                   Name: latest.displayName,
                   Rolle: roleLabel[latest.role],
-                  Ressorts: latest.departments.map((d) => departmentLabel[d]).join(", "),
+                  Ressorts: latest.departments.map(known.nameOf).join(", "),
                   Bereiche: areas.filter((a) => latest.areaIds.includes(a.id)).map((a) => a.name).join(", "),
                   "Zugang aktiv": latest.active ? "ja" : "nein",
                 }}
@@ -124,11 +127,21 @@ export function UserDialog({ user, initialRole = "contributor", areas, onClose, 
             </TextField>
             <Autocomplete
               multiple
-              options={allDepartments}
-              getOptionLabel={(d) => departmentLabel[d]}
+              options={offered}
+              getOptionLabel={(d) => (inactive(d) ? `${known.nameOf(d)} (inaktiv)` : known.nameOf(d))}
               value={departments}
               onChange={(_, selected) => setDepartments(selected)}
-              renderInput={(params) => <TextField {...params} label="Ressorts" helperText="Wofür die Person im Verein zuständig ist. Unabhängig von der Rolle, auch bei Admins." />}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Ressorts"
+                  helperText={
+                    departments.some(inactive)
+                      ? "Inaktive Ressorts zählen zurzeit nicht. Einmal entfernt, lassen sie sich erst nach dem Aktivieren wieder zuordnen."
+                      : "Wofür die Person im Verein zuständig ist. Unabhängig von der Rolle, auch bei Admins."
+                  }
+                />
+              )}
             />
             <Autocomplete
               multiple

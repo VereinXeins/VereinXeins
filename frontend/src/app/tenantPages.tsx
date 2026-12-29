@@ -1,4 +1,5 @@
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
+import BusinessCenterOutlinedIcon from "@mui/icons-material/BusinessCenterOutlined";
 import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
 import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
@@ -59,6 +60,7 @@ export function tenantAdminPages(tenant: Tenant): (TenantPage & { icon: ReactNod
   return [
     ...(isSetupOpen(tenant) ? [{ path: setupPath, label: "Ersteinrichtung", icon: <ChecklistOutlinedIcon /> }] : []),
     { path: "konten", label: "Konten", icon: <ManageAccountsOutlinedIcon /> },
+    { path: "ressorts", label: "Ressorts", icon: <BusinessCenterOutlinedIcon /> },
     { path: channelsPath, label: "Kanäle", icon: <CampaignOutlinedIcon /> },
     { path: "protokoll", label: "Protokoll", icon: <HistoryIcon /> },
   ];

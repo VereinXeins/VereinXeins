@@ -1,11 +1,12 @@
-import type { Department, MemberChannel, Role, TargetGroup, TenantKind } from "../api/gen";
+import type { MemberChannel, Role, TargetGroup, TenantKind } from "../api/gen";
 
 export const roleLabel: Record<Role, string> = {
   admin: "Admin",
   contributor: "Zuarbeit",
 };
 
-export const departmentLabel: Record<Department, string> = {
+// Names of the departments every tenant has. Own departments are named by the tenant, see useDepartments.
+export const standardDepartmentLabel: Record<string, string | undefined> = {
   board: "Vorstand",
   finance: "Finanzen",
   sports: "Sport",

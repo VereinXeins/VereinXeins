@@ -21,7 +21,8 @@ import { useState } from "react";
 import type { User, UserWithTemporaryPassword } from "../../api/gen";
 import { listAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswordMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { departmentLabel, formatDateTime, roleLabel } from "../../shared/format";
+import { useDepartments } from "../departments/useDepartments";
+import { formatDateTime, roleLabel } from "../../shared/format";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
@@ -37,6 +38,7 @@ export function UsersPage() {
   const queryClient = useQueryClient();
   const users = useQuery(listUsersOptions({ path: { tenantId } }));
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
+  const departments = useDepartments(tenantId);
   const [editing, setEditing] = useState<User | "new" | null>(null);
   const pages = usePages(users.data);
   const [issued, setIssued] = useState<UserWithTemporaryPassword | null>(null);
@@ -118,7 +120,7 @@ export function UsersPage() {
                     ) : (
                       <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
                         {user.departments.map((d) => (
-                          <Chip key={d} size="small" variant="outlined" color="secondary" label={departmentLabel[d]} />
+                          <Chip key={d} size="small" variant="outlined" color="secondary" label={departments.nameOf(d)} />
                         ))}
                       </Stack>
                     )}

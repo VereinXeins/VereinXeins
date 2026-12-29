@@ -8,7 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { OwnOffice, TenantOverview } from "../../api/gen";
 import { getOverviewOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { departmentLabel, roleLabel } from "../../shared/format";
+import { useDepartments } from "../departments/useDepartments";
+import { roleLabel } from "../../shared/format";
 import { TenantIcon } from "../../shared/TenantIcon";
 
 export function OwnTenants() {
@@ -32,6 +33,7 @@ export function OwnTenants() {
 const officeLabel = (o: OwnOffice) => `${o.name} (${o.deputy ? "Vertretung, " : ""}${o.areaName})`;
 
 function OwnTenant({ tenant, offices }: TenantOverview) {
+  const departments = useDepartments(tenant.id);
   return (
     <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
       <TenantIcon kind={tenant.kind} />
@@ -40,7 +42,7 @@ function OwnTenant({ tenant, offices }: TenantOverview) {
           {tenant.name}
         </Typography>
         <Typography>Rolle: {roleLabel[tenant.role]}</Typography>
-        <Typography>Ressorts: {tenant.departments.map((d) => departmentLabel[d]).join(", ") || "keine"}</Typography>
+        <Typography>Ressorts: {tenant.departments.map(departments.nameOf).join(", ") || "keine"}</Typography>
         <Typography>Ämter: {offices.map(officeLabel).join(", ") || "keine"}</Typography>
       </Box>
     </Stack>
