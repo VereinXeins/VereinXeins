@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
@@ -42,7 +43,7 @@ const (
 )
 
 var Accounts = []Account{
-	{Username: admin, DisplayName: "Ada Admin (Vorstand)", Password: "admin-passwort", Access: "Betreiber und Admin, Ressort Vorstand"},
+	{Username: admin, DisplayName: "Ada Admin (Vorstand)", Password: "admin-passwort", Access: "Betreiber und Admin, Ressorts Verwaltung und Vorstand"},
 	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit (Jugend)", Password: "zuarbeit-passwort", Access: "Zuarbeit, Ressorts Jugend und Mitgliederverwaltung"},
 	{Username: bezirk, DisplayName: "Ben Zuarbeit (Sport)", Password: "bezirk-passwort", Access: "Zuarbeit, Ressorts Sport und Veranstaltungen"},
 }
@@ -61,7 +62,11 @@ var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
 
 // Run starts one run of each given process. Without any, the module for processes stays off.
 func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account, definitions ...processes.Definition) error {
-	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: time.Minute})
+	catalog, err := app.Catalog()
+	if err != nil {
+		return err
+	}
+	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: time.Minute, Catalog: catalog})
 	if err != nil {
 		return err
 	}
@@ -79,7 +84,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account, definition
 	}
 	y, m, d := time.Now().In(berlin).Date()
 
-	s := &seeder{pool: pool, today: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), auth: authSvc, processes: definitions, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
+	s := &seeder{pool: pool, catalog: catalog, today: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), auth: authSvc, processes: definitions, accounts: map[string]Account{}, areaIDs: map[string]int64{}, officeIDs: map[office]int64{}, principals: map[string]access.Principal{}}
 	for _, a := range accounts {
 		// The services leave this to the API, which would later refuse the login.
 		if n := utf8.RuneCountInString(a.Password); n < 8 || n > 256 {
@@ -114,6 +119,7 @@ type office struct{ area, name string }
 
 type seeder struct {
 	pool      *pgxpool.Pool
+	catalog   access.Catalog
 	auth      *auth.Service
 	processes []processes.Definition
 	accounts  map[string]Account
@@ -167,12 +173,12 @@ func (s *seeder) createAccounts(ctx context.Context) error {
 	}
 	self := list[0]
 	if _, err := svc.Update(ctx, s.principals[admin], self.ID, users.UpdateInput{
-		Version: self.Version, DisplayName: self.DisplayName, Role: self.Role, Active: true, Departments: adminDepartments,
+		Version: self.Version, DisplayName: self.DisplayName, Role: self.Role, Active: true, Departments: append(slices.Clone(self.Departments), adminDepartments...),
 	}); err != nil {
 		return fmt.Errorf("%q: %w", admin, err)
 	}
 
-	own, err := departments.NewService(s.pool).Create(ctx, s.principals[admin], ownDepartment)
+	own, err := departments.NewService(s.pool, s.catalog).Create(ctx, s.principals[admin], ownDepartment)
 	if err != nil {
 		return fmt.Errorf("department %q: %w", ownDepartment, err)
 	}

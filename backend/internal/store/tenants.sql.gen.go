@@ -77,7 +77,7 @@ func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipPara
 }
 
 const createTenant = `-- name: CreateTenant :one
-INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version
+INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version, permissions_seeded
 `
 
 type CreateTenantParams struct {
@@ -99,6 +99,7 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		&i.SetupSkippedSteps,
 		&i.SetupFinished,
 		&i.SetupVersion,
+		&i.PermissionsSeeded,
 	)
 	return i, err
 }
@@ -155,7 +156,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 }
 
 const getTenant = `-- name: GetTenant :one
-SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, t.permissions_seeded, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
 FROM tenants t
 WHERE t.id = $1
 `
@@ -178,9 +179,41 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 		&i.Tenant.SetupSkippedSteps,
 		&i.Tenant.SetupFinished,
 		&i.Tenant.SetupVersion,
+		&i.Tenant.PermissionsSeeded,
 		&i.Members,
 	)
 	return i, err
+}
+
+const listAccessiblePermissions = `-- name: ListAccessiblePermissions :many
+SELECT dp.tenant_id, dp.department_key, dp.permission
+FROM memberships m
+JOIN tenants t ON t.id = m.tenant_id
+JOIN membership_departments md ON md.tenant_id = m.tenant_id AND md.user_id = m.user_id
+JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+JOIN department_permissions dp ON dp.tenant_id = d.tenant_id AND dp.department_key = d.key
+WHERE m.user_id = $1 AND m.active AND t.active AND d.active
+ORDER BY dp.tenant_id, dp.department_key, dp.permission
+`
+
+func (q *Queries) ListAccessiblePermissions(ctx context.Context, userID int64) ([]DepartmentPermission, error) {
+	rows, err := q.db.Query(ctx, listAccessiblePermissions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DepartmentPermission
+	for rows.Next() {
+		var i DepartmentPermission
+		if err := rows.Scan(&i.TenantID, &i.DepartmentKey, &i.Permission); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAccessibleTenants = `-- name: ListAccessibleTenants :many
@@ -239,11 +272,16 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 }
 
 const listMemberNames = `-- name: ListMemberNames :many
-SELECT u.id, u.display_name, m.active, m.role = 'admin' AS admin,
+SELECT u.id, u.display_name, m.active,
        ARRAY(SELECT md.department_key FROM membership_departments md
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
              ORDER BY lower(d.name), d.key)::text[] AS departments,
+       ARRAY(SELECT DISTINCT dp.permission FROM membership_departments md
+             JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+             JOIN department_permissions dp ON dp.tenant_id = d.tenant_id AND dp.department_key = d.key
+             WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
+             ORDER BY dp.permission)::text[] AS permissions,
        ARRAY(SELECT ua.area_id FROM user_areas ua WHERE ua.tenant_id = m.tenant_id AND ua.user_id = m.user_id)::bigint[] AS area_ids
 FROM memberships m
 JOIN users u ON u.id = m.user_id
@@ -255,8 +293,8 @@ type ListMemberNamesRow struct {
 	ID          int64
 	DisplayName string
 	Active      bool
-	Admin       bool
 	Departments []string
+	Permissions []string
 	AreaIds     []int64
 }
 
@@ -273,8 +311,8 @@ func (q *Queries) ListMemberNames(ctx context.Context, tenantID uuid.UUID) ([]Li
 			&i.ID,
 			&i.DisplayName,
 			&i.Active,
-			&i.Admin,
 			&i.Departments,
+			&i.Permissions,
 			&i.AreaIds,
 		); err != nil {
 			return nil, err
@@ -348,7 +386,7 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 }
 
 const listTenants = `-- name: ListTenants :many
-SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, t.permissions_seeded, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
 FROM tenants t
 ORDER BY lower(t.name), t.id
 `
@@ -377,6 +415,7 @@ func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
 			&i.Tenant.SetupSkippedSteps,
 			&i.Tenant.SetupFinished,
 			&i.Tenant.SetupVersion,
+			&i.Tenant.PermissionsSeeded,
 			&i.Members,
 		); err != nil {
 			return nil, err
@@ -414,7 +453,7 @@ func (q *Queries) LockMembership(ctx context.Context, arg LockMembershipParams) 
 }
 
 const lockTenant = `-- name: LockTenant :one
-SELECT id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version, permissions_seeded FROM tenants WHERE id = $1 FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -430,6 +469,7 @@ func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) 
 		&i.SetupSkippedSteps,
 		&i.SetupFinished,
 		&i.SetupVersion,
+		&i.PermissionsSeeded,
 	)
 	return i, err
 }

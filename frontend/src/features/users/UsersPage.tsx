@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { User, UserWithTemporaryPassword } from "../../api/gen";
-import { listAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswordMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { listAssignableAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswordMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { useDepartments } from "../departments/useDepartments";
 import { formatDateTime, roleLabel } from "../../shared/format";
@@ -37,7 +37,7 @@ export function UsersPage() {
   const { id: tenantId, name: tenantName } = useTenant();
   const queryClient = useQueryClient();
   const users = useQuery(listUsersOptions({ path: { tenantId } }));
-  const areas = useQuery(listAreasOptions({ path: { tenantId } }));
+  const areas = useQuery(listAssignableAreasOptions({ path: { tenantId } }));
   const departments = useDepartments(tenantId);
   const [editing, setEditing] = useState<User | "new" | null>(null);
   const pages = usePages(users.data);
@@ -62,7 +62,7 @@ export function UsersPage() {
     <ListPage
       icon={<PeopleOutlinedIcon />}
       title="Konten"
-      description={`Wer auf ${tenantName} zugreifen darf. Admins sehen alle Bereiche, Zuarbeitende nur die zugeordneten.`}
+      description={`Wer auf ${tenantName} zugreifen darf. Was jemand darf, bestimmen die Ressorts; Aufgaben und Ämter sind in den zugeordneten Bereichen sichtbar.`}
       action={
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
           Konto anlegen
@@ -126,11 +126,7 @@ export function UsersPage() {
                     )}
                   </TableCell>
                   <TableCell>
-                    {user.role === "admin" ? (
-                      <Typography variant="body2" color="textSecondary">
-                        alle
-                      </Typography>
-                    ) : user.areaIds.length === 0 ? (
+                    {user.areaIds.length === 0 ? (
                       <Typography variant="body2" color="textDisabled">
                         –
                       </Typography>

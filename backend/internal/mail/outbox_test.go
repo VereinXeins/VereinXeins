@@ -270,7 +270,7 @@ func TestWrongPasswordPausesTheClub(t *testing.T) {
 	e.dispatch(false)
 	e.dispatch(false)
 	e.expect(e.outcome(mia, tom), "waiting", "waiting")
-	admin := access.Principal{TenantID: e.tenant, Role: access.RoleAdmin}
+	admin := access.Principal{TenantID: e.tenant, Role: access.RoleAdmin, Grants: []access.Grant{{Department: "administration", Permissions: []string{PermManage}}}}
 	admin.Username = "admin@example.org"
 	state, err := e.svc.Mailbox(context.Background(), admin)
 	if err != nil || !state.Mailbox.LoginLost || state.Mailbox.TestedAt != nil || e.logged("mailbox.login_lost") != 1 {

@@ -37,19 +37,9 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
-func requireRead(p access.Principal) error {
-	if p.IsAdmin() || len(p.Departments) > 0 {
-		return nil
-	}
-	return apperr.Forbidden("Mitglieder sehen nur Admins und Personen mit einem Ressort.")
-}
+func requireRead(p access.Principal) error { return access.Require(p, PermRead, PermManage) }
 
-func requireWrite(p access.Principal) error {
-	if p.IsAdmin() || p.HasDepartment(access.DepartmentMembership) {
-		return nil
-	}
-	return apperr.Forbidden("Mitglieder ändern nur Admins und das Ressort Mitgliederverwaltung.")
-}
+func requireWrite(p access.Principal) error { return access.Require(p, PermManage) }
 
 func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Member, error) {
 	if err := requireRead(p); err != nil {

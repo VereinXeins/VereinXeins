@@ -14,7 +14,7 @@ import {
   createOfficeMutation,
   listOfficesOptions,
   listOfficesQueryKey,
-  listUsersOptions,
+  listOfficeHoldersOptions,
   updateOfficeMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
@@ -28,7 +28,7 @@ const NONE = "";
 export function OfficeDialog({ areaId, office, onClose }: { areaId: number; office?: Office; onClose: () => void }) {
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
-  const users = useQuery(listUsersOptions({ path: { tenantId } }));
+  const users = useQuery(listOfficeHoldersOptions({ path: { tenantId } }));
   const [name, setName] = useState(office?.name ?? "");
   const [holderId, setHolderId] = useState(office?.holder?.id.toString() ?? NONE);
   const [deputyId, setDeputyId] = useState(office?.deputy?.id.toString() ?? NONE);
@@ -59,13 +59,13 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
     }
   };
 
-  const activeUsers = users.data?.filter((u) => u.active) ?? [];
+  const holders = users.data ?? [];
   const personSelect = (label: string, value: string, onChange: (v: string) => void) => (
     <TextField select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <MenuItem value={NONE}>
         <em>niemand</em>
       </MenuItem>
-      {activeUsers.map((u) => (
+      {holders.map((u) => (
         <MenuItem key={u.id} value={u.id.toString()}>
           {u.displayName}
         </MenuItem>

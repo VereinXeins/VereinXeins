@@ -26,6 +26,18 @@ func (h *Handler) ListAreas(ctx context.Context, req api.ListAreasRequestObject)
 	return api.ListAreas200JSONResponse(AreasToAPI(areas)), nil
 }
 
+func (h *Handler) ListAssignableAreas(ctx context.Context, req api.ListAssignableAreasRequestObject) (api.ListAssignableAreasResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	areas, err := h.svc.Assignable(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAssignableAreas200JSONResponse(AreasToAPI(areas)), nil
+}
+
 func (h *Handler) GetOverview(ctx context.Context, _ api.GetOverviewRequestObject) (api.GetOverviewResponseObject, error) {
 	a, err := access.MustAccount(ctx)
 	if err != nil {
@@ -82,6 +94,22 @@ func (h *Handler) ListOffices(ctx context.Context, req api.ListOfficesRequestObj
 	out := make(api.ListOffices200JSONResponse, 0, len(offices))
 	for _, o := range offices {
 		out = append(out, officeToAPI(o))
+	}
+	return out, nil
+}
+
+func (h *Handler) ListOfficeHolders(ctx context.Context, req api.ListOfficeHoldersRequestObject) (api.ListOfficeHoldersResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	people, err := h.svc.Holders(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListOfficeHolders200JSONResponse, 0, len(people))
+	for _, person := range people {
+		out = append(out, api.UserRef{Id: person.ID, DisplayName: person.DisplayName})
 	}
 	return out, nil
 }

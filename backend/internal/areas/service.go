@@ -23,23 +23,41 @@ type Service struct {
 
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
-// List returns the areas shown in the area overview. Admins also see inactive areas so they can reactivate them.
+// List returns the areas shown in the area overview. Who manages areas also sees inactive ones to reactivate them.
 func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Area, error) {
 	var list []store.Area
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
-		list, err = Readable(ctx, q, p)
+		list, err = Listed(ctx, q, p)
 		return err
 	})
 	return list, err
 }
 
-// Readable returns the areas whose content p may read, which for admins includes inactive ones.
-// It takes part in the transaction of the caller.
-func Readable(ctx context.Context, q *store.Queries, p access.Principal) (list []store.Area, err error) {
-	if p.IsAdmin() {
+// Assignable lists every area by name, also inactive ones, for admins who assign them to accounts.
+func (s *Service) Assignable(ctx context.Context, p access.Principal) ([]store.Area, error) {
+	if err := access.RequireAdmin(p); err != nil {
+		return nil, err
+	}
+	var list []store.Area
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
+		list, err = All(ctx, q, p)
+		return err
+	})
+	return list, err
+}
+
+// All returns every area of the tenant of p, also inactive ones, for callers that have checked what p may see.
+func All(ctx context.Context, q *store.Queries, p access.Principal) ([]store.Area, error) {
+	return q.ListAreas(ctx, p.TenantID)
+}
+
+// Listed returns the areas whose offices p may open: the assigned active ones, or all of them, also inactive,
+// for who manages areas. It takes part in the transaction of the caller.
+func Listed(ctx context.Context, q *store.Queries, p access.Principal) (list []store.Area, err error) {
+	if p.Has(PermManage) {
 		list, err = q.ListAreas(ctx, p.TenantID)
 	} else {
-		list, err = access.VisibleAreas(ctx, q, p)
+		list, err = access.AssignedAreas(ctx, q, p)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("list areas: %w", err)
@@ -73,7 +91,12 @@ func (s *Service) Overview(ctx context.Context, a access.Account) ([]TenantOverv
 		}
 		entry := TenantOverview{Membership: m}
 		err = database.InTenant(ctx, s.pool, m.TenantID, func(q *store.Queries) (err error) {
-			if entry.Areas, err = access.VisibleAreas(ctx, q, p); err != nil {
+			if p.Has(PermManage) {
+				entry.Areas, err = q.ListActiveAreas(ctx, p.TenantID)
+			} else {
+				entry.Areas, err = access.AssignedAreas(ctx, q, p)
+			}
+			if err != nil {
 				return err
 			}
 			entry.Offices, err = q.ListOfficesOfUser(ctx, store.ListOfficesOfUserParams{TenantID: m.TenantID, UserID: a.ID})
@@ -95,7 +118,7 @@ type AreaInput struct {
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in AreaInput) (store.Area, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return store.Area{}, err
 	}
 	name, err := validateArea(in)
@@ -124,7 +147,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in AreaInput) 
 }
 
 func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in AreaInput) (store.Area, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return store.Area{}, err
 	}
 	name, err := validateArea(in)
@@ -193,10 +216,31 @@ type Person struct {
 	DisplayName string
 }
 
+// Holders lists who can hold an office: every active account, by name only.
+func (s *Service) Holders(ctx context.Context, p access.Principal) ([]Person, error) {
+	if err := access.Require(p, PermManage); err != nil {
+		return nil, err
+	}
+	var out []Person
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		rows, err := q.ListMemberNames(ctx, p.TenantID)
+		if err != nil {
+			return fmt.Errorf("list member names: %w", err)
+		}
+		for _, r := range rows {
+			if r.Active {
+				out = append(out, Person{ID: r.ID, DisplayName: r.DisplayName})
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (s *Service) ListOffices(ctx context.Context, p access.Principal, areaID int64) ([]Office, error) {
 	var rows []store.ListOfficesRow
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
-		_, err := access.RequireArea(ctx, q, p, areaID)
+		_, err := access.RequireArea(ctx, q, p, areaID, PermManage)
 		if err != nil {
 			return err
 		}
@@ -224,14 +268,14 @@ type OfficeInput struct {
 }
 
 func (s *Service) CreateOffice(ctx context.Context, p access.Principal, areaID int64, in OfficeInput) (Office, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return Office{}, err
 	}
 	name := strings.TrimSpace(in.Name)
 
 	var office Office
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
-		area, err := access.RequireArea(ctx, q, p, areaID)
+		area, err := access.RequireArea(ctx, q, p, areaID, PermManage)
 		if err != nil {
 			return err
 		}
@@ -261,7 +305,7 @@ func (s *Service) CreateOffice(ctx context.Context, p access.Principal, areaID i
 }
 
 func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64, in OfficeInput) (Office, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return Office{}, err
 	}
 	name := strings.TrimSpace(in.Name)
@@ -305,7 +349,7 @@ func (s *Service) UpdateOffice(ctx context.Context, p access.Principal, id int64
 }
 
 func (s *Service) DeleteOffice(ctx context.Context, p access.Principal, id int64) error {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return err
 	}
 	return database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {

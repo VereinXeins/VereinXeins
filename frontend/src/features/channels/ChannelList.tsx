@@ -13,17 +13,20 @@ import { getMailboxOptions, listTenantChannelsOptions, updateTenantChannelMutati
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { IconBadge } from "../../shared/IconBadge";
 import { useTenant } from "../auth/session";
+import { canManageChannels, canManageMailbox } from "./access";
 import { ChannelNoteDialog } from "./ChannelNoteDialog";
 import { channelInfo } from "./channels";
 import { MailboxDialog } from "./MailboxDialog";
 import { useReloadChannels } from "./useReloadChannels";
 
 export function ChannelList() {
-  const { id: tenantId } = useTenant();
+  const tenant = useTenant();
+  const tenantId = tenant.id;
+  const managesChannels = canManageChannels(tenant);
   const channels = useQuery(listTenantChannelsOptions({ path: { tenantId } }));
   const reload = useReloadChannels();
   const update = useMutation({ ...updateTenantChannelMutation(), onSuccess: reload, onError: reload });
-  const mail = useQuery(getMailboxOptions({ path: { tenantId } }));
+  const mail = useQuery({ ...getMailboxOptions({ path: { tenantId } }), enabled: canManageMailbox(tenant) });
   const mailbox = mail.data?.mailbox;
   const cameBack = useLocation({ select: (l) => l.state.showMailbox ?? false });
   const [mailboxOpen, setMailboxOpen] = useState(cameBack);
@@ -75,9 +78,11 @@ export function ChannelList() {
                   </Typography>
                 )}
                 <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 0.5, ml: -0.75 }}>
-                  <Button size="small" aria-label={`Hinweis zu ${name} ändern`} onClick={() => setEditing(c)}>
-                    {c.note ? "Hinweis ändern" : "Hinweis ergänzen"}
-                  </Button>
+                  {managesChannels && (
+                    <Button size="small" aria-label={`Hinweis zu ${name} ändern`} onClick={() => setEditing(c)}>
+                      {c.note ? "Hinweis ändern" : "Hinweis ergänzen"}
+                    </Button>
+                  )}
                   {c.channel === "email" && mail.data?.available && (c.used || mailbox) && (
                     <Button size="small" onClick={() => setMailboxOpen(true)}>
                       {mailbox ? "Postfach bearbeiten" : "Postfach einrichten"}
@@ -85,13 +90,15 @@ export function ChannelList() {
                   )}
                 </Stack>
               </Box>
-              <Switch
-                edge="end"
-                checked={c.used}
-                disabled={update.isPending}
-                onChange={(e) => change(c, e.target.checked)}
-                slotProps={{ input: { "aria-label": `${name} nutzen` } }}
-              />
+              {managesChannels && (
+                <Switch
+                  edge="end"
+                  checked={c.used}
+                  disabled={update.isPending}
+                  onChange={(e) => change(c, e.target.checked)}
+                  slotProps={{ input: { "aria-label": `${name} nutzen` } }}
+                />
+              )}
             </Stack>
           );
         })}

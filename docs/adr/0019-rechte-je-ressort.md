@@ -60,12 +60,14 @@ Startkatalog, abgeleitet aus der heutigen Matrix:
 | `audit.read` | Protokoll des Vereins lesen | Vorstand |
 | `tasks.read` | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
 | `tasks.create` | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
-| `tasks.manage` | alle Aufgaben des Vereins sehen und bearbeiten, auch in inaktiven Bereichen | Vorstand |
+| `tasks.manage` | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstand |
 | `surveys.create` | Umfragen für dieses Ressort anlegen und starten | alle zehn |
 
 Ohne Recht für alle Mitglieder des Vereins: eigenes Profil, Übersicht, Kanäle lesen, Bereiche und Ämter lesen, soweit zugeordnet.
 
-Wo heute „oder Admin“ steht, tritt ein Recht an die Stelle: `areas.manage` sieht und ändert alle Bereiche, auch inaktive; `tasks.manage` gilt in allen Bereichen, und wer es hat, kann überall verantwortlich sein oder vertreten. Admins sehen unter „Konten“ weiter alle Bereiche, um sie zuzuordnen.
+Wo heute „oder Admin“ steht, tritt ein Recht an die Stelle: `areas.manage` sieht und ändert alle Bereiche, auch inaktive; `tasks.manage` gilt in allen Bereichen, und wer es hat, kann überall verantwortlich sein oder vertreten. Admins sehen unter „Konten“ weiter die Namen aller Bereiche, um sie zuzuordnen, auch sich selbst; auf „Bereiche & Ämter“ sehen sie ohne `areas.manage` nur die zugeordneten.
+
+Ein verwaltendes Recht schließt das Lesen ein: `members.manage` genügt, wo `members.read` verlangt ist, `tasks.manage`, wo `tasks.read` oder `tasks.create` verlangt ist. Eine Umfrage zu starten verlangt außer `surveys.create` im Ressort auch, Mitglieder lesen zu dürfen, weil der Start die Eingeladenen festlegt.
 
 ### Ressort „Verwaltung“
 
@@ -83,7 +85,8 @@ Admins brauchen zum Einrichten Rechte, sollen aber nicht in den Vorstand rutsche
 
 - Beim Anlegen eines Vereins werden die Rechte unseres Standards für die zehn Ressorts **kopiert**. Danach gilt, was beim Verein gespeichert ist.
 - Je Standardressort gibt es „Auf Standard zurücksetzen“. Die Oberfläche zeigt, wo ein Ressort vom Standard abweicht.
-- Kommt mit einer neuen Version ein Recht dazu, vergibt eine von Hand geschriebene Migration es einmal an die Standardressorts, bei allen Vereinen. Ein Test prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat. Bestehende Rechte ändert eine neue Version nie; es gibt keinen Abgleich beim Start.
+- Kommt mit einer neuen Version ein Recht dazu, vergibt eine von Hand geschriebene Migration es einmal an die Standardressorts, bei allen Vereinen. Ein Test prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat. Bestehende Rechte ändert eine neue Version nie; es gibt keinen Abgleich des Standards beim Start.
+- Ein neues eigenes Ressort bekommt, bis die Seite „Ressorts & Rechte“ Vorschläge anbietet, `members.read`, `tasks.read`, `tasks.create` und `surveys.create`.
 - Für eigene Ressorts bietet die App beim Anlegen Vorschläge an: „Mitarbeit“ (lesen, Aufgaben, Umfragen), „Leitung“ (dazu alles Verwaltende), „wie ein Standardressort“ oder leer. Ein Vorschlag füllt nur die Häkchen vor; gespeichert wird, was der Admin bestätigt.
 
 ### Prüfung
@@ -107,6 +110,9 @@ Bestehende Vereine sollen nach dem Wechsel dasselbe dürfen wie vorher, soweit d
 - Heutige Admins bleiben Admin und kommen in das Ressort „Verwaltung“, weil sie sonst Mitglieder, Bereiche, Aufgaben und Protokoll verlören.
 - Wer heute als Zuarbeit im Vorstand oder in der Öffentlichkeitsarbeit ist, bekommt mit dem Standard mehr als bisher (etwa Protokoll und alle Aufgaben). Das nehmen wir hin, solange nur Demodaten betroffen sind; vor dem ersten echten Verein ist es erneut zu prüfen.
 - Heutige Zuarbeitende ohne Ressort verlieren Aufgaben. Sie bekommen deshalb ein eigenes Ressort „Mitarbeit“ mit `tasks.read` und `tasks.create`, das der Verein umbenennen oder auflösen kann.
+- Hat ein Verein schon ein eigenes Ressort „Verwaltung“ oder „Mitarbeit“, heißt das neue „Verwaltung 2“ bzw. „Mitarbeit 2“.
+- `tenants.permissions_seeded` hält fest, dass ein Verein seine Rechte bekommen hat. Einen Verein, den die vorherige Version während des Deployments noch ohne Rechte angelegt hat, stattet der nächste Start einmal aus: Standard, „Verwaltung“ und dessen Admins darin. Danach fasst der Start die Rechte dieses Vereins nicht mehr an.
+- Ein Admin, den die vorherige Version in diesem Fenster in einem schon ausgestatteten Verein anlegt, ist nicht in „Verwaltung“ und ordnet sich unter „Konten“ selbst zu.
 
 ## Umsetzung
 
@@ -118,7 +124,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann. Migrationen erst erweite
 4. Schritt in der Ersteinrichtung
 5. Rolle Zuarbeit und alte Spalten entfernen; [berechtigungen.md](../berechtigungen.md) neu fassen, F3 beantworten
 
-Umgesetzt ist Punkt 1. `departments` und `membership_departments` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung die Ressorts aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist.
+Umgesetzt sind die Punkte 1 und 2. `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Solange Punkt 3 fehlt, lassen sich Rechte nicht in der App einstellen, und ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
 
 ## Konsequenzen
 

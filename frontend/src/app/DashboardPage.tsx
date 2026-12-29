@@ -29,6 +29,7 @@ import { canSeeProcesses } from "../processes/access";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { roleLabel, tenantKindLabel } from "../shared/format";
 import { HeroBanner } from "../shared/HeroBanner";
+import { can } from "../shared/permissions";
 import { StatTile } from "../shared/StatTile";
 import { MyTasksPanel } from "./MyTasksPanel";
 
@@ -38,6 +39,7 @@ export function DashboardPage() {
   const path = { tenantId: tenant.id };
   const base = `/vereine/${tenant.id}`;
   const isAdmin = tenant.role === "admin";
+  const managesAreas = can(tenant, "areas.manage");
   const seesMembers = canSeeMembers(tenant);
   const seesSurveys = canSeeSurveys(tenant);
   const [dialog, setDialog] = useState<"member" | "area" | null>(null);
@@ -59,10 +61,10 @@ export function DashboardPage() {
   const vacant = officesLoaded ? offices.filter((o) => !o.holder) : [];
   const activeMembers = seesMembers ? members.data?.filter((m) => m.active) : undefined;
 
-  const attentionQueries = [...(isAdmin ? [areas, ...officeQueries] : []), ...(seesSurveys ? [surveys] : [])];
+  const attentionQueries = [...(managesAreas ? [areas, ...officeQueries] : []), ...(seesSurveys ? [surveys] : [])];
   const attentionState = attentionQueries.some((q) => q.isError) ? "failed" : attentionQueries.some((q) => q.isPending) ? "pending" : "complete";
   const attention: AttentionItem[] = seesSurveys ? surveyAttention(tenant, me.user.id, surveys.data ?? []) : [];
-  if (isAdmin && vacant.length > 0) {
+  if (managesAreas && vacant.length > 0) {
     attention.push({
       key: "vacant-offices",
       icon: <PersonOffOutlinedIcon />,
@@ -87,7 +89,7 @@ export function DashboardPage() {
             Mitglied anlegen
           </Button>
         )}
-        {isAdmin && (
+        {managesAreas && (
           <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setDialog("area")}>
             Bereich anlegen
           </Button>
@@ -127,7 +129,7 @@ export function DashboardPage() {
         </Stack>
         <Stack spacing={3}>
           {activeMembers && activeMembers.length > 0 && <TargetGroupsPanel members={activeMembers} />}
-          {isAdmin && <RecentChangesPanel tenantId={tenant.id} />}
+          {can(tenant, "audit.read") && <RecentChangesPanel tenantId={tenant.id} />}
         </Stack>
       </Box>
 

@@ -83,7 +83,7 @@ func Used(ctx context.Context, q *store.Queries, tenant uuid.UUID, key Key) (boo
 }
 
 func (s *Service) Update(ctx context.Context, p access.Principal, in Channel) (Channel, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return Channel{}, err
 	}
 	in.Note = strings.TrimSpace(in.Note)

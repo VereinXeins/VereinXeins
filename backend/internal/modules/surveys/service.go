@@ -444,11 +444,12 @@ func record(ctx context.Context, q *store.Queries, p access.Principal, id uuid.U
 	return audit.Record(ctx, q, p, audit.Entry{Action: action, EntityType: "survey", EntityID: id.String(), Summary: summary, Details: details})
 }
 
+// requireDepartment asks the department the survey runs for: the permission of another department of p does not count.
 func requireDepartment(p access.Principal, d access.Department) error {
-	if p.HasDepartment(d) {
+	if p.HasIn(d, PermCreate) {
 		return nil
 	}
-	return apperr.Forbidden("Umfragen sind nur für ein eigenes Ressort möglich.")
+	return apperr.Forbidden("Umfragen kannst du nur für ein Ressort anlegen, das Umfragen anlegen darf.")
 }
 
 func requireResponsible(p access.Principal, s Survey) error {

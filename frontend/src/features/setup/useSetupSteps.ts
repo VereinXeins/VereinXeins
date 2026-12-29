@@ -3,6 +3,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import type { SetupStep } from "../../api/gen";
 import { listAreasOptions, listMembersOptions, listOfficesOptions, listTenantChannelsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../auth/session";
+import { canSeeMembers } from "../members/access";
 
 export type StepState = "done" | "skipped" | "open";
 
@@ -19,10 +20,11 @@ export function useSetupSteps() {
   const areas = useQuery(listAreasOptions({ path }));
   const activeAreas = areas.data?.filter((a) => a.active) ?? [];
   const officeQueries = useQueries({ queries: activeAreas.map((a) => listOfficesOptions({ path: { ...path, areaId: a.id } })) });
-  const members = useQuery(listMembersOptions({ path }));
+  const seesMembers = canSeeMembers(tenant);
+  const members = useQuery({ ...listMembersOptions({ path }), enabled: seesMembers });
   const channels = useQuery(listTenantChannelsOptions({ path }));
 
-  const queries = [areas, members, channels, ...officeQueries];
+  const queries = [areas, ...(seesMembers ? [members] : []), channels, ...officeQueries];
   const offices = officeQueries.flatMap((q) => q.data ?? []);
   const filled = offices.filter((o) => o.holder).length;
   const activeMembers = members.data?.filter((m) => m.active).length ?? 0;
@@ -35,7 +37,7 @@ export function useSetupSteps() {
   const steps = [
     step("areas", "Verein und Bereiche", activeAreas.length > 0, activeAreas.length === 0 ? "Noch kein Bereich" : count(activeAreas.length, "Bereich", "Bereiche")),
     step("people", "Personen und Ämter", filled > 0, offices.length === 0 ? "Noch kein Amt" : `${filled} von ${count(offices.length, "Amt", "Ämtern")} besetzt`),
-    step("members", "Mitglieder", activeMembers > 0, activeMembers === 0 ? "Noch keine Mitglieder" : count(activeMembers, "Mitglied", "Mitglieder")),
+    step("members", "Mitglieder", activeMembers > 0, !seesMembers ? "Nur mit dem Recht „Mitglieder lesen“ zu sehen" : activeMembers === 0 ? "Noch keine Mitglieder" : count(activeMembers, "Mitglied", "Mitglieder")),
     step("channels", "Kanäle", usedChannels > 0, usedChannels === 0 ? "Noch kein Kanal" : count(usedChannels, "Kanal", "Kanäle")),
   ];
 

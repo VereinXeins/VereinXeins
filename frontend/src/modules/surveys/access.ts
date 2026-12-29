@@ -1,7 +1,8 @@
 import type { Survey, Tenant } from "../../api/gen";
+import { can, canIn } from "../../shared/permissions";
 
 export const canSeeSurveys = ({ modules }: Tenant) => modules.includes("surveys");
 
-export const canCreateSurveys = ({ departments }: Tenant) => departments.length > 0;
+export const canCreateSurveys = (tenant: Tenant) => can(tenant, "surveys.create");
 
-export const canStartSurvey = ({ departments }: Tenant, { department }: Survey) => departments.includes(department);
+export const canStartSurvey = (tenant: Tenant, { department }: Survey) => canIn(tenant, department, "surveys.create");

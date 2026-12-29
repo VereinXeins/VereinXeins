@@ -2,28 +2,62 @@
 
 Durchgesetzt im Backend (`internal/access` und die Services der Fachpakete). Das Frontend blendet nur aus, was ohnehin abgelehnt würde.
 
-## Rollen
+## Rechte, Ressorts und Admins
 
-Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in einem Verein Admin und im anderen Zuarbeit sein.
+Was jemand in einem Verein darf, bestimmen die **Ressorts** der Person: Jede Aktion hat ein Recht, und je Ressort ist beim Verein gespeichert, welche Rechte es hat ([ADR-0019](adr/0019-rechte-je-ressort.md)). Wer mehrere Ressorts hat, hat die Rechte aller zusammen. Alles gilt immer **in einem Verein** (Mandant): Dieselbe Person kann in einem Verein im Vorstand sein und im anderen nur Aufgaben lesen.
 
-| Rolle | Code | Sieht | Darf |
-| --- | --- | --- | --- |
-| Admin | `admin` | alle Bereiche des Vereins, auch inaktive | im Verein alles: Konten, Bereiche, Ämter, Protokoll |
-| Zuarbeit | `contributor` | nur zugeordnete, aktive Bereiche | lesen in diesen Bereichen; [Aufgaben](#aufgaben) anlegen und eigene bearbeiten |
+Einstellen lassen sich die Rechte in der App noch nicht; das folgt mit der Seite „Ressorts & Rechte“. Bis dahin gilt der Standard unten, für eigene Ressorts die Rechte von „Mitarbeit“.
+
+### Rechte
+
+Der Katalog steht im Code, jedes Fachpaket meldet seine Rechte an ([architektur.md](architektur.md#rechte)). Fehlt ein Recht, nennt die Fehlermeldung es beim Namen.
+
+| Recht | Erlaubt | Standardressorts |
+| --- | --- | --- |
+| `members.read` Mitglieder lesen | Mitglieder mit Kontaktdaten sehen | alle zehn |
+| `members.manage` Mitglieder verwalten | anlegen, importieren, ändern, (de)aktivieren; schließt das Lesen ein | Mitgliederverwaltung, Vorstand |
+| `areas.manage` Bereiche und Ämter verwalten | Bereiche anlegen, ändern, (de)aktivieren, Ämter besetzen; sieht alle Bereiche, auch inaktive | Vorstand |
+| `channels.manage` Kanäle verwalten | Kanäle ein- und ausschalten, Hinweis ändern | Vorstand, Öffentlichkeitsarbeit |
+| `mailbox.manage` Postfach verwalten | Postfach einrichten, verbinden, testen, entfernen | keines, nur „Verwaltung“ |
+| `audit.read` Protokoll lesen | Protokoll des Vereins lesen | Vorstand |
+| `tasks.read` Aufgaben lesen | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
+| `tasks.create` Aufgaben anlegen | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
+| `tasks.manage` Alle Aufgaben verwalten | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstand |
+| `surveys.create` Umfragen anlegen | Umfragen für dieses Ressort anlegen und starten | alle zehn |
+
+Ohne Recht können alle Mitglieder eines Vereins: das eigene Profil, die Übersicht, Kanäle und Ressorts lesen, zugeordnete aktive Bereiche und deren Ämter lesen.
 
 ### Ressorts
 
-Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
+Eine Person kann je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
 
-Ein deaktiviertes Ressort bleibt zugeordnet, zählt aber nicht: Wer nur solche hat, steht da wie ohne Ressort. Es lässt sich niemandem neu zuordnen, bis es wieder aktiv ist.
+Zwei eigene Ressorts legt die App selbst an; der Verein kann sie wie jedes eigene umbenennen oder deaktivieren, und sie kommen in keinem Prozess vor:
 
-Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie regeln den Zugriff auf Mitglieder und wer einen Prozess anstoßen darf, bei [Umfragen](#umfragen) und [Abläufen](#abläufe). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
+- **Verwaltung** hat jeder Verein. Es hat alle verwaltenden Rechte: `members.read`, `members.manage`, `areas.manage`, `channels.manage`, `mailbox.manage`, `audit.read`, `tasks.read`, `tasks.manage`. Das erste Admin-Konto eines neuen Vereins ist darin, ebenso alle Admins, die es beim Umstieg auf Rechte schon gab.
+- **Mitarbeit** entstand beim Umstieg nur in Vereinen, in denen Zuarbeitende kein aktives Ressort hatten, und nur für sie. Es hat `tasks.read` und `tasks.create`.
+
+Ein neues eigenes Ressort beginnt mit `members.read`, `tasks.read`, `tasks.create` und `surveys.create`.
+
+Ein deaktiviertes Ressort bleibt zugeordnet, zählt aber nicht: Seine Rechte gelten sofort nicht mehr, und wer nur solche hat, steht da wie ohne Ressort. Es lässt sich niemandem neu zuordnen, bis es wieder aktiv ist. Beim Deaktivieren eines Zugangs bleiben Ressorts wie Bereiche gespeichert.
+
+Ressorts regeln außerdem, wer einen Prozess anstoßen darf und wem dessen Schritte gehören, bei [Umfragen](#umfragen) und [Abläufen](#abläufe).
+
+### Admins
+
+Admin ist ein fester Schalter am Konto (`admin`, sonst `contributor`), kein Recht. Admins verwalten Konten und Ressorts, öffnen die Ersteinrichtung des Vereins, überspringen ihre Schritte und schließen sie ab; das können sie nicht verlieren. Was in den Schritten angelegt wird (Bereiche, Ämter, Mitglieder, Kanäle), braucht das jeweilige Recht. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
+
+Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nicht von selbst in „Verwaltung“. Wer das Konto anlegt, ordnet das Ressort zu. Der „zweite Admin“ aus der Ersteinrichtung ist mit den eigenen Ressorts des Vereins vorbelegt, die die anlegende Person selbst hat.
+
+### Bereiche
+
+Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Admins sehen unter „Konten“ die Namen aller Bereiche, um sie zuordnen zu können. Auf „Bereiche & Ämter“ sehen auch sie nur zugeordnete Bereiche, alle erst mit `areas.manage`.
 
 ### Umfragen
 
 Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
 
-- Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft, auch ein eigenes des Vereins. Admin allein genügt nicht.
+- Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft, und nur, wenn dieses Ressort `surveys.create` hat. Ein anderes eigenes Ressort mit dem Recht genügt nicht, Admin allein auch nicht.
+- Zum Start gehört die Liste der Eingeladenen: Starten kann nur, wer außerdem Mitglieder lesen darf (`members.read` oder `members.manage`).
 - Wer sie anlegt, ist verantwortlich: Nur diese Person ändert den Entwurf, startet, verschickt Einladungen und vergibt Zugriff an aktive Konten des Vereins.
 - Sehen können sie die verantwortliche Person und alle mit Zugriff. Für alle anderen, auch Admins und Personen im selben Ressort, gibt es sie nicht (404).
 - Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen, Zugriff vergeben und Einladungen einer laufenden Umfrage erneut senden.
@@ -42,14 +76,14 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 
 Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
 
-- Zuarbeitende sehen alle Aufgaben in ihren aktiven Bereichen. Alle anderen gibt es für sie nicht (404).
-- Anlegen können sie Aufgaben in ihren Bereichen.
-- Bearbeiten, auch Status und Teilschritte, können sie nur Aufgaben, die sie verantworten, vertreten oder angelegt haben.
-- Kommentieren können sie jede Aufgabe, die sie sehen.
-- Admins dürfen alles im ganzen Verein.
-- Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet oder Admin ist. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
+- Mit `tasks.read` sieht man alle Aufgaben in den zugeordneten aktiven Bereichen. Alle anderen gibt es nicht (404). Ohne `tasks.read` und `tasks.manage` gibt es keine Aufgaben, auch nicht die eigenen.
+- Mit `tasks.create` legt man Aufgaben in den zugeordneten aktiven Bereichen an.
+- Bearbeiten, auch Status und Teilschritte, kann man nur Aufgaben, die man verantwortet, vertritt oder angelegt hat.
+- Kommentieren kann man jede Aufgabe, die man sieht.
+- `tasks.manage` schließt Lesen, Anlegen und Bearbeiten ein und gilt im ganzen Verein, unabhängig von den Bereichen.
+- Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet ist oder `tasks.manage` hat. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
-- Aufgaben eines deaktivierten Bereichs sehen und bearbeiten nur Admins; neue lassen sich dort nicht anlegen.
+- Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
 
 ### Abläufe
 
@@ -76,44 +110,46 @@ Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandan
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat. Das vorläufige Passwort gilt sieben Tage.
 
-Rechte je Ressort sind in [ADR-0019](adr/0019-rechte-je-ressort.md) beschlossen und noch nicht umgesetzt: Bis dahin gelten für eigene Ressorts dieselben festen Regeln wie für die Standardressorts.
+## Matrix
 
-## Matrix (Stand Fundament)
+„Mitglied“ heißt: aktives Konto im Verein, gleich mit welchen Ressorts. Jeder Endpunkt eines Vereins nennt in `openapi.yaml` unter `x-access`, was er verlangt; ein Test hält das mit dem Verhalten zusammen.
 
-| Aktion | Admin | Zuarbeit | Ohne Mitgliedschaft | Ohne Anmeldung |
-| --- | --- | --- | --- | --- |
-| Ersteinrichtung der App (`POST /api/setup`) | – | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
-| Anmelden, Abmelden, eigenes Passwort ändern | ✓ | ✓ | nur Betreiber | Anmelden |
-| Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | ✓ | ✓ | nur Betreiber | – |
-| Eigenes Konto (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | ✓ | ✓ | leer | – |
-| Ersteinrichtung des Vereins: Stand sehen, Schritte überspringen, abschließen (`/api/tenants/{tenantId}/setup`) | ✓ | – | – | – |
-| Kanäle des Vereins lesen | ✓ | ✓ | – | – |
-| Kanäle ein- und ausschalten, Hinweis ändern | ✓ | – | – | – |
-| Postfach des Vereins sehen, ändern, mit Microsoft verbinden, testen, entfernen | ✓, das Passwort sieht niemand; eine Anmeldung bei Microsoft schließt nur ab, wer sie begonnen hat | – | – | – |
-| Bereiche auflisten | alle | zugeordnete aktive | – | – |
-| Bereich anlegen, ändern, (de)aktivieren | ✓ | – | – | – |
-| Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |
-| Ämter anlegen, ändern, löschen | ✓ | – | – | – |
-| Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
-| Ressorts des Vereins lesen | ✓ | ✓ | – | – |
-| Eigene Ressorts anlegen, umbenennen, (de)aktivieren | ✓ | – | – | – |
-| Namen eines anderen Kontos ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
-| Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
-| Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |
-| Aufgaben lesen und kommentieren | ✓ | in zugeordneten aktiven Bereichen | – | – |
-| Aufgaben anlegen | ✓ | in zugeordneten aktiven Bereichen | – | – |
-| Aufgaben bearbeiten, Status und Teilschritte ändern | ✓ | nur verantwortete, vertretene oder selbst angelegte | – | – |
-| Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | ✓ | ✓ | leer | – |
-| Umfragen lesen | eigene und freigegebene | eigene und freigegebene | – | – |
-| Umfrage beantworten | – | – | – | mit dem Link der Umfrage |
-| Umfragen anlegen, starten | nur für ein eigenes Ressort | nur für ein eigenes Ressort | – | – |
-| Abläufe sehen | mit beteiligtem Ressort oder als verantwortliche Person | mit beteiligtem Ressort oder als verantwortliche Person | – | – |
-| Abläufe starten, Schritte erledigen | nur mit dem vorgesehenen Ressort | nur mit dem vorgesehenen Ressort | – | – |
-| Protokoll des Vereins lesen | ✓ | – | – | – |
+| Aktion | Im Verein nötig | Ohne Mitgliedschaft | Ohne Anmeldung |
+| --- | --- | --- | --- |
+| Ersteinrichtung der App (`POST /api/setup`) | – | – | nur solange kein Konto existiert, auf Servern mit `SETUP_CODE` nur mit diesem Code |
+| Anmelden, Abmelden, eigenes Passwort ändern | Mitglied | nur Betreiber | Anmelden |
+| Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | Mitglied | nur Betreiber | – |
+| Eigenes Konto mit Ressorts und Rechten je Verein (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | Mitglied | leer | – |
+| Ersteinrichtung des Vereins: Stand sehen, Schritte überspringen, abschließen (`/api/tenants/{tenantId}/setup`) | Admin | – | – |
+| Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts, Bereiche und Zugang ändern | Admin | – | – |
+| Namen eines anderen Kontos ändern, Passwort zurücksetzen | Admin, nur bei Konten, die nur zu diesem Verein gehören | – | – |
+| Ressorts des Vereins lesen | Mitglied | – | – |
+| Eigene Ressorts anlegen, umbenennen, (de)aktivieren | Admin | – | – |
+| Kanäle des Vereins lesen | Mitglied | – | – |
+| Kanäle ein- und ausschalten, Hinweis ändern | `channels.manage` | – | – |
+| Postfach des Vereins sehen, ändern, mit Microsoft verbinden, testen, entfernen | `mailbox.manage`; das Passwort sieht niemand, eine Anmeldung bei Microsoft schließt nur ab, wer sie begonnen hat | – | – |
+| Bereiche auflisten | Mitglied: zugeordnete aktive; `areas.manage`: alle | – | – |
+| Namen aller Bereiche lesen, um sie Konten zuzuordnen (`…/assignable-areas`) | Admin | – | – |
+| Bereich anlegen, ändern, (de)aktivieren | `areas.manage` | – | – |
+| Ämter eines Bereichs lesen | Mitglied in zugeordneten aktiven Bereichen; `areas.manage` in allen | – | – |
+| Ämter anlegen, ändern, löschen; dafür die Namen der aktiven Konten lesen | `areas.manage` | – | – |
+| Mitglieder lesen | `members.read` oder `members.manage` | – | – |
+| Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | `members.manage` | – | – |
+| Aufgaben lesen und kommentieren | `tasks.read` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Aufgaben anlegen, dafür die Namen der möglichen Verantwortlichen lesen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
+| Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
+| Umfragen lesen | Mitglied: eigene und freigegebene | – | – |
+| Umfrage beantworten | – | – | mit dem Link der Umfrage |
+| Umfragen anlegen | ein eigenes Ressort mit `surveys.create`, nur für dieses | – | – |
+| Umfrage starten | wie anlegen, dazu `members.read` oder `members.manage` | – | – |
+| Abläufe sehen | Mitglied mit beteiligtem Ressort oder als verantwortliche Person | – | – |
+| Abläufe starten, Schritte erledigen | Mitglied mit dem vorgesehenen Ressort | – | – |
+| Protokoll des Vereins lesen | `audit.read` | – | – |
 
 ## Regeln
 
-- Ein neuer Verein bekommt beim Anlegen sein erstes Admin-Konto. Der Betreiber wird dadurch nicht Mitglied.
+- Ein neuer Verein bekommt beim Anlegen die Standardressorts mit ihren Rechten, das Ressort „Verwaltung“ und sein erstes Admin-Konto, das in „Verwaltung“ ist. Der Betreiber wird dadurch nicht Mitglied.
 - Ein gesperrter Verein ist für alle Mitglieder unzugänglich, bis ein Betreiber ihn entsperrt.
 - Jeder Verein hat immer mindestens ein aktives Admin-Konto. Das letzte kann weder herabgestuft noch deaktiviert werden.
 - Niemand kann den eigenen Zugang deaktivieren.
@@ -125,7 +161,7 @@ Rechte je Ressort sind in [ADR-0019](adr/0019-rechte-je-ressort.md) beschlossen 
 - Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.
 - „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat.
-- Ein deaktivierter Bereich verschwindet für Zuarbeitende sofort; Admins sehen ihn weiter und können ihn reaktivieren.
+- Ein deaktivierter Bereich verschwindet sofort für alle, die ihn nur zugeordnet haben. Wer `areas.manage` hat, sieht ihn weiter und kann ihn reaktivieren; Admins sehen ihn unter „Konten“, um Zuordnungen zu pflegen.
 
 ## Offen für die nächsten Fachbereiche
 

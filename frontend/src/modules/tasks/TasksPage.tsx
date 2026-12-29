@@ -20,6 +20,7 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
+import { canCreateTasks } from "./access";
 import { dueFilterLabel, filterTasks, needsClosed, parseTaskFilters, statusFilterLabel, type TaskFilters } from "./filters";
 import { TaskDialog } from "./TaskDialog";
 import { TaskList } from "./TaskList";
@@ -70,10 +71,11 @@ type FrameProps = {
 };
 
 export function TasksFrame({ tab, error, loading, worksWithoutArea = false, children }: FrameProps) {
-  const { id: tenantId } = useTenant();
+  const tenant = useTenant();
+  const tenantId = tenant.id;
   const base = `/vereine/${tenantId}/aufgaben`;
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
-  const canCreate = areas.data?.some((a) => a.active);
+  const canCreate = canCreateTasks(tenant) && areas.data?.some((a) => a.active);
   const [creating, setCreating] = useState(false);
 
   return (

@@ -6,9 +6,10 @@ import type { Me, MyProcessStep, MyTask, Survey, Tenant } from "../api/gen";
 import { client } from "../api/gen/client.gen";
 import { Providers } from "./Providers";
 import { createAppRouter } from "./router";
+import { granted } from "../test-grants";
 
 const ada = { id: 1, displayName: "Ada" };
-const club: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: ["tasks", "surveys"] };
+const club: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: ["tasks", "surveys"] };
 const district: Tenant = { ...club, id: "t2", name: "Bezirk Nord", kind: "district", modules: ["surveys"] };
 
 const task = (title: string, dueDate?: string): MyTask => ({

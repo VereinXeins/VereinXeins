@@ -42,7 +42,7 @@ func TestDepartmentsAreManagedByAdmins(t *testing.T) {
 		t.Fatalf("unexpected department: %+v", created)
 	}
 	list := listDepartments(admin)
-	if len(list) != 11 || list[0].Key != "board" || !list[0].Standard || list[10].Key != created.Key {
+	if len(list) != 12 || list[0].Key != "board" || !list[0].Standard || list[10].Key != created.Key || list[11].Name != "Verwaltung" {
 		t.Fatalf("standard departments come first in their fixed order, then own ones: %+v", list)
 	}
 
@@ -75,7 +75,7 @@ func TestDepartmentsCanBeReadByAllMembers(t *testing.T) {
 	created := createDepartment(admin, "Festausschuss")
 	contributor, _ := signIn(admin, "berta", api.Contributor)
 
-	if got := listDepartments(contributor); len(got) != 11 {
+	if got := listDepartments(contributor); len(got) != 12 {
 		t.Fatalf("contributor sees %d departments", len(got))
 	}
 	contributor.expectError(http.StatusForbidden, "forbidden", "POST", "/t/departments", api.CreateDepartmentRequest{Name: "Eigenes"})
@@ -91,8 +91,8 @@ func TestDepartmentsOfOtherTenantsAreOutOfReach(t *testing.T) {
 	stranger, zoe := signIn(admin, "zoe", api.Contributor)
 	other := addTenant(e, "Anderer Verein", zoe.Id, api.Admin)
 
-	if got := listDepartmentsOf(stranger, tenantPath(other, "departments")); len(got) != 10 {
-		t.Fatalf("the other tenant shows %d departments, want its own 10", len(got))
+	if got := listDepartmentsOf(stranger, tenantPath(other, "departments")); len(got) != 11 {
+		t.Fatalf("the other tenant shows %d departments, want its own 11", len(got))
 	}
 	stranger.expectError(http.StatusNotFound, "not_found", "PUT", tenantPath(other, "departments/"+created.Key), departmentUpdate(created, "Gekapert", true))
 
@@ -287,7 +287,7 @@ func TestStartRepairsWhatThePreviousReleaseLeftBehind(t *testing.T) {
 	e.exec(`INSERT INTO tenants (id, name, kind) VALUES ('` + late.String() + `', 'Spät angelegt', 'club')`)
 	e.exec(`UPDATE memberships SET departments = '{board,finance}' WHERE user_id = ` + fmt.Sprint(berta.Id))
 
-	if err := departments.Reconcile(t.Context(), e.app); err != nil {
+	if err := departments.Reconcile(t.Context(), e.app, catalog(t)); err != nil {
 		t.Fatal(err)
 	}
 	if got := standardDepartments(e, late); !slices.Equal(got, standardDepartmentNames) {
@@ -297,7 +297,7 @@ func TestStartRepairsWhatThePreviousReleaseLeftBehind(t *testing.T) {
 		t.Fatalf("the change of the previous release is lost: %v", got)
 	}
 
-	if err := departments.Reconcile(t.Context(), e.app); err != nil {
+	if err := departments.Reconcile(t.Context(), e.app, catalog(t)); err != nil {
 		t.Fatal(err)
 	}
 	if got := standardDepartments(e, e.tenant); !slices.Equal(got, standardDepartmentNames) {
@@ -322,4 +322,18 @@ func createDepartmentIn(admin *client, tenant uuid.UUID, name string) api.Depart
 	var d api.DepartmentInfo
 	admin.mustDo(http.StatusCreated, "POST", tenantPath(tenant, "departments"), api.CreateDepartmentRequest{Name: name}, &d)
 	return d
+}
+
+func TestNewDepartmentsStartWithCollaboration(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	created := createDepartment(admin, "Festausschuss")
+	if got := permissionsOf(e, e.tenant, created.Key); !slices.Equal(got, collaboration) {
+		t.Fatalf("a new department has %v", got)
+	}
+	var page api.AuditPage
+	admin.mustDo(http.StatusOK, "GET", "/t/audit?limit=1", nil, &page)
+	if got := fmt.Sprint(page.Entries[0].Details); page.Entries[0].Action != "department.created" || !strings.Contains(got, "members.read") {
+		t.Fatalf("the permissions are not recorded: %s", got)
+	}
 }

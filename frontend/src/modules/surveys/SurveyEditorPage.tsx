@@ -43,6 +43,7 @@ import { useDepartments } from "../../features/departments/useDepartments";
 import { targetGroupLabel } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
 import { PageHeader } from "../../shared/PageHeader";
+import { departmentsWith } from "../../shared/permissions";
 import { TargetGroupPicker } from "../../shared/TargetGroupPicker";
 import { useEditBase } from "../../shared/useEditBase";
 import { describeItem, dropImpossibleTargets, duplicate, itemName, itemTypeLabel, maxItems, missingInItems, newItem } from "./form";
@@ -77,7 +78,8 @@ function SurveyEditor({ survey }: { survey?: Survey }) {
   // Later refetches must not raise the version these inputs are based on.
   const [base] = useState(survey);
   const tenant = useTenant();
-  const { id: tenantId, departments } = tenant;
+  const tenantId = tenant.id;
+  const departments = departmentsWith(tenant, "surveys.create");
   const { nameOf } = useDepartments(tenantId);
   const queryClient = useQueryClient();
   const navigate = useNavigate();

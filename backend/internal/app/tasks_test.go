@@ -142,7 +142,7 @@ type taskEnv struct {
 	youth, seniors  api.Area
 }
 
-// newTaskEnv has the module on and two contributors: zoe in both areas, max only in the first.
+// newTaskEnv has the module on and two contributors who may read and create tasks: zoe in both areas, max only in the first.
 func newTaskEnv(t *testing.T) taskEnv {
 	t.Helper()
 	e := newEnv(t)
@@ -153,6 +153,9 @@ func newTaskEnv(t *testing.T) taskEnv {
 	te.zoe, zoe = signIn(admin, "zoe", api.Contributor)
 	te.max, max = signIn(admin, "max", api.Contributor)
 	te.zoeID, te.maxID = zoe.Id, max.Id
+	for _, id := range []int64{te.zoeID, te.maxID} {
+		giveDepartments(admin, id, "youth")
+	}
 	giveAreas(admin, te.zoeID, te.youth.Id, te.seniors.Id)
 	giveAreas(admin, te.maxID, te.youth.Id)
 	return te

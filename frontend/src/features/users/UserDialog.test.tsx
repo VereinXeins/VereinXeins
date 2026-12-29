@@ -7,6 +7,7 @@ import { listOfficesQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
+import { granted } from "../../test-grants";
 
 const user: User = {
   id: 7,
@@ -23,7 +24,7 @@ const user: User = {
 };
 const me: Me = {
   user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [] }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: [] }],
 };
 
 const departments: DepartmentInfo[] = [
@@ -38,7 +39,7 @@ async function openDialog(listed: User) {
     "fetch",
     vi.fn((input: Request) => {
       const path = new URL(input.url).pathname;
-      const body = path.endsWith("/auth/me") ? me : path.endsWith("/users") ? [listed] : path.endsWith("/areas") ? [] : path.endsWith("/departments") ? departments : listed;
+      const body = path.endsWith("/auth/me") ? me : path.endsWith("/users") ? [listed] : path.endsWith("areas") ? [] : path.endsWith("/departments") ? departments : listed;
       return Promise.resolve(new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } }));
     }),
   );
@@ -58,6 +59,17 @@ afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("UserDialog", () => {
+  it("lets areas be chosen for admins too", async () => {
+    await openDialog({ ...user, role: "admin" });
+    expect(screen.queryByText("alle")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Admins sehen alle Bereiche/)).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Bereiche" })).toBeEnabled();
+    expect(screen.getByText("Aufgaben und Ämter dieser Bereiche sind sichtbar.")).toBeInTheDocument();
+    const requested = vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url).pathname);
+    expect(requested).toContain("/api/tenants/t1/assignable-areas");
+    expect(requested).not.toContain("/api/tenants/t1/areas");
+  });
+
   it("warns about lost offices and refreshes them after deactivating", async () => {
     const queryClient = await openDialog(user);
     const officesKey = listOfficesQueryKey({ path: { tenantId: "t1", areaId: 1 } });

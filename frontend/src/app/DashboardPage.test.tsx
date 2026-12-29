@@ -8,6 +8,7 @@ import { client } from "../api/gen/client.gen";
 import { dayFromToday } from "../modules/surveys/deadline";
 import { Providers } from "./Providers";
 import { createAppRouter } from "./router";
+import { granted } from "../test-grants";
 
 const ada = { id: 1, displayName: "Ada" };
 const survey: Survey = {
@@ -17,7 +18,8 @@ const survey: Survey = {
 const member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasie", targetGroups: ["passive"], active: true };
 
 function open(access: Partial<Tenant>, data: Record<string, unknown> = {}, failing: string[] = []) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["sports"], modules: ["surveys"], ...access };
+  const departments = access.departments ?? ["sports"];
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments, grants: departments.map((d) => granted(d)), modules: ["surveys"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = {
     "/api/auth/me": me,
@@ -77,10 +79,35 @@ describe("DashboardPage", () => {
     }
   });
 
+  it("points out vacant offices to who manages areas, and recent changes to who reads the audit log", async () => {
+    open({ role: "contributor", grants: [granted("sports", "areas.manage")] });
+    expect(await screen.findByRole("link", { name: /1 Amt ist unbesetzt/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bereich anlegen" })).toBeInTheDocument();
+    expect(screen.queryByText("Zuletzt geändert")).not.toBeInTheDocument();
+    expect(requested()).not.toContain("/api/tenants/t1/audit");
+  });
+
+  it("shows recent changes with the permission for the audit log only", async () => {
+    open({ role: "contributor", grants: [granted("sports", "audit.read")] });
+    expect(await screen.findByText("Zuletzt geändert")).toBeInTheDocument();
+    await waitFor(() => expect(requested()).toContain("/api/tenants/t1/audit"));
+    expect(screen.queryByRole("link", { name: /unbesetzt/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bereich anlegen" })).not.toBeInTheDocument();
+  });
+
+  it("leaves admins without departments the setup and nothing that needs a permission", async () => {
+    open({ grants: [] });
+    expect(await screen.findByRole("link", { name: "Ersteinrichtung noch einmal öffnen" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /anlegen/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /unbesetzt/ })).not.toBeInTheDocument();
+    expect(requested()).not.toContain("/api/tenants/t1/audit");
+    expect(requested()).not.toContain("/api/tenants/t1/members");
+  });
+
   it("hides member figures already loaded once the access is gone", async () => {
     const { queryClient, me, tenant } = open({ role: "contributor" });
     expect(await screen.findByText("Mitglieder nach Zielgruppe")).toBeInTheDocument();
-    act(() => queryClient.setQueryData<Me>(meQueryKey, { ...me, tenants: [{ ...tenant, departments: [] }] }));
+    act(() => queryClient.setQueryData<Me>(meQueryKey, { ...me, tenants: [{ ...tenant, departments: [], grants: [] }] }));
     await waitFor(() => expect(screen.queryByText("Mitglieder nach Zielgruppe")).not.toBeInTheDocument());
   });
 

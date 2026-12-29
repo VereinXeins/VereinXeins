@@ -13,6 +13,7 @@ import { ChannelsPage } from "../features/channels/ChannelsPage";
 import { MicrosoftReturnPage } from "../features/channels/MicrosoftReturnPage";
 import { DepartmentsPage } from "../features/departments/DepartmentsPage";
 import { canSeeMembers } from "../features/members/access";
+import { canSeeChannelsPage } from "../features/channels/access";
 import { MembersPage } from "../features/members/MembersPage";
 import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { startsWithSetup } from "../features/setup/firstVisit";
@@ -34,6 +35,7 @@ import { parseTaskFilters } from "../modules/tasks/filters";
 import { TaskPage } from "../modules/tasks/TaskPage";
 import { AllTasksPage } from "../modules/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
+import { can } from "../shared/permissions";
 import { ProcessRunPage } from "../processes/ProcessRunPage";
 import { ProcessRunsPage } from "../processes/ProcessRunsPage";
 import { AppShell } from "./AppShell";
@@ -171,8 +173,8 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/ressorts", component: DepartmentsPage, beforeLoad: adminOnly }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/kanaele", component: ChannelsPage, beforeLoad: adminOnly }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: adminOnly }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/kanaele", component: ChannelsPage, beforeLoad: onlyIf(canSeeChannelsPage) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/protokoll", component: AuditPage, beforeLoad: onlyIf((t) => can(t, "audit.read")) }),
     ]),
     platformRoute.addChildren([
       createRoute({

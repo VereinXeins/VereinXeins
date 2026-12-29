@@ -106,7 +106,7 @@ type State struct {
 }
 
 func (s *Service) Mailbox(ctx context.Context, p access.Principal) (State, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return State{}, err
 	}
 	state := State{Available: s.box != nil, Microsoft: s.microsoft != nil}
@@ -149,7 +149,7 @@ type UpdateInput struct {
 }
 
 func (s *Service) Update(ctx context.Context, p access.Principal, in UpdateInput) (Mailbox, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return Mailbox{}, err
 	}
 	if s.box == nil {
@@ -238,7 +238,7 @@ func changedFields(before Mailbox, in UpdateInput) []string {
 }
 
 func (s *Service) Delete(ctx context.Context, p access.Principal) error {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return err
 	}
 	return database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
@@ -253,9 +253,9 @@ func (s *Service) Delete(ctx context.Context, p access.Principal) error {
 	})
 }
 
-// Test sends a mail to the signed-in admin. Only a mailbox that passed may be used for mails to members.
+// Test sends a mail to the signed-in person. Only a mailbox that passed may be used for mails to members.
 func (s *Service) Test(ctx context.Context, p access.Principal) (Mailbox, error) {
-	if err := access.RequireAdmin(p); err != nil {
+	if err := access.Require(p, PermManage); err != nil {
 		return Mailbox{}, err
 	}
 	if s.box == nil {

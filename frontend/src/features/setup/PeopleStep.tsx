@@ -8,9 +8,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import type { Area, Office, Role, UserWithTemporaryPassword } from "../../api/gen";
-import { listAreasOptions, listOfficesOptions, listUsersOptions } from "../../api/gen/@tanstack/react-query.gen";
+import { listAreasOptions, listAssignableAreasOptions, listOfficesOptions, listUsersOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { roleLabel } from "../../shared/format";
+import { roleLabel, standardDepartmentLabel } from "../../shared/format";
 import { OfficeDialog } from "../areas/OfficeDialog";
 import { useTenant } from "../auth/session";
 import { TemporaryPasswordDialog } from "../users/TemporaryPasswordDialog";
@@ -18,7 +18,11 @@ import { UserDialog } from "../users/UserDialog";
 import { EntryList } from "./EntryList";
 
 export function PeopleStep({ open, onAreas }: { open: boolean; onAreas: () => void }) {
-  const { id: tenantId } = useTenant();
+  const tenant = useTenant();
+  const tenantId = tenant.id;
+  const assignable = useQuery(listAssignableAreasOptions({ path: { tenantId } }));
+  // The second admin stands in for this one, so starts with the same departments of the club. Standard ones carry steps in processes.
+  const ownDepartments = tenant.departments.filter((d) => !(d in standardDepartmentLabel));
   const users = useQuery(listUsersOptions({ path: { tenantId } }));
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
   const [creating, setCreating] = useState<Role | null>(null);
@@ -36,7 +40,7 @@ export function PeopleStep({ open, onAreas }: { open: boolean; onAreas: () => vo
             Wer soll mitarbeiten?
           </Typography>
           <Typography color="textSecondary">
-            Jede Person, die sich hier anmelden soll, braucht ein Konto. Admins dürfen alles einstellen. Zuarbeitende sehen nur ihre Bereiche, mit einem Ressort auch die Mitgliederliste. Einfache Mitglieder brauchen kein Konto.
+            Jede Person, die sich hier anmelden soll, braucht ein Konto. Was jemand darf, bestimmen die Ressorts, auch bei Admins. Aufgaben und Ämter sind in den zugeordneten Bereichen sichtbar. Einfache Mitglieder brauchen kein Konto.
           </Typography>
         </div>
         <ErrorAlert error={users.error} />
@@ -76,7 +80,7 @@ export function PeopleStep({ open, onAreas }: { open: boolean; onAreas: () => vo
         ))}
       </Stack>
 
-      {creating && <UserDialog initialRole={creating} areas={areas.data ?? []} onClose={() => setCreating(null)} onCreated={setIssued} />}
+      {creating && <UserDialog initialRole={creating} initialDepartments={creating === "admin" ? ownDepartments : []} areas={assignable.data ?? []} onClose={() => setCreating(null)} onCreated={setIssued} />}
       {issued && <TemporaryPasswordDialog issued={{ ...issued.user, temporaryPassword: issued.temporaryPassword }} onClose={() => setIssued(null)} />}
     </Stack>
   );

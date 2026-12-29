@@ -6,13 +6,14 @@ import type { Department, Me, Member } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
+import { granted } from "../../test-grants";
 
 const mia: Member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasie", targetGroups: ["passive"], emailAllowed: true, active: true };
 
 function open(departments: Department[]) {
   const me: Me = {
     user: { id: 1, version: 1, username: "vera@example.org", displayName: "Vera", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments, modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments, grants: departments.map((d) => granted(d, d === "membership" ? "members.manage" : "members.read")), modules: [] }],
   };
   vi.stubGlobal(
     "fetch",

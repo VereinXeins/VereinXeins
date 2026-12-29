@@ -24,7 +24,7 @@ Im Pilot war das eine Abnahmebedingung (ABN-8). Mit Mandanten gibt es zwei Stufe
 
 Heute Admin und Zuarbeit, im Pilot ebenso. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je Modul?
 
-**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone. Beschlossen in [ADR-0019](adr/0019-rechte-je-ressort.md): Die Ressorts sind die Rollen, Admin bleibt ein fester Schalter am Konto. Vereine können schon eigene Ressorts anlegen; die Rechte je Ressort folgen. Die zehn Ressorts aus der Prozess-Schablone gibt es schon als feste Liste neben der Rolle ([berechtigungen.md](berechtigungen.md#ressorts)).
+**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone. Beschlossen in [ADR-0019](adr/0019-rechte-je-ressort.md): Die Ressorts sind die Rollen, Admin bleibt ein fester Schalter am Konto. Vereine können eigene Ressorts anlegen, und geprüft wird schon nach Rechten je Ressort ([berechtigungen.md](berechtigungen.md#rechte-ressorts-und-admins)). Einstellen lassen sich die Rechte in der App noch nicht; bis dahin gilt unser Standard.
 
 ### F4: Womit meldet man sich an?
 

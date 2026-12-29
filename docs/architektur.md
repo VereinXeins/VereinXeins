@@ -142,9 +142,9 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
 | Start | `/api/overview`; mit eingeschaltetem Modul `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
 | Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder und Kanäle | `tenantsetup`, `areas`, `users`, `members`, `channels` | `tenants` und die Tabellen dieser Seiten |
-| Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; für Admins zusätzlich `…/users` | `areas`, `users` | `areas`, `offices`, `user_areas`, `users` |
-| Konten | `…/users`, `…/areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
-| Ressorts | `…/departments`, `…/departments/{department}` | `departments` | `departments` |
+| Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; zum Besetzen zusätzlich `…/office-holders` | `areas` | `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Konten | `…/users`, `…/assignable-areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
+| Ressorts | `…/departments`, `…/departments/{department}` | `departments` | `departments`, `department_permissions` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
@@ -158,7 +158,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 | Betrieb: Systemstatus | `/api/health` | `system` | – |
 
-`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `membership_departments`, `departments`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
+`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `membership_departments`, `departments`, `department_permissions`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
 ## Ablauf einer Anfrage
 
@@ -179,7 +179,7 @@ sequenceDiagram
     V->>H: gültige, typisierte Anfrage
     H->>H: Konto + tenantId → Principal,<br/>ohne Mitgliedschaft 403
     H->>S: Update(principal, id, input)
-    S->>S: Berechtigung prüfen (403)
+    S->>S: Recht prüfen (403)
     S->>D: BEGIN · Mandant setzen · UPDATE areas · INSERT audit_log · COMMIT
     S-->>H: Ergebnis
     H-->>B: 200 JSON
@@ -201,7 +201,7 @@ Alle Antworten der API tragen `Cache-Control: no-store`.
 
 ## Mandanten
 
-Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaehigkeit.md)). Eine Person hat ein Konto und je Mandant eine Mitgliedschaft mit eigener Rolle.
+Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaehigkeit.md)). Eine Person hat ein Konto und je Mandant eine Mitgliedschaft mit eigenen Ressorts und Rechten.
 
 - **Der Mandant steht in der URL**, in der API (`/api/tenants/{tenantId}/…`) und im Browser (`/vereine/{tenantId}/…`). So arbeitet jeder Browser-Tab in seinem Verein, und der Query-Cache ist je Verein getrennt.
 - `access.Account` ist die angemeldete Person mit ihren Mitgliedschaften, `access.Principal` diese Person in einem Mandanten. `access.MustPrincipal(ctx, req.TenantId)` lehnt fremde und unbekannte Mandanten gleich ab (403).
@@ -211,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `tenant_modules`, `sessions`, `login_failures`. `departments` und `membership_departments` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest die Ressorts aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`. Solange `memberships.departments` noch mitgeschrieben wird, gleicht das Backend bei jedem Start ab (`departments.Reconcile`): Vereine ohne Standardressorts bekommen sie, und die Zuordnungen folgen der Spalte. Das fängt ab, was die vorherige Version nach der Migration noch geschrieben hat, etwa nach einem gescheiterten Deployment. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Solange `memberships.departments` noch mitgeschrieben wird, gleicht das Backend bei jedem Start ab (`departments.Reconcile`): Vereine ohne Standardressorts bekommen sie, und die Zuordnungen folgen der Spalte. Vereine, die noch keine Rechte bekommen haben (`tenants.permissions_seeded = false`), bekommen dabei einmal den Standard und „Verwaltung“ mit ihren Admins. Das fängt ab, was die vorherige Version nach der Migration noch geschrieben hat, etwa nach einem gescheiterten Deployment; gespeicherte Rechte ändert der Start nie. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -340,7 +340,7 @@ flowchart TB
 
 **Postfach eines Vereins:** Die App hat keinen eigenen Mailversand, `internal/mail` verschickt über das Postfach des Vereins: am Mailserver mit Passwort (über `go-mail`) oder bei Microsoft 365 mit einer Anmeldung bei Microsoft.
 
-- Angaben und Testmail sind Admins vorbehalten. Eine Testmail geht an den Anmeldenamen des Admins. `tested_at` heißt nur, dass der Mailserver sie angenommen hat. Jede Änderung der Angaben setzt es zurück.
+- Angaben und Testmail brauchen das Recht `mailbox.manage`. Eine Testmail geht an den Anmeldenamen der Person, die testet. `tested_at` heißt nur, dass der Mailserver sie angenommen hat. Jede Änderung der Angaben setzt es zurück.
 - Das Passwort liegt mit AES-256-GCM verschlüsselt in der Datenbank und gehört fest zum Verein. Die API gibt es nie zurück. Ändern sich Server, Port oder Benutzername, muss es neu eingegeben werden, sonst ließe es sich an einen fremden Server schicken.
 - Port 465 ist von Anfang an verschlüsselt, auf 587 ist STARTTLS Pflicht. Das Zertifikat wird geprüft.
 - Adressen im eigenen Netz und auf dem Server selbst sind gesperrt. Geprüft wird die Adresse, zu der die Verbindung wirklich geht, nicht der eingegebene Name.
@@ -388,7 +388,7 @@ sequenceDiagram
 - Die App darf nur Mails verschicken und das eigene Profil lesen (`Mail.Send`, `User.Read`), keine Mails lesen. Adresse und Absendername kommen von Microsoft.
 - Verschickt wird über Microsoft Graph (`/me/sendMail`). „Authentifiziertes SMTP“ muss dafür nicht eingeschaltet sein, und die Mail liegt unter „Gesendete Elemente“.
 - Ein Refresh Token gilt 90 Tage und wird bei jeder Benutzung durch ein neues ersetzt. Ein täglicher Hintergrundauftrag erneuert Anmeldungen, die älter als 30 Tage sind. Das erhöht weder die Version noch steht es im Protokoll.
-- Nimmt Microsoft die Anmeldung nicht mehr an, etwa weil jemand den Zugriff entzogen hat, wird `login_renewed_at` leer, die Testmail zählt nicht mehr und das Protokoll bekommt einen Eintrag. Admins sehen beim Kanal E-Mail, dass sie neu verbinden müssen. Ein Ausfall bei Microsoft oder ein abgelaufenes Geheimnis der App ändert daran nichts.
+- Nimmt Microsoft die Anmeldung nicht mehr an, etwa weil jemand den Zugriff entzogen hat, wird `login_renewed_at` leer, die Testmail zählt nicht mehr und das Protokoll bekommt einen Eintrag. Wer das Postfach verwaltet, sieht beim Kanal E-Mail, dass neu zu verbinden ist. Ein Ausfall bei Microsoft oder ein abgelaufenes Geheimnis der App ändert daran nichts.
 - Freigegebene Postfächer ohne eigene Anmeldung gehen nicht, nur das Postfach des angemeldeten Kontos.
 
 **Kanäle eines Vereins:** Die sechs Kanäle (E-Mail, WhatsApp, Signal, Website, Aushang, persönlich) stehen in `internal/channels`, gespeichert wird nur, was der Verein daran ändert. Fehlt die Zeile, gilt der Kanal als nicht genutzt mit Version 1; deshalb sperrt eine Änderung die Zeile des Vereins in `tenants`. Umfragen nennen beim Verteilen die genutzten Kanäle mit ihrem Hinweis. Der Hinweis ist Freitext für alle Konten des Vereins und steht nicht im Protokoll, dort steht nur, dass er geändert wurde. Verschickt wird nur über E-Mail, siehe „Mails an Mitglieder“.
@@ -401,8 +401,8 @@ Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/m
 
 - **Steckbrief:** Jedes Modul hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
 - **Freischaltung:** Nur Betreiber schalten Module je Verein ein und aus (Admin-Bereich, „Module“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
-- **Prüfung:** Jeder Service-Aufruf eines Moduls beginnt mit `access.RequireModule`. Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
-- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups`, `areas.Readable` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
+- **Prüfung:** Jeder Service-Aufruf eines Moduls beginnt mit `access.RequireModule`, erst danach kommen die [Rechte](#rechte). Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
+- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups`, `areas.All` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
 
 Diese Regeln prüft `make check`:
 
@@ -422,14 +422,25 @@ Diese Regeln prüft `make check`:
 - **Neustart:** Laufende Aufträge haben 8 Sekunden, um fertig zu werden, danach bricht die App sie ab und setzt sie nach dem Start ohne Verlust eines Versuchs fort. Nach einem Absturz geht es spätestens nach einigen Minuten weiter.
 - River ändert das Schema nie selbst. Verlangt eine neue Version andere Tabellen, schlägt `TestSchemaMatchesRiver` fehl und es braucht eine eigene Migration.
 
+### Rechte
+
+Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.md), [berechtigungen.md](berechtigungen.md)).
+
+- **Katalog im Code:** Jedes Fachpaket nennt in `permissions.go` seine Rechte als `access.Permission` (Schlüssel, Name, Beschreibung, Gruppe, Modul, Standardressorts, ob „Verwaltung“ und neue eigene Ressorts es bekommen). `app.Catalog()` fügt sie zusammen; doppelte Schlüssel lehnt der Start ab.
+- **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts; `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
+- **Geladen mit der Mitgliedschaft:** `access.Principal.Grants` trägt je aktivem Ressort die Rechte. `/api/auth/me` liefert sie als `Tenant.grants`, das Frontend fragt sie mit `can` und `canIn` aus `shared/permissions.ts` ab.
+- **Geprüft im Service:** `access.Require(p, rechte...)` verlangt eines der genannten Rechte, `access.RequireIn(p, ressort, recht)` das Recht in genau diesem Ressort, `access.RequireArea(ctx, q, p, bereich, recht)` den zugeordneten aktiven Bereich oder das Recht, das alle Bereiche öffnet. `access.RequireAdmin` bleibt für Konten, Ressorts und die Ersteinrichtung des Vereins. Die Fehlermeldung nennt das fehlende Recht beim Namen.
+- **Angemeldet in der API:** Jede Operation unter `/api/tenants/{tenantId}` trägt in `openapi.yaml` genau eine Angabe `x-access`: `{ permissions: [...] }`, `{ admin: true }` oder `{ members: true }` (jedes Mitglied; feinere Regeln wie Eigentum prüft der Service). `TestEveryTenantEndpointDeclaresAccess` verlangt die Angabe und dass jedes Recht des Katalogs vorkommt, `TestDeclaredPermissionsAreEnforced` und `TestAdminEndpointsRejectOtherMembers` prüfen, dass der Server sich daran hält.
+
 **Ein neues Fachpaket anlegen:**
 
-1. Endpunkte in `api/openapi.yaml` beschreiben.
-2. Migration in `internal/platform/database/migrations/` und Queries in `internal/store/queries/` ergänzen.
+1. Endpunkte in `api/openapi.yaml` beschreiben, je Operation mit `x-access`.
+2. Migration in `internal/platform/database/migrations/` und Queries in `internal/store/queries/` ergänzen. Neue Rechte vergibt die Migration an die Standardressorts aller Vereine.
 3. `make gen`.
 4. Paket `internal/<fachgebiet>/` (Kern) oder `internal/modules/<modul>/` mit `service.go` und `handler.go`; Handler in `internal/app/app.go` einbetten. Bearbeitbare Objekte bekommen eine `version`.
-5. Integrationstest in `internal/app/app_test.go` (oder im Paket) gegen die echte Datenbank, inklusive Berechtigungsfällen.
-6. Diese Seite und ggf. [berechtigungen.md](berechtigungen.md) aktualisieren.
+5. Rechte anmelden: `permissions.go` im Paket, in `app.Catalog()` aufnehmen, in `sampleRequests` (`internal/app/access_declared_test.go`) je Operation eine Beispielanfrage ergänzen.
+6. Integrationstest in `internal/app/app_test.go` (oder im Paket) gegen die echte Datenbank, inklusive Berechtigungsfällen.
+7. Diese Seite und [berechtigungen.md](berechtigungen.md) aktualisieren.
 
 ### Konfiguration
 
@@ -482,9 +493,9 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Teilschritte gehören zur Aufgabe und teilen deren `version`: Abhaken, Umbenennen und Umsortieren erhöhen sie. Kommentare lassen sich nur ergänzen und erhöhen sie nicht, damit sie niemandem beim Bearbeiten dazwischenkommen.
 - Der erste erledigte Teilschritt setzt eine offene Aufgabe auf „In Arbeit“. „Wartet auf Zulieferung“ verlangt, auf wen gewartet wird; beim Verlassen des Status entfällt die Angabe.
 - Aufgaben werden nicht gelöscht, sondern erledigt oder verworfen, und lassen sich wieder öffnen.
-- Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich. Verliert jemand ihn später, bleibt die Person eingetragen und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
+- Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich: zugeordnet oder mit `tasks.manage`. Verliert jemand ihn später, bleibt die Person eingetragen und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
 - Ein Amt, auf das eine Aufgabe verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
-- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschaltetem Modul, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
+- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschaltetem Modul, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
 
@@ -518,6 +529,7 @@ erDiagram
     tenants ||--o{ departments : "hat"
     memberships ||--o{ membership_departments : "ist in"
     departments ||--o{ membership_departments : "umfasst"
+    departments ||--o{ department_permissions : "darf"
     users ||--o{ memberships : "gehört zu"
     tenants ||--o{ areas : "hat"
     tenants ||--o{ members : "hat"
@@ -590,6 +602,7 @@ erDiagram
         boolean active
         bigint version
         text[] setup_skipped_steps "areas | people | members"
+        boolean permissions_seeded "Rechte einmal vergeben"
         boolean setup_finished
         bigint setup_version "zählt Änderungen an der Ersteinrichtung"
         timestamptz created_at
@@ -616,6 +629,11 @@ erDiagram
         uuid tenant_id PK, FK
         bigint user_id PK, FK
         text department_key PK, FK
+    }
+    department_permissions {
+        uuid tenant_id PK, FK
+        text department_key PK, FK
+        text permission PK "Schlüssel aus dem Katalog"
     }
     areas {
         bigint id PK
@@ -842,6 +860,7 @@ erDiagram
 | `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle. Wird deaktiviert statt gelöscht |
 | `departments` | Ressorts eines Mandanten: die zehn Standardressorts, die Prozesse nennen, und eigene. Eigene werden deaktiviert statt gelöscht; ein inaktives Ressort bleibt zugeordnet, zählt aber nicht |
 | `membership_departments` | Welche Ressorts ein Konto in einem Mandanten hat |
+| `department_permissions` | Welche Rechte ein Ressort in einem Mandanten hat. Die Schlüssel kommen aus dem Katalog im Code; einen unbekannten fragt keine Prüfung ab |
 | `user_pictures` | Profilbild eines Kontos, höchstens eines. Personenbezogen: Beim Anonymisieren eines Kontos ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) muss die Zeile gelöscht werden |
 | `sessions` | Aktive Anmeldungen. Gespeichert ist nur der Hash des Tokens |
 | `areas` | Abteilung oder Sparte eines Mandanten. Wird deaktiviert statt gelöscht |
@@ -861,7 +880,7 @@ erDiagram
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
 | `processes.runs` | Durchgang eines Ablaufs. Wird abgeschlossen oder abgebrochen statt gelöscht |
 | `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
-| `user_areas` | Welche Bereiche eine Person mit der Rolle Zuarbeit sieht. Admins sehen alle |
+| `user_areas` | Welche Bereiche einem Konto zugeordnet sind. Dort gelten `tasks.read` und `tasks.create`, und dort sind Ämter ohne `areas.manage` sichtbar |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
@@ -898,24 +917,24 @@ frontend/src/
 | `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, eigene Aufgaben, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in fünf Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
-| `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: Admin) |
+| `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: `areas.manage`) |
 | `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Rolle, Ressorts und Ämtern, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
-| `/vereine/{id}/mitglieder` | Mitglieder | Admin oder Mitglied mit einem Ressort (Bearbeiten: Admin, Ressort Mitgliederverwaltung) |
-| `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | Mitglied, wenn das Modul eingeschaltet ist |
+| `/vereine/{id}/mitglieder` | Mitglieder | `members.read` oder `members.manage` (Bearbeiten: `members.manage`) |
+| `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | `tasks.read` oder `tasks.manage`, wenn das Modul eingeschaltet ist (Anlegen: `tasks.create` oder `tasks.manage`) |
 | `/vereine/{id}/aufgaben/alle` | Alle Aufgaben der eigenen Bereiche mit Filtern, die in der Adresse stehen | wie oben |
-| `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: Admin, Verantwortliche, Vertretung, wer sie angelegt hat) |
+| `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: `tasks.manage`, Verantwortliche, Vertretung, wer sie angelegt hat) |
 | `/vereine/{id}/ablaeufe` | Abläufe, an denen eigene Ressorts beteiligt sind; `?beendet=true` zeigt auch beendete | Mitglied, wenn das Modul eingeschaltet ist (Starten: vorgesehene Ressorts) |
 | `/vereine/{id}/ablaeufe/{runId}` | Durchgang mit seinen Schritten | verantwortliche Person und beteiligte Ressorts |
-| `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort) |
-| `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort; Bearbeiten nur die verantwortliche Person vor dem Start |
+| `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort, das `surveys.create` hat) |
+| `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort, das `surveys.create` hat; Bearbeiten nur die verantwortliche Person vor dem Start |
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Stand der Einladungen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
 | `/vereine/{id}/ressorts` | Ressorts des Vereins: eigene anlegen, umbenennen, deaktivieren | Admin des Vereins |
-| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | Admin des Vereins |
-| `/postfach/microsoft` | Rückweg von der Anmeldung bei Microsoft, führt zum Kanal E-Mail oder in die Ersteinrichtung zurück | angemeldet, Abschluss nur als Admin des Vereins |
-| `/vereine/{id}/protokoll` | Protokoll | Admin des Vereins |
+| `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | `channels.manage` oder `mailbox.manage`; jeder Teil nur mit seinem Recht |
+| `/postfach/microsoft` | Rückweg von der Anmeldung bei Microsoft, führt zum Kanal E-Mail oder in die Ersteinrichtung zurück | angemeldet, Abschluss nur mit `mailbox.manage` |
+| `/vereine/{id}/protokoll` | Protokoll | `audit.read` |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
 | `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |
 | `/betrieb/protokoll` | Betriebsprotokoll | Betreiber |

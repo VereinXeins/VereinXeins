@@ -10,12 +10,14 @@ import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import type { ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
+import { canSeeChannelsPage } from "../features/channels/access";
 import { channelsPath } from "../features/channels/channels";
 import { canSeeMembers } from "../features/members/access";
 import { isSetupOpen, setupPath } from "../features/setup/access";
 import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
 import { canSeeTasks } from "../modules/tasks/access";
 import { canSeeProcesses } from "../processes/access";
+import { can } from "../shared/permissions";
 
 type TenantPage = { path: string; label: string };
 type TenantCategory = { label: string; icon: ReactNode; pages: TenantPage[] };
@@ -54,15 +56,17 @@ export function tenantCategories(tenant: Tenant): TenantCategory[] {
 }
 
 export function tenantAdminPages(tenant: Tenant): (TenantPage & { icon: ReactNode })[] {
-  if (tenant.role !== "admin") {
-    return [];
-  }
+  const isAdmin = tenant.role === "admin";
   return [
-    ...(isSetupOpen(tenant) ? [{ path: setupPath, label: "Ersteinrichtung", icon: <ChecklistOutlinedIcon /> }] : []),
-    { path: "konten", label: "Konten", icon: <ManageAccountsOutlinedIcon /> },
-    { path: "ressorts", label: "Ressorts", icon: <BusinessCenterOutlinedIcon /> },
-    { path: channelsPath, label: "Kanäle", icon: <CampaignOutlinedIcon /> },
-    { path: "protokoll", label: "Protokoll", icon: <HistoryIcon /> },
+    ...(isAdmin && isSetupOpen(tenant) ? [{ path: setupPath, label: "Ersteinrichtung", icon: <ChecklistOutlinedIcon /> }] : []),
+    ...(isAdmin
+      ? [
+          { path: "konten", label: "Konten", icon: <ManageAccountsOutlinedIcon /> },
+          { path: "ressorts", label: "Ressorts", icon: <BusinessCenterOutlinedIcon /> },
+        ]
+      : []),
+    ...(canSeeChannelsPage(tenant) ? [{ path: channelsPath, label: "Kanäle", icon: <CampaignOutlinedIcon /> }] : []),
+    ...(can(tenant, "audit.read") ? [{ path: "protokoll", label: "Protokoll", icon: <HistoryIcon /> }] : []),
   ];
 }
 

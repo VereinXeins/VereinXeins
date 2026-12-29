@@ -6,6 +6,7 @@ import type { Area, Me, MyProcessStep, Task, Tenant } from "../api/gen";
 import { client } from "../api/gen/client.gen";
 import { Providers } from "./Providers";
 import { createAppRouter } from "./router";
+import { granted } from "../test-grants";
 
 const eva = { id: 1, displayName: "Eva", hasAccess: true };
 const area = { id: 1, name: "Jugend", active: true };
@@ -19,7 +20,7 @@ const step = (title: string, change: Partial<MyProcessStep> = {}): MyProcessStep
 type Data = { tasks?: Task[]; steps?: MyProcessStep[]; areas?: Partial<Area>[]; modules?: Tenant["modules"] };
 
 function open(page: string, { tasks = [], steps = [], areas = [area], modules = ["tasks", "processes"] }: Data) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["events"], modules };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["events"], grants: [granted("events", "tasks.read", "tasks.create")], modules };
   const me: Me = { user: { id: eva.id, displayName: eva.displayName, version: 1, username: "eva@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/my-process-steps": steps, "/api/tenants/t1/tasks": tasks, "/api/tenants/t1/areas": areas };
   vi.stubGlobal(

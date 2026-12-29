@@ -1,6 +1,9 @@
 import type { MyTask, Task, Tenant } from "../../api/gen";
+import { can } from "../../shared/permissions";
 
-export const canSeeTasks = ({ modules }: Tenant) => modules.includes("tasks");
+export const canSeeTasks = (tenant: Tenant) => tenant.modules.includes("tasks") && can(tenant, "tasks.read", "tasks.manage");
+
+export const canCreateTasks = (tenant: Tenant) => can(tenant, "tasks.create", "tasks.manage");
 
 // Tasks in deactivated areas rest, so they are nobody's current work.
 export const isMine = ({ area, responsible, deputy }: Task, userId: number) => area.active && (responsible?.id === userId || deputy?.id === userId);

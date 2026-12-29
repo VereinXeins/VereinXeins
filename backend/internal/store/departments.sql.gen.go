@@ -22,6 +22,23 @@ func (q *Queries) AddAssignmentsFromMemberships(ctx context.Context) error {
 	return err
 }
 
+const addDepartmentPermissions = `-- name: AddDepartmentPermissions :exec
+INSERT INTO department_permissions (tenant_id, department_key, permission)
+SELECT $1, $2, unnest($3::text[])
+ON CONFLICT DO NOTHING
+`
+
+type AddDepartmentPermissionsParams struct {
+	TenantID      uuid.UUID
+	DepartmentKey string
+	Permissions   []string
+}
+
+func (q *Queries) AddDepartmentPermissions(ctx context.Context, arg AddDepartmentPermissionsParams) error {
+	_, err := q.db.Exec(ctx, addDepartmentPermissions, arg.TenantID, arg.DepartmentKey, arg.Permissions)
+	return err
+}
+
 const addMissingStandardDepartment = `-- name: AddMissingStandardDepartment :exec
 INSERT INTO departments (tenant_id, key, name, standard)
 SELECT t.id, $1, $2, true FROM tenants t
@@ -35,6 +52,22 @@ type AddMissingStandardDepartmentParams struct {
 
 func (q *Queries) AddMissingStandardDepartment(ctx context.Context, arg AddMissingStandardDepartmentParams) error {
 	_, err := q.db.Exec(ctx, addMissingStandardDepartment, arg.Key, arg.Name)
+	return err
+}
+
+const assignDepartment = `-- name: AssignDepartment :exec
+INSERT INTO membership_departments (tenant_id, user_id, department_key) VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING
+`
+
+type AssignDepartmentParams struct {
+	TenantID      uuid.UUID
+	UserID        int64
+	DepartmentKey string
+}
+
+func (q *Queries) AssignDepartment(ctx context.Context, arg AssignDepartmentParams) error {
+	_, err := q.db.Exec(ctx, assignDepartment, arg.TenantID, arg.UserID, arg.DepartmentKey)
 	return err
 }
 
@@ -78,6 +111,30 @@ WHERE NOT EXISTS (SELECT 1 FROM memberships m
 func (q *Queries) DropAssignmentsMissingInMemberships(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, dropAssignmentsMissingInMemberships)
 	return err
+}
+
+const listAdminIDs = `-- name: ListAdminIDs :many
+SELECT user_id FROM memberships WHERE tenant_id = $1 AND role = 'admin' ORDER BY user_id
+`
+
+func (q *Queries) ListAdminIDs(ctx context.Context, tenantID uuid.UUID) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listAdminIDs, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var user_id int64
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listDepartments = `-- name: ListDepartments :many
@@ -134,6 +191,55 @@ func (q *Queries) LockDepartment(ctx context.Context, arg LockDepartmentParams) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const lockTenantsWithoutPermissions = `-- name: LockTenantsWithoutPermissions :many
+SELECT id FROM tenants WHERE NOT permissions_seeded ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockTenantsWithoutPermissions(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockTenantsWithoutPermissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markPermissionsSeeded = `-- name: MarkPermissionsSeeded :exec
+UPDATE tenants SET permissions_seeded = true WHERE id = $1
+`
+
+func (q *Queries) MarkPermissionsSeeded(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markPermissionsSeeded, id)
+	return err
+}
+
+const nameDepartmentForPreviousRelease = `-- name: NameDepartmentForPreviousRelease :exec
+UPDATE memberships SET departments = array_append(departments, $1::text), version = version + 1
+WHERE tenant_id = $2 AND user_id = $3 AND NOT ($1::text = ANY (departments))
+`
+
+type NameDepartmentForPreviousReleaseParams struct {
+	DepartmentKey string
+	TenantID      uuid.UUID
+	UserID        int64
+}
+
+func (q *Queries) NameDepartmentForPreviousRelease(ctx context.Context, arg NameDepartmentForPreviousReleaseParams) error {
+	_, err := q.db.Exec(ctx, nameDepartmentForPreviousRelease, arg.DepartmentKey, arg.TenantID, arg.UserID)
+	return err
 }
 
 const updateDepartment = `-- name: UpdateDepartment :one

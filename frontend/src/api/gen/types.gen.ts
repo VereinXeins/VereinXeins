@@ -115,6 +115,19 @@ export type TenantName = string;
 export type TenantKind = 'club' | 'district';
 
 /**
+ * A permission from the catalogue, such as members.read.
+ */
+export type PermissionKey = string;
+
+/**
+ * The permissions one department gives.
+ */
+export type Grant = {
+    department: Department;
+    permissions: Array<PermissionKey>;
+};
+
+/**
  * A tenant the signed-in account belongs to.
  */
 export type Tenant = {
@@ -123,6 +136,10 @@ export type Tenant = {
     kind: TenantKind;
     role: Role;
     departments: Array<Department>;
+    /**
+     * What the active departments of the account allow. The interface hides what would be refused.
+     */
+    grants: Array<Grant>;
     /**
      * Modules that are switched on.
      */
@@ -3278,6 +3295,60 @@ export type UpdateAreaResponses = {
 };
 
 export type UpdateAreaResponse = UpdateAreaResponses[keyof UpdateAreaResponses];
+
+export type ListAssignableAreasData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/assignable-areas';
+};
+
+export type ListAssignableAreasErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListAssignableAreasError = ListAssignableAreasErrors[keyof ListAssignableAreasErrors];
+
+export type ListAssignableAreasResponses = {
+    /**
+     * Areas.
+     */
+    200: Array<Area>;
+};
+
+export type ListAssignableAreasResponse = ListAssignableAreasResponses[keyof ListAssignableAreasResponses];
+
+export type ListOfficeHoldersData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/office-holders';
+};
+
+export type ListOfficeHoldersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListOfficeHoldersError = ListOfficeHoldersErrors[keyof ListOfficeHoldersErrors];
+
+export type ListOfficeHoldersResponses = {
+    /**
+     * Accounts by name.
+     */
+    200: Array<UserRef>;
+};
+
+export type ListOfficeHoldersResponse = ListOfficeHoldersResponses[keyof ListOfficeHoldersResponses];
 
 export type ListOfficesData = {
     body?: never;

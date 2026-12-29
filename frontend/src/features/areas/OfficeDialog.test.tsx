@@ -6,10 +6,11 @@ import type { Me, Office, UpdateOfficeRequest } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
+import { granted } from "../../test-grants";
 
 const me: Me = {
   user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [] }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: [] }],
 };
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
