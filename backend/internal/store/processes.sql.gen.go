@@ -126,11 +126,11 @@ ORDER BY r.closed_at IS NOT NULL, r.event_date, r.created_at, r.id
 `
 
 type ListProcessRunsParams struct {
-	TenantID      uuid.UUID
-	RunID         *uuid.UUID
-	IncludeClosed bool
-	UserID        int64
-	Departments   []string
+	TenantID       uuid.UUID
+	RunID          *uuid.UUID
+	IncludeClosed  bool
+	UserID         int64
+	DepartmentKeys []string
 }
 
 // Everyone sees only runs they are responsible for or whose departments are involved.
@@ -140,7 +140,7 @@ func (q *Queries) ListProcessRuns(ctx context.Context, arg ListProcessRunsParams
 		arg.RunID,
 		arg.IncludeClosed,
 		arg.UserID,
-		arg.Departments,
+		arg.DepartmentKeys,
 	)
 	if err != nil {
 		return nil, err

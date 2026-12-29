@@ -4,9 +4,9 @@ SELECT * FROM processes.runs r
 WHERE r.tenant_id = @tenant_id
   AND (sqlc.narg('run_id')::uuid IS NULL OR r.id = sqlc.narg('run_id')::uuid)
   AND (@include_closed::boolean OR r.closed_at IS NULL)
-  AND (r.responsible_id = @user_id::bigint OR r.owner_department = ANY(@departments::text[])
+  AND (r.responsible_id = @user_id::bigint OR r.owner_department = ANY(@department_keys::text[])
        OR EXISTS (SELECT 1 FROM processes.steps s
-                  WHERE s.tenant_id = r.tenant_id AND s.run_id = r.id AND s.department = ANY(@departments::text[])))
+                  WHERE s.tenant_id = r.tenant_id AND s.run_id = r.id AND s.department = ANY(@department_keys::text[])))
 ORDER BY r.closed_at IS NOT NULL, r.event_date, r.created_at, r.id;
 
 -- name: LockProcessRun :exec

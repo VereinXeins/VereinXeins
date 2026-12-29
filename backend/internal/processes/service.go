@@ -357,7 +357,7 @@ func visible(ctx context.Context, q *store.Queries, p access.Principal, id *uuid
 		departments = append(departments, string(d))
 	}
 	rows, err := q.ListProcessRuns(ctx, store.ListProcessRunsParams{
-		TenantID: p.TenantID, RunID: id, IncludeClosed: includeClosed, UserID: p.ID, Departments: departments,
+		TenantID: p.TenantID, RunID: id, IncludeClosed: includeClosed, UserID: p.ID, DepartmentKeys: departments,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list runs: %w", err)
