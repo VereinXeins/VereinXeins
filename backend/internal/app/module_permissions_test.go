@@ -127,3 +127,46 @@ func TestSwitchedOffTasksStayNotFound(t *testing.T) {
 	bare.expectError(http.StatusNotFound, "not_found", "GET", "/t/tasks", nil)
 	bare.expectError(http.StatusNotFound, "not_found", "POST", "/t/tasks", taskInput(e.youth.Id, "Neu"))
 }
+
+func TestSurveysNeedTheRightInTheirDepartment(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	createMemberWithEmail(admin, "Mia", "mia@example.org", "passive")
+	allowed := createDepartment(admin, "Festausschuss")
+	silent := createDepartment(admin, "Beirat")
+	setPermissions(e, silent.Key, "members.read")
+	sven := signInWith(admin, "sven", allowed.Key, silent.Key)
+
+	refusal := "Umfragen kannst du nur für ein Ressort anlegen, das Umfragen anlegen darf."
+	expect := func(method, path string, body any) {
+		t.Helper()
+		var got api.Error
+		if status := sven.do(method, path, body, &got); status != http.StatusForbidden || got.Message != refusal {
+			t.Fatalf("%s %s: %d %q", method, path, status, got.Message)
+		}
+	}
+	expect("POST", "/t/surveys", surveyInput("Für den Beirat", silent.Key))
+
+	draft := createSurvey(sven, surveyInput("Sommerfest", allowed.Key))
+	expect("PUT", surveyPath(draft, ""), updateOfSurvey(draft.Version, surveyInput("Sommerfest", silent.Key)))
+
+	setPermissions(e, allowed.Key, "members.read")
+	expect("POST", surveyPath(draft, "/start"), startIn(t, draft.Version, 14))
+	setPermissions(e, allowed.Key, "members.read", "surveys.create")
+	sven.mustDo(http.StatusOK, "POST", surveyPath(draft, "/start"), startIn(t, draft.Version, 14), nil)
+}
+
+func TestSurveysStillBelongToTheirOwner(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	sven := signInWith(admin, "sven", "youth")
+	olga := signInWith(admin, "olga", "youth")
+	survey := createSurvey(sven, surveyInput("Zeltlager", "youth"))
+
+	olga.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, ""), nil)
+	if got := listSurveys(olga); len(got) != 0 {
+		t.Fatalf("the permission to create shows surveys of others: %+v", got)
+	}
+}
