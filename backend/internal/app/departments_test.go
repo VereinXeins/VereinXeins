@@ -85,7 +85,7 @@ func TestDepartmentsBelongToOneTenant(t *testing.T) {
 	var users []api.User
 	admin.mustDo(http.StatusOK, "GET", tenantPath(other, "users"), nil, &users)
 	for _, u := range users {
-		if len(u.Departments) != 0 {
+		if slices.Contains(u.Departments, "board") {
 			t.Errorf("departments leaked into another tenant: %+v", u)
 		}
 	}

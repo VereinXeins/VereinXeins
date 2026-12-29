@@ -143,6 +143,12 @@ func PrepareMember(ctx context.Context, in CreateInput) (_ NewMember, err error)
 	return NewMember{in: in, displayName: displayName, temporaryPassword: password, passwordHash: hash}, nil
 }
 
+// In sets the departments once they are known, which for a new tenant is after preparing.
+func (m NewMember) In(departments ...access.Department) NewMember {
+	m.in.Departments = departments
+	return m
+}
+
 // Add adds the person to the tenant of p. If the login name already has an account, that account becomes a member
 // and keeps its name and password; the returned password is then empty.
 func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal) (User, string, error) {

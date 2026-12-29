@@ -12,7 +12,7 @@ const mia: Member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasi
 function open(departments: Department[]) {
   const me: Me = {
     user: { id: 1, version: 1, username: "vera@example.org", displayName: "Vera", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments, modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments, grants: [], modules: [] }],
   };
   vi.stubGlobal(
     "fetch",

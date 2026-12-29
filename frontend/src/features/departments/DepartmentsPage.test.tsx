@@ -10,7 +10,7 @@ import { createAppRouter } from "../../app/router";
 function open(role: Role = "admin") {
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: [], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: [], grants: [], modules: [] }],
   };
   const departments: DepartmentInfo[] = [
     { key: "board", version: 1, name: "Vorstand", standard: true, active: true },

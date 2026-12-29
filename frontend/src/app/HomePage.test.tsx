@@ -8,7 +8,7 @@ import { Providers } from "./Providers";
 import { createAppRouter } from "./router";
 
 const ada = { id: 1, displayName: "Ada" };
-const club: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: ["tasks", "surveys"] };
+const club: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], grants: [], modules: ["tasks", "surveys"] };
 const district: Tenant = { ...club, id: "t2", name: "Bezirk Nord", kind: "district", modules: ["surveys"] };
 
 const task = (title: string, dueDate?: string): MyTask => ({

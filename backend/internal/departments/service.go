@@ -24,19 +24,77 @@ const maxNameLength = 60
 
 var errNameTaken = apperr.Conflict("Ein Ressort mit diesem Namen gibt es schon.")
 
+// administrationName is only a start: the tenant may rename the department like any other of its own.
+const administrationName = "Verwaltung"
+
 type Service struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	catalog access.Catalog
 }
 
-func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
+func NewService(pool *pgxpool.Pool, catalog access.Catalog) *Service {
+	return &Service{pool: pool, catalog: catalog}
+}
 
-// CreateStandard gives a new tenant the departments that processes refer to.
-func CreateStandard(ctx context.Context, q *store.Queries, tenantID uuid.UUID) error {
+// CreateStandard gives a new tenant the departments that processes refer to, with our standard permissions,
+// and returns the department its admins start in.
+func CreateStandard(ctx context.Context, q *store.Queries, tenantID uuid.UUID, catalog access.Catalog) (access.Department, error) {
 	for _, d := range access.StandardDepartments() {
 		_, err := q.CreateDepartment(ctx, store.CreateDepartmentParams{TenantID: tenantID, Key: string(d), Name: access.StandardName(d), Standard: true})
 		if err != nil {
-			return fmt.Errorf("create department %s: %w", d, err)
+			return "", fmt.Errorf("create department %s: %w", d, err)
 		}
+	}
+	return equip(ctx, q, tenantID, catalog)
+}
+
+// equip copies the standard once. From then on only the tenant changes its permissions.
+func equip(ctx context.Context, q *store.Queries, tenantID uuid.UUID, catalog access.Catalog) (access.Department, error) {
+	for _, d := range access.StandardDepartments() {
+		if err := permit(ctx, q, tenantID, string(d), catalog.StandardOf(d)); err != nil {
+			return "", err
+		}
+	}
+	known, err := q.ListDepartments(ctx, tenantID)
+	if err != nil {
+		return "", fmt.Errorf("list departments: %w", err)
+	}
+	name := administrationName
+	for n := 2; slices.ContainsFunc(known, func(d store.Department) bool { return strings.EqualFold(d.Name, name) }); n++ {
+		name = fmt.Sprintf("%s %d", administrationName, n)
+	}
+	key, err := uuid.NewV7()
+	if err != nil {
+		return "", fmt.Errorf("generate key: %w", err)
+	}
+	if _, err := q.CreateDepartment(ctx, store.CreateDepartmentParams{TenantID: tenantID, Key: key.String(), Name: name}); err != nil {
+		return "", fmt.Errorf("create department for admins: %w", err)
+	}
+	if err := permit(ctx, q, tenantID, key.String(), catalog.Administration()); err != nil {
+		return "", err
+	}
+	if err := q.MarkPermissionsSeeded(ctx, tenantID); err != nil {
+		return "", fmt.Errorf("mark tenant as equipped: %w", err)
+	}
+	return access.Department(key.String()), nil
+}
+
+func permit(ctx context.Context, q *store.Queries, tenantID uuid.UUID, key string, permissions []string) error {
+	err := q.AddDepartmentPermissions(ctx, store.AddDepartmentPermissionsParams{TenantID: tenantID, DepartmentKey: key, Permissions: permissions})
+	if err != nil {
+		return fmt.Errorf("permit department %s: %w", key, err)
+	}
+	return nil
+}
+
+// Assign puts an account into a department in both places the assignment is kept.
+func Assign(ctx context.Context, q *store.Queries, tenantID uuid.UUID, userID int64, d access.Department) error {
+	if err := q.AssignDepartment(ctx, store.AssignDepartmentParams{TenantID: tenantID, UserID: userID, DepartmentKey: string(d)}); err != nil {
+		return fmt.Errorf("assign department: %w", err)
+	}
+	err := q.NameDepartmentForPreviousRelease(ctx, store.NameDepartmentForPreviousReleaseParams{TenantID: tenantID, UserID: userID, DepartmentKey: string(d)})
+	if err != nil {
+		return fmt.Errorf("assign department for the previous release: %w", err)
 	}
 	return nil
 }
@@ -44,7 +102,9 @@ func CreateStandard(ctx context.Context, q *store.Queries, tenantID uuid.UUID) e
 // Reconcile runs at every start. The release before departments were data keeps running after the migration
 // when a deployment fails; it creates tenants without departments and writes assignments only to memberships.
 // This release writes both places, so the column always holds the latest state.
-func Reconcile(ctx context.Context, pool *pgxpool.Pool) error {
+//
+// Tenants the release before permissions created are equipped once. Permissions a tenant already has stay as they are.
+func Reconcile(ctx context.Context, pool *pgxpool.Pool, catalog access.Catalog) error {
 	return database.InTx(ctx, pool, func(q *store.Queries) error {
 		for _, d := range access.StandardDepartments() {
 			err := q.AddMissingStandardDepartment(ctx, store.AddMissingStandardDepartmentParams{Key: string(d), Name: access.StandardName(d)})
@@ -57,6 +117,25 @@ func Reconcile(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 		if err := q.AddAssignmentsFromMemberships(ctx); err != nil {
 			return fmt.Errorf("add missing assignments: %w", err)
+		}
+		bare, err := q.LockTenantsWithoutPermissions(ctx)
+		if err != nil {
+			return fmt.Errorf("list tenants without permissions: %w", err)
+		}
+		for _, tenantID := range bare {
+			administration, err := equip(ctx, q, tenantID, catalog)
+			if err != nil {
+				return err
+			}
+			admins, err := q.ListAdminIDs(ctx, tenantID)
+			if err != nil {
+				return fmt.Errorf("list admins: %w", err)
+			}
+			for _, userID := range admins {
+				if err := Assign(ctx, q, tenantID, userID, administration); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})

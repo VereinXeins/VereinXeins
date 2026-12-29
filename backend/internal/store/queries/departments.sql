@@ -24,3 +24,25 @@ WHERE NOT EXISTS (SELECT 1 FROM memberships m
 INSERT INTO membership_departments (tenant_id, user_id, department_key)
 SELECT m.tenant_id, m.user_id, d FROM memberships m, unnest(m.departments) AS d
 ON CONFLICT DO NOTHING;
+
+-- name: AddDepartmentPermissions :exec
+INSERT INTO department_permissions (tenant_id, department_key, permission)
+SELECT @tenant_id, @department_key, unnest(@permissions::text[])
+ON CONFLICT DO NOTHING;
+
+-- name: MarkPermissionsSeeded :exec
+UPDATE tenants SET permissions_seeded = true WHERE id = $1;
+
+-- name: LockTenantsWithoutPermissions :many
+SELECT id FROM tenants WHERE NOT permissions_seeded ORDER BY id FOR UPDATE;
+
+-- name: ListAdminIDs :many
+SELECT user_id FROM memberships WHERE tenant_id = $1 AND role = 'admin' ORDER BY user_id;
+
+-- name: AssignDepartment :exec
+INSERT INTO membership_departments (tenant_id, user_id, department_key) VALUES (@tenant_id, @user_id, @department_key)
+ON CONFLICT DO NOTHING;
+
+-- name: NameDepartmentForPreviousRelease :exec
+UPDATE memberships SET departments = array_append(departments, @department_key::text), version = version + 1
+WHERE tenant_id = @tenant_id AND user_id = @user_id AND NOT (@department_key::text = ANY (departments));

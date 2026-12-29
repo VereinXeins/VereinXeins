@@ -115,6 +115,19 @@ export type TenantName = string;
 export type TenantKind = 'club' | 'district';
 
 /**
+ * A permission from the catalogue, such as members.read.
+ */
+export type PermissionKey = string;
+
+/**
+ * The permissions one department gives.
+ */
+export type Grant = {
+    department: Department;
+    permissions: Array<PermissionKey>;
+};
+
+/**
  * A tenant the signed-in account belongs to.
  */
 export type Tenant = {
@@ -123,6 +136,10 @@ export type Tenant = {
     kind: TenantKind;
     role: Role;
     departments: Array<Department>;
+    /**
+     * What the active departments of the account allow. The interface hides what would be refused.
+     */
+    grants: Array<Grant>;
     /**
      * Modules that are switched on.
      */

@@ -42,6 +42,8 @@ type Membership struct {
 	Role     Role
 	// Departments of the account in this tenant.
 	Departments []Department
+	// Grants are what the active departments of the account allow in this tenant.
+	Grants []Grant
 	// Modules that are switched on in this tenant.
 	Modules []string
 	Setup   Setup
@@ -60,6 +62,7 @@ type Principal struct {
 	TenantID    uuid.UUID
 	Role        Role
 	Departments []Department
+	Grants      []Grant
 	Modules     []string
 }
 
@@ -77,6 +80,10 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 		MustChangePassword: u.MustChangePassword,
 		Memberships:        make([]Membership, 0, len(rows)),
 	}
+	granted, err := q.ListAccessiblePermissions(ctx, u.ID)
+	if err != nil {
+		return Account{}, fmt.Errorf("list permissions: %w", err)
+	}
 	for _, r := range rows {
 		a.Memberships = append(a.Memberships, Membership{
 			TenantID:    r.ID,
@@ -84,11 +91,27 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 			Kind:        r.Kind,
 			Role:        Role(r.Role),
 			Departments: DepartmentsFromStrings(r.Departments),
+			Grants:      grantsOf(r.ID, DepartmentsFromStrings(r.Departments), granted),
 			Modules:     r.Modules,
 			Setup:       Setup{Version: r.SetupVersion, SkippedSteps: r.SetupSkippedSteps, Finished: r.SetupFinished},
 		})
 	}
 	return a, nil
+}
+
+// grantsOf follows the order of the departments, so that answers do not change between requests.
+func grantsOf(tenantID uuid.UUID, departments []Department, granted []store.DepartmentPermission) []Grant {
+	out := make([]Grant, 0, len(departments))
+	for _, d := range departments {
+		g := Grant{Department: d, Permissions: []string{}}
+		for _, r := range granted {
+			if r.TenantID == tenantID && r.DepartmentKey == string(d) {
+				g.Permissions = append(g.Permissions, r.Permission)
+			}
+		}
+		out = append(out, g)
+	}
+	return out
 }
 
 // CanSignIn is false for accounts that could not use anything after signing in.
@@ -98,7 +121,7 @@ func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 
 func (a Account) In(tenantID uuid.UUID) (Principal, error) {
 	for _, m := range a.Memberships {
 		if m.TenantID == tenantID {
-			return Principal{Account: a, TenantID: tenantID, Role: m.Role, Departments: m.Departments, Modules: m.Modules}, nil
+			return Principal{Account: a, TenantID: tenantID, Role: m.Role, Departments: m.Departments, Grants: m.Grants, Modules: m.Modules}, nil
 		}
 	}
 	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")

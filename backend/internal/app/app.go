@@ -80,7 +80,11 @@ type server struct {
 
 // NewHTTPHandler also tells the queue who does which work, so it has to run before the queue starts.
 func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, opts Options) (http.Handler, error) {
-	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SessionIdleTTL: opts.SessionIdleTTL, SetupCode: opts.SetupCode, Logger: logger})
+	catalog, err := Catalog()
+	if err != nil {
+		return nil, err
+	}
+	authSvc, err := auth.NewService(pool, auth.Options{SessionTTL: opts.SessionTTL, SessionIdleTTL: opts.SessionIdleTTL, SetupCode: opts.SetupCode, Logger: logger, Catalog: catalog})
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +113,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			users.NewHandler(users.NewService(pool)),
 			areas.NewHandler(areas.NewService(pool)),
 			audit.NewHandler(audit.NewService(pool)),
-			tenants.NewHandler(tenants.NewService(pool)),
+			tenants.NewHandler(tenants.NewService(pool, catalog)),
 			members.NewHandler(members.NewService(pool)),
 			tenantmodules.NewHandler(tenantmodules.NewService(pool, modules...)),
 			surveys.NewHandler(surveySvc),
@@ -117,7 +121,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			tasks.NewHandler(tasks.NewService(pool)),
 			processes.NewHandler(processSvc),
 			channels.NewHandler(channels.NewService(pool)),
-			departments.NewHandler(departments.NewService(pool)),
+			departments.NewHandler(departments.NewService(pool, catalog)),
 			mail.NewHandler(mailSvc),
 		},
 		Session:        auth.Middleware(authSvc),

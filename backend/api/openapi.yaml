@@ -1703,10 +1703,26 @@ components:
       type: string
       enum: [club, district]
 
+    PermissionKey:
+      type: string
+      minLength: 1
+      maxLength: 60
+      description: A permission from the catalogue, such as members.read.
+
+    Grant:
+      type: object
+      description: The permissions one department gives.
+      required: [department, permissions]
+      properties:
+        department: { $ref: "#/components/schemas/Department" }
+        permissions:
+          type: array
+          items: { $ref: "#/components/schemas/PermissionKey" }
+
     Tenant:
       type: object
       description: A tenant the signed-in account belongs to.
-      required: [id, name, kind, role, departments, modules]
+      required: [id, name, kind, role, departments, grants, modules]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/TenantName" }
@@ -1715,6 +1731,10 @@ components:
         departments:
           type: array
           items: { $ref: "#/components/schemas/Department" }
+        grants:
+          type: array
+          description: What the active departments of the account allow. The interface hides what would be refused.
+          items: { $ref: "#/components/schemas/Grant" }
         modules:
           type: array
           description: Modules that are switched on.

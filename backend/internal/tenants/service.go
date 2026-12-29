@@ -23,10 +23,13 @@ var errNameTaken = apperr.Conflict("Ein Verein mit diesem Namen existiert bereit
 
 // Service manages tenants for operators. Its changes are platform events, invisible to the tenants.
 type Service struct {
-	pool *pgxpool.Pool
+	pool    *pgxpool.Pool
+	catalog access.Catalog
 }
 
-func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
+func NewService(pool *pgxpool.Pool, catalog access.Catalog) *Service {
+	return &Service{pool: pool, catalog: catalog}
+}
 
 func (s *Service) List(ctx context.Context, a access.Account) ([]store.ListTenantsRow, error) {
 	if err := access.RequireOperator(a); err != nil {
@@ -90,14 +93,15 @@ func (s *Service) Create(ctx context.Context, a access.Account, in CreateInput) 
 			return err
 		}
 
-		if err := departments.CreateStandard(ctx, q, id); err != nil {
+		administration, err := departments.CreateStandard(ctx, q, id, s.catalog)
+		if err != nil {
 			return err
 		}
 		// The platform event had to be written before, because now only rows of the new tenant are accessible.
 		if err := q.SetTenant(ctx, id.String()); err != nil {
 			return fmt.Errorf("set tenant: %w", err)
 		}
-		out.Admin, out.TemporaryPassword, err = admin.Add(ctx, q, access.Principal{Account: a, TenantID: id, Role: access.RoleAdmin})
+		out.Admin, out.TemporaryPassword, err = admin.In(administration).Add(ctx, q, access.Principal{Account: a, TenantID: id, Role: access.RoleAdmin})
 		return err
 	})
 	if err != nil {

@@ -30,6 +30,12 @@ type Department struct {
 	CreatedAt time.Time
 }
 
+type DepartmentPermission struct {
+	TenantID      uuid.UUID
+	DepartmentKey string
+	Permission    string
+}
+
 type MailMessage struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
@@ -205,6 +211,7 @@ type Tenant struct {
 	SetupSkippedSteps []string
 	SetupFinished     bool
 	SetupVersion      int64
+	PermissionsSeeded bool
 }
 
 type TenantChannel struct {

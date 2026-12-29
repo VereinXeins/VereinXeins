@@ -12,7 +12,7 @@ const keys = ["email", "whatsapp", "signal", "website", "notice_board", "in_pers
 function open(role: Role = "admin") {
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: [], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: [], grants: [], modules: [] }],
   };
   const channels: TenantChannel[] = keys.map((channel) => ({ channel, version: 1, used: false, note: "" }));
   const sent: { channel: string; body: UpdateTenantChannelRequest }[] = [];

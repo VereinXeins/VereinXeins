@@ -11,27 +11,47 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 )
 
-// addTenant creates a second tenant and gives an existing account a role in it.
+// addTenant creates a second tenant as the app would, and gives an existing account a role in it.
 func addTenant(e *env, name string, userID int64, role api.Role) uuid.UUID {
 	e.t.Helper()
 	id := uuid.New()
-	ctx := context.Background()
-	if _, err := e.owner.Exec(ctx, "INSERT INTO tenants (id, name, kind) VALUES ($1, $2, 'club')", id, name); err != nil {
-		e.t.Fatal(err)
+	exec := func(sql string, args ...any) {
+		e.t.Helper()
+		if _, err := e.owner.Exec(context.Background(), sql, args...); err != nil {
+			e.t.Fatal(err)
+		}
 	}
-	if _, err := e.owner.Exec(ctx, `INSERT INTO departments (tenant_id, key, name, standard)
-		SELECT $1, key, name, true FROM departments WHERE standard AND tenant_id = (SELECT min(tenant_id::text)::uuid FROM departments)`, id); err != nil {
-		e.t.Fatal(err)
-	}
+	exec("INSERT INTO tenants (id, name, kind, permissions_seeded) VALUES ($1, $2, 'club', true)", id, name)
+	exec(`INSERT INTO departments (tenant_id, key, name, standard) SELECT $1, key, name, true FROM departments WHERE standard AND tenant_id = $2`, id, e.tenant)
+	exec(`INSERT INTO department_permissions (tenant_id, department_key, permission)
+		SELECT $1, dp.department_key, dp.permission FROM department_permissions dp
+		JOIN departments d ON d.tenant_id = dp.tenant_id AND d.key = dp.department_key AND d.standard
+		WHERE dp.tenant_id = $2`, id, e.tenant)
+	exec("INSERT INTO departments (tenant_id, key, name) VALUES ($1, 'administration', 'Verwaltung')", id)
+	exec("INSERT INTO department_permissions (tenant_id, department_key, permission) SELECT $1, 'administration', unnest($2::text[])", id, administration)
 	addMember(e, id, userID, role)
 	return id
 }
 
+// addMember puts admins into the department for admins, if the tenant came from addTenant.
 func addMember(e *env, tenant uuid.UUID, userID int64, role api.Role) {
 	e.t.Helper()
-	if _, err := e.owner.Exec(context.Background(),
-		"INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, $3)", tenant, userID, role); err != nil {
+	ctx := context.Background()
+	if _, err := e.owner.Exec(ctx, "INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, $3)", tenant, userID, role); err != nil {
 		e.t.Fatal(err)
+	}
+	if role != api.Admin {
+		return
+	}
+	for _, sql := range []string{
+		`INSERT INTO membership_departments (tenant_id, user_id, department_key)
+		 SELECT tenant_id, $2, key FROM departments WHERE tenant_id = $1 AND key = 'administration'`,
+		`UPDATE memberships SET departments = '{administration}'
+		 WHERE tenant_id = $1 AND user_id = $2 AND EXISTS (SELECT 1 FROM departments WHERE tenant_id = $1 AND key = 'administration')`,
+	} {
+		if _, err := e.owner.Exec(ctx, sql, tenant, userID); err != nil {
+			e.t.Fatal(err)
+		}
 	}
 }
 

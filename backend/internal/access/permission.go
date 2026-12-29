@@ -1,0 +1,93 @@
+package access
+
+import (
+	"fmt"
+	"slices"
+)
+
+// Permission is one thing a department can be allowed to do. Packages announce theirs like modules their manifest.
+type Permission struct {
+	Key, Name, Description string
+	// Group is the subject the permission is listed under.
+	Group string
+	// Module is empty for the core.
+	Module string
+	// Standard lists the standard departments that have the permission in a new tenant.
+	Standard []Department
+	// Administration marks what the department for admins gets.
+	Administration bool
+	// Collaboration marks what an own department starts with.
+	Collaboration bool
+}
+
+type Catalog []Permission
+
+func NewCatalog(sets ...[]Permission) (Catalog, error) {
+	var c Catalog
+	for _, set := range sets {
+		for _, p := range set {
+			if p.Key == "" || p.Name == "" {
+				return nil, fmt.Errorf("permission %q needs a key and a name", p.Key)
+			}
+			if _, known := c.Find(p.Key); known {
+				return nil, fmt.Errorf("permission %q is announced twice", p.Key)
+			}
+			for _, d := range p.Standard {
+				if !d.IsStandard() {
+					return nil, fmt.Errorf("permission %q names the unknown department %q", p.Key, d)
+				}
+			}
+			c = append(c, p)
+		}
+	}
+	return c, nil
+}
+
+func (c Catalog) Find(key string) (Permission, bool) {
+	i := slices.IndexFunc(c, func(p Permission) bool { return p.Key == key })
+	if i < 0 {
+		return Permission{}, false
+	}
+	return c[i], true
+}
+
+func (c Catalog) keys(include func(Permission) bool) []string {
+	out := []string{}
+	for _, p := range c {
+		if include(p) {
+			out = append(out, p.Key)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (c Catalog) Keys() []string { return c.keys(func(Permission) bool { return true }) }
+
+func (c Catalog) StandardOf(d Department) []string {
+	return c.keys(func(p Permission) bool { return slices.Contains(p.Standard, d) })
+}
+
+func (c Catalog) Administration() []string {
+	return c.keys(func(p Permission) bool { return p.Administration })
+}
+
+func (c Catalog) Collaboration() []string {
+	return c.keys(func(p Permission) bool { return p.Collaboration })
+}
+
+// Grant is what one active department of an account allows in a tenant.
+type Grant struct {
+	Department  Department
+	Permissions []string
+}
+
+// Has tells whether one of the departments of p allows it.
+func (p Principal) Has(permission string) bool {
+	return slices.ContainsFunc(p.Grants, func(g Grant) bool { return slices.Contains(g.Permissions, permission) })
+}
+
+// HasIn is for permissions that only count for the department they come from.
+func (p Principal) HasIn(d Department, permission string) bool {
+	return slices.ContainsFunc(p.Grants, func(g Grant) bool { return g.Department == d && slices.Contains(g.Permissions, permission) })
+}

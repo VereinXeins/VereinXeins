@@ -13,7 +13,7 @@ const adaAccount = { ...ada, version: 1, username: "ada@example.org", role: "adm
 const openSetup: TenantSetup = { version: 1, skippedSteps: [], finished: false };
 
 function open(path: string, access: Partial<Tenant> = {}, data: Record<string, unknown> = {}, saveStatus = 200) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [], setup: openSetup, ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], grants: [], modules: [], setup: openSetup, ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/tenants/t1/users": [adaAccount], "/api/tenants/t1/audit": { entries: [] }, ...data };
   const saved: TenantSetup[] = [];

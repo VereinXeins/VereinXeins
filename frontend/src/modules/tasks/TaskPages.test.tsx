@@ -27,7 +27,7 @@ const detail: TaskDetail = {
 type Options = { tasks?: Task[]; single?: TaskDetail; access?: Partial<Tenant>; failing?: Record<string, { status: number; code: string }> };
 
 function open(at: string, { tasks = [task], single = detail, access = {}, failing = {} }: Options = {}) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: [], modules: ["tasks"], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: [], grants: [], modules: ["tasks"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",

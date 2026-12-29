@@ -32,6 +32,16 @@ JOIN tenants t ON t.id = m.tenant_id
 WHERE m.user_id = $1 AND m.active AND t.active
 ORDER BY lower(t.name), t.id;
 
+-- name: ListAccessiblePermissions :many
+SELECT dp.tenant_id, dp.department_key, dp.permission
+FROM memberships m
+JOIN tenants t ON t.id = m.tenant_id
+JOIN membership_departments md ON md.tenant_id = m.tenant_id AND md.user_id = m.user_id
+JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
+JOIN department_permissions dp ON dp.tenant_id = d.tenant_id AND dp.department_key = d.key
+WHERE m.user_id = $1 AND m.active AND t.active AND d.active
+ORDER BY dp.tenant_id, dp.department_key, dp.permission;
+
 -- name: CreateMembership :exec
 INSERT INTO memberships (tenant_id, user_id, role, departments) VALUES ($1, $2, $3, $4);
 

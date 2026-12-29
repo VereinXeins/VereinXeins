@@ -30,7 +30,7 @@ function open(given: Omit<MailboxState, "microsoft"> & { microsoft?: boolean }, 
   const email: TenantChannel = { channel: "email", version: 1, used, note: "" };
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], grants: [], modules: [] }],
   };
   const sent: UpdateMailboxRequest[] = [];
   vi.stubGlobal(

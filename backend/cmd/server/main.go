@@ -87,7 +87,11 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
-	if err := departments.Reconcile(ctx, pool); err != nil {
+	catalog, err := app.Catalog()
+	if err != nil {
+		return err
+	}
+	if err := departments.Reconcile(ctx, pool, catalog); err != nil {
 		return err
 	}
 

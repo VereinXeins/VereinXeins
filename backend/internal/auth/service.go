@@ -45,6 +45,8 @@ type Options struct {
 	Logger         *slog.Logger
 	// SetupCode protects the first-time setup of a public server; empty means anyone may complete it.
 	SetupCode string
+	// Catalog holds the permissions the first tenant starts with.
+	Catalog access.Catalog
 }
 
 var (
@@ -155,11 +157,15 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 		if err != nil {
 			return fmt.Errorf("create tenant: %w", err)
 		}
-		if err := departments.CreateStandard(ctx, q, tenant.ID); err != nil {
+		administration, err := departments.CreateStandard(ctx, q, tenant.ID, s.opts.Catalog)
+		if err != nil {
 			return err
 		}
-		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin), Departments: []string{}}); err != nil {
+		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin), Departments: []string{string(administration)}}); err != nil {
 			return fmt.Errorf("create membership: %w", err)
+		}
+		if err := departments.Assign(ctx, q, tenant.ID, user.ID, administration); err != nil {
+			return err
 		}
 		if account, err = access.LoadAccount(ctx, q, user); err != nil {
 			return err
