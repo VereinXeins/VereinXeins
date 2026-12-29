@@ -18,6 +18,9 @@ var demoAreas = []struct {
 
 var adminDepartments = []access.Department{access.DepartmentBoard}
 
+// A department the club made itself. It goes to the last of the demoContributors.
+const ownDepartment = "Kassenprüfung"
+
 var demoContributors = []struct {
 	username    string
 	departments []access.Department

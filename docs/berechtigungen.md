@@ -13,7 +13,9 @@ Eine Rolle gilt immer **in einem Verein** (Mandant). Dieselbe Person kann in ein
 
 ### Ressorts
 
-Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Die Liste ist fest (`access.Department`), Admins ordnen sie unter „Konten“ zu.
+Zusätzlich kann eine Person je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
+
+Ein deaktiviertes Ressort bleibt zugeordnet, zählt aber nicht: Wer nur solche hat, steht da wie ohne Ressort. Es lässt sich niemandem neu zuordnen, bis es wieder aktiv ist.
 
 Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. Sie regeln den Zugriff auf Mitglieder und wer einen Prozess anstoßen darf, bei [Umfragen](#umfragen) und [Abläufen](#abläufe). Beim Deaktivieren eines Zugangs bleiben sie wie die Bereiche gespeichert.
 
@@ -21,7 +23,7 @@ Ressorts sind unabhängig von der Rolle: Ein Admin hat nicht automatisch eines. 
 
 Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
 
-- Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft. Admin allein genügt nicht.
+- Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft, auch ein eigenes des Vereins. Admin allein genügt nicht.
 - Wer sie anlegt, ist verantwortlich: Nur diese Person ändert den Entwurf, startet, verschickt Einladungen und vergibt Zugriff an aktive Konten des Vereins.
 - Sehen können sie die verantwortliche Person und alle mit Zugriff. Für alle anderen, auch Admins und Personen im selben Ressort, gibt es sie nicht (404).
 - Verliert die verantwortliche Person das Ressort, kann sie nicht mehr starten, aber weiter lesen, Zugriff vergeben und Einladungen einer laufenden Umfrage erneut senden.
@@ -74,7 +76,7 @@ Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandan
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat. Das vorläufige Passwort gilt sieben Tage.
 
-Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazukommen ([F3](offene-fragen.md)).
+Rechte je Ressort sind in [ADR-0019](adr/0019-rechte-je-ressort.md) beschlossen und noch nicht umgesetzt: Bis dahin gelten für eigene Ressorts dieselben festen Regeln wie für die Standardressorts.
 
 ## Matrix (Stand Fundament)
 
@@ -93,6 +95,8 @@ Später soll ein Berechtigungssystem mit Standardrollen und eigenen Rollen dazuk
 | Ämter eines Bereichs lesen | ✓ | nur in zugeordneten Bereichen | – | – |
 | Ämter anlegen, ändern, löschen | ✓ | – | – | – |
 | Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts und Zugang ändern | ✓ | – | – | – |
+| Ressorts des Vereins lesen | ✓ | ✓ | – | – |
+| Eigene Ressorts anlegen, umbenennen, (de)aktivieren | ✓ | – | – | – |
 | Namen eines anderen Kontos ändern, Passwort zurücksetzen | nur Konten, die nur zu diesem Verein gehören | – | – | – |
 | Mitglieder lesen | ✓ | nur mit einem Ressort | – | – |
 | Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | ✓ | nur Ressort Mitgliederverwaltung | – | – |

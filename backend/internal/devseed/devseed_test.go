@@ -58,6 +58,9 @@ func TestRun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if own := len(principal.Departments) - 2; acc.Username == devseed.Accounts[2].Username && (own != 1 || principal.Departments[2].IsStandard()) {
+			t.Errorf("%s: departments %v, want two standard ones and the own one of the club", acc.Username, principal.Departments)
+		}
 		list, err := surveys.NewService(pool, nil, "").List(ctx, principal)
 		if err != nil {
 			t.Fatal(err)
