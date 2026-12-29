@@ -6,13 +6,15 @@ import type { Me, Role, TenantChannel, UpdateTenantChannelRequest } from "../../
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
+import { granted } from "../../test-grants";
 
 const keys = ["email", "whatsapp", "signal", "website", "notice_board", "in_person"] as const;
 
-function open(role: Role = "admin") {
+function open(role: Role = "admin", ...permissions: string[]) {
+  const grants = role === "admin" || permissions.length > 0 ? [granted("board", ...permissions)] : [];
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: [], grants: [], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: grants.map((g) => g.department), grants, modules: [] }],
   };
   const channels: TenantChannel[] = keys.map((channel) => ({ channel, version: 1, used: false, note: "" }));
   const sent: { channel: string; body: UpdateTenantChannelRequest }[] = [];
@@ -21,7 +23,7 @@ function open(role: Role = "admin") {
     vi.fn(async (input: Request) => {
       const { pathname } = new URL(input.url);
       let status = 200;
-      let body: unknown = pathname.endsWith("/auth/me") ? me : pathname.endsWith("/channels") ? channels : [];
+      let body: unknown = pathname.endsWith("/auth/me") ? me : pathname.endsWith("/channels") ? channels : pathname.endsWith("/mailbox") ? { available: true, microsoft: false } : [];
       if (input.method === "PUT") {
         const change = (await input.json()) as UpdateTenantChannelRequest;
         const channel = channels.find((c) => pathname.endsWith(`/channels/${c.channel}`))!;
@@ -51,7 +53,32 @@ beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
+const requested = () => vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url).pathname);
+
 describe("ChannelsPage", () => {
+  it("lets who manages channels switch them, without asking for the mailbox", async () => {
+    const { channels } = open("contributor", "channels.manage");
+    channels[0]!.used = true;
+    expect(await screen.findByRole("switch", { name: "E-Mail nutzen" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Hinweis zu E-Mail ändern" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Postfach/ })).not.toBeInTheDocument();
+    expect(requested()).not.toContain("/api/tenants/t1/mailbox");
+  });
+
+  it("offers who manages the mailbox only the mailbox", async () => {
+    const { channels } = open("contributor", "mailbox.manage");
+    channels[0]!.used = true;
+    expect(await screen.findByRole("button", { name: "Postfach einrichten" })).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hinweis/ })).not.toBeInTheDocument();
+  });
+
+  it("is closed to who has neither permission, admin or not", async () => {
+    const { router } = open("admin", "audit.read");
+    await waitFor(() => expect(router.state.location.pathname).not.toContain("kanaele"));
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
   it("switches a channel on and keeps its note", async () => {
     const { channels, sent } = open();
     channels[1]!.note = "Gruppe Eltern";

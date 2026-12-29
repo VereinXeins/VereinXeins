@@ -86,6 +86,22 @@ func (h *Handler) ListOffices(ctx context.Context, req api.ListOfficesRequestObj
 	return out, nil
 }
 
+func (h *Handler) ListOfficeHolders(ctx context.Context, req api.ListOfficeHoldersRequestObject) (api.ListOfficeHoldersResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	people, err := h.svc.Holders(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListOfficeHolders200JSONResponse, 0, len(people))
+	for _, person := range people {
+		out = append(out, api.UserRef{Id: person.ID, DisplayName: person.DisplayName})
+	}
+	return out, nil
+}
+
 func (h *Handler) CreateOffice(ctx context.Context, req api.CreateOfficeRequestObject) (api.CreateOfficeResponseObject, error) {
 	p, err := access.MustPrincipal(ctx, req.TenantId)
 	if err != nil {

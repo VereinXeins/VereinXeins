@@ -6,11 +6,12 @@ import type { DepartmentInfo, Me, Role } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
+import { granted } from "../../test-grants";
 
 function open(role: Role = "admin") {
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: [], grants: [], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: ["board"], grants: [granted("board")], modules: [] }],
   };
   const departments: DepartmentInfo[] = [
     { key: "board", version: 1, name: "Vorstand", standard: true, active: true },

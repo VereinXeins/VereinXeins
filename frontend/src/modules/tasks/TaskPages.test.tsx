@@ -8,6 +8,7 @@ import { getTaskQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/reac
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { dayFromToday } from "../../shared/calendarDay";
+import { granted } from "../../test-grants";
 
 const ada = { id: 1, displayName: "Ada" };
 const zoe = { id: 2, displayName: "Zoe" };
@@ -27,7 +28,7 @@ const detail: TaskDetail = {
 type Options = { tasks?: Task[]; single?: TaskDetail; access?: Partial<Tenant>; failing?: Record<string, { status: number; code: string }> };
 
 function open(at: string, { tasks = [task], single = detail, access = {}, failing = {} }: Options = {}) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: [], grants: [], modules: ["tasks"], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], modules: ["tasks"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",
@@ -104,6 +105,22 @@ describe("task lists", () => {
   it("names the deputy when nobody is responsible", async () => {
     open("/vereine/t1/aufgaben", { tasks: [{ ...task, responsible: undefined, deputy: { ...ada, hasAccess: true } }] });
     expect(await (await main()).findByRole("link", { name: /Halle buchen/ })).toHaveTextContent("Ada (Vertretung)");
+  });
+
+  it("offers creating only with the permission for it", async () => {
+    open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", "tasks.read")] } });
+    expect(await screen.findByText(task.title)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aufgabe anlegen" })).not.toBeInTheDocument();
+  });
+
+  it("offers creating to who manages all tasks", async () => {
+    open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", "tasks.manage")] } });
+    expect(await screen.findByRole("button", { name: "Aufgabe anlegen" })).toBeInTheDocument();
+  });
+
+  it("is not reachable without a permission to read tasks", async () => {
+    const router = open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", "tasks.create")] } });
+    await waitFor(() => expect(router.state.location.pathname).not.toContain("aufgaben"));
   });
 
   it("is not reachable while the module is off", async () => {

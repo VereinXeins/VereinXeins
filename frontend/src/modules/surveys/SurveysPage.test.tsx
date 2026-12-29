@@ -7,6 +7,7 @@ import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { dayFromToday } from "./deadline";
+import { granted } from "../../test-grants";
 
 const draft: Survey = {
   id: "s1", version: 3, name: "Weihnachtsfeier", description: "Wir planen das Essen.", department: "sports",
@@ -15,7 +16,8 @@ const draft: Survey = {
 };
 
 function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1/umfragen", single = draft) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["sports"], grants: [], modules: ["surveys"], ...access };
+  const departments = access.departments ?? ["sports"];
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", departments, grants: departments.map((d) => granted(d, "members.read", "surveys.create")), modules: ["surveys"], ...access };
   const me: Me = { user: { id: 1, version: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",
@@ -52,6 +54,12 @@ afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SurveysPage", () => {
+  it("offers only departments that may create surveys", async () => {
+    open([], { departments: ["sports", "youth"], grants: [granted("sports", "members.read"), granted("youth", "surveys.create")] }, "/vereine/t1/umfragen/neu");
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: /Ressort/ }));
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+  });
+
   it("creates a survey", async () => {
     open([]);
     fireEvent.click(await within(await screen.findByRole("main")).findByRole("link", { name: "Umfrage anlegen" }));

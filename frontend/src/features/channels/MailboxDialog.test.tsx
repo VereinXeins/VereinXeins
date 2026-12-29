@@ -7,6 +7,7 @@ import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import * as microsoftLogin from "./microsoftLogin";
+import { granted } from "../../test-grants";
 
 const saved: Mailbox = {
   version: 1,
@@ -30,7 +31,7 @@ function open(given: Omit<MailboxState, "microsoft"> & { microsoft?: boolean }, 
   const email: TenantChannel = { channel: "email", version: 1, used, note: "" };
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: [], grants: [], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: [] }],
   };
   const sent: UpdateMailboxRequest[] = [];
   vi.stubGlobal(

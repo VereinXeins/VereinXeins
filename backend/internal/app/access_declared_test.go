@@ -129,6 +129,7 @@ func sampleRequests(admin *client, area api.Area, task api.TaskDetail, member ap
 		"createOffice":      fixed("areas/999999/offices", api.OfficeInput{Name: "Kassenwart"}),
 		"updateOffice":      fixed("offices/999999", api.UpdateOfficeRequest{Version: 1, Name: "Kassenwart"}),
 		"deleteOffice":      fixed("offices/999999", nil),
+		"listOfficeHolders": fixed("office-holders", nil),
 		"listAuditEntries":  fixed("audit", nil),
 
 		"updateTenantSetup": fixed("setup", setupInput(1, false)),

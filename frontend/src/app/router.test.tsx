@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { client } from "../api/gen/client.gen";
 import { Providers } from "./Providers";
 import { createAppRouter, isOwnPath } from "./router";
+import { granted } from "../test-grants";
 
 type Routes = Record<string, { status: number; body: unknown }>;
 
@@ -34,7 +35,7 @@ function renderAt(path: string) {
 }
 
 const unauthenticated = { status: 401, body: { code: "unauthenticated", message: "Bitte melde dich an." } };
-const club = { id: "t1", name: "TTV Musterhausen", kind: "club", role: "admin", departments: [], grants: [], modules: [] };
+const club = { id: "t1", name: "TTV Musterhausen", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: [] };
 const health = { status: 200, body: { status: "ok", database: "ok" } };
 
 // Node's Request rejects relative URLs; the browser resolves them against the page origin.
@@ -106,7 +107,7 @@ describe("routing", () => {
     mockApi({
       "/api/auth/me": {
         status: 200,
-        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [{ ...club, role: "contributor" }] },
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [{ ...club, role: "contributor", departments: [], grants: [] }] },
       },
       "/api/health": health,
     });
@@ -116,13 +117,46 @@ describe("routing", () => {
     expect(screen.queryByText("Verwaltung")).not.toBeInTheDocument();
   });
 
+  it("offers contributors the pages their permissions open, but not those of admins", async () => {
+    const tenant = { ...club, role: "contributor", departments: ["press"], grants: [granted("press", "audit.read")] };
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [tenant] },
+      },
+      "/api/health": health,
+      "/api/tenants/t1/audit": { status: 200, body: { entries: [] } },
+    });
+    renderAt("/vereine/t1/konten");
+    expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
+    expect(screen.getByText("Verwaltung")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Protokoll" })).toBeInTheDocument();
+    for (const name of ["Konten", "Ressorts", "Kanäle"]) {
+      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  it("keeps admins without departments away from what needs a permission", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: { user: { id: 1, username: "admin", displayName: "Ada Admin", operator: false, mustChangePassword: false }, tenants: [{ ...club, departments: [], grants: [] }] },
+      },
+      "/api/health": health,
+    });
+    renderAt("/vereine/t1/protokoll");
+    expect(await screen.findByRole("heading", { name: "Hallo Ada Admin" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Konten" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Protokoll" })).not.toBeInTheDocument();
+  });
+
   it("opens the category of the page and only one at a time", async () => {
     mockApi({
       "/api/auth/me": {
         status: 200,
         body: {
           user: { id: 1, username: "admin", displayName: "Ada Admin", operator: true, mustChangePassword: false },
-          tenants: [{ ...club, modules: ["surveys"], departments: ["events"] }],
+          tenants: [{ ...club, modules: ["surveys"], departments: ["events"], grants: [granted("events")] }],
         },
       },
       "/api/tenants/t1/users": { status: 200, body: [] },

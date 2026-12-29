@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 
 import { listTenantChannelsOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../auth/session";
+import { canManageChannels } from "./access";
 import { channelInfo, channelsPath } from "./channels";
 
 // Only a help for distributing, so it stays silent while it is unknown what the club uses.
@@ -18,7 +19,7 @@ export function UsedChannels() {
     return null;
   }
   if (used.length === 0) {
-    return tenant.role === "admin" ? (
+    return canManageChannels(tenant) ? (
       <Alert
         severity="info"
         action={
@@ -30,7 +31,7 @@ export function UsedChannels() {
         Für euren Verein ist noch kein Kanal eingestellt.
       </Alert>
     ) : (
-      <Alert severity="info">Für euren Verein ist noch kein Kanal eingestellt. Ein Admin kann das unter „Kanäle“ nachholen.</Alert>
+      <Alert severity="info">Für euren Verein ist noch kein Kanal eingestellt. Wer in eurem Verein die Kanäle verwalten darf, kann das unter „Kanäle“ nachholen.</Alert>
     );
   }
   return (

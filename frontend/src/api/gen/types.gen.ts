@@ -3296,6 +3296,33 @@ export type UpdateAreaResponses = {
 
 export type UpdateAreaResponse = UpdateAreaResponses[keyof UpdateAreaResponses];
 
+export type ListOfficeHoldersData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/office-holders';
+};
+
+export type ListOfficeHoldersErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListOfficeHoldersError = ListOfficeHoldersErrors[keyof ListOfficeHoldersErrors];
+
+export type ListOfficeHoldersResponses = {
+    /**
+     * Accounts by name.
+     */
+    200: Array<UserRef>;
+};
+
+export type ListOfficeHoldersResponse = ListOfficeHoldersResponses[keyof ListOfficeHoldersResponses];
+
 export type ListOfficesData = {
     body?: never;
     path: {

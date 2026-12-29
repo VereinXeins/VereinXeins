@@ -149,9 +149,8 @@ export function UserDialog({ user, initialRole = "contributor", areas, onClose, 
               getOptionLabel={(a) => a.name}
               value={areas.filter((a) => areaIds.includes(a.id))}
               onChange={(_, selected) => setAreaIds(selected.map((a) => a.id))}
-              disabled={role === "admin"}
               renderInput={(params) => (
-                <TextField {...params} label="Bereiche" helperText={role === "admin" ? "Admins sehen alle Bereiche." : "Nur diese Bereiche sind sichtbar."} />
+                <TextField {...params} label="Bereiche" helperText="Aufgaben und Ämter dieser Bereiche sind sichtbar." />
               )}
             />
             {user && (

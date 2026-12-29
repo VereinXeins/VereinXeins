@@ -1345,6 +1345,24 @@ paths:
               schema: { $ref: "#/components/schemas/Area" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/office-holders:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listOfficeHolders
+      x-access: { permissions: [areas.manage] }
+      tags: [areas]
+      description: Active accounts by name only. They can hold an office or deputise for it.
+      responses:
+        "200":
+          description: Accounts by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/UserRef" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/areas/{areaId}/offices:
     parameters:
       - $ref: "#/components/parameters/TenantId"

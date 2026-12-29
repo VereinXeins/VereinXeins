@@ -203,6 +203,27 @@ type Person struct {
 	DisplayName string
 }
 
+// Holders lists who can hold an office: every active account, by name only.
+func (s *Service) Holders(ctx context.Context, p access.Principal) ([]Person, error) {
+	if err := access.Require(p, PermManage); err != nil {
+		return nil, err
+	}
+	var out []Person
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		rows, err := q.ListMemberNames(ctx, p.TenantID)
+		if err != nil {
+			return fmt.Errorf("list member names: %w", err)
+		}
+		for _, r := range rows {
+			if r.Active {
+				out = append(out, Person{ID: r.ID, DisplayName: r.DisplayName})
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
 func (s *Service) ListOffices(ctx context.Context, p access.Principal, areaID int64) ([]Office, error) {
 	var rows []store.ListOfficesRow
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {

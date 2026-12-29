@@ -191,3 +191,29 @@ func assignAreas(admin *client, u api.User, areaIDs ...int64) {
 		Version: u.Version, DisplayName: u.DisplayName, Role: u.Role, Active: u.Active, Departments: u.Departments, AreaIds: areaIDs,
 	}, nil)
 }
+
+func TestOfficeHoldersAreListedForWhoManagesAreas(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	manager, managing := memberWith(admin, "areas.manage")
+	member, _ := memberWith(admin)
+	gone := createUser(admin, "gone")
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", gone.Id), api.UpdateUserRequest{
+		Version: gone.Version, DisplayName: gone.DisplayName, Role: gone.Role, Active: false, Departments: gone.Departments, AreaIds: gone.AreaIds,
+	}, nil)
+
+	var holders []api.UserRef
+	manager.mustDo(http.StatusOK, "GET", "/t/office-holders", nil, &holders)
+	if len(holders) != 3 {
+		t.Fatalf("got %+v, want the three active accounts", holders)
+	}
+	for _, h := range holders {
+		if h.Id == gone.Id {
+			t.Fatalf("a deactivated account is offered: %+v", holders)
+		}
+	}
+	member.expectMissing("Bereiche und Ämter verwalten", "GET", "/t/office-holders", nil)
+
+	foreign := addTenant(e, "Fremd", managing.Id, api.Contributor)
+	manager.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(foreign, "office-holders"), nil)
+}

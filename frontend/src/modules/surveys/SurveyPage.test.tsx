@@ -7,6 +7,7 @@ import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { surveyMessage } from "./message";
+import { granted } from "../../test-grants";
 
 const options = [{ id: "o1", label: "Ja" }, { id: "o2", label: "Nein" }];
 const items: SurveyItem[] = [{ id: "q1", type: "choice", title: "Kommst du?", required: true, options }];
@@ -41,7 +42,7 @@ const results: SurveyResults = {
 };
 const me: Me = {
   user: { id: 1, version: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["sports"], grants: [], modules: ["surveys"] }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments: ["sports"], grants: [granted("sports", "members.read", "surveys.create")], modules: ["surveys"] }],
 };
 
 function open(at: string, routes: Record<string, unknown>) {

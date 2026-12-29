@@ -1,5 +1,6 @@
 import type { Tenant } from "../../api/gen";
+import { can } from "../../shared/permissions";
 
-export const canSeeMembers = ({ role, departments }: Tenant) => role === "admin" || departments.length > 0;
+export const canSeeMembers = (tenant: Tenant) => can(tenant, "members.read", "members.manage");
 
-export const canEditMembers = ({ role, departments }: Tenant) => role === "admin" || departments.includes("membership");
+export const canEditMembers = (tenant: Tenant) => can(tenant, "members.manage");

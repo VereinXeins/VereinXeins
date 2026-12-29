@@ -19,6 +19,7 @@ import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
+import { can } from "../../shared/permissions";
 import { TenantIcon } from "../../shared/TenantIcon";
 import { useTenant } from "../auth/session";
 import { AreaDialog } from "./AreaDialog";
@@ -26,7 +27,7 @@ import { OfficesTable } from "./OfficesTable";
 
 export function AreasPage() {
   const tenant = useTenant();
-  const isAdmin = tenant.role === "admin";
+  const editable = can(tenant, "areas.manage");
   const areas = useQuery(listAreasOptions({ path: { tenantId: tenant.id } }));
   const [editing, setEditing] = useState<Area | "new" | null>(null);
 
@@ -36,7 +37,7 @@ export function AreasPage() {
       title="Bereiche & Ämter"
       description={`Abteilungen und Sparten von ${tenant.name} mit Ämtern, Inhabern und Vertretungen.`}
       action={
-        isAdmin && (
+        editable && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
             Bereich anlegen
           </Button>
@@ -60,7 +61,7 @@ export function AreasPage() {
                     </Typography>
                     {!area.active && <Chip size="small" color="warning" variant="outlined" label="inaktiv" />}
                   </Box>
-                  {isAdmin && (
+                  {editable && (
                     <Tooltip title="Bereich bearbeiten">
                       <IconButton onClick={() => setEditing(area)} aria-label={`${area.name} bearbeiten`}>
                         <EditOutlinedIcon fontSize="small" />
@@ -68,7 +69,7 @@ export function AreasPage() {
                     </Tooltip>
                   )}
                 </Stack>
-                <OfficesTable area={area} editable={isAdmin} />
+                <OfficesTable area={area} editable={editable} />
               </Card>
             ))}
           </Stack>
