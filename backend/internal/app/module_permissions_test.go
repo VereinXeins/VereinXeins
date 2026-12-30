@@ -55,7 +55,6 @@ func TestTasksNeedTheRightToCreate(t *testing.T) {
 	reader, user := memberWith(e.admin, "tasks.read")
 	giveAreas(e.admin, user.Id, e.youth.Id)
 	reader.expectMissing("Aufgaben anlegen", "POST", "/t/tasks", taskInput(e.youth.Id, "Neu"))
-	reader.expectMissing("Aufgaben anlegen", "GET", fmt.Sprintf("/t/task-assignees?areaId=%d", e.youth.Id), nil)
 
 	author, user := memberWith(e.admin, "tasks.read", "tasks.create")
 	giveAreas(e.admin, user.Id, e.youth.Id)

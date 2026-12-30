@@ -16,12 +16,12 @@ import (
 // directory resolves what tasks refer to in the core. Its areas are the ones the caller may read.
 type directory struct {
 	areas   map[int64]store.Area
-	offices map[int64]string
+	offices map[int64]store.ListTenantOfficesRow
 	people  map[int64]users.Colleague
 }
 
 func loadDirectory(ctx context.Context, q *store.Queries, p access.Principal) (directory, error) {
-	dir := directory{areas: map[int64]store.Area{}, offices: map[int64]string{}, people: map[int64]users.Colleague{}}
+	dir := directory{areas: map[int64]store.Area{}, offices: map[int64]store.ListTenantOfficesRow{}, people: map[int64]users.Colleague{}}
 	readable, err := readableAreas(ctx, q, p)
 	if err != nil {
 		return directory{}, err
@@ -29,12 +29,12 @@ func loadDirectory(ctx context.Context, q *store.Queries, p access.Principal) (d
 	for _, a := range readable {
 		dir.areas[a.ID] = a
 	}
-	offices, err := areas.OfficeNames(ctx, q, p)
+	offices, err := areas.Offices(ctx, q, p)
 	if err != nil {
 		return directory{}, err
 	}
 	for _, o := range offices {
-		dir.offices[o.ID] = o.Name
+		dir.offices[o.ID] = o
 	}
 	people, err := users.Directory(ctx, q, p)
 	if err != nil {
@@ -82,18 +82,23 @@ func (d directory) person(id *int64, area store.Area) *Person {
 		return nil
 	}
 	c := d.people[*id]
-	return &Person{ID: *id, Name: c.DisplayName, HasAccess: c.CanAccess(area, PermManage)}
+	return &Person{ID: *id, Name: c.DisplayName, HasAccess: canTakeTasks(c, area)}
 }
 
 // task expects a row of an area the caller may read.
 func (d directory) task(p access.Principal, row store.TasksTask) Task {
 	area := d.areas[row.AreaID]
+	c := d.inCharge(row.OfficeID, row.ResponsibleID, row.DeputyID)
 	t := Task{
-		TasksTask: row, Area: area, Responsible: d.person(row.ResponsibleID, area), Deputy: d.person(row.DeputyID, area),
-		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || equal(row.ResponsibleID, &p.ID) || equal(row.DeputyID, &p.ID),
+		TasksTask: row, Area: area, OfficeInCharge: c.viaOffice,
+		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || equal(c.responsible, &p.ID) || equal(c.deputy, &p.ID),
+	}
+	// Naming today's holder on a closed task would credit the successor with it.
+	if !c.viaOffice || !Status(row.Status).closed() {
+		t.Responsible, t.Deputy = d.person(c.responsible, area), d.person(c.deputy, area)
 	}
 	if row.OfficeID != nil {
-		t.Office = &Office{ID: *row.OfficeID, Name: d.offices[*row.OfficeID]}
+		t.Office = &Office{ID: *row.OfficeID, Name: d.offices[*row.OfficeID].Name}
 	}
 	return t
 }

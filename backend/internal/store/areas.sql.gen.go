@@ -263,36 +263,6 @@ func (q *Queries) ListAreas(ctx context.Context, tenantID uuid.UUID) ([]Area, er
 	return items, nil
 }
 
-const listOfficeNames = `-- name: ListOfficeNames :many
-SELECT id, area_id, name FROM offices WHERE tenant_id = $1
-`
-
-type ListOfficeNamesRow struct {
-	ID     int64
-	AreaID int64
-	Name   string
-}
-
-func (q *Queries) ListOfficeNames(ctx context.Context, tenantID uuid.UUID) ([]ListOfficeNamesRow, error) {
-	rows, err := q.db.Query(ctx, listOfficeNames, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOfficeNamesRow
-	for rows.Next() {
-		var i ListOfficeNamesRow
-		if err := rows.Scan(&i.ID, &i.AreaID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listOffices = `-- name: ListOffices :many
 SELECT o.id, o.version, o.area_id, o.name,
        o.holder_id, h.display_name AS holder_name,
@@ -383,6 +353,44 @@ func (q *Queries) ListOfficesOfUser(ctx context.Context, arg ListOfficesOfUserPa
 			&i.Name,
 			&i.AreaName,
 			&i.Deputy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTenantOffices = `-- name: ListTenantOffices :many
+SELECT id, area_id, name, holder_id, deputy_id FROM offices WHERE tenant_id = $1
+`
+
+type ListTenantOfficesRow struct {
+	ID       int64
+	AreaID   int64
+	Name     string
+	HolderID *int64
+	DeputyID *int64
+}
+
+func (q *Queries) ListTenantOffices(ctx context.Context, tenantID uuid.UUID) ([]ListTenantOfficesRow, error) {
+	rows, err := q.db.Query(ctx, listTenantOffices, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTenantOfficesRow
+	for rows.Next() {
+		var i ListTenantOfficesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AreaID,
+			&i.Name,
+			&i.HolderID,
+			&i.DeputyID,
 		); err != nil {
 			return nil, err
 		}

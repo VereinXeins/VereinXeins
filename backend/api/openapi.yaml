@@ -914,7 +914,7 @@ paths:
     get:
       operationId: listMyTasks
       tags: [tasks]
-      description: Open tasks the signed-in account is responsible for or deputises, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+      description: Open tasks the signed-in account is responsible for or deputises, itself or through an office, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
       parameters:
         - name: dueFrom
           in: query
@@ -923,6 +923,10 @@ paths:
         - name: dueTo
           in: query
           description: Last due date to include.
+          schema: { type: string, format: date }
+        - name: closedSince
+          in: query
+          description: Also return tasks that were done or discarded on this day or later.
           schema: { type: string, format: date }
       responses:
         "200":
@@ -962,6 +966,10 @@ paths:
           in: query
           description: Also return tasks that are done or discarded.
           schema: { type: boolean, default: false }
+        - name: closedSince
+          in: query
+          description: Also return tasks that were done or discarded on this day or later.
+          schema: { type: string, format: date }
       responses:
         "200":
           description: Tasks by due date, those without one last.
@@ -994,9 +1002,9 @@ paths:
       - $ref: "#/components/parameters/TenantId"
     get:
       operationId: listTaskAssignees
-      x-access: { permissions: [tasks.create, tasks.manage] }
+      x-access: { permissions: [tasks.read, tasks.create, tasks.manage] }
       tags: [tasks]
-      description: Active accounts with access to the area, by name only. They can be responsible for its tasks.
+      description: Active accounts that may read tasks of the area, by name only. They can be responsible for its tasks.
       parameters:
         - name: areaId
           in: query
@@ -2908,8 +2916,11 @@ components:
       maxLength: 300
     TaskStatus:
       type: string
-      enum: [open, in_progress, waiting, done, discarded]
-      description: waiting means that somebody else owes something first.
+      enum: [idea, open, in_progress, waiting, done, discarded]
+      description: idea is not planned yet. waiting means that somebody else owes something first.
+    NewTaskStatus:
+      type: string
+      enum: [idea, open, in_progress]
     TaskPriority:
       type: string
       enum: [normal, important, very_important]
@@ -2935,7 +2946,7 @@ components:
         name: { type: string }
     Task:
       type: object
-      required: [id, version, title, area, priority, status, stepsDone, stepsTotal, comments, canEdit]
+      required: [id, version, title, area, priority, status, officeInCharge, stepsDone, stepsTotal, comments, canEdit]
       properties:
         id: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/Version" }
@@ -2944,6 +2955,9 @@ components:
         office: { $ref: "#/components/schemas/TaskOffice" }
         responsible: { $ref: "#/components/schemas/TaskPerson" }
         deputy: { $ref: "#/components/schemas/TaskPerson" }
+        officeInCharge:
+          type: boolean
+          description: True if the office decides who is responsible. Done and discarded tasks then name neither responsible nor deputy.
         dueDate: { type: string, format: date }
         priority: { $ref: "#/components/schemas/TaskPriority" }
         status: { $ref: "#/components/schemas/TaskStatus" }
@@ -2995,10 +3009,13 @@ components:
         description: { type: string, maxLength: 20000 }
         areaId: { type: integer, format: int64 }
         officeId: { type: integer, format: int64, description: Has to belong to the area. }
-        responsibleId: { type: integer, format: int64, description: Needs access to the area. }
-        deputyId: { type: integer, format: int64, description: Needs access to the area. }
+        responsibleId: { type: integer, format: int64, description: Needs access to the area and the right to read tasks. }
+        deputyId: { type: integer, format: int64, description: Needs access to the area and the right to read tasks. }
         dueDate: { type: string, format: date }
         priority: { $ref: "#/components/schemas/TaskPriority" }
+        status:
+          allOf: [{ $ref: "#/components/schemas/NewTaskStatus" }]
+          description: Left out, the task is open.
     UpdateTaskRequest:
       type: object
       required: [version, title, description, areaId, priority]
@@ -3008,8 +3025,8 @@ components:
         description: { type: string, maxLength: 20000 }
         areaId: { type: integer, format: int64 }
         officeId: { type: integer, format: int64, description: Has to belong to the area. }
-        responsibleId: { type: integer, format: int64, description: A new person needs access to the area. }
-        deputyId: { type: integer, format: int64, description: A new person needs access to the area. }
+        responsibleId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
+        deputyId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
         dueDate: { type: string, format: date }
         priority: { $ref: "#/components/schemas/TaskPriority" }
     UpdateTaskStatusRequest:
@@ -3050,7 +3067,7 @@ components:
         text: { type: string, minLength: 1, maxLength: 10000 }
     MyTask:
       type: object
-      required: [id, tenant, area, title, status, priority, deputy, stepsDone, stepsTotal]
+      required: [id, tenant, area, title, status, priority, deputy, stepsDone, stepsTotal, task, role]
       properties:
         id: { type: string, format: uuid }
         tenant: { $ref: "#/components/schemas/TaskTenant" }
@@ -3064,6 +3081,8 @@ components:
         nextStep: { type: string, description: Title of the first step that is not done. }
         stepsDone: { type: integer }
         stepsTotal: { type: integer }
+        task: { $ref: "#/components/schemas/Task" }
+        role: { type: string, enum: [responsible, deputy] }
     TaskTenant:
       type: object
       required: [id, name]

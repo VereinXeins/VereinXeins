@@ -3,6 +3,7 @@ import { daysLeft } from "../../shared/calendarDay";
 import { formatDate } from "../../shared/format";
 
 export const statusLabel: Record<TaskStatus, string> = {
+  idea: "Idee",
   open: "Offen",
   in_progress: "In Arbeit",
   waiting: "Wartet auf Zulieferung",

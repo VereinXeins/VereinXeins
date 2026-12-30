@@ -1164,9 +1164,11 @@ export type ProcessStepActionRequest = {
 export type TaskTitle = string;
 
 /**
- * waiting means that somebody else owes something first.
+ * idea is not planned yet. waiting means that somebody else owes something first.
  */
-export type TaskStatus = 'open' | 'in_progress' | 'waiting' | 'done' | 'discarded';
+export type TaskStatus = 'idea' | 'open' | 'in_progress' | 'waiting' | 'done' | 'discarded';
+
+export type NewTaskStatus = 'idea' | 'open' | 'in_progress';
 
 export type TaskPriority = 'normal' | 'important' | 'very_important';
 
@@ -1198,6 +1200,10 @@ export type Task = {
     office?: TaskOffice;
     responsible?: TaskPerson;
     deputy?: TaskPerson;
+    /**
+     * True if the office decides who is responsible. Done and discarded tasks then name neither responsible nor deputy.
+     */
+    officeInCharge: boolean;
     dueDate?: string;
     priority: TaskPriority;
     status: TaskStatus;
@@ -1262,15 +1268,19 @@ export type TaskInput = {
      */
     officeId?: number;
     /**
-     * Needs access to the area.
+     * Needs access to the area and the right to read tasks.
      */
     responsibleId?: number;
     /**
-     * Needs access to the area.
+     * Needs access to the area and the right to read tasks.
      */
     deputyId?: number;
     dueDate?: string;
     priority: TaskPriority;
+    /**
+     * Left out, the task is open.
+     */
+    status?: NewTaskStatus;
 };
 
 export type UpdateTaskRequest = {
@@ -1283,11 +1293,11 @@ export type UpdateTaskRequest = {
      */
     officeId?: number;
     /**
-     * A new person needs access to the area.
+     * A new person needs access to the area and the right to read tasks.
      */
     responsibleId?: number;
     /**
-     * A new person needs access to the area.
+     * A new person needs access to the area and the right to read tasks.
      */
     deputyId?: number;
     dueDate?: string;
@@ -1352,6 +1362,8 @@ export type MyTask = {
     nextStep?: string;
     stepsDone: number;
     stepsTotal: number;
+    task: Task;
+    role: 'responsible' | 'deputy';
 };
 
 export type TaskTenant = {
@@ -2804,6 +2816,10 @@ export type ListMyTasksData = {
          * Last due date to include.
          */
         dueTo?: string;
+        /**
+         * Also return tasks that were done or discarded on this day or later.
+         */
+        closedSince?: string;
     };
     url: '/api/my-tasks';
 };
@@ -2861,6 +2877,10 @@ export type ListTasksData = {
          * Also return tasks that are done or discarded.
          */
         includeClosed?: boolean;
+        /**
+         * Also return tasks that were done or discarded on this day or later.
+         */
+        closedSince?: string;
     };
     url: '/api/tenants/{tenantId}/tasks';
 };

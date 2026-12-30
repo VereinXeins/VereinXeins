@@ -720,7 +720,7 @@ export const getSurveyResults = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+ * Open tasks the signed-in account is responsible for or deputises, itself or through an office, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
  */
 export const listMyTasks = <ThrowOnError extends boolean = false>(options?: Options<ListMyTasksData, ThrowOnError>): RequestResult<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError>({
     security: [{
@@ -776,7 +776,7 @@ export const createTask = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ * Active accounts that may read tasks of the area, by name only. They can be responsible for its tasks.
  */
 export const listTaskAssignees = <ThrowOnError extends boolean = false>(options: Options<ListTaskAssigneesData, ThrowOnError>): RequestResult<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError> => (options.client ?? client).get<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError>({
     security: [{

@@ -96,8 +96,8 @@ func (q *Queries) CountTaskComments(ctx context.Context, arg CountTaskCommentsPa
 }
 
 const createTask = `-- name: CreateTask :one
-INSERT INTO tasks.tasks (id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO tasks.tasks (id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, created_by, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at
 `
 
@@ -113,6 +113,7 @@ type CreateTaskParams struct {
 	DueDate       *time.Time
 	Priority      string
 	CreatedBy     int64
+	Status        string
 }
 
 func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (TasksTask, error) {
@@ -128,6 +129,7 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (TasksTa
 		arg.DueDate,
 		arg.Priority,
 		arg.CreatedBy,
+		arg.Status,
 	)
 	var i TasksTask
 	err := row.Scan(
@@ -198,67 +200,6 @@ func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (TasksTask, er
 		&i.CreatedAt,
 	)
 	return i, err
-}
-
-const listOpenTasksOfPerson = `-- name: ListOpenTasksOfPerson :many
-SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks
-WHERE tenant_id = $1 AND area_id = ANY($2::bigint[]) AND closed_at IS NULL
-  AND (responsible_id = $3::bigint OR deputy_id = $3::bigint)
-  AND ($4::date IS NULL OR due_date >= $4::date)
-  AND ($5::date IS NULL OR due_date <= $5::date)
-ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id
-`
-
-type ListOpenTasksOfPersonParams struct {
-	TenantID uuid.UUID
-	AreaIds  []int64
-	UserID   int64
-	DueFrom  *time.Time
-	DueTo    *time.Time
-}
-
-func (q *Queries) ListOpenTasksOfPerson(ctx context.Context, arg ListOpenTasksOfPersonParams) ([]TasksTask, error) {
-	rows, err := q.db.Query(ctx, listOpenTasksOfPerson,
-		arg.TenantID,
-		arg.AreaIds,
-		arg.UserID,
-		arg.DueFrom,
-		arg.DueTo,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TasksTask
-	for rows.Next() {
-		var i TasksTask
-		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.AreaID,
-			&i.OfficeID,
-			&i.Title,
-			&i.Description,
-			&i.ResponsibleID,
-			&i.DeputyID,
-			&i.DueDate,
-			&i.Priority,
-			&i.Status,
-			&i.WaitingFor,
-			&i.WaitingWhat,
-			&i.CreatedBy,
-			&i.ClosedAt,
-			&i.Version,
-			&i.CreatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listTaskComments = `-- name: ListTaskComments :many
@@ -337,7 +278,7 @@ func (q *Queries) ListTaskSteps(ctx context.Context, arg ListTaskStepsParams) ([
 const listTasks = `-- name: ListTasks :many
 SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks
 WHERE tenant_id = $1 AND area_id = ANY($2::bigint[])
-  AND ($3::boolean OR closed_at IS NULL)
+  AND ($3::boolean OR closed_at IS NULL OR closed_at >= $4::date)
 ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id
 `
 
@@ -345,10 +286,16 @@ type ListTasksParams struct {
 	TenantID      uuid.UUID
 	AreaIds       []int64
 	IncludeClosed bool
+	ClosedSince   *time.Time
 }
 
 func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]TasksTask, error) {
-	rows, err := q.db.Query(ctx, listTasks, arg.TenantID, arg.AreaIds, arg.IncludeClosed)
+	rows, err := q.db.Query(ctx, listTasks,
+		arg.TenantID,
+		arg.AreaIds,
+		arg.IncludeClosed,
+		arg.ClosedSince,
+	)
 	if err != nil {
 		return nil, err
 	}

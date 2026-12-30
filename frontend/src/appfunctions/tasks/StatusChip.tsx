@@ -4,6 +4,7 @@ import type { TaskStatus } from "../../api/gen";
 import { statusLabel } from "./labels";
 
 const look = {
+  idea: { variant: "outlined", color: "default" },
   open: { variant: "outlined", color: "default" },
   in_progress: { variant: "outlined", color: "secondary" },
   waiting: { variant: "outlined", color: "warning" },

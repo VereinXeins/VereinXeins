@@ -1,15 +1,7 @@
 -- name: ListTasks :many
 SELECT * FROM tasks.tasks
 WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[])
-  AND (@include_closed::boolean OR closed_at IS NULL)
-ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
-
--- name: ListOpenTasksOfPerson :many
-SELECT * FROM tasks.tasks
-WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[]) AND closed_at IS NULL
-  AND (responsible_id = @user_id::bigint OR deputy_id = @user_id::bigint)
-  AND (sqlc.narg('due_from')::date IS NULL OR due_date >= sqlc.narg('due_from')::date)
-  AND (sqlc.narg('due_to')::date IS NULL OR due_date <= sqlc.narg('due_to')::date)
+  AND (@include_closed::boolean OR closed_at IS NULL OR closed_at >= sqlc.narg('closed_since')::date)
 ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
 
 -- name: GetTask :one
@@ -19,8 +11,8 @@ SELECT * FROM tasks.tasks WHERE tenant_id = $1 AND id = $2;
 SELECT * FROM tasks.tasks WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 
 -- name: CreateTask :one
-INSERT INTO tasks.tasks (id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO tasks.tasks (id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, created_by, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 RETURNING *;
 
 -- name: UpdateTask :exec

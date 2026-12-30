@@ -76,11 +76,11 @@ func TestRun(t *testing.T) {
 				got.answered++
 			}
 		}
-		all, err := tasks.NewService(pool).List(ctx, principal, true)
+		all, err := tasks.NewService(pool).List(ctx, principal, true, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		own, err := tasks.NewService(pool).Mine(ctx, account, nil, nil)
+		own, err := tasks.NewService(pool).Mine(ctx, account, tasks.MineOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

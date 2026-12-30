@@ -887,7 +887,7 @@ export const getSurveyResultsOptions = (options: Options<GetSurveyResultsData>) 
 export const listMyTasksQueryKey = (options?: Options<ListMyTasksData>) => createQueryKey('listMyTasks', options);
 
 /**
- * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+ * Open tasks the signed-in account is responsible for or deputises, itself or through an office, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
  */
 export const listMyTasksOptions = (options?: Options<ListMyTasksData>) => queryOptions<ListMyTasksResponse, ListMyTasksError, ListMyTasksResponse, ReturnType<typeof listMyTasksQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -958,7 +958,7 @@ export const createTaskMutation = (options?: Partial<Options<CreateTaskData>>): 
 export const listTaskAssigneesQueryKey = (options: Options<ListTaskAssigneesData>) => createQueryKey('listTaskAssignees', options);
 
 /**
- * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ * Active accounts that may read tasks of the area, by name only. They can be responsible for its tasks.
  */
 export const listTaskAssigneesOptions = (options: Options<ListTaskAssigneesData>) => queryOptions<ListTaskAssigneesResponse, ListTaskAssigneesError, ListTaskAssigneesResponse, ReturnType<typeof listTaskAssigneesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

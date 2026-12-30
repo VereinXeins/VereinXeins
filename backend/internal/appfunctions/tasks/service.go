@@ -2,6 +2,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,6 +33,7 @@ var Manifest = tenantfunctions.Manifest{
 type Status string
 
 const (
+	Idea       Status = "idea"
 	Open       Status = "open"
 	InProgress Status = "in_progress"
 	Waiting    Status = "waiting"
@@ -68,6 +70,7 @@ type Task struct {
 	Area                store.Area
 	Office              *Office
 	Responsible, Deputy *Person
+	OfficeInCharge      bool
 	Steps               []store.TasksStep
 	CommentCount        int64
 	CanEdit             bool
@@ -105,7 +108,7 @@ func require(p access.Principal, permissions ...string) error {
 	return access.Require(p, permissions...)
 }
 
-func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool) ([]Task, error) {
+func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool, closedSince *time.Time) ([]Task, error) {
 	if err := require(p, PermRead, PermManage); err != nil {
 		return nil, err
 	}
@@ -115,7 +118,9 @@ func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bo
 		if err != nil {
 			return err
 		}
-		rows, err := q.ListTasks(ctx, store.ListTasksParams{TenantID: p.TenantID, AreaIds: dir.areaIDs(), IncludeClosed: includeClosed})
+		rows, err := q.ListTasks(ctx, store.ListTasksParams{
+			TenantID: p.TenantID, AreaIds: dir.areaIDs(), IncludeClosed: includeClosed, ClosedSince: closedSince,
+		})
 		if err != nil {
 			return fmt.Errorf("list tasks: %w", err)
 		}
@@ -123,51 +128,6 @@ func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bo
 		return err
 	})
 	return out, err
-}
-
-type OwnTask struct {
-	Task
-	Tenant access.Membership
-}
-
-// Mine reads one tenant after the other, because a transaction can only see one.
-func (s *Service) Mine(ctx context.Context, a access.Account, dueFrom, dueTo *time.Time) ([]OwnTask, error) {
-	if dueFrom != nil && dueTo != nil && dueTo.Before(*dueFrom) {
-		return nil, apperr.Invalid("Das Ende des Zeitraums liegt vor dem Anfang.")
-	}
-	var out []OwnTask
-	for _, m := range a.Memberships {
-		p, err := a.In(m.TenantID)
-		if err != nil {
-			return nil, err
-		}
-		if require(p, PermRead, PermManage) != nil {
-			continue
-		}
-		err = database.InTenantSnapshot(ctx, s.pool, m.TenantID, func(q *store.Queries) error {
-			dir, err := loadDirectory(ctx, q, p)
-			if err != nil {
-				return err
-			}
-			dir.dropInactiveAreas()
-			rows, err := q.ListOpenTasksOfPerson(ctx, store.ListOpenTasksOfPersonParams{
-				TenantID: p.TenantID, AreaIds: dir.areaIDs(), UserID: p.ID, DueFrom: dueFrom, DueTo: dueTo,
-			})
-			if err != nil {
-				return fmt.Errorf("list open tasks of person: %w", err)
-			}
-			list, err := withSteps(ctx, q, p, dir, rows)
-			for _, t := range list {
-				out = append(out, OwnTask{Task: t, Tenant: m})
-			}
-			return err
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	slices.SortStableFunc(out, func(a, b OwnTask) int { return compareUrgency(a.TasksTask, b.TasksTask) })
-	return out, nil
 }
 
 func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Detail, error) {
@@ -191,7 +151,7 @@ func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (De
 
 // Assignees lists who can be responsible for tasks of the area.
 func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int64) ([]Person, error) {
-	if err := require(p, PermCreate, PermManage); err != nil {
+	if err := require(p, PermRead, PermCreate, PermManage); err != nil {
 		return nil, err
 	}
 	var out []Person
@@ -205,7 +165,7 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 			return err
 		}
 		for _, c := range people {
-			if c.CanAccess(area, PermManage) {
+			if canTakeTasks(c, area) {
 				out = append(out, Person{ID: c.ID, Name: c.DisplayName, HasAccess: true})
 			}
 		}
@@ -222,6 +182,8 @@ type Input struct {
 	DeputyID           *int64
 	DueDate            *time.Time
 	Priority           Priority
+	// Status is for creating only and open if left out.
+	Status Status
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Detail, error) {
@@ -243,7 +205,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 		}
 		row, err := q.CreateTask(ctx, store.CreateTaskParams{
 			ID: id, TenantID: p.TenantID, AreaID: in.AreaID, OfficeID: in.OfficeID, Title: in.Title, Description: in.Description,
-			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority), CreatedBy: p.ID,
+			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority), CreatedBy: p.ID, Status: string(cmp.Or(in.Status, Open)),
 		})
 		if err != nil {
 			return saveFailed(err)
@@ -389,11 +351,11 @@ func checkReferences(ctx context.Context, q *store.Queries, p access.Principal, 
 		return apperr.Invalid("Der Bereich ist deaktiviert und kann keine Aufgaben bekommen.")
 	}
 	if in.OfficeID != nil {
-		offices, err := areas.OfficeNames(ctx, q, p)
+		offices, err := areas.Offices(ctx, q, p)
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(offices, func(o store.ListOfficeNamesRow) bool { return o.ID == *in.OfficeID && o.AreaID == in.AreaID }) {
+		if !slices.ContainsFunc(offices, func(o store.ListTenantOfficesRow) bool { return o.ID == *in.OfficeID && o.AreaID == in.AreaID }) {
 			return apperr.Invalid("Das Amt gibt es in diesem Bereich nicht.")
 		}
 	}
@@ -402,12 +364,12 @@ func checkReferences(ctx context.Context, q *store.Queries, p access.Principal, 
 		return err
 	}
 	canTakeOver := func(id *int64) bool {
-		return id == nil || slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && c.CanAccess(area, PermManage) })
+		return id == nil || slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && canTakeTasks(c, area) })
 	}
 	keepsResponsible := !moved && equal(before.ResponsibleID, in.ResponsibleID)
 	keepsDeputy := !moved && equal(before.DeputyID, in.DeputyID)
 	if (!keepsResponsible && !canTakeOver(in.ResponsibleID)) || (!keepsDeputy && !canTakeOver(in.DeputyID)) {
-		return apperr.Invalid("Verantwortliche und Vertretung brauchen Zugang zu diesem Bereich.")
+		return apperr.Invalid("Verantwortliche und Vertretung brauchen Zugang zu diesem Bereich und das Recht, Aufgaben zu lesen.")
 	}
 	return nil
 }

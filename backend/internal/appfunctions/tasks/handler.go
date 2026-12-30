@@ -22,7 +22,9 @@ func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObj
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.svc.Mine(ctx, a, dayFromAPI(req.Params.DueFrom), dayFromAPI(req.Params.DueTo))
+	list, err := h.svc.Mine(ctx, a, MineOptions{
+		DueFrom: dayFromAPI(req.Params.DueFrom), DueTo: dayFromAPI(req.Params.DueTo), ClosedSince: dayFromAPI(req.Params.ClosedSince),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +34,7 @@ func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObj
 		out = append(out, api.MyTask{
 			Id: t.ID, Tenant: api.TaskTenant{Id: t.Tenant.TenantID, Name: t.Tenant.Name}, Area: areaToAPI(t.Area), Title: t.Title,
 			Status: api.TaskStatus(t.Status), Priority: api.TaskPriority(t.Priority), DueDate: dayToAPI(t.DueDate),
-			Deputy: equal(t.DeputyID, &a.ID), WaitingFor: t.WaitingFor, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
+			Deputy: t.Role == RoleDeputy, Role: api.MyTaskRole(t.Role), Task: taskToAPI(t.Task), WaitingFor: t.WaitingFor, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
 		})
 	}
 	return out, nil
@@ -43,7 +45,7 @@ func (h *Handler) ListTasks(ctx context.Context, req api.ListTasksRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.svc.List(ctx, p, req.Params.IncludeClosed != nil && *req.Params.IncludeClosed)
+	list, err := h.svc.List(ctx, p, req.Params.IncludeClosed != nil && *req.Params.IncludeClosed, dayFromAPI(req.Params.ClosedSince))
 	if err != nil {
 		return nil, err
 	}
@@ -190,8 +192,13 @@ func (h *Handler) AddTaskComment(ctx context.Context, req api.AddTaskCommentRequ
 }
 
 func inputFromAPI(b api.TaskInput) Input {
+	var status Status
+	if b.Status != nil {
+		status = Status(*b.Status)
+	}
 	return Input{
-		Title: b.Title, Description: b.Description, AreaID: b.AreaId, OfficeID: b.OfficeId,
+		Status: status,
+		Title:  b.Title, Description: b.Description, AreaID: b.AreaId, OfficeID: b.OfficeId,
 		ResponsibleID: b.ResponsibleId, DeputyID: b.DeputyId, DueDate: dayFromAPI(b.DueDate), Priority: Priority(b.Priority),
 	}
 }
@@ -202,7 +209,7 @@ func taskToAPI(t Task) api.Task {
 		Id: t.ID, Version: t.Version, Title: t.Title, Area: areaToAPI(t.Area), Responsible: personToAPI(t.Responsible), Deputy: personToAPI(t.Deputy),
 		DueDate: dayToAPI(t.DueDate), Priority: api.TaskPriority(t.Priority), Status: api.TaskStatus(t.Status),
 		WaitingFor: t.WaitingFor, WaitingWhat: t.WaitingWhat, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
-		Comments: t.CommentCount, CanEdit: t.CanEdit,
+		Comments: t.CommentCount, CanEdit: t.CanEdit, OfficeInCharge: t.OfficeInCharge,
 	}
 	if t.Office != nil {
 		out.Office = &api.TaskOffice{Id: t.Office.ID, Name: t.Office.Name}

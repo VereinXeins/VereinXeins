@@ -93,10 +93,10 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 
 - Mit `tasks.read` sieht man alle Aufgaben in den zugeordneten aktiven Bereichen. Alle anderen gibt es nicht (404). Ohne `tasks.read` und `tasks.manage` gibt es keine Aufgaben, auch nicht die eigenen.
 - Mit `tasks.create` legt man Aufgaben in den zugeordneten aktiven Bereichen an.
-- Bearbeiten, auch Status und Teilschritte, kann man nur Aufgaben, die man verantwortet, vertritt oder angelegt hat.
+- Bearbeiten, auch Status und Teilschritte, kann man nur Aufgaben, die man verantwortet, vertritt (selbst oder über ein Amt) oder angelegt hat.
 - Kommentieren kann man jede Aufgabe, die man sieht.
 - `tasks.manage` schließt Lesen, Anlegen und Bearbeiten ein und gilt im ganzen Verein, unabhängig von den Bereichen.
-- Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet ist oder `tasks.manage` hat. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
+- Verantwortlich sein oder vertreten kann, wer die Aufgabe auch lesen darf: aktiv, dem Bereich zugeordnet mit `tasks.read`, oder mit `tasks.manage`. Ein Amt verschafft diesen Zugang nicht. Wer Aufgaben eines Bereichs lesen oder anlegen darf, sieht die Namen dieser Personen, sonst nichts über deren Konten.
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
 
@@ -153,7 +153,8 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Mitglieder lesen | `members.read` oder `members.manage` | – | – |
 | Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | `members.manage` | – | – |
 | Aufgaben lesen und kommentieren | `tasks.read` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
-| Aufgaben anlegen, dafür die Namen der möglichen Verantwortlichen lesen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Aufgaben anlegen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Namen der möglichen Verantwortlichen lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
 | Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
 | Umfragen lesen | Mitglied: eigene und freigegebene | – | – |

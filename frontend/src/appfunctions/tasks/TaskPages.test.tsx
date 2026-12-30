@@ -15,7 +15,7 @@ const zoe = { id: 2, displayName: "Zoe" };
 const jugend = { id: 1, name: "Jugend", active: true };
 const task: Task = {
   id: "a1", version: 3, title: "Halle buchen", area: jugend, responsible: { ...ada, hasAccess: true }, priority: "normal", status: "open",
-  dueDate: dayFromToday(-2), nextStep: "Anrufen", stepsDone: 1, stepsTotal: 2, comments: 0, canEdit: true,
+  dueDate: dayFromToday(-2), nextStep: "Anrufen", stepsDone: 1, stepsTotal: 2, comments: 0, canEdit: true, officeInCharge: false,
 };
 const detail: TaskDetail = {
   task, description: "Für das Turnier.", createdBy: ada, createdAt: "2026-12-01T10:00:00Z", comments: [],
