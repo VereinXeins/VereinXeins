@@ -79,27 +79,33 @@ type ProcessesRun struct {
 	ClosedAt        *time.Time
 	Version         int64
 	CreatedAt       time.Time
+	InputFields     []byte
+	Inputs          []byte
+	Channels        []string
 }
 
 type ProcessesStep struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	RunID       uuid.UUID
-	Position    int32
-	Key         string
-	Title       string
-	Instruction string
-	Condition   *string
-	Department  *string
-	Light       string
-	DueDate     *time.Time
-	AfterSteps  []string
-	ChecksStep  *string
-	State       string
-	ClaimedBy   *int64
-	ClosedBy    *int64
-	ClosedAt    *time.Time
-	DueDays     *int32
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	RunID        uuid.UUID
+	Position     int32
+	Key          string
+	Title        string
+	Instruction  string
+	Condition    *string
+	Department   *string
+	Light        string
+	DueDate      *time.Time
+	AfterSteps   []string
+	ChecksStep   *string
+	State        string
+	ClaimedBy    *int64
+	ClosedBy     *int64
+	ClosedAt     *time.Time
+	DueDays      *int32
+	Module       *string
+	ResultFields []byte
+	Result       []byte
 }
 
 type SurveysAnswer struct {

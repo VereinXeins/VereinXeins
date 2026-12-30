@@ -2,7 +2,9 @@ package processes
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
@@ -56,6 +59,11 @@ func NewService(pool *pgxpool.Pool, definitions ...Definition) (*Service, error)
 type Run struct {
 	store.ProcessesRun
 	Steps []RunStep
+	// InputFields and Inputs are what was asked at the start and what was answered.
+	InputFields []Field
+	Inputs      map[string]any
+	// Foreseen are the channels of the process, Available those of them the club uses.
+	Foreseen, Available []channels.Key
 	// CanManage is true for the responsible person while the run is running.
 	CanManage bool
 	// CanTakeOver is true for others in the owning department, in case the responsible person drops out.
@@ -107,6 +115,7 @@ func unstaffed(d Definition, people []users.Colleague) []access.Department {
 type StartInput struct {
 	Process, Title string
 	EventDate      time.Time
+	Inputs         map[string]any
 }
 
 func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) (Run, error) {
@@ -132,9 +141,22 @@ func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) 
 
 	var out Run
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		available, err := channels.UsedOf(ctx, q, p.TenantID, d.Channels)
+		if err != nil {
+			return err
+		}
+		inputs, err := CheckValues(d.Inputs, in.Inputs, available)
+		if err != nil {
+			return err
+		}
+		foreseen := make([]string, 0, len(d.Channels))
+		for _, c := range d.Channels {
+			foreseen = append(foreseen, string(c))
+		}
 		if err := q.CreateProcessRun(ctx, store.CreateProcessRunParams{
 			ID: id, TenantID: p.TenantID, ProcessKey: d.Key, ProcessVersion: d.Version, ProcessName: d.Name,
 			OwnerDepartment: string(d.Owner), Title: title, EventDate: in.EventDate, ResponsibleID: p.ID,
+			InputFields: mustJSON(append([]Field{}, d.Inputs...)), Inputs: mustJSON(inputs), Channels: foreseen,
 		}); err != nil {
 			return fmt.Errorf("create run: %w", err)
 		}
@@ -169,6 +191,7 @@ func addStep(ctx context.Context, q *store.Queries, p access.Principal, runID uu
 		ID: id, TenantID: p.TenantID, RunID: runID, Position: int32(position), Key: s.Key, Title: s.Title, Instruction: s.Instruction,
 		Condition: optional(s.Condition), Department: optional(string(s.Department)), Light: string(s.Light), DueDays: dueDays,
 		AfterSteps: append([]string{}, s.After...), ChecksStep: optional(s.Checks),
+		Module: optional(string(s.Module)), ResultFields: mustJSON(append([]Field{}, s.Result...)),
 	}); err != nil {
 		return fmt.Errorf("add step %q: %w", s.Key, err)
 	}
@@ -206,8 +229,8 @@ func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Ru
 	return out, err
 }
 
-// Update moves the due dates of open steps along with the event date.
-func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, version int64, title string, eventDate time.Time) (Run, error) {
+// Update moves the due dates of open steps along with the event date. Without inputs, they stay as they are.
+func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, version int64, title string, eventDate time.Time, inputs map[string]any) (Run, error) {
 	return s.manage(ctx, p, id, func(q *store.Queries, run Run) (*change, error) {
 		title, err := validTitle(title)
 		if err != nil {
@@ -220,13 +243,21 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if !eventDate.Equal(run.EventDate) {
 			changed = append(changed, "eventDate")
 		}
+		if inputs == nil {
+			inputs = run.Inputs
+		} else if inputs, err = CheckValues(run.InputFields, inputs, run.Available); err != nil {
+			return nil, err
+		}
+		if !reflect.DeepEqual(inputs, run.Inputs) {
+			changed = append(changed, "inputs")
+		}
 		if len(changed) == 0 {
 			return nil, nil
 		}
 		if err := checkEditable(run, version); err != nil {
 			return nil, err
 		}
-		if err := q.UpdateProcessRun(ctx, store.UpdateProcessRunParams{TenantID: p.TenantID, ID: id, Title: title, EventDate: eventDate}); err != nil {
+		if err := q.UpdateProcessRun(ctx, store.UpdateProcessRunParams{TenantID: p.TenantID, ID: id, Title: title, EventDate: eventDate, Inputs: mustJSON(inputs)}); err != nil {
 			return nil, fmt.Errorf("update run: %w", err)
 		}
 		if err := setDueDates(ctx, q, p, id); err != nil {
@@ -382,15 +413,55 @@ func visible(ctx context.Context, q *store.Queries, p access.Principal, id *uuid
 	for _, step := range steps {
 		byRun[step.RunID] = append(byRun[step.RunID], step)
 	}
+	var foreseen []channels.Key
+	for _, r := range rows {
+		foreseen = append(foreseen, channelsOf(r)...)
+	}
+	used, err := channels.UsedOf(ctx, q, p.TenantID, foreseen)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Run, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Run{
-			ProcessesRun: r, Steps: stepsFor(p, r, byRun[r.ID]), Names: names,
+		run := Run{
+			ProcessesRun: r, Names: names, Foreseen: channelsOf(r), Available: []channels.Key{},
 			CanManage:   r.ResponsibleID == p.ID && r.State == string(Running),
 			CanTakeOver: r.ResponsibleID != p.ID && r.State == string(Running) && p.HasDepartment(access.Department(r.OwnerDepartment)),
-		})
+		}
+		for _, c := range used {
+			if slices.Contains(run.Foreseen, c) {
+				run.Available = append(run.Available, c)
+			}
+		}
+		if err := json.Unmarshal(r.InputFields, &run.InputFields); err != nil {
+			return nil, fmt.Errorf("read input fields of run %s: %w", r.ID, err)
+		}
+		if err := json.Unmarshal(r.Inputs, &run.Inputs); err != nil {
+			return nil, fmt.Errorf("read inputs of run %s: %w", r.ID, err)
+		}
+		if run.Steps, err = stepsFor(p, r, byRun[r.ID]); err != nil {
+			return nil, err
+		}
+		out = append(out, run)
 	}
 	return out, nil
+}
+
+func channelsOf(r store.ProcessesRun) []channels.Key {
+	out := make([]channels.Key, 0, len(r.Channels))
+	for _, c := range r.Channels {
+		out = append(out, channels.Key(c))
+	}
+	return out
+}
+
+// mustJSON is only for values that always have a JSON form: fields from code and checked values.
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(fmt.Sprintf("processes: %v", err))
+	}
+	return b
 }
 
 func validTitle(title string) (string, error) {

@@ -13,11 +13,11 @@ ORDER BY r.closed_at IS NOT NULL, r.event_date, r.created_at, r.id;
 SELECT 1 FROM processes.runs WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE;
 
 -- name: CreateProcessRun :exec
-INSERT INTO processes.runs (id, tenant_id, process_key, process_version, process_name, owner_department, title, event_date, responsible_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO processes.runs (id, tenant_id, process_key, process_version, process_name, owner_department, title, event_date, responsible_id, input_fields, inputs, channels)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: UpdateProcessRun :exec
-UPDATE processes.runs SET title = $3, event_date = $4 WHERE tenant_id = $1 AND id = $2;
+UPDATE processes.runs SET title = $3, event_date = $4, inputs = $5 WHERE tenant_id = $1 AND id = $2;
 
 -- name: SetProcessRunResponsible :exec
 UPDATE processes.runs SET responsible_id = $3 WHERE tenant_id = $1 AND id = $2;
@@ -36,8 +36,8 @@ UPDATE processes.runs SET version = version + 1 WHERE tenant_id = $1 AND id = $2
 SELECT * FROM processes.steps WHERE tenant_id = @tenant_id AND run_id = ANY(@run_ids::uuid[]) ORDER BY run_id, position;
 
 -- name: AddProcessStep :exec
-INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_days, after_steps, checks_step)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
+INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_days, after_steps, checks_step, module, result_fields)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);
 
 -- name: SetProcessDueDates :exec
 -- Closed steps keep the date that applied when they were closed.
@@ -50,7 +50,7 @@ WHERE s.tenant_id = @tenant_id AND s.run_id = @run_id AND s.state = 'open'
 UPDATE processes.steps SET claimed_by = $3 WHERE tenant_id = $1 AND id = $2;
 
 -- name: SetProcessStepState :exec
-UPDATE processes.steps SET state = $3, closed_by = $4, closed_at = $5 WHERE tenant_id = $1 AND id = $2;
+UPDATE processes.steps SET state = $3, closed_by = $4, closed_at = $5, result = $6 WHERE tenant_id = $1 AND id = $2;
 
 -- name: SkipOpenProcessSteps :exec
 UPDATE processes.steps SET state = 'skipped', closed_by = @closed_by::bigint, closed_at = now()

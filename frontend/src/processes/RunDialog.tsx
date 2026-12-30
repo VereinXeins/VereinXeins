@@ -7,12 +7,12 @@ import DialogContent from "@mui/material/DialogContent";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import type { Process, ProcessRun } from "../api/gen";
-import { getProcessRunOptions, startProcessRunMutation, updateProcessRunMutation } from "../api/gen/@tanstack/react-query.gen";
+import type { Channel, Process, ProcessField, ProcessRunDetail } from "../api/gen";
+import { getProcessRunOptions, listTenantChannelsOptions, startProcessRunMutation, updateProcessRunMutation } from "../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../features/auth/session";
 import { DialogHeader } from "../shared/DialogHeader";
 import { ErrorAlert } from "../shared/ErrorAlert";
@@ -20,6 +20,8 @@ import { formatDate, standardDepartmentLabel } from "../shared/format";
 import { LatestState } from "../shared/LatestState";
 import { useEditBase } from "../shared/useEditBase";
 import { runsPath } from "./access";
+import { FieldInputs } from "./fields";
+import { formOf, valuesOf, type FieldForm } from "./fieldValues";
 import { useRunUpdates } from "./queries";
 
 export function StartRunDialog({ processes, onClose }: { processes: Process[]; onClose: () => void }) {
@@ -29,7 +31,12 @@ export function StartRunDialog({ processes, onClose }: { processes: Process[]; o
   const [key, setKey] = useState(processes[0]?.key ?? "");
   const [title, setTitle] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [form, setForm] = useState<FieldForm>({});
   const process = processes.find((p) => p.key === key);
+  const inputFields = process?.inputs ?? [];
+  const used = useQuery({ ...listTenantChannelsOptions({ path: { tenantId } }), enabled: inputFields.some((field) => field.kind === "channels") });
+  const channels = (process?.channels ?? []).filter((channel) => used.data?.some((c) => c.channel === channel && c.used));
+  const inputs = valuesOf(inputFields, form, channels);
   const start = useMutation({
     ...startProcessRunMutation(),
     onSuccess: async (detail) => {
@@ -45,12 +52,23 @@ export function StartRunDialog({ processes, onClose }: { processes: Process[]; o
       subtitle="Du bist danach für ihn verantwortlich"
       action="Starten"
       fields={{ title, setTitle, eventDate, setEventDate }}
+      inputs={{ fields: inputFields, form, setForm, channels }}
+      ready={!!inputs}
       pending={start.isPending}
       error={start.error}
-      onSubmit={() => start.mutate({ path: { tenantId }, body: { process: key, title, eventDate } })}
+      onSubmit={() => start.mutate({ path: { tenantId }, body: { process: key, title, eventDate, inputs } })}
       onClose={onClose}
     >
-      <TextField select label="Welcher Prozess?" value={key} onChange={(e) => setKey(e.target.value)} helperText={process?.description}>
+      <TextField
+        select
+        label="Welcher Prozess?"
+        value={key}
+        onChange={(e) => {
+          setKey(e.target.value);
+          setForm({});
+        }}
+        helperText={process?.description}
+      >
         {processes.map((p) => (
           <MenuItem key={p.key} value={p.key}>
             {p.name}
@@ -66,16 +84,18 @@ export function StartRunDialog({ processes, onClose }: { processes: Process[]; o
   );
 }
 
-export function EditRunDialog({ run: current, onClose }: { run: ProcessRun; onClose: () => void }) {
+export function EditRunDialog({ detail: current, onClose }: { detail: ProcessRunDetail; onClose: () => void }) {
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const updates = useRunUpdates();
   // The version sent has to belong to the values the form started with, not to what a refetch has loaded since.
-  const [run] = useState(current);
+  const [{ run, inputFields, inputs: saved, availableChannels }] = useState(current);
   const [title, setTitle] = useState(run.title);
   const [eventDate, setEventDate] = useState(run.eventDate);
+  const [form, setForm] = useState(() => formOf(inputFields, saved));
+  const inputs = valuesOf(inputFields, form, availableChannels);
   const path = { tenantId, runId: run.id };
-  const { version, latest, onError } = useEditBase<ProcessRun>(run, async () => (await queryClient.fetchQuery(getProcessRunOptions({ path }))).run);
+  const { version, latest, onError } = useEditBase(run, async () => (await queryClient.fetchQuery(getProcessRunOptions({ path }))).run);
   const update = useMutation({
     ...updateProcessRunMutation(),
     onError,
@@ -91,10 +111,12 @@ export function EditRunDialog({ run: current, onClose }: { run: ProcessRun; onCl
       subtitle={run.processName}
       action={latest ? "Trotzdem speichern" : "Speichern"}
       fields={{ title, setTitle, eventDate, setEventDate }}
+      inputs={{ fields: inputFields, form, setForm, channels: availableChannels }}
+      ready={!!inputs}
       dateHint="Die Fristen offener Schritte rücken mit."
       pending={update.isPending}
       error={update.error}
-      onSubmit={() => update.mutate({ path, body: { version, title, eventDate } })}
+      onSubmit={() => update.mutate({ path, body: { version, title, eventDate, inputs } })}
       onClose={onClose}
     >
       {latest && <LatestState fields={{ Titel: latest.title, Stichtag: formatDate(latest.eventDate) }} />}
@@ -107,6 +129,8 @@ type RunFormProps = {
   subtitle: string;
   action: string;
   fields: { title: string; setTitle: (title: string) => void; eventDate: string; setEventDate: (day: string) => void };
+  inputs: { fields: ProcessField[]; form: FieldForm; setForm: (form: FieldForm) => void; channels: Channel[] };
+  ready: boolean;
   dateHint?: string;
   pending: boolean;
   error: unknown;
@@ -115,8 +139,8 @@ type RunFormProps = {
   children?: ReactNode;
 };
 
-function RunForm({ heading, subtitle, action, fields: { title, setTitle, eventDate, setEventDate }, dateHint, pending, error, onSubmit, onClose, children }: RunFormProps) {
-  const ready = !!title.trim() && !!eventDate;
+function RunForm({ heading, subtitle, action, fields: { title, setTitle, eventDate, setEventDate }, inputs, ready: inputsReady, dateHint, pending, error, onSubmit, onClose, children }: RunFormProps) {
+  const ready = !!title.trim() && !!eventDate && inputsReady;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (ready) {
@@ -141,6 +165,7 @@ function RunForm({ heading, subtitle, action, fields: { title, setTitle, eventDa
               helperText={dateHint ?? "Der Tag, um den es geht. Daraus ergeben sich die Fristen der Schritte."}
               slotProps={{ inputLabel: { shrink: true } }}
             />
+            <FieldInputs fields={inputs.fields} form={inputs.form} onChange={inputs.setForm} channels={inputs.channels} />
           </Stack>
         </DialogContent>
         <DialogActions>

@@ -76,6 +76,23 @@ func read(ctx context.Context, q *store.Queries, p access.Principal) ([]Channel,
 	return list, nil
 }
 
+func (k Key) Known() bool { return indexOf(k) >= 0 }
+
+// UsedOf keeps the channels the club uses, in the order they are offered.
+func UsedOf(ctx context.Context, q *store.Queries, tenant uuid.UUID, keys []Key) ([]Key, error) {
+	list, err := read(ctx, q, access.Principal{TenantID: tenant})
+	if err != nil {
+		return nil, err
+	}
+	out := []Key{}
+	for _, c := range list {
+		if c.Used && slices.Contains(keys, c.Key) {
+			out = append(out, c.Key)
+		}
+	}
+	return out, nil
+}
+
 // Used tells other parts of the core whether the club uses a channel.
 func Used(ctx context.Context, q *store.Queries, tenant uuid.UUID, key Key) (bool, error) {
 	list, err := read(ctx, q, access.Principal{TenantID: tenant})

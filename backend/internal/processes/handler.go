@@ -8,6 +8,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 )
 
 type Handler struct {
@@ -27,7 +28,10 @@ func (h *Handler) ListProcesses(ctx context.Context, req api.ListProcessesReques
 	}
 	out := make(api.ListProcesses200JSONResponse, 0, len(list))
 	for _, s := range list {
-		out = append(out, api.Process{Key: s.Key, Name: s.Name, Description: s.Description, UnstaffedDepartments: access.DepartmentsToAPI(s.Unstaffed)})
+		out = append(out, api.Process{
+			Key: s.Key, Name: s.Name, Description: s.Description, UnstaffedDepartments: access.DepartmentsToAPI(s.Unstaffed),
+			Inputs: fieldsToAPI(s.Inputs), Channels: channelsToAPI(s.Channels),
+		})
 	}
 	return out, nil
 }
@@ -53,7 +57,7 @@ func (h *Handler) StartProcessRun(ctx context.Context, req api.StartProcessRunRe
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.svc.Start(ctx, p, StartInput{Process: req.Body.Process, Title: req.Body.Title, EventDate: req.Body.EventDate.Time})
+	r, err := h.svc.Start(ctx, p, StartInput{Process: req.Body.Process, Title: req.Body.Title, EventDate: req.Body.EventDate.Time, Inputs: valuesFromAPI(req.Body.Inputs)})
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +81,7 @@ func (h *Handler) UpdateProcessRun(ctx context.Context, req api.UpdateProcessRun
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.svc.Update(ctx, p, req.RunId, req.Body.Version, req.Body.Title, req.Body.EventDate.Time)
+	r, err := h.svc.Update(ctx, p, req.RunId, req.Body.Version, req.Body.Title, req.Body.EventDate.Time, valuesFromAPI(req.Body.Inputs))
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +136,7 @@ func (h *Handler) ActOnProcessStep(ctx context.Context, req api.ActOnProcessStep
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.svc.Act(ctx, p, req.RunId, req.StepId, req.Body.Version, Action(req.Body.Action))
+	r, err := h.svc.Act(ctx, p, req.RunId, req.StepId, req.Body.Version, Action(req.Body.Action), valuesFromAPI(req.Body.Result))
 	if err != nil {
 		return nil, err
 	}
@@ -156,9 +160,21 @@ func runToAPI(r Run) api.ProcessRun {
 }
 
 func detailToAPI(r Run) api.ProcessRunDetail {
-	out := api.ProcessRunDetail{Run: runToAPI(r), CanManage: r.CanManage, CanTakeOver: r.CanTakeOver, Steps: make([]api.ProcessStep, 0, len(r.Steps))}
+	out := api.ProcessRunDetail{
+		Run: runToAPI(r), CanManage: r.CanManage, CanTakeOver: r.CanTakeOver, Steps: make([]api.ProcessStep, 0, len(r.Steps)),
+		InputFields: fieldsToAPI(r.InputFields), Inputs: r.Inputs, ForeseenChannels: channelsToAPI(r.Foreseen), AvailableChannels: channelsToAPI(r.Available),
+	}
 	for _, s := range r.Steps {
+		var result *api.ProcessValues
+		if s.Result != nil {
+			result = (*api.ProcessValues)(&s.Result)
+		}
+		var module *api.ProcessModule
+		if s.Module != nil {
+			module = &api.ProcessModule{Key: *s.Module, Name: Module(*s.Module).Name()}
+		}
 		out.Steps = append(out.Steps, api.ProcessStep{
+			Module: module, ResultFields: fieldsToAPI(s.ResultFields), Result: result,
 			Id: s.ID, Title: s.Title, Instruction: s.Instruction, Condition: s.Condition, Department: departmentToAPI(s.Department),
 			Light: api.ProcessStepLight(s.Light), DueDate: dayToAPI(s.DueDate), State: api.ProcessStepState(s.State),
 			ClaimedBy: r.person(s.ClaimedBy), ClosedBy: r.person(s.ClosedBy), ClosedAt: s.ClosedAt,
@@ -166,6 +182,37 @@ func detailToAPI(r Run) api.ProcessRunDetail {
 		})
 	}
 	return out
+}
+
+func fieldsToAPI(fields []Field) []api.ProcessField {
+	out := make([]api.ProcessField, 0, len(fields))
+	for _, f := range fields {
+		field := api.ProcessField{Key: f.Key, Label: f.Label, Help: optional(f.Help), Kind: api.ProcessFieldKind(f.Kind), Required: f.Required}
+		if len(f.Options) > 0 {
+			options := make([]api.ProcessFieldOption, 0, len(f.Options))
+			for _, o := range f.Options {
+				options = append(options, api.ProcessFieldOption{Key: o.Key, Label: o.Label})
+			}
+			field.Options = &options
+		}
+		out = append(out, field)
+	}
+	return out
+}
+
+func channelsToAPI(keys []channels.Key) []api.Channel {
+	out := make([]api.Channel, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, api.Channel(k))
+	}
+	return out
+}
+
+func valuesFromAPI(v *api.ProcessValues) map[string]any {
+	if v == nil {
+		return nil
+	}
+	return *v
 }
 
 func (r Run) person(id *int64) *api.UserRef {

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/channels"
 )
 
 // Light says how much of a step the app can take over one day.
@@ -25,11 +26,17 @@ type Definition struct {
 	Version                int32
 	Owner                  access.Department
 	StartedBy              []access.Department
-	Steps                  []Step
+	// Inputs are asked when a run starts. The responsible person can correct them while it is running.
+	Inputs []Field
+	// Channels are the ways in which the process reaches people. A run only offers those the club uses.
+	Channels []channels.Key
+	Steps    []Step
 }
 
 type Step struct {
 	Key, Title, Instruction string
+	// Module is the process module the step uses, so a step means the same in every process.
+	Module Module
 	// Department is empty if the step belongs to the person responsible for the run.
 	Department access.Department
 	Light      Light
@@ -41,6 +48,8 @@ type Step struct {
 	After []string
 	// Checks is the key of the step that somebody else must have done.
 	Checks string
+	// Result is asked when the step is completed.
+	Result []Field
 }
 
 func (d Definition) Validate() error {
@@ -53,12 +62,20 @@ func (d Definition) Validate() error {
 	if len(d.StartedBy) == 0 || slices.ContainsFunc(d.StartedBy, func(s access.Department) bool { return !s.IsStandard() }) {
 		return errors.New("startedBy needs known departments")
 	}
+	for i, c := range d.Channels {
+		if !c.Known() || slices.Contains(d.Channels[:i], c) {
+			return fmt.Errorf("channel %q is unknown or named twice", c)
+		}
+	}
+	if err := validateFields(d.Inputs, d.Channels); err != nil {
+		return fmt.Errorf("inputs: %w", err)
+	}
 	if len(d.Steps) == 0 {
 		return errors.New("steps are required")
 	}
 	earlier := map[string]Step{}
 	for _, s := range d.Steps {
-		if err := s.validate(earlier); err != nil {
+		if err := s.validate(earlier, d.Channels); err != nil {
 			return fmt.Errorf("step %q: %w", s.Key, err)
 		}
 		earlier[s.Key] = s
@@ -66,9 +83,15 @@ func (d Definition) Validate() error {
 	return nil
 }
 
-func (s Step) validate(earlier map[string]Step) error {
+func (s Step) validate(earlier map[string]Step, foreseen []channels.Key) error {
 	if s.Key == "" || s.Title == "" {
 		return errors.New("key and title are required")
+	}
+	if !s.Module.known() {
+		return fmt.Errorf("unknown module %q", s.Module)
+	}
+	if err := validateFields(s.Result, foreseen); err != nil {
+		return fmt.Errorf("result: %w", err)
 	}
 	if _, taken := earlier[s.Key]; taken {
 		return errors.New("key is used twice")

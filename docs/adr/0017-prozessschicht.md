@@ -30,7 +30,7 @@ flowchart TB
 
 ### Beschreibung eines Prozesses
 
-Je Prozess beschreibt ein Paket im Code: Schlüssel und Fassung (S02, 1), verantwortliches Ressort, Ressorts, die ihn anstoßen dürfen, Angaben beim Start und die Schritte. Ein Schritt hat Titel, Anleitung, Zuständigkeit (Ressort oder verantwortliche Person), Ampel, Frist in Tagen zum Stichtag, auf Wunsch eine Bedingung und die Schritte, die vorher erledigt sein müssen.
+Je Prozess beschreibt ein Paket im Code: Schlüssel und Fassung (S02, 1), verantwortliches Ressort, Ressorts, die ihn anstoßen dürfen, Angaben beim Start, die vorgesehenen Kanäle und die Schritte. Ein Schritt nennt sein Prozessmodul (M-01 bis M-24) und hat Titel, Anleitung, Zuständigkeit (Ressort oder verantwortliche Person), Ampel, Frist in Tagen zum Stichtag, auf Wunsch eine Bedingung, die Schritte, die vorher erledigt sein müssen, und die Felder seines Ergebnisses.
 
 Die Vorgabe aus der Schablone bleibt maßgeblich. Vereine ändern Prozesse nicht.
 
@@ -44,7 +44,7 @@ Die Vorgabe aus der Schablone bleibt maßgeblich. Vereine ändern Prozesse nicht
 - Beim Start werden die Schritte aus dem Code in den Durchgang **kopiert**. Ändert sich der Prozess später, bleiben laufende Durchgänge, wie sie sind. Der Code muss alte Fassungen auswerten können, solange es offene Durchgänge damit gibt.
 - Wer startet, ist für den Durchgang verantwortlich.
 - Wird der Stichtag verschoben, rücken die Fristen offener Schritte mit. Ein Abbruch lässt offene Schritte entfallen; Erledigtes bleibt sichtbar.
-- Ergebnisse eines Schritts liegen als JSON am Schritt und werden vom Code des Prozesses geprüft, wie beim Formular einer Umfrage. Es gibt keine Tabellen je Prozess. Was mehrere Prozesse brauchen, wird ein Fachpaket im Kern oder eine App-Funktion.
+- Angaben beim Start liegen als JSON am Durchgang, Ergebnisse eines Schritts als JSON am Schritt. Beides sind Felder der Arten Text, Zahl, Datum, Ja/Nein, Auswahl und Kanäle; die Felder werden wie die Schritte in den Durchgang kopiert und die Werte dagegen geprüft, wie beim Formular einer Umfrage. Es gibt keine Tabellen je Prozess. Was mehrere Prozesse brauchen, wird ein Fachpaket im Kern oder eine App-Funktion.
 - Alle Änderungen eines Durchgangs, auch an Schritten, erhöhen dessen `version` und stehen im Protokoll, ohne Namen und Freitexte ([ADR-0016](0016-lebenszyklus-und-loeschung.md)).
 
 ### Schritte und Aufgaben
@@ -102,7 +102,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann:
 5. S02 nach seiner Vorgabe; offene Fragen dazu werden erst dann geklärt
 6. K01 mit Umfrage; damit ist auch die Verbindung zu einer App-Funktion belegt
 
-Umgesetzt sind die Punkte 1 bis 3. Angaben beim Start, Ergebnisse an Schritten und die Auswahl der Kanäle in einem Durchgang kommen mit S02 dazu.
+Umgesetzt sind die Punkte 1 bis 3, dazu Angaben beim Start, Ergebnisse an Schritten, die Auswahl der Kanäle in einem Durchgang und das Prozessmodul je Schritt. Schritte führt weiterhin immer eine Person aus; kein Modul läuft schon von selbst.
 
 Bis S02 fertig ist, prüft ein erfundener Beispielprozess die Schicht. Er ist nur in Tests und in den lokalen Demodaten vorhanden. „Prozesse“ bleibt so lange für alle Vereine ausgeschaltet.
 
