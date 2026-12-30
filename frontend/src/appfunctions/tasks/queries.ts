@@ -42,6 +42,14 @@ function placed(tasks: Task[], task: Task, place?: TaskPlace): Task[] {
   return others.toSpliced(!place?.after ? 0 : above < 0 ? others.length : above + 1, 0, task);
 }
 
+// Whether a step has become one's own only the reload knows.
+function withAnswer(mine: MyTask, { task, steps }: TaskDetail): MyTask {
+  const { title, area, status, priority, dueDate, waitingFor, nextStep, stepsDone, stepsTotal } = task;
+  const ownSteps = steps.filter((s) => !s.done && mine.ownSteps.some((own) => own.id === s.id));
+  const [nextDue] = [mine.role === "step" ? undefined : dueDate, ...ownSteps.map((s) => s.dueDate)].filter(Boolean).sort();
+  return { ...mine, title, area, status, priority, dueDate, waitingFor, nextStep, stepsDone, stepsTotal, task, ownSteps, nextDue };
+}
+
 // Callbacks for every mutation that answers with the changed task. The tenant and the place of the card come from the request.
 export function useTaskUpdates() {
   const queryClient = useQueryClient();
@@ -66,11 +74,7 @@ export function useTaskUpdates() {
       );
       // Otherwise a board of personal tasks would show the card in its old column until the reload is here.
       queryClient.setQueriesData<MyTask[]>({ queryKey: listMyTasksQueryKey() }, (tasks) =>
-        tasks?.map((t) =>
-          t.id === detail.task.id && t.task.version <= detail.task.version
-            ? { ...t, status: detail.task.status, task: detail.task, ownSteps: t.ownSteps.filter((s) => !detail.steps.some((d) => d.id === s.id && d.done)) }
-            : t,
-        ),
+        tasks?.map((t) => (t.id === detail.task.id && t.task.version <= detail.task.version ? withAnswer(t, detail) : t)),
       );
       await reload(tenantId, detail.task.id);
     },

@@ -5,7 +5,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { errorMessage } from "../../api/errors";
 import type { Area, TaskDetail, TaskPerson } from "../../api/gen";
@@ -24,8 +24,14 @@ import { StatusPanel } from "./StatusPanel";
 import { AreaSelect, PeopleFields, PrioritySelect } from "./TaskFields";
 import { useColumns } from "./useColumns";
 
+type Props = {
+  detail: TaskDetail;
+  /** The task can no longer be read, and is only shown for the sake of unsaved inputs. */
+  gone: boolean;
+};
+
 /** Everything about a task that is chosen instead of written. */
-export function TaskFacts({ detail }: { detail: TaskDetail }) {
+export function TaskFacts({ detail, gone }: Props) {
   const { isPrivate } = useTaskSpace();
   const { task, createdBy, createdAt, closedAt } = detail;
   const { names } = useColumns();
@@ -38,30 +44,13 @@ export function TaskFacts({ detail }: { detail: TaskDetail }) {
         </Fact>
       )}
       <StatusPanel task={task} />
-      {task.canEdit ? <Fields detail={detail} /> : <ReadOnly detail={detail} />}
+      <Fields detail={detail} gone={gone} />
       <Fact label="Angelegt">
         {isPrivate ? "" : `${createdBy.displayName}, `}
         {formatDateTime(createdAt)}
       </Fact>
       {closedAt && <Fact label={names[task.status]}>{formatDateTime(closedAt)}</Fact>}
     </Box>
-  );
-}
-
-function ReadOnly({ detail: { task } }: { detail: TaskDetail }) {
-  const { isPrivate } = useTaskSpace();
-  return (
-    <>
-      {!isPrivate && <InCharge detail={{ task }} />}
-      <Fact label="Frist">
-        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <span>{task.dueDate ? formatDate(task.dueDate) : "ohne Frist"}</span>
-          {isOverdue(task) && <DueDate task={task} />}
-        </Stack>
-      </Fact>
-      <Fact label="Priorität">{priorityLabel[task.priority]}</Fact>
-      {!isPrivate && <Fact label="Bereich">{task.area.name}</Fact>}
-    </>
   );
 }
 
@@ -89,12 +78,18 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Fields({ detail }: { detail: TaskDetail }) {
+// Without the right to edit every field turns into text, except for those with an input that is not saved.
+function Fields({ detail, gone }: Props) {
   const { task } = detail;
+  const { canEdit } = task;
   const { tenantId = "", isPrivate } = useTaskSpace();
   const queryClient = useQueryClient();
-  const areas = useQuery({ ...listAreasOptions({ path: { tenantId } }), enabled: !isPrivate });
-  const { offices, assignees } = useAssigneeOptions(isPrivate ? undefined : task.area.id);
+  const [couldEdit, setCouldEdit] = useState(canEdit);
+  if (canEdit && !couldEdit) {
+    setCouldEdit(true);
+  }
+  const areas = useQuery({ ...listAreasOptions({ path: { tenantId } }), enabled: !isPrivate && canEdit });
+  const { offices, assignees } = useAssigneeOptions(isPrivate || !couldEdit ? undefined : task.area.id);
   const place = useField(detail, ["areaId", "inCharge", "deputyId"], offices.data);
   const priority = useField(detail, ["priority"]);
   const people: People = { ...place.value.inCharge, deputyId: place.value.deputyId };
@@ -141,33 +136,51 @@ function Fields({ detail }: { detail: TaskDetail }) {
   ].filter(Boolean);
 
   const moving = move !== undefined || place.value.areaId !== task.area.id;
-  const placeProblem = <FieldProblem field={place} show={(now) => [now.task.area.name, inChargeLabel(now.task), now.task.deputy && `Vertretung ${now.task.deputy.displayName}`].filter(Boolean).join(", ")} />;
+  const choosesPeople = canEdit || place.changed || moving;
+  const handedOver = couldEdit && !canEdit && !gone;
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The select that had the focus is gone.
+    if (handedOver && !choosesPeople && document.activeElement === document.body) {
+      notice.current?.focus();
+    }
+  }, [handedOver, choosesPeople]);
+  const placeProblem = <FieldProblem field={place} canEdit={canEdit} show={(now) => [now.task.area.name, inChargeLabel(now.task), now.task.deputy && `Vertretung ${now.task.deputy.displayName}`].filter(Boolean).join(", ")} />;
 
   return (
     <>
       {!isPrivate && (
         <>
-          <ErrorAlert error={offices.error ?? assignees.error} />
-          {offices.data && assignees.data ? (
-            <Box inert={moving} data-unsaved={place.changed && !moving ? "Zuständig" : undefined} sx={{ display: "contents" }}>
+          <ErrorAlert error={canEdit && (offices.error ?? assignees.error)} />
+          {choosesPeople && offices.data && assignees.data ? (
+            <Box inert={moving || !canEdit} data-unsaved={place.changed && !moving ? "Zuständig" : undefined} sx={{ display: "contents" }}>
               <PeopleFields size="small" people={people} offices={offices.data} persons={assignees.data} task={task} onChange={(chosen) => save(chosen)} />
             </Box>
           ) : (
             <InCharge detail={detail} />
           )}
           {!moving && placeProblem}
+          {handedOver && (
+            <Alert ref={notice} tabIndex={-1} severity="info" sx={{ gridColumn: "1 / -1" }}>
+              Die Aufgabe ist übergeben. Du kannst sie nicht mehr bearbeiten.
+            </Alert>
+          )}
         </>
       )}
       <DueField detail={detail} />
-      <Box data-unsaved={priority.changed ? "Priorität" : undefined}>
-        <PrioritySelect size="small" priority={priority.value.priority} onChange={(value) => priority.save({ priority: value })} />
-      </Box>
-      <FieldProblem field={priority} show={(now) => priorityLabel[now.task.priority]} />
+      {canEdit || priority.changed ? (
+        <Box inert={!canEdit} data-unsaved={priority.changed ? "Priorität" : undefined}>
+          <PrioritySelect size="small" priority={priority.value.priority} onChange={(value) => priority.save({ priority: value })} />
+        </Box>
+      ) : (
+        <Fact label="Priorität">{priorityLabel[task.priority]}</Fact>
+      )}
+      <FieldProblem field={priority} canEdit={canEdit} show={(now) => priorityLabel[now.task.priority]} />
       {!isPrivate && (
         <>
-          <ErrorAlert error={areas.error} />
-          {areas.data ? (
-            <Box data-unsaved={moving ? "Bereich" : undefined}>
+          <ErrorAlert error={canEdit && areas.error} />
+          {(canEdit || moving) && areas.data ? (
+            <Box inert={!canEdit} data-unsaved={moving ? "Bereich" : undefined}>
               <AreaSelect size="small" areas={areas.data.filter((a) => a.active || a.id === task.area.id)} areaId={move?.area.id ?? place.value.areaId} onChange={(area) => void chooseArea(area)} />
             </Box>
           ) : (
@@ -177,9 +190,11 @@ function Fields({ detail }: { detail: TaskDetail }) {
             <Alert severity="warning" sx={{ gridColumn: "1 / -1" }}>
               {move.kept ? `Nicht im Bereich ${move.area.name}: ${lost?.join(", ")}. Das entfällt beim Wechsel.` : errorMessage(move.error)}
               <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap", mt: 1 }}>
-                <Button size="small" variant="outlined" onClick={() => (move.kept ? saveMove(move.area, move.kept) : void chooseArea(move.area))}>
-                  {move.kept ? "Trotzdem wechseln" : "Noch einmal versuchen"}
-                </Button>
+                {canEdit && (
+                  <Button size="small" variant="outlined" onClick={() => (move.kept ? saveMove(move.area, move.kept) : void chooseArea(move.area))}>
+                    {move.kept ? "Trotzdem wechseln" : "Noch einmal versuchen"}
+                  </Button>
+                )}
                 <Button size="small" color="inherit" onClick={() => setMove(undefined)}>
                   Abbrechen
                 </Button>
@@ -196,12 +211,13 @@ function Fields({ detail }: { detail: TaskDetail }) {
 function DueField({ detail }: { detail: TaskDetail }) {
   const { task } = detail;
   const field = useField(detail, ["dueDate"]);
-  // A date that is typed in passes through others, for example the year 2 on the way to 2027.
-  const typing = useRef(false);
+  // A date passes through others while it is typed in, for example the year 2 on the way to 2027, or while the wheels on
+  // a phone are turned. It is saved when the field is left. Only a click in the calendar of a computer is final at once.
+  const passing = useRef(true);
   const [incomplete, setIncomplete] = useState(false);
 
   const finish = (input: HTMLInputElement) => {
-    typing.current = false;
+    passing.current = true;
     if (input.validity.valid) {
       field.leave();
     } else {
@@ -209,6 +225,16 @@ function DueField({ detail }: { detail: TaskDetail }) {
     }
   };
 
+  if (!task.canEdit && !field.changed) {
+    return (
+      <Fact label="Frist">
+        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          <span>{task.dueDate ? formatDate(task.dueDate) : "ohne Frist"}</span>
+          {isOverdue(task) && <DueDate task={task} />}
+        </Stack>
+      </Fact>
+    );
+  }
   return (
     <>
       <Box data-unsaved={field.changed || incomplete ? "Frist" : undefined}>
@@ -220,9 +246,9 @@ function DueField({ detail }: { detail: TaskDetail }) {
           value={field.value.dueDate ?? ""}
           error={incomplete}
           helperText={incomplete && "Bitte Tag, Monat und das Jahr mit vier Stellen angeben."}
-          onPointerDown={() => (typing.current = false)}
+          onPointerDown={(e) => (passing.current = e.pointerType !== "mouse")}
           onKeyDown={(e) => {
-            typing.current = e.key !== "Enter";
+            passing.current = true;
             if (e.key === "Enter") {
               finish(e.target as HTMLInputElement);
             }
@@ -231,10 +257,10 @@ function DueField({ detail }: { detail: TaskDetail }) {
             const input = e.target as HTMLInputElement;
             const change = { dueDate: input.value || undefined };
             setIncomplete(false);
-            (typing.current || !input.validity.valid ? field.edit : field.save)(change);
+            (passing.current || !input.validity.valid ? field.edit : field.save)(change);
           }}
           onBlur={(e) => finish(e.target as HTMLInputElement)}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: "2000-01-01", max: "9999-12-31" } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: "2000-01-01", max: "9999-12-31", readOnly: !task.canEdit } }}
         />
         {isOverdue(task) && !field.changed && (
           <Box sx={{ mt: 0.75 }}>
@@ -242,7 +268,7 @@ function DueField({ detail }: { detail: TaskDetail }) {
           </Box>
         )}
       </Box>
-      <FieldProblem field={field} show={(now) => (now.task.dueDate ? formatDate(now.task.dueDate) : "ohne Frist")} />
+      <FieldProblem field={field} canEdit={task.canEdit} show={(now) => (now.task.dueDate ? formatDate(now.task.dueDate) : "ohne Frist")} />
     </>
   );
 }

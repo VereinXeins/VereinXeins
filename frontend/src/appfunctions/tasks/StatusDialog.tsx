@@ -61,7 +61,7 @@ export function StatusDialog({ task: current, tenantId, status, place, onClose }
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <form onSubmit={submit} noValidate data-unsaved={waitingFor !== (task.waitingFor ?? "") || waitingWhat !== (task.waitingWhat ?? "") ? "Wartet auf" : undefined}>
+      <form onSubmit={submit} noValidate>
         <DialogHeader icon={status === "waiting" ? <HourglassEmptyOutlinedIcon /> : <TaskAltOutlinedIcon />} title={title} subtitle={subtitle} />
         <DialogContent inert={update.isPending}>
           <Stack spacing={2.5} sx={{ pt: 1 }}>

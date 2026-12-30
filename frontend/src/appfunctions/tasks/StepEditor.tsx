@@ -5,68 +5,79 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import { useState, type FormEvent } from "react";
+import { notifyManager } from "@tanstack/react-query";
+import { useState, type FormEvent, type ReactNode } from "react";
 
-import type { TaskStep, TaskStepAssignment } from "../../api/gen";
+import type { TaskStep } from "../../api/gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
-import { AssigneeSelect, type Assignee } from "./AssigneeSelect";
+import { AssigneeSelect } from "./AssigneeSelect";
+import { same } from "./changes";
 import { useAssigneeOptions, withFormer } from "./queries";
 import { useTaskSpace } from "./space";
+import { stepParts, type StepParts } from "./steps";
 
 type Props = {
   step: TaskStep;
   areaId: number;
   number: number;
+  /** All steps are being edited. */
+  arranging: boolean;
+  canEdit: boolean;
   disabled: boolean;
-  onSave: (change: { title: string; assignment: TaskStepAssignment }, onSaved: () => void) => void;
+  onSave: (change: Partial<StepParts>) => Promise<unknown>;
   onUp?: () => void;
   onDown?: () => void;
   onDelete: () => void;
+  /** The step while it is not edited. */
+  children: ReactNode;
 };
 
-// With an office, the person the API names is today's holder and not what is stored.
-function stored({ title, office, responsible, dueDate }: TaskStep) {
-  const assignee: Assignee = office ? { kind: "office", id: office.id } : responsible && { kind: "person", id: responsible.id };
-  return { title, assignee, assigneeName: office?.name ?? responsible?.displayName ?? "wie die Aufgabe", dueDate: dueDate ?? "" };
-}
-
-const same = (a: Assignee, b: Assignee) => a?.kind === b?.kind && a?.id === b?.id;
-
-export function StepEditor({ step, areaId, number, disabled, onSave, onUp, onDown, onDelete }: Props) {
+export function StepEditor({ step, areaId, number, arranging, canEdit, disabled, onSave, onUp, onDown, onDelete, children }: Props) {
   const { isPrivate } = useTaskSpace();
-  const { offices, assignees } = useAssigneeOptions(isPrivate ? undefined : areaId);
-  const now = stored(step);
+  const now = stepParts(step);
   // Only touched fields are kept, next to what they started from, so that changes by others are not overwritten unnoticed.
-  const [draft, setDraft] = useState<{ title?: string; assignee?: { value: Assignee }; dueDate?: string; from: ReturnType<typeof stored> }>();
-  const edit = (change: Omit<NonNullable<typeof draft>, "from">) => setDraft((d) => ({ ...d, ...change, from: d?.from ?? now }));
-  const title = draft?.title ?? now.title;
-  const assignee = draft?.assignee ? draft.assignee.value : now.assignee;
-  const dueDate = draft?.dueDate ?? now.dueDate;
-  const changed = !!title.trim() && (title.trim() !== now.title || !same(assignee, now.assignee) || dueDate !== now.dueDate);
-  const replaces = (overtaken: boolean, saved: string) => (overtaken ? `Jetzt gespeichert: ${saved}. „Speichern“ ersetzt das.` : undefined);
+  const [draft, setDraft] = useState<{ parts: Partial<StepParts>; from: StepParts }>();
+  const edit = (parts: Partial<StepParts>) => setDraft((d) => ({ parts: { ...d?.parts, ...parts }, from: d?.from ?? now }));
+  const { title, assignee, dueDate } = { ...now, ...draft?.parts };
+  const touched = { title: title.trim() !== now.title, assignee: !same(assignee, now.assignee), dueDate: dueDate !== now.dueDate };
+  const changed = Object.values(touched).some(Boolean);
+  const editing = arranging && canEdit;
+  // An input that is not saved stays, even after the button "Fertig" or without the right to edit.
+  const open = editing || changed;
+  const readOnly = disabled || !canEdit;
+  const { offices, assignees } = useAssigneeOptions(isPrivate || !open ? undefined : areaId);
+  const assigneeName = step.office?.name ?? step.responsible?.displayName ?? "wie die Aufgabe";
+  const replaces = (part: keyof StepParts, saved: string) => (canEdit && touched[part] && draft && !same(draft.from[part], now[part]) ? `Jetzt gespeichert: ${saved}. „Speichern“ ersetzt das.` : undefined);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (changed && !disabled) {
-      const who = assignee && (assignee.kind === "office" ? { officeId: assignee.id } : { responsibleId: assignee.id });
-      onSave({ title, assignment: { ...who, dueDate: dueDate || undefined } }, () => setDraft(undefined));
+    if (title.trim() && changed && !readOnly) {
+      const change = { ...(touched.title && { title: title.trim() }), ...(touched.assignee && { assignee }), ...(touched.dueDate && { dueDate }) };
+      // Behind the message about the new state, or the old one would flash up in between. The panel shows why it failed.
+      onSave(change).then(
+        () => notifyManager.schedule(() => setDraft(undefined)),
+        () => {},
+      );
     }
   };
 
+  if (!open) {
+    return children;
+  }
   return (
     <Stack component="form" spacing={1.5} onSubmit={submit} data-unsaved={changed ? `Teilschritt ${number}` : undefined} sx={{ py: 1 }}>
-      <ErrorAlert error={offices.error ?? assignees.error} />
+      <ErrorAlert error={canEdit && (offices.error ?? assignees.error)} />
       <TextField
         size="small"
         fullWidth
         label={`Teilschritt ${number}`}
         value={title}
         onChange={(e) => edit({ title: e.target.value })}
-        helperText={replaces(draft?.title !== undefined && title.trim() !== now.title && draft.from.title !== now.title, `„${now.title}“`)}
-        slotProps={{ htmlInput: { maxLength: 300, readOnly: disabled } }}
+        helperText={replaces("title", `„${now.title}“`)}
+        slotProps={{ htmlInput: { maxLength: 300, readOnly } }}
       />
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "flex-start" }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} inert={!canEdit} sx={{ alignItems: "flex-start" }}>
         {offices.data && assignees.data && (
           <AssigneeSelect
             size="small"
@@ -75,8 +86,8 @@ export function StepEditor({ step, areaId, number, disabled, onSave, onUp, onDow
             offices={offices.data}
             people={withFormer(assignees.data, step.office ? undefined : step.responsible)}
             none="wie die Aufgabe"
-            onChange={(value) => edit({ assignee: { value } })}
-            helperText={replaces(!!draft?.assignee && !same(assignee, now.assignee) && !same(draft.from.assignee, now.assignee), now.assigneeName)}
+            onChange={(value) => edit({ assignee: value })}
+            helperText={replaces("assignee", assigneeName)}
           />
         )}
         <TextField
@@ -86,26 +97,37 @@ export function StepEditor({ step, areaId, number, disabled, onSave, onUp, onDow
           label="Fällig am"
           value={dueDate}
           onChange={(e) => edit({ dueDate: e.target.value })}
-          helperText={replaces(draft?.dueDate !== undefined && dueDate !== now.dueDate && draft.from.dueDate !== now.dueDate, now.dueDate ? formatDate(now.dueDate) : "ohne Frist")}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { readOnly: disabled } }}
+          helperText={replaces("dueDate", now.dueDate ? formatDate(now.dueDate) : "ohne Frist")}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { readOnly } }}
         />
       </Stack>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", justifyContent: "flex-end" }}>
         {changed && (
-          <Button type="submit" disabled={disabled}>
-            Speichern
-          </Button>
+          <>
+            {canEdit && (
+              <Button type="submit" disabled={disabled || !title.trim()}>
+                Speichern
+              </Button>
+            )}
+            <Button color="inherit" disabled={disabled} onClick={() => setDraft(undefined)}>
+              Verwerfen
+            </Button>
+          </>
         )}
-        {/* Disabled while saving, the arrows would lose the focus. */}
-        <IconButton aria-label={`Teilschritt ${number} nach oben`} disabled={!onUp} aria-disabled={disabled} onClick={disabled ? undefined : onUp}>
-          <ArrowUpwardIcon />
-        </IconButton>
-        <IconButton aria-label={`Teilschritt ${number} nach unten`} disabled={!onDown} aria-disabled={disabled} onClick={disabled ? undefined : onDown}>
-          <ArrowDownwardIcon />
-        </IconButton>
-        <IconButton aria-label={`Teilschritt ${number} entfernen`} disabled={disabled} onClick={onDelete}>
-          <DeleteOutlineOutlinedIcon />
-        </IconButton>
+        {editing && (
+          <>
+            {/* Disabled while saving, the arrows would lose the focus. */}
+            <IconButton aria-label={`Teilschritt ${number} nach oben`} disabled={!onUp} aria-disabled={disabled} onClick={disabled ? undefined : onUp}>
+              <ArrowUpwardIcon />
+            </IconButton>
+            <IconButton aria-label={`Teilschritt ${number} nach unten`} disabled={!onDown} aria-disabled={disabled} onClick={disabled ? undefined : onDown}>
+              <ArrowDownwardIcon />
+            </IconButton>
+            <IconButton aria-label={`Teilschritt ${number} entfernen`} disabled={disabled} onClick={onDelete}>
+              <DeleteOutlineOutlinedIcon />
+            </IconButton>
+          </>
+        )}
       </Stack>
     </Stack>
   );

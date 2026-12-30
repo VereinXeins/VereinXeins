@@ -88,7 +88,7 @@ Sommerfest  Halle buchen    Trikots        Zuschuss       Plakat
 - Auswahlfelder, Frist, Labels und Häkchen speichern sofort. Der Titel speichert beim Verlassen des Felds oder mit Enter, die Beschreibung über „Speichern“ (A).
 - Hat jemand anderes inzwischen ein anderes Feld geändert, wird trotzdem gespeichert. Nur bei demselben Feld fragt die App nach (A).
 - Zurück, Escape, das Kreuz und ein Klick daneben schließen das Fenster. Noch nicht gespeicherter Text geht dabei nicht still verloren (A).
-- Der Link auf eine Karte lässt sich weitergeben und öffnet Board und Fenster. Alte Links bleiben gültig.
+- Der Link auf eine Karte lässt sich weitergeben und öffnet die Seite, auf der er kopiert wurde, mit dem Fenster darüber: vom Board aus das Board, von „Start“ oder „Meine Vereinsaufgaben“ aus diese Seite. Alte Links öffnen Board und Fenster und bleiben gültig.
 - Wer die Aufgabe nicht bearbeiten darf, sieht dasselbe Fenster ohne Eingabefelder und kann kommentieren.
 
 **Aussehen (E, nachgetragen am 30.12.2026):** sehr nah an Trello, mit den Farben von VereinXeins und seiner allgemeinen Gestaltung. Wer Trello kennt, findet sich sofort zurecht. Das gilt auch für „Meine Vereinsaufgaben“ und „Privat“, die Einzelheiten stehen in [gestaltung.md](../../gestaltung.md).

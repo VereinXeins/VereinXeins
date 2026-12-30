@@ -16,7 +16,7 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import { dataWhileAllowed, hasErrorCode } from "../../api/errors";
@@ -53,7 +53,15 @@ export function TaskWindow() {
       last.current = karte;
     } else if (last.current) {
       if (document.activeElement === document.body) {
-        findCardLink(document, last.current)?.focus();
+        const link = findCardLink(document, last.current);
+        // The card can be gone, because of a filter or in another tab.
+        const heading = document.querySelector<HTMLElement>("main h1");
+        if (link) {
+          link.focus();
+        } else if (heading) {
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        }
       }
       last.current = undefined;
     }
@@ -77,15 +85,15 @@ const PrivateCard = ({ taskId }: { taskId: string }) => (
   </TaskSpaceProvider>
 );
 
-/** Closes the window, but not over texts that are not saved. */
+// Fields and sections mark what is only on the screen so far.
+const unsaved = () => [...new Set([...document.querySelectorAll<HTMLElement>("[data-unsaved]")].map((field) => field.dataset.unsaved))];
+
+/** Closes the window, but not over changes that are not saved. */
 function useClosing(taskId: string) {
   const router = useRouter();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const closing = useRef(false);
-
-  // Fields mark what is only on the screen so far, also those in dialogs above the window.
-  const unsaved = () => [...new Set([...document.querySelectorAll<HTMLElement>("[data-unsaved]")].map((field) => field.dataset.unsaved))];
 
   const mayLeave = async () => {
     const focused = document.activeElement as HTMLElement | null;
@@ -130,11 +138,14 @@ function Card({ place, taskId }: { place: string; taskId: string }) {
   const { tenantId = "", isPrivate } = useTaskSpace();
   const fullScreen = useMediaQuery((t: Theme) => t.breakpoints.down("md"));
   const query = useQuery(getTaskOptions({ path: { tenantId, taskId } }));
-  const detail = dataWhileAllowed(query);
   const gone = ["not_found", "forbidden", "invalid"].some((code) => hasErrorCode(query.error, code));
+  // What was typed in stays to be copied, and only for that what was last known of the task.
+  const last = gone && query.data && unsaved().length > 0 ? { ...query.data, task: { ...query.data.task, canEdit: false } } : undefined;
+  const detail = dataWhileAllowed(query) ?? last;
   const close = useClosing(taskId);
   // Otherwise a status would have its standard name first.
   const columns = useColumns();
+  const goneAlert = gone && <Alert severity="info">Diese Aufgabe gibt es nicht mehr, oder du darfst sie nicht sehen.</Alert>;
 
   return (
     <Dialog
@@ -161,12 +172,12 @@ function Card({ place, taskId }: { place: string; taskId: string }) {
         </IconButton>
       </Stack>
       {detail && !columns.isLoading ? (
-        <Content detail={detail} error={query.error ?? columns.error} />
+        <Content detail={detail} gone={gone} problem={goneAlert || <ErrorAlert error={query.error ?? columns.error} />} />
       ) : (
         <DialogContent sx={{ py: 4 }}>
           <DialogTitle sx={screenReaderOnly}>Aufgabe</DialogTitle>
           {!query.error && <CircularProgress aria-label="Wird geladen" />}
-          {gone && <Alert severity="info">Diese Aufgabe gibt es nicht mehr, oder du darfst sie nicht sehen.</Alert>}
+          {goneAlert}
           {!gone && query.error && (
             <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
               <ErrorAlert error={query.error} />
@@ -193,7 +204,7 @@ function SaveState({ taskId }: { taskId: string }) {
   );
 }
 
-function Content({ detail, error }: { detail: TaskDetail; error: unknown }) {
+function Content({ detail, gone, problem }: { detail: TaskDetail; gone: boolean; problem: ReactNode }) {
   const { task } = detail;
   const padding = { px: { xs: 2, md: 3 } };
   return (
@@ -208,17 +219,11 @@ function Content({ detail, error }: { detail: TaskDetail; error: unknown }) {
       }}
     >
       <Stack spacing={2} sx={{ gridArea: { md: "head" }, ...padding, pt: { xs: 2, md: 2.5 }, pb: { xs: 2, md: 0 } }}>
-        <ErrorAlert error={error} />
-        {task.canEdit ? (
-          <Title detail={detail} />
-        ) : (
-          <DialogTitle variant="h5" sx={{ p: 0, overflowWrap: "anywhere" }}>
-            {task.title}
-          </DialogTitle>
-        )}
+        {problem}
+        <Title detail={detail} />
         <Labels detail={detail} />
         {!task.area.active && <Alert severity="info">Der Bereich ist deaktiviert. Nur Admins sehen diese Aufgabe noch.</Alert>}
-        {!task.canEdit && (
+        {!task.canEdit && !gone && (
           <Typography variant="body2" color="textSecondary">
             Bearbeiten können diese Aufgabe die Zuständigen, die Person, die sie angelegt hat, und Admins. Du kannst unten einen Kommentar schreiben.
           </Typography>
@@ -226,7 +231,7 @@ function Content({ detail, error }: { detail: TaskDetail; error: unknown }) {
       </Stack>
       {/* borderLeft and borderBlock reset the color at their breakpoint, so it has to be named there again. */}
       <Box sx={{ gridArea: { md: "facts" }, ...padding, py: 2.5, bgcolor: "background.default", borderLeft: { md: 1 }, borderBlock: { xs: 1, md: 0 }, borderColor: { xs: "divider", md: "divider" } }}>
-        <TaskFacts detail={detail} />
+        <TaskFacts detail={detail} gone={gone} />
       </Box>
       <Stack spacing={3} sx={{ gridArea: { md: "main" }, ...padding, py: 2.5 }}>
         <Description detail={detail} />
@@ -249,6 +254,13 @@ function Title({ detail }: { detail: TaskDetail }) {
   const field = useField(detail, ["title"]);
   const { title } = field.value;
   const trimmed = { title: title.trim() };
+  if (!detail.task.canEdit && !field.changed) {
+    return (
+      <DialogTitle variant="h5" sx={{ p: 0, overflowWrap: "anywhere" }}>
+        {detail.task.title}
+      </DialogTitle>
+    );
+  }
   return (
     <div>
       <DialogTitle sx={screenReaderOnly}>{detail.task.title}</DialogTitle>
@@ -267,15 +279,15 @@ function Title({ detail }: { detail: TaskDetail }) {
               field.save(trimmed);
             }
           }
-          if (e.key === "Escape" && field.changed) {
+          if (e.key === "Escape" && field.changed && !field.isPending) {
             e.stopPropagation();
             field.discard();
           }
         }}
-        slotProps={{ htmlInput: { "aria-label": "Titel", maxLength: 300 } }}
+        slotProps={{ htmlInput: { "aria-label": "Titel", maxLength: 300, readOnly: !detail.task.canEdit } }}
         sx={{ ...quiet, display: "flex", "& .MuiInputBase-input": { typography: "h5" } }}
       />
-      <FieldProblem field={field} show={(now) => now.task.title} />
+      <FieldProblem field={field} canEdit={detail.task.canEdit} show={(now) => now.task.title} />
     </div>
   );
 }
@@ -296,7 +308,7 @@ function Labels({ detail }: { detail: TaskDetail }) {
   // Without the list nothing can be chosen, and the saved labels stay.
   const labels = useQuery({ ...listTaskLabelsOptions({ path: { tenantId } }), enabled: task.canEdit });
   const field = useField(detail, ["labelIds"]);
-  if (!task.canEdit || !labels.data) {
+  if ((!task.canEdit && !field.changed) || !labels.data) {
     return (
       <>
         <ErrorAlert error={labels.error} />
@@ -312,8 +324,10 @@ function Labels({ detail }: { detail: TaskDetail }) {
   const known = { labelIds: field.value.labelIds.filter((id) => [...labels.data, ...task.labels].some((l) => l.id === id)) };
   return (
     <Box data-unsaved={field.changed ? "Labels" : undefined} sx={field.value.labelIds.length > 0 ? labelsLikeChips : undefined}>
-      <LabelsSelect size="small" labels={labels.data} own={task.labels} labelIds={field.value.labelIds} canManage={canManageLabels} onChange={(ids) => field.save({ labelIds: ids.toSorted() })} />
-      <FieldProblem field={{ ...field, save: () => field.save(known), replace: () => field.replace(known) }} show={(now) => now.task.labels.map((l) => l.name).join(", ") || "keine Labels"} />
+      <div inert={!task.canEdit}>
+        <LabelsSelect size="small" labels={labels.data} own={task.labels} labelIds={field.value.labelIds} canManage={canManageLabels} onChange={(ids) => field.save({ labelIds: ids.toSorted() })} />
+      </div>
+      <FieldProblem field={{ ...field, save: () => field.save(known), replace: () => field.replace(known) }} canEdit={task.canEdit} show={(now) => now.task.labels.map((l) => l.name).join(", ") || "keine Labels"} />
     </Box>
   );
 }
@@ -322,7 +336,8 @@ function Description({ detail }: { detail: TaskDetail }) {
   const field = useField(detail, ["description"]);
   const { description } = field.value;
   // An unsaved text stays to be copied, even if the right to edit is gone meanwhile.
-  const editable = detail.task.canEdit || field.changed;
+  const { canEdit } = detail.task;
+  const editable = canEdit || field.changed;
   if (!editable && !description) {
     return null;
   }
@@ -337,16 +352,16 @@ function Description({ detail }: { detail: TaskDetail }) {
             data-unsaved={field.changed ? "Beschreibung" : undefined}
             value={description}
             onChange={(e) => field.edit({ description: e.target.value })}
-            slotProps={{ htmlInput: { "aria-label": "Beschreibung", maxLength: 20000 } }}
+            slotProps={{ htmlInput: { "aria-label": "Beschreibung", maxLength: 20000, readOnly: !canEdit } }}
             sx={description ? quiet : { "& .MuiOutlinedInput-root": { bgcolor: "action.hover", px: 1.5, py: 1 } }}
           />
-          <FieldProblem field={field} show={(now) => now.description || "keine Beschreibung"} />
-          {field.changed && !field.error && (
+          <FieldProblem field={field} canEdit={canEdit} show={(now) => now.description || "keine Beschreibung"} />
+          {canEdit && field.changed && !field.error && (
             <Stack direction="row" spacing={1}>
               <Button variant="contained" loading={field.isPending} onClick={() => field.save()}>
                 Speichern
               </Button>
-              <Button color="inherit" onClick={field.discard}>
+              <Button color="inherit" disabled={field.isPending} onClick={field.discard}>
                 Abbrechen
               </Button>
             </Stack>

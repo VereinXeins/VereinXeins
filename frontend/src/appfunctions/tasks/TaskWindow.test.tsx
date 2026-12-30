@@ -2,8 +2,8 @@ import { QueryClient } from "@tanstack/react-query";
 import { createBrowserHistory, createMemoryHistory, RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { Me, MyTask, Office, Task, TaskColumn, TaskDetail, TaskLabel, Tenant, UpdateTaskRequest, UpdateTaskStatusRequest, UserRef } from "../../api/gen";
-import { getTaskQueryKey, listTaskColumnsQueryKey } from "../../api/gen/@tanstack/react-query.gen";
+import type { AddTaskStepRequest, Me, MyTask, Office, OrderTaskStepsRequest, Task, TaskColumn, TaskDetail, TaskLabel, TaskStep, Tenant, UpdateTaskRequest, UpdateTaskStatusRequest, UpdateTaskStepRequest, UserRef } from "../../api/gen";
+import { getTaskQueryKey, listMyTasksQueryKey, listOfficesQueryKey, listTaskColumnsQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
@@ -28,14 +28,16 @@ const detailOf = (change: Partial<Task> = {}, rest: Partial<TaskDetail> = {}): T
   },
   description: "Für das Turnier.", createdBy: ada, createdAt: "2026-12-01T10:00:00Z", comments: [], steps: [], ...rest,
 });
+const step = (id: string, title: string, change: Partial<TaskStep> = {}): TaskStep => ({ id, title, done: false, canCheck: true, ...change });
+const withSteps = (...steps: TaskStep[]) => detailOf({ stepsDone: steps.filter((s) => s.done).length, stepsTotal: steps.length }, { steps });
 const stored = { title: "Halle buchen", description: "Für das Turnier.", areaId: 1, responsibleId: 1, priority: "normal" };
 
 type Failure = { status: number; code: string };
-type Options = { detail?: TaskDetail; access?: Partial<Tenant>; assignees?: Record<number, UserRef[]>; failing?: Record<string, Failure>; columns?: TaskColumn[]; history?: RouterHistory };
+type Options = { detail?: TaskDetail; access?: Partial<Tenant>; assignees?: Record<number, UserRef[]>; failing?: Record<string, Failure>; columns?: TaskColumn[]; /** Ada may only edit while she is in charge. */ onlyInCharge?: boolean; history?: RouterHistory };
 
 // Keeps one task the way the server does: every change needs the current version and raises it.
-function open(address: string, { detail = detailOf(), access = {}, assignees = { 1: [ada, zoe], 2: [ada] }, failing = {}, columns = [], history }: Options = {}) {
-  const server = { detail, failing, running: 0, atOnce: 0, delay: 0 };
+function open(address: string, { detail = detailOf(), access = {}, assignees = { 1: [ada, zoe], 2: [ada] }, failing = {}, columns = [], onlyInCharge = false, history }: Options = {}) {
+  const server = { detail, failing, offices: [jugendwart, kasse], running: 0, atOnce: 0, delay: 0 };
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], appFunctions: ["tasks"], ...access };
   const district: Tenant = { ...tenant, id: "t2", name: "Bezirk Nord", kind: "district" };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant, district], privateTenantId: "p1" };
@@ -48,16 +50,28 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
       const { status, waitingFor } = body as UpdateTaskStatusRequest;
       return change({ status, waitingFor });
     }
+    const { steps } = server.detail;
+    const withSteps = (next: TaskStep[]) => change({ stepsDone: next.filter((s) => s.done).length, stepsTotal: next.length }, { steps: next });
     if (request.method === "PUT" && path.includes("/steps/")) {
-      const { done } = body as { done: boolean };
-      return change({ stepsDone: 1 }, { steps: server.detail.steps.map((s) => (path.endsWith(s.id) ? { ...s, done } : s)) });
+      const { title, done, assignment } = body as UpdateTaskStepRequest;
+      const assigned = assignment && { responsible: people(assignment.responsibleId), office: undefined, dueDate: assignment.dueDate };
+      return withSteps(steps.map((s) => (path.endsWith(s.id) ? { ...s, title, done, ...assigned } : s)));
+    }
+    if (request.method === "PUT" && path.endsWith("/step-order")) {
+      return withSteps((body as OrderTaskStepsRequest).stepIds.map((id) => steps.find((s) => s.id === id)!));
+    }
+    if (request.method === "POST" && path.endsWith("/steps")) {
+      return withSteps([...steps, step(`s${steps.length + 1}`, (body as AddTaskStepRequest).title)]);
+    }
+    if (request.method === "DELETE") {
+      return withSteps(steps.filter((s) => !path.endsWith(s.id)));
     }
     if (request.method === "PUT") {
       const { title, description, areaId, officeId, responsibleId, deputyId, dueDate, priority, labelIds } = body as UpdateTaskRequest;
-      const office = [jugendwart, kasse].find((o) => o.id === officeId);
+      const office = server.offices.find((o) => o.id === officeId);
       return change(
         {
-          title, priority, dueDate, area: areaId === 2 ? senioren : task.area, office: office && { id: office.id, name: office.name }, officeInCharge: !!office && !responsibleId,
+          canEdit: !onlyInCharge || responsibleId === 1, title, priority, dueDate, area: areaId === 2 ? senioren : task.area, office: office && { id: office.id, name: office.name }, officeInCharge: !!office && !responsibleId,
           responsible: people(responsibleId ?? office?.holder?.id), deputy: people(deputyId ?? (responsibleId ? undefined : office?.deputy?.id)),
           labels: labelIds ? labels.filter((l) => labelIds.includes(l.id)).map(({ id, name }) => ({ id, name })) : task.labels,
         },
@@ -67,9 +81,9 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
     if (request.method === "POST") {
       return server.detail;
     }
-    const mine: MyTask = { ...task, id: task.id, tenant: { id: "t1", name: "TTV" }, private: false, deputy: false, role: "responsible", ownSteps: [], task };
+    const mine: MyTask = { ...task, id: task.id, tenant: { id: "t1", name: "TTV" }, private: false, deputy: false, role: "deputy", ownSteps: steps.filter((s) => !s.done), task };
     const fixed: Record<string, unknown> = {
-      "/api/auth/me": me, "/api/my-tasks": [mine], "/areas": [{ ...jugend, version: 1 }, { ...senioren, version: 1 }], "/areas/1/offices": [jugendwart, kasse],
+      "/api/auth/me": me, "/api/my-tasks": [mine], "/areas": [{ ...jugend, version: 1 }, { ...senioren, version: 1 }], "/areas/1/offices": server.offices,
       "/task-assignees": assignees[Number(url.searchParams.get("areaId"))], "/task-labels": labels, "/task-columns": columns, "/tasks": [task],
     };
     return fixed[path] ?? (path === `/tasks/${task.id}` ? server.detail : []);
@@ -79,8 +93,9 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
     vi.fn(async (request: Request) => {
       const url = new URL(request.url);
       const path = url.pathname.replace(/\/api\/tenants\/(t1|p1)/, "");
-      const body: unknown = request.method === "PUT" ? await request.clone().json() : undefined;
-      if (request.method === "PUT") {
+      const writes = request.method !== "GET";
+      const body: unknown = writes && request.method !== "DELETE" ? await request.clone().json() : undefined;
+      if (writes) {
         server.atOnce = Math.max(server.atOnce, ++server.running);
         await new Promise((resolve) => setTimeout(resolve, server.delay));
         server.running--;
@@ -89,8 +104,12 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
         // Later than the task.
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      const outdated = request.method === "PUT" && (body as UpdateTaskRequest).version !== server.detail.task.version;
-      const failure = server.failing[`${request.method} ${path}`] ?? (outdated ? { status: 409, code: "outdated" } : undefined);
+      const { version, title } = (body ?? {}) as Partial<UpdateTaskStepRequest>;
+      const outdated = version !== undefined && version !== server.detail.task.version;
+      // Before the version, like the real one: who may not edit may only tick, and the title has to be the stored one.
+      const onlyTicks = path.includes("/steps/") && server.detail.steps.some((s) => path.endsWith(s.id) && s.title === title);
+      const forbidden = writes && !path.endsWith("/comments") && !server.detail.task.canEdit && !onlyTicks;
+      const failure = server.failing[`${request.method} ${path}`] ?? (forbidden ? { status: 403, code: "forbidden" } : outdated ? { status: 409, code: "outdated" } : undefined);
       const reply = failure ? { code: failure.code, message: "Das ging nicht." } : answer(request, path, url, body);
       return new Response(JSON.stringify(reply), { status: failure?.status ?? 200, headers: { "Content-Type": "application/json" } });
     }),
@@ -121,6 +140,13 @@ const choose = async (name: string, option: string) => {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 };
 const saved = () => screen.findByText("Gespeichert");
+const box = (name: RegExp) => screen.getByRole("checkbox", { name });
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** With the calendar of a mouse user, which needs no second step. */
+const pick = (value: string) => {
+  fireEvent.pointerDown(due(), { pointerType: "mouse" });
+  return type(due(), value);
+};
 /** Someone else saves something, without this window noticing. */
 const meanwhile = ({ change }: ReturnType<typeof open>, ...given: Parameters<ReturnType<typeof open>["change"]>) => change(...given);
 
@@ -467,7 +493,7 @@ describe("description", () => {
 describe("the other fields", () => {
   it.each<[string, () => Promise<void> | boolean, Record<string, unknown>]>([
     ["priority", () => choose("Priorität", "Wichtig"), { priority: "important" }],
-    ["due date", () => type(due(), "2027-01-15"), { dueDate: "2027-01-15" }],
+    ["due date", () => pick("2027-01-15"), { dueDate: "2027-01-15" }],
     ["person", () => choose("Zuständig", "Zoe"), { responsibleId: 2 }],
     ["deputy", () => choose("Vertretung", "Zoe"), { deputyId: 2 }],
     ["nobody", () => choose("Zuständig", "niemand"), { responsibleId: undefined }],
@@ -518,7 +544,7 @@ describe("the other fields", () => {
     fireEvent.blur(title());
     await choose("Priorität", "Wichtig");
     await choose("Priorität", "Sehr wichtig");
-    type(due(), "2027-01-15");
+    pick("2027-01-15");
     expect(screen.getByRole("combobox", { name: "Priorität" })).toHaveTextContent("Sehr wichtig");
     expect(screen.getByText("Wird gespeichert …")).toBeInTheDocument();
     await waitFor(() => expect(server.detail.task).toMatchObject({ title: "Halle mieten", priority: "very_important", dueDate: "2027-01-15", version: 7 }));
@@ -685,6 +711,422 @@ describe("office, person and area", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Trotzdem wechseln" }));
     await waitFor(() => expect(server.detail.task.area.name).toBe("Senioren"));
     expect(await sent()).toEqual([{ title: "Halle buchen", description: "Für das Turnier.", areaId: 2, deputyId: 1, priority: "normal", version: 3 }]);
+  });
+});
+
+describe("steps while others work on them", () => {
+  const two = () => withSteps(step("s1", "Anrufen"), step("s2", "Mailen"));
+  const rename = (from: TaskDetail, id: string, change: Partial<TaskStep>) => ({ steps: from.steps.map((s) => (s.id === id ? { ...s, ...change } : s)) });
+  const editStep = async (number: number, title: string) => {
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    type(screen.getByLabelText(`Teilschritt ${number}`), title);
+    press("Speichern");
+  };
+
+  it("ticks a step that was renamed meanwhile without bringing the old title back", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { title: "Vermieter anrufen" }));
+    fireEvent.click(box(/Anrufen/));
+    await saved();
+    expect(opened.server.detail.steps[0]).toMatchObject({ title: "Vermieter anrufen", done: true });
+    expect(await screen.findByRole("checkbox", { name: /Vermieter anrufen/ })).toBeChecked();
+  });
+
+  it("does so as well for who may only tick", async () => {
+    const detail = two();
+    const opened = open(card, { detail: { ...detail, task: { ...detail.task, canEdit: false } } });
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { title: "Vermieter anrufen" }));
+    fireEvent.click(box(/Anrufen/));
+    await saved();
+    expect(opened.server.detail.steps[0]).toMatchObject({ title: "Vermieter anrufen", done: true });
+  });
+
+  it("renames a step that was ticked meanwhile without taking the tick away", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { done: true }));
+    await editStep(1, "Vermieter anrufen");
+    await saved();
+    expect(opened.server.detail.steps[0]).toMatchObject({ title: "Vermieter anrufen", done: true });
+  });
+
+  it("takes a tick back right after setting it", async () => {
+    const { server } = open(card, { detail: two() });
+    await window_();
+    fireEvent.click(box(/Anrufen/));
+    await waitFor(() => expect(server.detail.steps[0]!.done).toBe(true));
+    await saved();
+    fireEvent.click(box(/Anrufen/));
+    await waitFor(() => expect(server.detail.steps[0]!.done).toBe(false));
+    expect((await sent()).map((b) => b.version)).toEqual([3, 4]);
+    // And without waiting for the first one.
+    server.delay = 30;
+    fireEvent.click(box(/Mailen/));
+    expect(box(/Mailen/)).toBeChecked();
+    fireEvent.click(box(/Mailen/));
+    expect(box(/Mailen/)).not.toBeChecked();
+    await waitFor(() => expect(requests("PUT")).toHaveLength(4));
+    await saved();
+    expect(server.detail.steps[1]!.done).toBe(false);
+    expect(box(/Mailen/)).not.toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not send an old title behind a change that has loaded a new one", async () => {
+    const opened = open(card, { detail: two() });
+    opened.server.delay = 30;
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { title: "Vermieter anrufen" }));
+    type(title(), "Halle mieten");
+    fireEvent.blur(title());
+    fireEvent.click(box(/Anrufen/));
+    await waitFor(() => expect(opened.server.detail.steps[0]!.done).toBe(true));
+    expect(opened.server.detail).toMatchObject({ task: { title: "Halle mieten" }, steps: [{ title: "Vermieter anrufen" }, {}] });
+  });
+
+  it("keeps both ticks when two people tick different steps", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s2", { done: true }));
+    fireEvent.click(box(/Anrufen/));
+    await saved();
+    expect(opened.server.detail.steps.map((s) => s.done)).toEqual([true, true]);
+  });
+
+  it("adds a step although another one was ticked meanwhile", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s2", { done: true }));
+    type(screen.getByRole("textbox", { name: "Neuer Teilschritt" }), "Kuchen backen");
+    press("Hinzufügen");
+    await saved();
+    expect(opened.server.detail.steps.map((s) => [s.title, s.done])).toEqual([["Anrufen", false], ["Mailen", true], ["Kuchen backen", false]]);
+  });
+
+  it("asks when somebody else has renamed the same step, and replaces it the second time", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { title: "Vermieter anrufen" }));
+    await editStep(1, "Hausmeister anrufen");
+    expect(await screen.findByText(/inzwischen jemand anderes geändert/)).toBeInTheDocument();
+    expect(opened.server.detail.steps[0]!.title).toBe("Vermieter anrufen");
+    expect(screen.getByLabelText("Teilschritt 1")).toHaveValue("Hausmeister anrufen");
+    expect(await screen.findByText(/Jetzt gespeichert: „Vermieter anrufen“/)).toBeInTheDocument();
+    press("Speichern");
+    await waitFor(() => expect(opened.server.detail.steps[0]!.title).toBe("Hausmeister anrufen"));
+  });
+
+  it("changes the due date of a step without touching who somebody else has put in charge", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { responsible: { ...zoe, hasAccess: true } }));
+    type(screen.getAllByLabelText("Fällig am")[0]!, "2027-01-15");
+    press("Speichern");
+    await saved();
+    expect(opened.server.detail.steps[0]).toMatchObject({ responsible: { id: 2 }, dueDate: "2027-01-15" });
+  });
+
+  it("removes a step only as it was shown", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const opened = open(card, { detail: two() });
+    await window_();
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    meanwhile(opened, {}, rename(opened.server.detail, "s1", { title: "Vermieter anrufen" }));
+    press("Teilschritt 1 entfernen");
+    expect(await screen.findByText(/inzwischen jemand anderes geändert/)).toBeInTheDocument();
+    expect(requests("DELETE")).toHaveLength(0);
+    expect(await screen.findByLabelText("Teilschritt 1")).toHaveValue("Vermieter anrufen");
+    press("Teilschritt 1 entfernen");
+    await waitFor(() => expect(opened.server.detail.steps.map((s) => s.id)).toEqual(["s2"]));
+  });
+
+  it("sorts although a step was ticked meanwhile, but not if there is a new one", async () => {
+    const opened = open(card, { detail: two() });
+    await window_();
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    meanwhile(opened, {}, rename(opened.server.detail, "s2", { done: true }));
+    press("Teilschritt 2 nach oben");
+    await saved();
+    expect(opened.server.detail.steps.map((s) => [s.id, s.done])).toEqual([["s2", true], ["s1", false]]);
+    meanwhile(opened, {}, { steps: [...opened.server.detail.steps, step("s3", "Neu")] });
+    press("Teilschritt 2 nach oben");
+    expect(await screen.findByText(/inzwischen jemand anderes geändert/)).toBeInTheDocument();
+    expect(opened.server.detail.steps.map((s) => s.id)).toEqual(["s2", "s1", "s3"]);
+  });
+
+  it("asks before finishing if somebody else has added an open step", async () => {
+    const opened = open(card, { detail: withSteps(step("s1", "Anrufen", { done: true })) });
+    await window_();
+    meanwhile(opened, { stepsTotal: 2 }, { steps: [...opened.server.detail.steps, step("s2", "Neu")] });
+    press("Aufgabe erledigt");
+    expect(await screen.findByText("Ein Teilschritt ist noch offen.")).toBeInTheDocument();
+    expect(opened.server.detail.task.status).toBe("open");
+  });
+
+  it("gives the own tasks of all clubs the new titles and dates with the answer", async () => {
+    const { queryClient, server } = open("/meine-aufgaben?karte=t1.a1", { detail: two() });
+    await window_();
+    await waitFor(() => expect(queryClient.getQueryCache().findAll({ queryKey: listMyTasksQueryKey() }).some((q) => q.state.data)).toBe(true));
+    server.failing = { "GET /api/my-tasks": { status: 500, code: "internal" } };
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    type(screen.getByLabelText("Teilschritt 1"), "Vermieter anrufen");
+    type(screen.getAllByLabelText("Fällig am")[0]!, "2027-01-15");
+    press("Speichern");
+    await saved();
+    const [mine] = queryClient.getQueriesData<MyTask[]>({ queryKey: listMyTasksQueryKey() }).flatMap(([, tasks]) => tasks ?? []);
+    expect(mine).toMatchObject({ nextDue: "2027-01-15", ownSteps: [{ title: "Vermieter anrufen" }, { title: "Mailen" }] });
+  });
+});
+
+describe("a changed step", () => {
+  it("stays open after „Fertig“ until it is saved or discarded", async () => {
+    const { server } = open(card, { detail: withSteps(step("s1", "Anrufen"), step("s2", "Mailen")) });
+    await window_();
+    press("Teilschritte ändern");
+    type(screen.getByLabelText("Teilschritt 1"), "Vermieter anrufen");
+    type(screen.getByLabelText("Teilschritt 2"), "");
+    press("Fertig");
+    // One without a title can only be discarded.
+    const [first, second] = screen.getAllByRole("button", { name: "Speichern" });
+    expect(second).toBeDisabled();
+    fireEvent.click(screen.getAllByRole("button", { name: "Verwerfen" })[1]!);
+    expect(await screen.findByRole("checkbox", { name: /Mailen/ })).toBeInTheDocument();
+    fireEvent.click(first!);
+    expect(await screen.findByRole("checkbox", { name: /Vermieter anrufen/ })).toBeInTheDocument();
+    expect(server.detail.steps.map((s) => s.title)).toEqual(["Vermieter anrufen", "Mailen"]);
+  });
+});
+
+describe("closing right after a change", () => {
+  const steps = () => withSteps(step("s1", "Anrufen"), step("s2", "Mailen"));
+  const broken = { status: 500, code: "internal" };
+
+  it.each<[string, string, () => void | Promise<void>, string]>([
+    ["a tick", "PUT /tasks/a1/steps/s1", () => { fireEvent.click(box(/Anrufen/)); }, "Teilschritte"],
+    ["a new order", "PUT /tasks/a1/step-order", () => { press("Teilschritte ändern"); press("Teilschritt 2 nach oben"); }, "Teilschritte"],
+    ["a removed step", "DELETE /tasks/a1/steps/s1", () => { press("Teilschritte ändern"); press("Teilschritt 1 entfernen"); }, "Teilschritte"],
+    ["a status", "PUT /tasks/a1/status", () => choose("Status", "In Arbeit"), "Status"],
+  ])("asks when %s could not be saved", async (_, request, act, name) => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { server } = open(card, { detail: steps(), failing: { [request]: broken } });
+    server.delay = 30;
+    await window_();
+    await act();
+    confirm.mockClear().mockReturnValue(false);
+    press("Schließen");
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(confirm.mock.calls[0]![0]).toContain(name);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Das ging nicht.");
+  });
+
+  it("asks when a change takes too long to wait for", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { server } = open(card, { detail: steps() });
+    server.delay = 3000;
+    await window_();
+    fireEvent.click(box(/Anrufen/));
+    press("Schließen");
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1), { timeout: 2800 });
+    expect(confirm.mock.calls[0]![0]).toContain("Teilschritte");
+  });
+
+  it("does not forget a failed tick because a later one was saved", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { server } = open(card, { detail: steps(), failing: { "PUT /tasks/a1/steps/s1": broken } });
+    server.delay = 30;
+    await window_();
+    fireEvent.click(box(/Anrufen/));
+    fireEvent.click(box(/Mailen/));
+    await waitFor(() => expect(server.detail.steps[1]!.done).toBe(true));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Das ging nicht.");
+    press("Schließen");
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+
+    server.failing = {};
+    fireEvent.click(box(/Anrufen/));
+    await waitFor(() => expect(server.detail.steps[0]!.done).toBe(true));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    press("Schließen");
+    await closed();
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not lose a status that waits behind another change", async () => {
+    const { server } = open(card);
+    server.delay = 60;
+    await window_();
+    type(title(), "Halle mieten");
+    fireEvent.blur(title());
+    press("Aufgabe erledigt");
+    press("Schließen");
+    await closed();
+    expect(server.detail.task).toMatchObject({ title: "Halle mieten", status: "done" });
+  });
+});
+
+describe("handing the task over", () => {
+  const handOver = async () => {
+    fireEvent.mouseDown(await within(screen.getByRole("region", { name: "Eckdaten" })).findByRole("combobox", { name: "Zuständig" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Zoe" }));
+  };
+
+  it("says that it can no longer be edited and puts the focus there", async () => {
+    open(card, { onlyInCharge: true });
+    await window_();
+    (await combobox("Zuständig")).focus();
+    await handOver();
+    const notice = await screen.findByText(/Die Aufgabe ist übergeben/);
+    expect(notice.closest("[role=alert]")).toBeInTheDocument();
+    await waitFor(() => expect(notice.closest("[role=alert]")).toHaveFocus());
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("does not say so to who never could", async () => {
+    open(card, { detail: detailOf({ canEdit: false }) });
+    await window_();
+    expect(screen.queryByText(/übergeben/)).not.toBeInTheDocument();
+  });
+
+  it("keeps a half-typed new step, a changed step and the description", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    open(card, { detail: withSteps(step("s1", "Anrufen"), step("s2", "Mailen")), onlyInCharge: true });
+    await window_();
+    type(description(), "Noch nicht fertig");
+    type(screen.getByRole("textbox", { name: "Neuer Teilschritt" }), "Kuchen");
+    press("Teilschritte ändern");
+    type(screen.getByLabelText("Teilschritt 1"), "Vermieter anrufen");
+    await handOver();
+    await screen.findByText(/Die Aufgabe ist übergeben/);
+    expect(description()).toHaveValue("Noch nicht fertig");
+    expect(screen.getByRole("textbox", { name: "Neuer Teilschritt" })).toHaveValue("Kuchen");
+    expect(screen.getByLabelText("Teilschritt 1")).toHaveValue("Vermieter anrufen");
+    expect(screen.queryByLabelText("Teilschritt 2")).not.toBeInTheDocument();
+    // Nothing that could not work any more.
+    for (const name of ["Speichern", "Hinzufügen", "Teilschritte ändern", "Fertig"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    press("Schließen");
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    for (const name of ["Beschreibung", "Neuer Teilschritt", "Teilschritt 1"]) {
+      expect(confirm.mock.calls[0]![0]).toContain(name);
+    }
+  });
+
+  it("shows what was chosen after it and why it is not saved", async () => {
+    const { server } = open(card, { onlyInCharge: true });
+    server.delay = 30;
+    await window_();
+    await handOver();
+    pick("2027-01-15");
+    await choose("Priorität", "Wichtig");
+    type(title(), "Halle mieten");
+    fireEvent.blur(title());
+    await waitFor(() => expect(screen.getAllByText("Das ging nicht.")).toHaveLength(3));
+    expect(due()).toHaveValue("2027-01-15");
+    expect(screen.getByRole("combobox", { name: "Priorität", hidden: true })).toHaveTextContent("Wichtig");
+    expect(title()).toHaveValue("Halle mieten");
+    expect(screen.queryByRole("button", { name: "Noch einmal versuchen" })).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole("button", { name: "Verwerfen" })) {
+      fireEvent.click(button);
+    }
+    expect(within(screen.getByRole("dialog")).getByText("ohne Frist")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Titel" })).not.toBeInTheDocument();
+  });
+
+  it("shows that a status chosen after it is not saved", async () => {
+    const { server } = open(card, { onlyInCharge: true });
+    server.delay = 30;
+    await window_();
+    await handOver();
+    await choose("Status", "In Arbeit");
+    await screen.findByText(/Die Aufgabe ist übergeben/);
+    expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+  });
+
+  it("keeps a text whose task is gone, so that it can be copied", async () => {
+    const { server } = open(card);
+    await window_();
+    type(description(), "Noch nicht fertig");
+    server.failing = { "PUT /tasks/a1": { status: 404, code: "not_found" }, "GET /tasks/a1": { status: 404, code: "not_found" } };
+    press("Speichern");
+    expect(await screen.findByText(/Diese Aufgabe gibt es nicht mehr/)).toBeInTheDocument();
+    expect(description()).toHaveValue("Noch nicht fertig");
+    expect(screen.queryByText(/übergeben/)).not.toBeInTheDocument();
+  });
+
+  it("shows nothing of a task that is gone if everything was saved", async () => {
+    const { server, queryClient } = open(card);
+    await window_();
+    server.failing = { "GET /tasks/a1": { status: 404, code: "not_found" } };
+    await act(() => queryClient.invalidateQueries({ queryKey: getTaskQueryKey({ path: { tenantId: "t1", taskId: "a1" } }) }));
+    expect(await screen.findByText(/Diese Aufgabe gibt es nicht mehr/)).toBeInTheDocument();
+    expect(screen.queryByText("Für das Turnier.")).not.toBeInTheDocument();
+  });
+});
+
+describe("small things", () => {
+  it("names only the office of a finished task", async () => {
+    open(card, { detail: detailOf({ status: "done", office: { id: 7, name: "Jugendwart" }, officeInCharge: true, responsible: undefined }) });
+    await window_();
+    expect(await combobox("Zuständig")).toHaveTextContent("Jugendwart");
+    expect(screen.queryByText(/Zoe|Max/)).not.toBeInTheDocument();
+  });
+
+  it("cannot take a description back that is on its way", async () => {
+    const { server } = open(card);
+    server.delay = 50;
+    await window_();
+    type(description(), "Für zwei Turniere.");
+    press("Speichern");
+    expect(await screen.findByText("Wird gespeichert …")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeDisabled();
+    await saved();
+  });
+
+  it.each<[string, Office["deputy"], Office["deputy"]]>([["has just got", undefined, max], ["has just lost", max, undefined]])("does not store the deputy an office %s", async (_, before, after) => {
+    const detail = (deputy: Office["deputy"]) => detailOf({ office: { id: 8, name: "Kasse" }, officeInCharge: true, responsible: { ...zoe, hasAccess: true }, deputy: deputy && { ...deputy, hasAccess: true } });
+    const { server, queryClient } = open(card, { detail: detail(before) });
+    server.offices = [jugendwart, { ...kasse, deputy: before }];
+    await window_();
+    await combobox("Zuständig");
+    server.offices = [jugendwart, { ...kasse, deputy: after }];
+    server.detail = detail(after);
+    // Only one of the two has been loaded again.
+    await act(() => queryClient.invalidateQueries({ queryKey: after ? getTaskQueryKey({ path: { tenantId: "t1", taskId: "a1" } }) : listOfficesQueryKey({ path: { tenantId: "t1", areaId: 1 } }) }));
+    await choose("Priorität", "Wichtig");
+    await saved();
+    expect((await sent())[0]).toMatchObject({ officeId: 8 });
+    expect((await sent())[0]).not.toHaveProperty("deputyId");
+  });
+
+  it("does not save the dates that pass by on a touch screen", async () => {
+    open(card);
+    await window_();
+    fireEvent.pointerDown(due(), { pointerType: "touch" });
+    type(due(), "2027-01-14");
+    type(due(), "2027-01-15");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests("PUT")).toHaveLength(0);
+    fireEvent.blur(due());
+    await saved();
+    expect((await sent()).map((b) => b.dueDate)).toEqual(["2027-01-15"]);
+  });
+
+  it("puts the focus on the heading of the page if the card is not there any more", async () => {
+    open(`${board}?frist=overdue`, { detail: detailOf({ dueDate: "2026-01-01" }) });
+    const link = await screen.findByRole("link", { name: "Halle buchen" });
+    link.focus();
+    fireEvent.click(link);
+    await window_();
+    pick("2099-01-15");
+    await saved();
+    press("Schließen");
+    await closed();
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Halle buchen" })).not.toBeInTheDocument());
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 });
 

@@ -108,9 +108,10 @@ Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder
 
 - **Aufbau:** oben eine schmale Navy-Leiste mit dem Verein oder „Privat“, dem Stand des Speicherns und dem Kreuz. Links Titel, Labels, Beschreibung, Teilschritte und Kommentare, jeder Abschnitt mit Icon (`Section`). Rechts auf `background.default` die Eckdaten: Status, Zuständig, Vertretung, Frist, Priorität, Bereich, Angelegt. Unter `md` füllt das Fenster den Bildschirm, und die Eckdaten stehen zwischen Labels und Beschreibung.
 - **Felder:** Titel, Labels und Beschreibung sehen aus wie Text und zeigen ihren Rahmen erst beim Überfahren und beim Fokus. Knöpfe zum Speichern oder Senden erscheinen erst, wenn etwas eingegeben ist.
-- **Speichern:** Auswahlfelder, Labels und Häkchen speichern sofort, Titel und ein getipptes Datum mit Enter oder beim Verlassen, die Beschreibung über „Speichern“. Die Leiste meldet „Wird gespeichert …“ und „Gespeichert“, auch für Screenreader. Fehler und Rückfragen stehen direkt unter ihrem Feld, die Eingabe bleibt stehen.
-- **Schließen:** mit Kreuz, Escape, Zurück oder einem Klick daneben. Bei nicht gespeicherten Eingaben fragt das Fenster und nennt sie. Der Fokus kehrt zur Karte zurück. Beim Öffnen liegt er auf dem Fenster, nicht in einem Feld, damit auf dem Handy keine Tastatur aufgeht.
-- **Ohne Recht zum Bearbeiten:** dasselbe Fenster mit Text statt Feldern; kommentieren geht.
+- **Speichern:** Auswahlfelder, Labels und Häkchen speichern sofort, der Titel mit Enter oder beim Verlassen, die Beschreibung über „Speichern“. Ein Datum speichert mit Enter oder beim Verlassen, weil beim Tippen und am Handy beim Drehen der Räder andere Daten vorbeikommen; nur ein Mausklick im Kalender speichert sofort. Die Leiste meldet „Wird gespeichert …“ und „Gespeichert“, auch für Screenreader. Fehler und Rückfragen stehen direkt unter ihrem Feld, die Eingabe bleibt stehen.
+- **Schließen:** mit Kreuz, Escape, Zurück oder einem Klick daneben. Bei nicht gespeicherten Eingaben fragt das Fenster und nennt sie, auch bei einem gescheiterten Häkchen oder Status. Der Fokus kehrt zur Karte zurück, und wenn es sie auf der Seite nicht mehr gibt, zur Überschrift der Seite. Beim Öffnen liegt er auf dem Fenster, nicht in einem Feld, damit auf dem Handy keine Tastatur aufgeht.
+- **Ohne Recht zum Bearbeiten:** dasselbe Fenster mit Text statt Feldern; kommentieren geht. Wer eine Aufgabe übergibt und sie danach nicht mehr bearbeiten darf, liest das bei „Zuständig“. Was noch nicht gespeichert war, bleibt zum Kopieren stehen und lässt sich nur noch verwerfen. Dasselbe gilt, wenn es die Aufgabe nicht mehr gibt.
+- **Erledigte Aufgaben eines Amts** nennen nur das Amt, nicht wer es heute innehat.
 
 ## Logo
 

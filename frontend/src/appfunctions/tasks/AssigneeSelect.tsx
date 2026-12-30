@@ -13,7 +13,7 @@ type Props = {
   people: UserRef[];
   none: string;
   onChange: (value: Assignee) => void;
-  helperText?: string;
+  helperText?: string | false;
   size?: "small";
 };
 

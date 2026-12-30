@@ -7,7 +7,7 @@ import Typography from "@mui/material/Typography";
 
 import type { Area, Office, Task, TaskLabel, TaskLabelRef, TaskPriority, UserRef } from "../../api/gen";
 import { AssigneeSelect } from "./AssigneeSelect";
-import { priorityLabel } from "./labels";
+import { isClosed, priorityLabel } from "./labels";
 import { assign, inChargeOf, isSamePerson, type People } from "./people";
 import { withFormer } from "./queries";
 
@@ -50,6 +50,8 @@ export function PeopleFields({ people, offices, persons, task, onChange, size }:
   const responsible = persons.find((p) => p.id === people.responsibleId) ?? task?.responsible;
   const samePerson = isSamePerson(people);
   const former = task?.officeInCharge ? undefined : task;
+  // Who holds the office today need not be who took care of a finished task.
+  const closed = !!task && isClosed(task.status);
 
   return (
     <>
@@ -61,7 +63,7 @@ export function PeopleFields({ people, offices, persons, task, onChange, size }:
         people={withFormer(persons, former?.responsible)}
         none="niemand"
         onChange={(chosen) => onChange(assign(people, chosen, offices))}
-        helperText={office && `Zurzeit ${office.holder?.displayName ?? "unbesetzt"}${standIn ? `, Vertretung ${standIn.displayName}` : ""}. Nach einem Amtswechsel ist es, wer das Amt dann hat.`}
+        helperText={office && !closed && `Zurzeit ${office.holder?.displayName ?? "unbesetzt"}${standIn ? `, Vertretung ${standIn.displayName}` : ""}. Nach einem Amtswechsel ist es, wer das Amt dann hat.`}
       />
       {!office && (
         <TextField
@@ -96,7 +98,7 @@ export function PeopleFields({ people, offices, persons, task, onChange, size }:
           </Button>
         </Typography>
       )}
-      {withoutAccess.length > 0 && (
+      {!closed && withoutAccess.length > 0 && (
         <Alert severity="info" sx={{ gridColumn: "1 / -1" }}>
           Ohne Zugang zum Bereich: {withoutAccess.map((p) => p.displayName).join(", ")}. Admins können den Zugang unter „Konten“ geben.
         </Alert>

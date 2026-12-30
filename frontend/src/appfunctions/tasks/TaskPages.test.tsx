@@ -269,10 +269,10 @@ describe("steps, status and comments in the window", () => {
     expect(await saveStep(row)).toEqual({ version: 3, title: "Anrufen", done: false, assignment: { officeId: 7, dueDate: "2027-01-15" } });
   });
 
-  it("sends the stored assignment along with a new title", async () => {
+  it("leaves the stored assignment to the server with a new title", async () => {
     const row = await arrange(withStep({ office: { id: 7, name: "Jugendwart" }, responsible: { ...zoe, hasAccess: true }, dueDate: "2027-01-15" }));
     fireEvent.change(row.getByLabelText("Teilschritt 2"), { target: { value: "Mailen" } });
-    expect(await saveStep(row)).toEqual({ version: 3, title: "Mailen", done: false, assignment: { officeId: 7, dueDate: "2027-01-15" } });
+    expect(await saveStep(row)).toEqual({ version: 3, title: "Mailen", done: false });
   });
 
   it("clears person and date with an empty assignment", async () => {
@@ -318,7 +318,7 @@ describe("steps, status and comments in the window", () => {
   });
 
   it("offers finishing the task once all steps are done", async () => {
-    open("/vereine/t1/aufgaben/a1", { single: { ...detail, steps: [detail.steps[0]!] } });
+    open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, stepsTotal: 1 }, steps: [detail.steps[0]!] } });
     expect(await screen.findByText("Alle Teilschritte sind erledigt.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Aufgabe abschließen" }));
     await waitFor(async () => expect(await sent("PUT")).toEqual({ version: 3, status: "done" }));
