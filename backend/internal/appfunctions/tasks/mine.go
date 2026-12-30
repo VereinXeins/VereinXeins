@@ -28,6 +28,7 @@ type OwnTask struct {
 	// OwnSteps are the open steps the account should see with the task.
 	OwnSteps []Step
 	NextDue  *time.Time
+	Private  bool
 }
 
 // ownTask takes the people of the task apart from t, which does not name them once a task of an office is closed.
@@ -67,6 +68,8 @@ type MineOptions struct {
 	DueFrom, DueTo *time.Time
 	// ClosedSince also returns tasks closed on this day or later.
 	ClosedSince *time.Time
+	// IncludePrivate also returns the tasks in the private space of the account.
+	IncludePrivate bool
 }
 
 func (o MineOptions) dueWithin(due *time.Time) bool {
@@ -81,9 +84,13 @@ func (s *Service) Mine(ctx context.Context, a access.Account, opts MineOptions) 
 	if opts.DueFrom != nil && opts.DueTo != nil && opts.DueTo.Before(*opts.DueFrom) {
 		return nil, apperr.Invalid("Das Ende des Zeitraums liegt vor dem Anfang.")
 	}
+	spaces := a.Memberships
+	if opts.IncludePrivate && a.Private != nil {
+		spaces = append(slices.Clone(spaces), *a.Private)
+	}
 	var out []OwnTask
-	for _, m := range a.Memberships {
-		p, err := a.In(m.TenantID)
+	for _, m := range spaces {
+		p, err := a.InWithPrivate(m.TenantID)
 		if err != nil {
 			return nil, err
 		}
@@ -93,7 +100,7 @@ func (s *Service) Mine(ctx context.Context, a access.Account, opts MineOptions) 
 		err = database.InTenantSnapshot(ctx, s.pool, m.TenantID, func(q *store.Queries) error {
 			own, err := ownTasks(ctx, q, p, opts)
 			for _, t := range own {
-				t.Tenant = m
+				t.Tenant, t.Private = m, p.Private
 				out = append(out, t)
 			}
 			return err

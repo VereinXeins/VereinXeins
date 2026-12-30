@@ -165,7 +165,12 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 		return nil, err
 	}
 	var out []Person
-	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
+		if p.Private {
+			if areaID, err = privateArea(ctx, q, p); err != nil {
+				return err
+			}
+		}
 		area, err := access.RequireArea(ctx, q, p, areaID, PermManage)
 		if err != nil {
 			return err
@@ -186,12 +191,13 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 
 type Input struct {
 	Title, Description string
-	AreaID             int64
-	OfficeID           *int64
-	ResponsibleID      *int64
-	DeputyID           *int64
-	DueDate            *time.Time
-	Priority           Priority
+	// AreaID is 0 if the request leaves it out, which only a private space accepts.
+	AreaID        int64
+	OfficeID      *int64
+	ResponsibleID *int64
+	DeputyID      *int64
+	DueDate       *time.Time
+	Priority      Priority
 	// Status is for creating only and open if left out.
 	Status Status
 	// LabelIDs nil leaves the labels as they are.
@@ -202,10 +208,6 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 	if err := require(p, PermCreate, PermManage); err != nil {
 		return Detail{}, err
 	}
-	in, err := normalize(in)
-	if err != nil {
-		return Detail{}, err
-	}
 	in.LabelIDs = uniqueIDs(in.LabelIDs)
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -213,6 +215,10 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 	}
 	var out Detail
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		in, err := normalize(ctx, q, p, in)
+		if err != nil {
+			return err
+		}
 		if err := checkReferences(ctx, q, p, nil, in); err != nil {
 			return err
 		}
@@ -250,7 +256,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		return err
 	}
 	return s.change(ctx, p, id, func(q *store.Queries, before Task) error {
-		in, err := normalize(in)
+		in, err := normalize(ctx, q, p, in)
 		if err != nil {
 			return err
 		}
@@ -454,10 +460,17 @@ func canAllTakeOver(ctx context.Context, q *store.Queries, p access.Principal, a
 	return true, nil
 }
 
-func normalize(in Input) (Input, error) {
+func normalize(ctx context.Context, q *store.Queries, p access.Principal, in Input) (Input, error) {
+	in, err := in.keepPrivate(ctx, q, p)
+	if err != nil {
+		return Input{}, err
+	}
 	in.Title, in.Description = strings.TrimSpace(in.Title), strings.TrimSpace(in.Description)
 	if in.Title == "" {
 		return Input{}, apperr.Invalid("Bitte einen Titel angeben.")
+	}
+	if in.AreaID == 0 {
+		return Input{}, apperr.Invalid("Bitte einen Bereich wählen.")
 	}
 	if in.ResponsibleID != nil && equal(in.ResponsibleID, in.DeputyID) {
 		return Input{}, apperr.Invalid("Verantwortliche Person und Vertretung müssen verschieden sein.")

@@ -220,7 +220,7 @@ func TestStepOfficesBlockMoving(t *testing.T) {
 	task = addAssignedStep(e.admin, task, "Plakat", api.TaskStepAssignment{ResponsibleId: &e.maxID})
 
 	move := updateOfTask(task)
-	move.AreaId, move.ResponsibleId = e.seniors.Id, nil
+	move.AreaId, move.ResponsibleId = &e.seniors.Id, nil
 	var refused api.Error
 	status := e.admin.do("PUT", taskPath(task, ""), move, &refused)
 	if want := "Der Teilschritt „Halle“ gehört zu einem Amt des bisherigen Bereichs. Bitte ordne ihn zuerst neu zu."; status != http.StatusBadRequest || refused.Message != want {

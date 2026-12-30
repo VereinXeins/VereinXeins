@@ -219,6 +219,7 @@ type Tenant struct {
 	SetupFinished     bool
 	SetupVersion      int64
 	PermissionsSeeded bool
+	OwnerID           *int64
 }
 
 type TenantChannel struct {

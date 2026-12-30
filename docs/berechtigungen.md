@@ -116,6 +116,18 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 - Wer das Ressort verliert, sieht den Durchgang sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
 - Fällt die verantwortliche Person aus, kann jede Person aus dem verantwortlichen Ressort die Verantwortung übernehmen, solange der Durchgang läuft. Die App prüft nicht, ob jemand wirklich ausgefallen ist; die Übernahme steht im Protokoll.
 
+### Privater Raum
+
+Jedes Konto, das sich anmelden kann, kann einen privaten Raum für eigene Aufgaben haben ([ADR-0020](adr/0020-privater-raum.md)). Er entsteht erst auf Anforderung (`POST /api/private-space`), höchstens einer je Konto.
+
+- Nur das Konto, dem er gehört, kommt hinein. Alle anderen, auch Admins und Betreiber, bekommen dieselbe Antwort wie bei einem unbekannten Verein (403).
+- Dort gehen nur Aufgaben mit allem, was dazugehört. Alles andere (Mitglieder, Konten, Protokoll und so weiter) antwortet auch dem Eigentümer mit 403.
+- Die eigene Person ist immer zuständig. Bereich, Amt, Verantwortliche und Vertretung aus einer Anfrage gelten nicht, auch nicht bei Teilschritten; Fristen schon.
+- Er zählt nirgends mit: nicht bei den eigenen Vereinen, nicht in der Übersicht, nicht bei den Betreibern und nicht bei der Frage, ob ein Konto noch zu einem anderen Verein gehört.
+- `/api/my-tasks` nennt private Aufgaben nur mit `includePrivate=true` und kennzeichnet sie mit `private`.
+- Er berechtigt nicht zur Anmeldung. Wer in keinem Verein mehr ist, kommt auch an Privates nicht mehr heran; es bleibt gespeichert und ist wieder da, sobald ein Verein die Person aufnimmt. Betreiber brauchen keinen Verein.
+- Wer das Passwort eines Kontos zurücksetzen darf, könnte sich damit anmelden und Privates lesen. Das ist bewusst hingenommen.
+
 ### Betreiber
 
 Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandanten, sehen aber keine Vereinsdaten, solange sie nicht selbst Mitglied sind. Das Konto der Ersteinrichtung ist Betreiber und Admin des ersten Vereins. Weitere Betreiber lassen sich in der App nicht ernennen. In der Oberfläche arbeiten sie im Admin-Bereich (`/betrieb`), der von den Vereinen getrennt ist; den Knopf dorthin sehen nur sie.
@@ -164,6 +176,8 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Labels anlegen, umbenennen, zusammenführen, löschen | `tasks.labels` | – | – |
 | Labels einer Aufgabe setzen | wie Aufgaben bearbeiten | – | – |
 | Eigene Aufgaben über alle Vereine (`/api/my-tasks`; offene, mit `closedSince` auch abgeschlossene) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
+| Privaten Raum anlegen (`/api/private-space`), eigene private Aufgaben (`/api/my-tasks` mit `includePrivate`) | Mitglied | nur Betreiber | – |
+| Aufgaben und Labels im privaten Raum | gehört zu keinem Verein: nur der Eigentümer | – | – |
 | Umfragen lesen | Mitglied: eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen | ein eigenes Ressort mit `surveys.create`, nur für dieses | – | – |
@@ -183,9 +197,9 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 - Das Profilbild sieht nur die Person selbst, auch Admins und Betreiber nicht. Alle anderen sehen die Initialen.
 - Änderungen am eigenen Profil stehen im Betriebsprotokoll, ohne Namen und ohne Bild.
 - Legt ein Admin ein Konto mit einer schon bekannten Adresse an, wird das vorhandene Konto aufgenommen. Name und Passwort bleiben, wie sie sind.
-- Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
+- Gehört ein Konto auch zu einem anderen Verein (ein privater Raum ist keiner) oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.
-- „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat.
+- „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat; ein privater Raum zählt dabei nicht.
 - Ein deaktivierter Bereich verschwindet sofort für alle, die ihn nur zugeordnet haben. Wer `areas.manage` hat, sieht ihn weiter und kann ihn reaktivieren; Admins sehen ihn unter „Konten“, um Zuordnungen zu pflegen.
 
 ## Offen für die nächsten Fachbereiche

@@ -25,6 +25,7 @@ func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObj
 	}
 	list, err := h.svc.Mine(ctx, a, MineOptions{
 		DueFrom: dayFromAPI(req.Params.DueFrom), DueTo: dayFromAPI(req.Params.DueTo), ClosedSince: dayFromAPI(req.Params.ClosedSince),
+		IncludePrivate: req.Params.IncludePrivate != nil && *req.Params.IncludePrivate,
 	})
 	if err != nil {
 		return nil, err
@@ -37,7 +38,7 @@ func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObj
 			steps = append(steps, stepToAPI(s))
 		}
 		out = append(out, api.MyTask{
-			OwnSteps: steps, NextDue: dayToAPI(t.NextDue),
+			OwnSteps: steps, NextDue: dayToAPI(t.NextDue), Private: t.Private,
 			Id: t.ID, Tenant: api.TaskTenant{Id: t.Tenant.TenantID, Name: t.Tenant.Name}, Area: areaToAPI(t.Area), Title: t.Title,
 			Status: api.TaskStatus(t.Status), Priority: api.TaskPriority(t.Priority), DueDate: dayToAPI(t.DueDate),
 			Deputy: t.Role == RoleDeputy, Role: api.MyTaskRole(t.Role), Task: taskToAPI(t.Task), WaitingFor: t.WaitingFor, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
@@ -47,7 +48,7 @@ func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObj
 }
 
 func (h *Handler) ListTasks(ctx context.Context, req api.ListTasksRequestObject) (api.ListTasksResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +64,7 @@ func (h *Handler) ListTasks(ctx context.Context, req api.ListTasksRequestObject)
 }
 
 func (h *Handler) ListTaskAssignees(ctx context.Context, req api.ListTaskAssigneesRequestObject) (api.ListTaskAssigneesResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +80,7 @@ func (h *Handler) ListTaskAssignees(ctx context.Context, req api.ListTaskAssigne
 }
 
 func (h *Handler) CreateTask(ctx context.Context, req api.CreateTaskRequestObject) (api.CreateTaskResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +92,7 @@ func (h *Handler) CreateTask(ctx context.Context, req api.CreateTaskRequestObjec
 }
 
 func (h *Handler) GetTask(ctx context.Context, req api.GetTaskRequestObject) (api.GetTaskResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +104,7 @@ func (h *Handler) GetTask(ctx context.Context, req api.GetTaskRequestObject) (ap
 }
 
 func (h *Handler) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObject) (api.UpdateTaskResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +120,7 @@ func (h *Handler) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObjec
 }
 
 func (h *Handler) UpdateTaskStatus(ctx context.Context, req api.UpdateTaskStatusRequestObject) (api.UpdateTaskStatusResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +139,7 @@ func (h *Handler) UpdateTaskStatus(ctx context.Context, req api.UpdateTaskStatus
 }
 
 func (h *Handler) AddTaskStep(ctx context.Context, req api.AddTaskStepRequestObject) (api.AddTaskStepResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +151,7 @@ func (h *Handler) AddTaskStep(ctx context.Context, req api.AddTaskStepRequestObj
 }
 
 func (h *Handler) UpdateTaskStep(ctx context.Context, req api.UpdateTaskStepRequestObject) (api.UpdateTaskStepResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -163,7 +164,7 @@ func (h *Handler) UpdateTaskStep(ctx context.Context, req api.UpdateTaskStepRequ
 }
 
 func (h *Handler) OrderTaskSteps(ctx context.Context, req api.OrderTaskStepsRequestObject) (api.OrderTaskStepsResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func (h *Handler) OrderTaskSteps(ctx context.Context, req api.OrderTaskStepsRequ
 }
 
 func (h *Handler) DeleteTaskStep(ctx context.Context, req api.DeleteTaskStepRequestObject) (api.DeleteTaskStepResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +188,7 @@ func (h *Handler) DeleteTaskStep(ctx context.Context, req api.DeleteTaskStepRequ
 }
 
 func (h *Handler) AddTaskComment(ctx context.Context, req api.AddTaskCommentRequestObject) (api.AddTaskCommentResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +200,7 @@ func (h *Handler) AddTaskComment(ctx context.Context, req api.AddTaskCommentRequ
 }
 
 func (h *Handler) ListTaskLabels(ctx context.Context, req api.ListTaskLabelsRequestObject) (api.ListTaskLabelsResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +216,7 @@ func (h *Handler) ListTaskLabels(ctx context.Context, req api.ListTaskLabelsRequ
 }
 
 func (h *Handler) CreateTaskLabel(ctx context.Context, req api.CreateTaskLabelRequestObject) (api.CreateTaskLabelResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +228,7 @@ func (h *Handler) CreateTaskLabel(ctx context.Context, req api.CreateTaskLabelRe
 }
 
 func (h *Handler) UpdateTaskLabel(ctx context.Context, req api.UpdateTaskLabelRequestObject) (api.UpdateTaskLabelResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +240,7 @@ func (h *Handler) UpdateTaskLabel(ctx context.Context, req api.UpdateTaskLabelRe
 }
 
 func (h *Handler) MergeTaskLabel(ctx context.Context, req api.MergeTaskLabelRequestObject) (api.MergeTaskLabelResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +252,7 @@ func (h *Handler) MergeTaskLabel(ctx context.Context, req api.MergeTaskLabelRequ
 }
 
 func (h *Handler) DeleteTaskLabel(ctx context.Context, req api.DeleteTaskLabelRequestObject) (api.DeleteTaskLabelResponseObject, error) {
-	p, err := access.MustPrincipal(ctx, req.TenantId)
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {
 		return nil, err
 	}
@@ -278,10 +279,14 @@ func inputFromAPI(b api.TaskInput) Input {
 	if b.LabelIds != nil {
 		labels = *b.LabelIds
 	}
+	var area int64
+	if b.AreaId != nil {
+		area = *b.AreaId
+	}
 	return Input{
 		LabelIDs: labels,
 		Status:   status,
-		Title:    b.Title, Description: b.Description, AreaID: b.AreaId, OfficeID: b.OfficeId,
+		Title:    b.Title, Description: b.Description, AreaID: area, OfficeID: b.OfficeId,
 		ResponsibleID: b.ResponsibleId, DeputyID: b.DeputyId, DueDate: dayFromAPI(b.DueDate), Priority: Priority(b.Priority),
 	}
 }

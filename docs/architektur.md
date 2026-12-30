@@ -151,6 +151,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `appfunctions/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Prozesse | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/task-labels`, `…/task-labels/{id}`, `…/task-labels/{id}/merge`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Privater Raum (noch ohne Seite) | `/api/private-space`, dazu die Endpunkte von Aufgaben | `privatespace`, `appfunctions/tasks` | `tenants`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `areas`, `tenant_app_functions`, `tasks.*` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `appfunctions/surveys`, `tenantfunctions` | `surveys.*`, `tenant_app_functions`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
@@ -211,6 +212,9 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
+- **Privater Raum** ([ADR-0020](adr/0020-privater-raum.md)): ein Mandant der Art `private` mit dem Konto in `owner_id` als einzigem Mitglied. Er steht in `access.Account.Private`, nie in `Memberships`: Wer ihn vergisst, zeigt Privates nicht an, statt es preiszugeben. `access.MustPrincipal` lehnt ihn auch für den Eigentümer ab; hinein kommt nur, wer `access.MustPrincipalWithPrivate` aufruft, zurzeit allein `appfunctions/tasks`. `access.Principal.Private` sagt dem Service, wo er ist.
+- `privatespace.Ensure` legt ihn in einer Transaktion an: Mandant, Ressort `private` mit allen Rechten der App-Funktionen, die `app.go` nennt, Mitgliedschaft ohne Admin, ein Bereich, eingeschaltete App-Funktionen und ein Eintrag im Protokoll dieses Mandanten. Gleichzeitige Aufrufe ergeben denselben Raum. Das Betriebsprotokoll erfährt nichts davon.
+- **Neue Abfrage auf `tenants` oder `memberships`:** entscheiden, ob private Räume dazugehören; fast immer nicht (`kind <> 'private'`). `ListTenants`, `GetTenant` und `LockTenant` kennen sie nicht, Hintergrundaufträge und Betreiber sehen sie dadurch nie. `private_space_test.go` prüft jede Operation der API mit der Kennung eines privaten Raums.
 - **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_app_functions`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, eine für einen Mandanten eingeschaltete App-Funktion oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
@@ -236,6 +240,7 @@ backend/
     auth/                   Passwörter, Sessions, Login, Ersteinrichtung, Middleware
     users/                  Kontoverwaltung (Admins)
     tenants/                Mandanten anlegen und sperren (Betreiber)
+    privatespace/           privater Raum eines Kontos
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
     channels/               Kanäle, über die ein Verein Menschen erreicht
@@ -265,6 +270,7 @@ flowchart TB
 
     subgraph domain["Fachpakete: Handler + Service"]
         tenants["tenants<br/>Mandanten"]
+        privatespace["privatespace<br/>Privater Raum"]
         users["users<br/>Konten"]
         auth["auth<br/>Anmeldung · Sessions"]
         areas["areas<br/>Bereiche · Ämter"]
@@ -307,8 +313,8 @@ flowchart TB
     processes --> users & tenantfunctions
     surveys --> members & users & tenantfunctions & mail
     tasks --> areas & users & tenantfunctions
-    tenants & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> core
-    tenants & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> database
+    tenants & privatespace & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> core
+    tenants & privatespace & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -317,7 +323,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,channels,tenantfunctions,tenantsetup,surveys,tasks,processes,system navy
+    class tenants,privatespace,users,auth,areas,members,channels,tenantfunctions,tenantsetup,surveys,tasks,processes,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -429,7 +435,7 @@ Diese Regeln prüft `make check`:
 Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.md), [berechtigungen.md](berechtigungen.md)).
 
 - **Katalog im Code:** Jedes Fachpaket nennt in `permissions.go` seine Rechte als `access.Permission` (Schlüssel, Name, Beschreibung, Gruppe, App-Funktion, Standardressorts, ob „Verwaltung“ und neue eigene Ressorts es bekommen). `app.Catalog()` fügt sie zusammen; doppelte Schlüssel lehnt der Start ab.
-- **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts; `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
+- **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts und, wenn es zu „Aufgaben“ gehört, an das Ressort `private` der privaten Räume; `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
 - **Eingestellt von Admins:** `departments.Service.SetPermissions` ersetzt die Rechte eines Ressorts, prüft und erhöht dessen `version` und protokolliert Vorher und Nachher. `…/permissions` liefert den Katalog, damit die Oberfläche Namen, Erklärungen, Standard und Vorschläge nicht selbst kennen muss. Rechte ausgeschalteter App-Funktionen lässt `access.Catalog.For` weg; gespeicherte bleiben unberührt.
 - **Geladen mit der Mitgliedschaft:** `access.Principal.Grants` trägt je aktivem Ressort die Rechte. `/api/auth/me` liefert sie als `Tenant.grants`, das Frontend fragt sie mit `can` und `canIn` aus `shared/permissions.ts` ab.
 - **Geprüft im Service:** `access.Require(p, rechte...)` verlangt eines der genannten Rechte, `access.RequireIn(p, ressort, recht)` das Recht in genau diesem Ressort, `access.RequireArea(ctx, q, p, bereich, recht)` den zugeordneten aktiven Bereich oder das Recht, das alle Bereiche öffnet. `access.RequireAdmin` bleibt für Konten, Ressorts und die Ersteinrichtung des Vereins. Die Fehlermeldung nennt das fehlende Recht beim Namen.
@@ -505,6 +511,8 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Labels gehören dem Verein, Namen sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig. `labelIds` beim Anlegen und Ändern einer Aufgabe ersetzt alle Labels; fehlt es, bleiben sie. Zusammenführen und Löschen erhöhen die `version` jeder betroffenen Aufgabe und protokollieren nur deren Anzahl. Damit sich das nicht mit dem Speichern einer Aufgabe verklemmt, sperren alle zuerst die Labels und dann die Aufgaben. In der Oberfläche steht der Labelfilter als `label` in der Adresse (eine Kennung oder eine Liste, alle müssen zutreffen); unbekannte Kennungen werden übergangen.
 - `/api/my-tasks` liefert je Aufgabe einen Eintrag für die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist, die es vertritt oder in denen es offene Teilschritte hat, selbst oder über ein Amt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `role` ist die stärkste zutreffende Rolle (`responsible`, `deputy`, `step`). `ownSteps` enthält die offenen Schritte, für die das Konto selbst zuständig ist, und für Verantwortliche und Vertretung auch Schritte mit Frist, für die sonst niemand zuständig ist. `nextDue` ist die früheste Frist aus `ownSteps` und, außer bei `step`, der Aufgabe; danach und nach Priorität ist sortiert. `dueFrom` und `dueTo` grenzen auf `nextDue` ein, dann entfallen Einträge ohne. `closedSince` nimmt, auch bei `…/tasks`, die seit diesem Tag (deutsche Zeit) erledigten und verworfenen dazu, ohne Schritte. Die Einzelfelder neben `task` bleiben für Browserfenster, die beim Deployment noch offen sind.
 - Board, Karte und Dialoge der Aufgaben kennen den Verein nicht aus der Adresse, sondern aus `TaskSpace` (`appfunctions/tasks/space.ts`), den `app/TenantOutlet.tsx` für alle Seiten eines Vereins bereitstellt. `useMoveTask` bekommt den Verein je Aufgabe übergeben und kann deshalb Aufgaben verschiedener Vereine verschieben.
+- Mit `includePrivate` nimmt `/api/my-tasks` die Aufgaben aus dem [privaten Raum](#mandanten) dazu und kennzeichnet sie mit `private`. Ohne die Angabe fehlen sie, auch für Browserfenster, die beim Deployment noch offen sind.
+- Im privaten Raum setzt der Service den einzigen Bereich und die eigene Person als verantwortlich ein und übergeht, was die Anfrage dazu und zu Amt, Vertretung und Zuständigen von Teilschritten sagt. `areaId` darf deshalb fehlen; im Verein ist das ein Fehler (400).
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
 
@@ -612,8 +620,9 @@ erDiagram
     }
     tenants {
         uuid id PK
-        text name UK "ohne Groß/Klein"
-        text kind "club | district"
+        text name UK "ohne Groß/Klein, private ausgenommen"
+        text kind "club | district | private"
+        bigint owner_id UK, FK "nur bei private"
         boolean active
         bigint version
         text[] setup_skipped_steps "areas | people | members"
@@ -890,7 +899,7 @@ erDiagram
 
 | Tabelle | Bedeutung |
 | --- | --- |
-| `tenants` | Verein oder Bezirk |
+| `tenants` | Verein, Bezirk oder privater Raum eines Kontos (`kind = 'private'`, genau dann mit `owner_id`) |
 | `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
 | `memberships` | Zugang eines Kontos zu einem Mandanten, mit dem Schalter `admin`. Wird deaktiviert statt gelöscht |
 | `departments` | Ressorts eines Mandanten: die zehn Standardressorts, die Prozesse nennen, und eigene. Eigene werden deaktiviert statt gelöscht; ein inaktives Ressort bleibt zugeordnet, zählt aber nicht |

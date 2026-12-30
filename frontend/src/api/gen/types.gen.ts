@@ -368,6 +368,17 @@ export type CurrentUser = {
 export type Me = {
     user: CurrentUser;
     tenants: Array<Tenant>;
+    /**
+     * The private space of the account. It is not among the tenants. Absent until it is created.
+     */
+    privateTenantId?: string;
+};
+
+export type PrivateSpace = {
+    /**
+     * Stands for a tenant in the operations tagged tasks.
+     */
+    tenantId: string;
 };
 
 export type UserRef = {
@@ -1313,7 +1324,10 @@ export type TaskComment = {
 export type TaskInput = {
     title: TaskTitle;
     description: string;
-    areaId: number;
+    /**
+     * Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId.
+     */
+    areaId?: number;
     /**
      * Has to belong to the area.
      */
@@ -1339,7 +1353,10 @@ export type UpdateTaskRequest = {
     version: Version;
     title: TaskTitle;
     description: string;
-    areaId: number;
+    /**
+     * Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId.
+     */
+    areaId?: number;
     /**
      * Has to belong to the area.
      */
@@ -1371,7 +1388,7 @@ export type UpdateTaskStatusRequest = {
 };
 
 /**
- * Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are.
+ * Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are. The private space only takes the due date.
  */
 export type TaskStepAssignment = {
     /**
@@ -1410,6 +1427,10 @@ export type AddTaskCommentRequest = {
 export type MyTask = {
     id: string;
     tenant: TaskTenant;
+    /**
+     * True for tasks of the private space. Only with includePrivate.
+     */
+    private: boolean;
     area: TaskArea;
     title: string;
     status: TaskStatus;
@@ -2900,6 +2921,10 @@ export type ListMyTasksData = {
          * Also return tasks that were done or discarded on this day or later.
          */
         closedSince?: string;
+        /**
+         * Also return tasks of the private space of the account. They are marked as private.
+         */
+        includePrivate?: boolean;
     };
     url: '/api/my-tasks';
 };
@@ -2921,6 +2946,31 @@ export type ListMyTasksResponses = {
 };
 
 export type ListMyTasksResponse = ListMyTasksResponses[keyof ListMyTasksResponses];
+
+export type CreatePrivateSpaceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/private-space';
+};
+
+export type CreatePrivateSpaceErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreatePrivateSpaceError = CreatePrivateSpaceErrors[keyof CreatePrivateSpaceErrors];
+
+export type CreatePrivateSpaceResponses = {
+    /**
+     * The private space, new or not.
+     */
+    200: PrivateSpace;
+};
+
+export type CreatePrivateSpaceResponse = CreatePrivateSpaceResponses[keyof CreatePrivateSpaceResponses];
 
 export type ListMyProcessStepsData = {
     body?: never;

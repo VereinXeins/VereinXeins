@@ -16,7 +16,7 @@ import (
 // declaredAccess is what an operation for members of a tenant says about who may call it.
 type declaredAccess struct {
 	operation, method, path string
-	permissions             []string
+	tags, permissions       []string
 	admin, members          bool
 }
 
@@ -33,7 +33,7 @@ func declaredAccesses(t *testing.T) []declaredAccess {
 		}
 		for method, op := range item.Operations() {
 			// The embedded specification spells operations like the generated Go names.
-			d := declaredAccess{operation: strings.ToLower(op.OperationID[:1]) + op.OperationID[1:], method: method, path: path}
+			d := declaredAccess{operation: strings.ToLower(op.OperationID[:1]) + op.OperationID[1:], method: method, path: path, tags: op.Tags}
 			declared, _ := op.Extensions["x-access"].(map[string]any)
 			for _, p := range asList(declared["permissions"]) {
 				d.permissions = append(d.permissions, fmt.Sprint(p))
@@ -89,8 +89,8 @@ type sampleRequest struct {
 	body any
 }
 
-// sampleRequests has a well-formed request for every operation that asks for a permission or for an admin.
-// The objects they name need not exist: a refusal for a missing permission comes first.
+// sampleRequests has a well-formed request for every operation of a tenant.
+// The objects they name need not exist: a refusal for a missing permission or a foreign tenant comes first.
 func sampleRequests(admin *client, area api.Area, task api.TaskDetail, member api.Member) map[string]func(api.User) sampleRequest {
 	fixed := func(path string, body any) func(api.User) sampleRequest {
 		return func(api.User) sampleRequest { return sampleRequest{path, body} }
@@ -153,6 +153,32 @@ func sampleRequests(admin *client, area api.Area, task api.TaskDetail, member ap
 			Version: 1, DisplayName: "Neu", Admin: notAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
 		}),
 		"resetUserPassword": fixed("users/999999/password-reset", nil),
+
+		"listAreas":                  fixed("areas", nil),
+		"listOffices":                fixed("areas/999999/offices", nil),
+		"listDepartments":            fixed("departments", nil),
+		"listTenantChannels":         fixed("channels", nil),
+		"listSurveys":                fixed("surveys", nil),
+		"getSurvey":                  fixed("surveys/"+missing, nil),
+		"updateSurvey":               fixed("surveys/"+missing, updateOfSurvey(1, surveyInput("Neu", "sports"))),
+		"startSurvey":                fixed("surveys/"+missing+"/start", api.StartSurveyRequest{Version: 1, Deadline: *day("2027-03-01")}),
+		"previewSurveyInvitation":    fixed("surveys/"+missing+"/invitation?deadline=2027-03-01", nil),
+		"repeatSurveyMails":          fixed("surveys/"+missing+"/mails/repeat", api.RepeatSurveyMailsRequest{MailIds: []uuid.UUID{uuid.New()}}),
+		"listSurveyViewerCandidates": fixed("surveys/"+missing+"/viewer-candidates", nil),
+		"updateSurveyViewers":        fixed("surveys/"+missing+"/viewers", api.UpdateSurveyViewersRequest{Version: 1, UserIds: []int64{}}),
+		"getSurveyDistribution":      fixed("surveys/"+missing+"/distribution", nil),
+		"assignSurveyAnswer":         fixed("surveys/"+missing+"/answers/"+missing+"/member", api.AssignSurveyAnswerRequest{Version: 1}),
+		"setAutomaticReminders":      fixed("surveys/"+missing+"/automatic-reminders", api.AutomaticRemindersRequest{Version: 1}),
+		"recordSurveyReminder":       fixed("surveys/"+missing+"/reminders", api.RecordSurveyReminderRequest{Number: 1}),
+		"getSurveyResults":           fixed("surveys/"+missing+"/results", nil),
+		"listProcesses":              fixed("processes", nil),
+		"listProcessRuns":            fixed("process-runs", nil),
+		"startProcessRun":            fixed("process-runs", startRequest("Neu")),
+		"getProcessRun":              fixed("process-runs/"+missing, nil),
+		"updateProcessRun":           fixed("process-runs/"+missing, api.UpdateProcessRunRequest{Version: 1, Title: "Neu", EventDate: *day("2027-03-01")}),
+		"takeOverProcessRun":         fixed("process-runs/"+missing+"/responsible", api.TakeOverProcessRunRequest{Version: 1}),
+		"closeProcessRun":            fixed("process-runs/"+missing+"/state", api.CloseProcessRunRequest{Version: 1, State: "completed"}),
+		"actOnProcessStep":           fixed("process-runs/"+missing+"/steps/"+missing+"/actions", api.ProcessStepActionRequest{Version: 1, Action: "claim"}),
 	}
 }
 

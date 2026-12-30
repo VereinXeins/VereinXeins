@@ -34,6 +34,7 @@ func (a Assignment) matches(s store.TasksStep) bool {
 }
 
 func (s *Service) AddStep(ctx context.Context, p access.Principal, id uuid.UUID, version int64, in StepInput) (Detail, error) {
+	in = in.keepPrivate(p)
 	return s.change(ctx, p, id, func(q *store.Queries, before Task) error {
 		title, err := stepTitle(in.Title)
 		if err != nil {
@@ -67,6 +68,7 @@ func (s *Service) AddStep(ctx context.Context, p access.Principal, id uuid.UUID,
 
 // UpdateStep checks the permission itself, because whoever is in charge of a step may tick it off and nothing else.
 func (s *Service) UpdateStep(ctx context.Context, p access.Principal, id, stepID uuid.UUID, version int64, in StepInput) (Detail, error) {
+	in = in.keepPrivate(p)
 	return s.locked(ctx, p, id, func(q *store.Queries, before Task) error {
 		step, err := findStep(before, stepID)
 		if err != nil {

@@ -70,8 +70,26 @@ func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipPara
 	return err
 }
 
+const createPrivateTenant = `-- name: CreatePrivateTenant :execrows
+INSERT INTO tenants (id, name, kind, owner_id) VALUES ($1, 'Privat', 'private', $2::bigint)
+ON CONFLICT (owner_id) DO NOTHING
+`
+
+type CreatePrivateTenantParams struct {
+	ID      uuid.UUID
+	OwnerID int64
+}
+
+func (q *Queries) CreatePrivateTenant(ctx context.Context, arg CreatePrivateTenantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createPrivateTenant, arg.ID, arg.OwnerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createTenant = `-- name: CreateTenant :one
-INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version, permissions_seeded
+INSERT INTO tenants (id, name, kind) VALUES ($1, $2, $3) RETURNING id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version, permissions_seeded, owner_id
 `
 
 type CreateTenantParams struct {
@@ -94,6 +112,7 @@ func (q *Queries) CreateTenant(ctx context.Context, arg CreateTenantParams) (Ten
 		&i.SetupFinished,
 		&i.SetupVersion,
 		&i.PermissionsSeeded,
+		&i.OwnerID,
 	)
 	return i, err
 }
@@ -104,7 +123,8 @@ SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.mu
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
              ORDER BY lower(d.name), d.key)::text[] AS departments,
-       EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
+       EXISTS (SELECT 1 FROM memberships o JOIN tenants t ON t.id = o.tenant_id
+               WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id AND t.kind <> 'private') AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1 AND m.user_id = $2
@@ -149,10 +169,21 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 	return i, err
 }
 
+const getPrivateTenantID = `-- name: GetPrivateTenantID :one
+SELECT id FROM tenants WHERE owner_id = $1::bigint
+`
+
+func (q *Queries) GetPrivateTenantID(ctx context.Context, ownerID int64) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getPrivateTenantID, ownerID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getTenant = `-- name: GetTenant :one
-SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, t.permissions_seeded, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, t.permissions_seeded, t.owner_id, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
 FROM tenants t
-WHERE t.id = $1
+WHERE t.id = $1 AND t.kind <> 'private'
 `
 
 type GetTenantRow struct {
@@ -174,6 +205,7 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 		&i.Tenant.SetupFinished,
 		&i.Tenant.SetupVersion,
 		&i.Tenant.PermissionsSeeded,
+		&i.Tenant.OwnerID,
 		&i.Members,
 	)
 	return i, err
@@ -211,7 +243,7 @@ func (q *Queries) ListAccessiblePermissions(ctx context.Context, userID int64) (
 }
 
 const listAccessibleTenants = `-- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.admin,
+SELECT t.id, t.name, t.kind, t.owner_id, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.admin,
        ARRAY(SELECT md.department_key FROM membership_departments md
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
@@ -219,7 +251,7 @@ SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_fin
        ARRAY(SELECT tm.app_function FROM tenant_app_functions tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.app_function)::text[] AS app_functions
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
-WHERE m.user_id = $1 AND m.active AND t.active
+WHERE m.user_id = $1 AND m.active AND t.active AND (t.owner_id IS NULL OR t.owner_id = m.user_id)
 ORDER BY lower(t.name), t.id
 `
 
@@ -227,6 +259,7 @@ type ListAccessibleTenantsRow struct {
 	ID                uuid.UUID
 	Name              string
 	Kind              string
+	OwnerID           *int64
 	SetupVersion      int64
 	SetupSkippedSteps []string
 	SetupFinished     bool
@@ -248,6 +281,7 @@ func (q *Queries) ListAccessibleTenants(ctx context.Context, userID int64) ([]Li
 			&i.ID,
 			&i.Name,
 			&i.Kind,
+			&i.OwnerID,
 			&i.SetupVersion,
 			&i.SetupSkippedSteps,
 			&i.SetupFinished,
@@ -325,7 +359,8 @@ SELECT u.id, u.username, u.display_name, u.password_hash, u.role, u.active, u.mu
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
              ORDER BY lower(d.name), d.key)::text[] AS departments,
-       EXISTS (SELECT 1 FROM memberships o WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id) AS in_other_tenants
+       EXISTS (SELECT 1 FROM memberships o JOIN tenants t ON t.id = o.tenant_id
+               WHERE o.user_id = u.id AND o.tenant_id <> m.tenant_id AND t.kind <> 'private') AS in_other_tenants
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.tenant_id = $1
@@ -380,8 +415,9 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 }
 
 const listTenants = `-- name: ListTenants :many
-SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, t.permissions_seeded, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
+SELECT t.id, t.name, t.kind, t.active, t.created_at, t.version, t.setup_skipped_steps, t.setup_finished, t.setup_version, t.permissions_seeded, t.owner_id, (SELECT count(*) FROM memberships m WHERE m.tenant_id = t.id AND m.active) AS members
 FROM tenants t
+WHERE t.kind <> 'private'
 ORDER BY lower(t.name), t.id
 `
 
@@ -410,6 +446,7 @@ func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
 			&i.Tenant.SetupFinished,
 			&i.Tenant.SetupVersion,
 			&i.Tenant.PermissionsSeeded,
+			&i.Tenant.OwnerID,
 			&i.Members,
 		); err != nil {
 			return nil, err
@@ -439,7 +476,7 @@ func (q *Queries) LockMembership(ctx context.Context, arg LockMembershipParams) 
 }
 
 const lockTenant = `-- name: LockTenant :one
-SELECT id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version, permissions_seeded FROM tenants WHERE id = $1 FOR NO KEY UPDATE
+SELECT id, name, kind, active, created_at, version, setup_skipped_steps, setup_finished, setup_version, permissions_seeded, owner_id FROM tenants WHERE id = $1 AND kind <> 'private' FOR NO KEY UPDATE
 `
 
 func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) {
@@ -456,6 +493,7 @@ func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (Tenant, error) 
 		&i.SetupFinished,
 		&i.SetupVersion,
 		&i.PermissionsSeeded,
+		&i.OwnerID,
 	)
 	return i, err
 }

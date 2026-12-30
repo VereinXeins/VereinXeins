@@ -928,6 +928,10 @@ paths:
           in: query
           description: Also return tasks that were done or discarded on this day or later.
           schema: { type: string, format: date }
+        - name: includePrivate
+          in: query
+          description: Also return tasks of the private space of the account. They are marked as private.
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: Tasks by next due date, then priority, those without a date last.
@@ -936,6 +940,19 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/MyTask" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/private-space:
+    post:
+      operationId: createPrivateSpace
+      tags: [private-space]
+      description: Creates the private space of the signed-in account, unless it already has one. Only the operations tagged tasks accept its id, and only from its owner. Everything else treats it like a foreign tenant.
+      responses:
+        "200":
+          description: The private space, new or not.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PrivateSpace" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/my-process-steps:
@@ -2244,6 +2261,13 @@ components:
         tenants:
           type: array
           items: { $ref: "#/components/schemas/Tenant" }
+        privateTenantId: { type: string, format: uuid, description: The private space of the account. It is not among the tenants. Absent until it is created. }
+
+    PrivateSpace:
+      type: object
+      required: [tenantId]
+      properties:
+        tenantId: { type: string, format: uuid, description: Stands for a tenant in the operations tagged tasks. }
 
     UserRef:
       type: object
@@ -3147,11 +3171,11 @@ components:
         createdAt: { type: string, format: date-time }
     TaskInput:
       type: object
-      required: [title, description, areaId, priority]
+      required: [title, description, priority]
       properties:
         title: { $ref: "#/components/schemas/TaskTitle" }
         description: { type: string, maxLength: 20000 }
-        areaId: { type: integer, format: int64 }
+        areaId: { type: integer, format: int64, description: "Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId." }
         officeId: { type: integer, format: int64, description: Has to belong to the area. }
         responsibleId: { type: integer, format: int64, description: Needs access to the area and the right to read tasks. }
         deputyId: { type: integer, format: int64, description: Needs access to the area and the right to read tasks. }
@@ -3163,12 +3187,12 @@ components:
         labelIds: { $ref: "#/components/schemas/TaskLabelIds" }
     UpdateTaskRequest:
       type: object
-      required: [version, title, description, areaId, priority]
+      required: [version, title, description, priority]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         title: { $ref: "#/components/schemas/TaskTitle" }
         description: { type: string, maxLength: 20000 }
-        areaId: { type: integer, format: int64 }
+        areaId: { type: integer, format: int64, description: "Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId." }
         officeId: { type: integer, format: int64, description: Has to belong to the area. }
         responsibleId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
         deputyId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
@@ -3185,7 +3209,7 @@ components:
         waitingWhat: { type: string, maxLength: 1000, description: Ignored unless waiting. }
     TaskStepAssignment:
       type: object
-      description: Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are.
+      description: Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are. The private space only takes the due date.
       properties:
         officeId: { type: integer, format: int64, description: Office of the area of the task. Not together with responsibleId. }
         responsibleId: { type: integer, format: int64 }
@@ -3222,10 +3246,11 @@ components:
         text: { type: string, minLength: 1, maxLength: 10000 }
     MyTask:
       type: object
-      required: [id, tenant, area, title, status, priority, deputy, stepsDone, stepsTotal, task, role, ownSteps]
+      required: [id, tenant, private, area, title, status, priority, deputy, stepsDone, stepsTotal, task, role, ownSteps]
       properties:
         id: { type: string, format: uuid }
         tenant: { $ref: "#/components/schemas/TaskTenant" }
+        private: { type: boolean, description: True for tasks of the private space. Only with includePrivate. }
         area: { $ref: "#/components/schemas/TaskArea" }
         title: { type: string }
         status: { $ref: "#/components/schemas/TaskStatus" }
