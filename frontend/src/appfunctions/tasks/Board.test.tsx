@@ -20,8 +20,8 @@ const task = (title: string, change: Partial<Task> = {}): Task => ({
 });
 const detailOf = (t: Task): TaskDetail => ({ task: t, description: "", createdBy: ada, createdAt: "2026-12-01T10:00:00Z", comments: [], steps: [] });
 
-/** own is what /api/my-tasks answers. */
-type Server = { tasks: Task[]; areas: Area[]; own: { id: string }[]; failing: Record<string, { status: number; code: string }> };
+/** own are the tasks /api/my-tasks names. */
+type Server = { tasks: Task[]; areas: Area[]; own: Task[]; failing: Record<string, { status: number; code: string }> };
 
 function open(search = "", { access = {}, ...given }: Partial<Server> & { access?: Partial<Tenant> } = {}) {
   const server: Server = { tasks: [task("Halle buchen")], areas: [jugend], own: [], failing: {}, ...given };
@@ -41,7 +41,7 @@ function open(search = "", { access = {}, ...given }: Partial<Server> & { access
       server.tasks = [...server.tasks, created];
       return detailOf(created);
     }
-    return { "/api/auth/me": me, "/api/my-tasks": server.own, "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
+    return { "/api/auth/me": me, "/api/my-tasks": server.own.map((t) => ({ id: t.id, task: t })), "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
   };
   vi.stubGlobal(
     "fetch",

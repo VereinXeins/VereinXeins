@@ -118,7 +118,7 @@ it("creates the space with the first task, once, and keeps the title if the task
 
 it("creates the space with the first label", async () => {
   open({ space: false });
-  fireEvent.click(await screen.findByRole("button", { name: "Labels" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Labels verwalten" }));
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Noch keine Labels.")).toBeInTheDocument();
   expect(within(dialog).getByText("Nur du siehst sie.")).toBeInTheDocument();
