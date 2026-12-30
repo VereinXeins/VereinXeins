@@ -86,7 +86,6 @@ Admins brauchen zum Einrichten Rechte, sollen aber nicht in den Vorstand rutsche
 - Beim Anlegen eines Vereins werden die Rechte unseres Standards für die zehn Ressorts **kopiert**. Danach gilt, was beim Verein gespeichert ist.
 - Je Standardressort gibt es „Auf Standard zurücksetzen“. Die Oberfläche zeigt, wo ein Ressort vom Standard abweicht.
 - Kommt mit einer neuen Version ein Recht dazu, vergibt eine von Hand geschriebene Migration es einmal an die Standardressorts, bei allen Vereinen. Ein Test prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat. Bestehende Rechte ändert eine neue Version nie; es gibt keinen Abgleich des Standards beim Start.
-- Ein neues eigenes Ressort bekommt, bis die Seite „Ressorts & Rechte“ Vorschläge anbietet, `members.read`, `tasks.read`, `tasks.create` und `surveys.create`.
 - Für eigene Ressorts bietet die App beim Anlegen Vorschläge an: „Mitarbeit“ (lesen, Aufgaben, Umfragen), „Leitung“ (dazu alles Verwaltende), „wie ein Standardressort“ oder leer. Ein Vorschlag füllt nur die Häkchen vor; gespeichert wird, was der Admin bestätigt.
 
 ### Prüfung
@@ -124,7 +123,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann. Migrationen erst erweite
 4. Schritt in der Ersteinrichtung
 5. Rolle Zuarbeit und alte Spalten entfernen; [berechtigungen.md](../berechtigungen.md) neu fassen, F3 beantworten
 
-Umgesetzt sind die Punkte 1 und 2. `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Solange Punkt 3 fehlt, lassen sich Rechte nicht in der App einstellen, und ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
+Umgesetzt sind die Punkte 1 bis 3. `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Zurücksetzen und Vorschläge belegen in der Oberfläche nur die Häkchen vor und brauchen keinen eigenen Endpunkt; die Liste der Ressorts trägt keine Rechte, weil alle Mitglieder sie lesen. Ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
 
 ## Konsequenzen
 

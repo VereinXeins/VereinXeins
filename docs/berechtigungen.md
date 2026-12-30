@@ -6,7 +6,7 @@ Durchgesetzt im Backend (`internal/access` und die Services der Fachpakete). Das
 
 Was jemand in einem Verein darf, bestimmen die **Ressorts** der Person: Jede Aktion hat ein Recht, und je Ressort ist beim Verein gespeichert, welche Rechte es hat ([ADR-0019](adr/0019-rechte-je-ressort.md)). Wer mehrere Ressorts hat, hat die Rechte aller zusammen. Alles gilt immer **in einem Verein** (Mandant): Dieselbe Person kann in einem Verein im Vorstand sein und im anderen nur Aufgaben lesen.
 
-Einstellen lassen sich die Rechte in der App noch nicht; das folgt mit der Seite „Ressorts & Rechte“. Bis dahin gilt der Standard unten, für eigene Ressorts die Rechte von „Mitarbeit“.
+Admins stellen die Rechte unter „Ressorts & Rechte“ je Ressort ein. Ein neuer Verein beginnt mit dem Standard unten; danach gilt, was beim Verein gespeichert ist.
 
 ### Rechte
 
@@ -29,14 +29,28 @@ Ohne Recht können alle Mitglieder eines Vereins: das eigene Profil, die Übersi
 
 ### Ressorts
 
-Eine Person kann je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
+Eine Person kann je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts & Rechte“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
 
 Zwei eigene Ressorts legt die App selbst an; der Verein kann sie wie jedes eigene umbenennen oder deaktivieren, und sie kommen in keinem Prozess vor:
 
 - **Verwaltung** hat jeder Verein. Es hat alle verwaltenden Rechte: `members.read`, `members.manage`, `areas.manage`, `channels.manage`, `mailbox.manage`, `audit.read`, `tasks.read`, `tasks.manage`. Das erste Admin-Konto eines neuen Vereins ist darin, ebenso alle Admins, die es beim Umstieg auf Rechte schon gab.
 - **Mitarbeit** entstand beim Umstieg nur in Vereinen, in denen Zuarbeitende kein aktives Ressort hatten, und nur für sie. Es hat `tasks.read` und `tasks.create`.
 
-Ein neues eigenes Ressort beginnt mit `members.read`, `tasks.read`, `tasks.create` und `surveys.create`.
+Beim Anlegen eines eigenen Ressorts bietet die App Vorschläge an, die nur die Häkchen vorbelegen; gespeichert wird, was der Admin bestätigt:
+
+- **Mitarbeit** (vorbelegt): `members.read`, `tasks.read`, `tasks.create`, `surveys.create`
+- **Leitung:** dazu alle verwaltenden Rechte von „Verwaltung“
+- **Wie ein Standardressort:** der Standard des gewählten Ressorts
+- **Ohne Rechte**
+
+### Rechte einstellen
+
+Unter „Ressorts & Rechte“ hat jedes Ressort eine Seite mit seinen Rechten, gruppiert nach Fachgebiet und mit einer Erklärung je Recht, und den aktiven Konten darin. Das gilt für Standardressorts, eigene und inaktive.
+
+- Eine Änderung gilt ab der nächsten Anfrage der Betroffenen, ohne neue Anmeldung. Sie erhöht die Version des Ressorts und steht mit Vorher und Nachher im Protokoll. Hat inzwischen jemand anderes die Rechte geändert, zeigt die Seite den gespeicherten Stand und überschreibt ihn erst nach Bestätigung.
+- Bei Standardressorts zeigt die Seite, welche Rechte vom Standard abweichen. „Auf Standard zurücksetzen“ hakt den Standard an; gespeichert wird er erst mit „Speichern“.
+- Rechte eines ausgeschalteten Moduls erscheinen nicht und lassen sich nicht vergeben. Was davon gespeichert ist, bleibt und gilt wieder, wenn das Modul eingeschaltet wird.
+- Admins können auch dem eigenen Ressort Rechte nehmen. Aussperren können sie sich nicht: Konten, Ressorts und Rechte verwalten sie immer.
 
 Ein deaktiviertes Ressort bleibt zugeordnet, zählt aber nicht: Seine Rechte gelten sofort nicht mehr, und wer nur solche hat, steht da wie ohne Ressort. Es lässt sich niemandem neu zuordnen, bis es wieder aktiv ist. Beim Deaktivieren eines Zugangs bleiben Ressorts wie Bereiche gespeichert.
 
@@ -44,7 +58,7 @@ Ressorts regeln außerdem, wer einen Prozess anstoßen darf und wem dessen Schri
 
 ### Admins
 
-Admin ist ein fester Schalter am Konto (`admin`, sonst `contributor`), kein Recht. Admins verwalten Konten und Ressorts, öffnen die Ersteinrichtung des Vereins, überspringen ihre Schritte und schließen sie ab; das können sie nicht verlieren. Was in den Schritten angelegt wird (Bereiche, Ämter, Mitglieder, Kanäle), braucht das jeweilige Recht. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
+Admin ist ein fester Schalter am Konto (`admin`, sonst `contributor`), kein Recht. Admins verwalten Konten und Ressorts, öffnen die Ersteinrichtung des Vereins, überspringen ihre Schritte und schließen sie ab; das können sie nicht verlieren. Was in den Schritten angelegt wird (Bereiche, Ämter, Mitglieder, Kanäle), braucht das jeweilige Recht. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts & Rechte“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
 
 Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nicht von selbst in „Verwaltung“. Wer das Konto anlegt, ordnet das Ressort zu. Der „zweite Admin“ aus der Ersteinrichtung ist mit den eigenen Ressorts des Vereins vorbelegt, die die anlegende Person selbst hat.
 
@@ -125,6 +139,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Namen eines anderen Kontos ändern, Passwort zurücksetzen | Admin, nur bei Konten, die nur zu diesem Verein gehören | – | – |
 | Ressorts des Vereins lesen | Mitglied | – | – |
 | Eigene Ressorts anlegen, umbenennen, (de)aktivieren | Admin | – | – |
+| Katalog der Rechte lesen, ein Ressort mit Rechten und Personen lesen, Rechte eines Ressorts ändern | Admin | – | – |
 | Kanäle des Vereins lesen | Mitglied | – | – |
 | Kanäle ein- und ausschalten, Hinweis ändern | `channels.manage` | – | – |
 | Postfach des Vereins sehen, ändern, mit Microsoft verbinden, testen, entfernen | `mailbox.manage`; das Passwort sieht niemand, eine Anmeldung bei Microsoft schließt nur ab, wer sie begonnen hat | – | – |
