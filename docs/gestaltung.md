@@ -45,7 +45,7 @@ Die Navigation, die mobile Kopfleiste, Dialogköpfe, Banner und die linke Fläch
 
 ## Navigation und Karten
 
-- Die Navigation im Verein besteht aus Start, Vereinswechsel, Übersicht und zwei beschrifteten Abschnitten: „Verein“ für die Vereinsarbeit und „Verwaltung“ für Admins des Vereins (Konten, Kanäle, Protokoll und, bis sie abgeschlossen ist, die Ersteinrichtung).
+- Die Navigation im Verein besteht aus Start, „Meine Vereinsaufgaben“ (wenn ein Verein Aufgaben oder Prozesse zeigt), Vereinswechsel, Übersicht und zwei beschrifteten Abschnitten: „Verein“ für die Vereinsarbeit und „Verwaltung“ für Admins des Vereins (Konten, Kanäle, Protokoll und, bis sie abgeschlossen ist, die Ersteinrichtung).
 - „Verein“ enthält aufklappbare Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. Hat eine Kategorie nur eine Seite und heißt sie wie diese, führt sie direkt dorthin („Aufgaben“). „Verwaltung“ zeigt ihre Seiten direkt. Neue Seiten kommen in `app/tenantPages.tsx` dazu.
 - Der Admin-Bereich für Betreiber (`/betrieb`) hat eine eigene Navigation (`app/AdminNavigation.tsx`) und teilt keine Einträge mit dem Verein. Ein golden umrandetes Feld „Admin-Bereich“ kennzeichnet ihn, auf dem Handy auch in der Kopfleiste. Hinein führt der Knopf „Admin-Bereich“ unten in der Navigation, an derselben Stelle zurück „Zurück zu den Vereinen“.
 - Icons haben alle Einträge der obersten Ebene und die Kategorien, Unterpunkte nicht. Der aktive Punkt hat einen goldenen Balken am linken Rand, seine Kategorie ein goldenes Icon.
@@ -96,6 +96,7 @@ Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder
 - **Karte:** oben Labels als Chips in `highlight`, darunter der Titel in normaler Schrift, dann eine Zeile kleiner Angaben mit Icon: Frist, Priorität, „wartet auf …“, Teilschritte, Kommentare, Amt oder „Niemand zuständig“. Personen stehen rechts unten als `UserAvatar`. Was leer ist, fehlt. Überfällig ist golden gefüllt, heute fällig und alle Teilschritte erledigt in Navy, immer mit Text.
 - **Bedienung:** Die ganze Karte öffnet die Aufgabe. Beim Überfahren bekommt sie einen goldenen Rahmen, beim Tastaturfokus einen in der Textfarbe. Verschieben geht durch Ziehen und über den Knopf oben rechts, der beim Überfahren und beim Fokus erscheint und auf Touchgeräten immer da ist. Beim Ziehen kippt die Karte leicht, und eine Lücke zeigt, wo sie landet; die Reihenfolge ergibt sich immer aus Frist und Priorität.
 - **Schnell anlegen:** „Aufgabe hinzufügen“ öffnet unten in der Spalte ein Feld. Enter speichert, das Feld bleibt für die nächste Aufgabe offen, Escape schließt es. Der goldene Knopf darin ist neben „Aufgabe“ im Kopf erlaubt.
+- **Über mehrere Vereine** („Meine Vereinsaufgaben“): Der Vereinsname steht klein über dem Titel, eigene Teilschritte stehen zum Abhaken unten auf der Karte.
 - **Handy:** eine Spalte nach der anderen, umgeschaltet über Reiter auf der Navy-Fläche. Die Filter liegen hinter einem Knopf „Filter“, der ihre Anzahl nennt; „Nur meine“ bleibt sichtbar.
 
 ## Logo

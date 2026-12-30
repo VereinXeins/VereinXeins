@@ -44,6 +44,8 @@ import { AppShell } from "./AppShell";
 import { ClubSetupPage } from "./ClubSetupPage";
 import { DashboardPage } from "./DashboardPage";
 import { HomePage } from "./HomePage";
+import { parseMyWorkFilters, seesOwnWork } from "./myWork";
+import { MyWorkPage } from "./MyWorkPage";
 import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };
@@ -146,6 +148,17 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/umfrage/$tenantId", component: PublicSurveyPage }),
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
+    createRoute({
+      getParentRoute: () => authedRoute,
+      path: "/meine-aufgaben",
+      component: MyWorkPage,
+      validateSearch: parseMyWorkFilters,
+      beforeLoad: ({ context }) => {
+        if (!seesOwnWork(context.me.tenants)) {
+          throw redirect({ to: "/" });
+        }
+      },
+    }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/privat", component: PrivatePage, validateSearch: parseTaskFilters }),
     createRoute({

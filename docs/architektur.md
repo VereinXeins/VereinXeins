@@ -531,11 +531,17 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften. Deshalb kann er nicht entfallen, und nicht beide Schritte dürfen der verantwortlichen Person gehören; `Definition.Validate` prüft das.
 - Fristen offener Schritte ergeben sich aus dem Stichtag und `due_days`. Sie werden neu berechnet, wenn sich der Stichtag ändert oder ein Schritt wieder geöffnet wird. Abgeschlossene Schritte behalten ihre Frist.
 - `/api/my-process-steps` liefert die Schritte, die das angemeldete Konto jetzt erledigen kann, aus allen eigenen Vereinen mit eingeschalteter App-Funktion. Es fehlen Schritte, die auf andere warten, die jemand anderes übernommen hat oder die eigene Arbeit prüfen würden. Ein nicht übernommener Schritt steht bei allen im Ressort.
-- Startseite und Übersicht zeigen diese Schritte zusammen mit den Aufgaben, nach Frist sortiert. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`), weil die App-Funktion „Aufgaben“ keine Prozesse kennen darf. Das Board eines Vereins zeigt nur Aufgaben.
+- Startseite, Übersicht und „Meine Vereinsaufgaben“ zeigen diese Schritte zusammen mit den Aufgaben. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`, `MyWorkPage.tsx`), weil die App-Funktion „Aufgaben“ keine Prozesse kennen darf. Das Board eines Vereins zeigt nur Aufgaben.
 - Übernimmt jemand die Verantwortung für einen Durchgang, werden übernommene Schritte der verantwortlichen Person wieder frei.
 - Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
 - Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
 - Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können. Aus demselben Grund stehen dort weder Angaben noch Ergebnisse; bei geänderten Angaben heißt es nur `inputs`.
+
+### Meine Vereinsaufgaben und Übersicht
+
+- `app/MyWorkPage.tsx` zeigt dasselbe Board über alle eigenen Vereine aus `/api/my-tasks` (ohne `includePrivate`, mit `closedSince` für die letzten 30 Tage) und `/api/my-process-steps`. Wer nur Teilschritte einer Aufgabe hat (`role` `step`), sieht sie in „Offen“, unabhängig vom Status der Aufgabe. Diese Karten und Prozessschritte lassen sich nicht ziehen. Vertretung und Schrittzuständige haken ihre Schritte auf der Karte ab (`app/useStepTicks.tsx`).
+- Der Labelfilter bietet die Labels der angezeigten Aufgaben an und nennt den Verein dazu; mit ihm fehlen Prozessschritte. Unbekannte Vereine und Labels in der Adresse werden übergangen. „Aufgabe“ fragt nach dem Verein, wenn man in mehreren anlegen darf.
+- Die Übersicht eines Vereins listet die eigenen Aufgaben, Teilschritte und Prozessschritte dieses Vereins und führt zu `/meine-aufgaben?verein={id}`. Unter „Braucht deine Aufmerksamkeit“ nennt sie die Anzahl der Aufgaben in Offen, In Arbeit und Wartet auf, für die niemand mit Zugang zuständig ist, und führt zu `…/aufgaben?person=niemand`.
 
 ### Startseite
 
@@ -963,6 +969,7 @@ frontend/src/
 | `/einrichtung` | Ersteinrichtung der App | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Ämter und Vereine mit Bereichen | angemeldet |
+| `/meine-aufgaben` | Meine Vereinsaufgaben: eigene Arbeit aller Vereine als Board; Filter `verein`, `label`, `frist`, `spalte` in der Adresse | angemeldet, wenn ein Verein Aufgaben oder Prozesse zeigt (Anlegen: `tasks.create` oder `tasks.manage`) |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, eigene Aufgaben, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in sechs Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: `areas.manage`) |

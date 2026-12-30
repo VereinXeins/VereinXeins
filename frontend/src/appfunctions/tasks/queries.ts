@@ -1,7 +1,7 @@
 import { mutationOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../../api/errors";
-import { createTask, type Task, type TaskDetail, type TaskInput, type UserRef } from "../../api/gen";
+import { createTask, type MyTask, type Task, type TaskDetail, type TaskInput, type UserRef } from "../../api/gen";
 import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTaskLabelsQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { useTaskSpace } from "./space";
 
@@ -49,6 +49,10 @@ export function useTaskUpdates() {
       );
       queryClient.setQueriesData<Task[]>({ queryKey: listTasksQueryKey({ path: { tenantId } }) }, (tasks) =>
         tasks?.map((t) => (t.id === detail.task.id && t.version <= detail.task.version ? detail.task : t)),
+      );
+      // Otherwise a board of personal tasks would show the card in its old column until the reload is here.
+      queryClient.setQueriesData<MyTask[]>({ queryKey: listMyTasksQueryKey() }, (tasks) =>
+        tasks?.map((t) => (t.id === detail.task.id && t.task.version <= detail.task.version ? { ...t, status: detail.task.status, task: detail.task } : t)),
       );
       await reload(tenantId, detail.task.id);
     },

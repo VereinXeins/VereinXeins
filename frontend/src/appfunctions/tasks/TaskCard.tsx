@@ -36,14 +36,17 @@ type Props = {
   solo?: boolean;
   /** Left out for people who may not edit the task. */
   onMove?: (to: TaskStatus) => void;
+  /** Where cards of several clubs share a board. */
+  club?: string;
+  /** Controls below the card, which must not open the task. */
+  children?: ReactNode;
 };
 
-export function TaskCard({ task: t, to, pending = false, solo = false, onMove }: Props) {
+export function TaskCard({ task: t, to, pending = false, solo = false, onMove, club, children }: Props) {
   const link = useRef<HTMLAnchorElement>(null);
   const closed = isClosed(t.status);
   // The avatars name the people, so only the office or what is missing has to be written out.
   const inCharge = !solo && (isUnassigned(t) ? inChargeLabel(t) : t.office?.name);
-  const isToday = !closed && !!t.dueDate && daysLeft(t.dueDate) === 0;
 
   return (
     <Box aria-busy={pending} sx={{ px: 1.5, py: 1, opacity: pending ? 0.5 : 1 }}>
@@ -52,6 +55,11 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove }:
           <Stack direction="row" useFlexGap spacing={0.5} sx={{ flexWrap: "wrap", mb: 0.75, "& .MuiChip-root": { height: 20, border: 0, bgcolor: "highlight", fontSize: "0.75rem" } }}>
             <LabelChips labels={t.labels} max={3} />
           </Stack>
+        )}
+        {club && (
+          <Typography variant="caption" color="textSecondary" component="div" sx={{ overflowWrap: "anywhere" }}>
+            {club}
+          </Typography>
         )}
         <Typography
           component={Link}
@@ -75,11 +83,7 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove }:
       </Box>
       {onMove && <MoveMenu task={t} disabled={pending} onMove={onMove} />}
       <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5, mt: 0.75 }}>
-        {t.dueDate && (
-          <Badge icon={<AccessTimeIcon />} filled={isOverdue(t) ? "gold" : isToday ? "navy" : undefined}>
-            {closed ? `Frist war ${formatDate(t.dueDate)}` : dueLabel(t.dueDate)}
-          </Badge>
-        )}
+        {t.dueDate && <DueBadge dueDate={t.dueDate} status={t.status} />}
         {t.priority !== "normal" && !closed && <Badge icon={<PriorityHighIcon />}>{priorityLabel[t.priority]}</Badge>}
         {t.waitingFor && <Badge icon={<HourglassEmptyIcon />}>wartet auf {t.waitingFor}</Badge>}
         {t.stepsTotal > 0 && (
@@ -101,7 +105,17 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove }:
           {t.deputy && <Person person={t.deputy} role="Vertretung" />}
         </Stack>
       </Stack>
+      {children && <Box sx={{ position: "relative", zIndex: 1 }}>{children}</Box>}
     </Box>
+  );
+}
+
+export function DueBadge({ dueDate, status }: { dueDate: string; status: TaskStatus }) {
+  const closed = isClosed(status);
+  return (
+    <Badge icon={<AccessTimeIcon />} filled={isOverdue({ dueDate, status }) ? "gold" : !closed && daysLeft(dueDate) === 0 ? "navy" : undefined}>
+      {closed ? `Frist war ${formatDate(dueDate)}` : dueLabel(dueDate)}
+    </Badge>
   );
 }
 
@@ -113,7 +127,7 @@ const Hidden = ({ children }: { children: ReactNode }) => (
 
 const fills = { gold: { bgcolor: "secondary.main", color: "secondary.contrastText" }, navy: { bgcolor: "primary.main", color: "primary.contrastText" } };
 
-function Badge({ icon, filled, children }: { icon?: ReactNode; filled?: keyof typeof fills; children: ReactNode }) {
+export function Badge({ icon, filled, children }: { icon?: ReactNode; filled?: keyof typeof fills; children: ReactNode }) {
   return (
     <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", minWidth: 0, borderRadius: "4px", color: "text.secondary", "& svg": { fontSize: 16, flexShrink: 0 }, ...(filled && { px: 0.75, ...fills[filled] }) }}>
       {icon}

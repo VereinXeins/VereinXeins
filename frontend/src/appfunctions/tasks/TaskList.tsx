@@ -24,7 +24,7 @@ export function TaskList({ tasks }: { tasks: Task[] }) {
   );
 }
 
-export function TaskRow({ task: t }: { task: Task }) {
+export function TaskRow({ task: t, note }: { task: Task; note?: string }) {
   const { isPrivate, taskPath } = useTaskSpace();
   return (
     <ListItem disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
@@ -56,6 +56,11 @@ export function TaskRow({ task: t }: { task: Task }) {
             </Typography>
           )}
         </Stack>
+        {note && (
+          <Typography variant="body2" sx={{ mt: 0.75, overflowWrap: "anywhere" }}>
+            {note}
+          </Typography>
+        )}
         {t.waitingFor && (
           <Typography variant="body2" sx={{ mt: 0.75, overflowWrap: "anywhere" }}>
             Wartet auf {t.waitingFor}

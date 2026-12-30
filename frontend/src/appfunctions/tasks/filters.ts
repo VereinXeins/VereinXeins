@@ -39,7 +39,7 @@ export const isFiltered = (filters: TaskFilters) => Object.keys(noFilters).some(
 
 export const needsClosed = ({ status }: TaskFilters) => status === "all" || (!!status && isClosed(status));
 
-function matchesDue(task: Task, due: DueFilter): boolean {
+export function matchesDue(task: Pick<Task, "status" | "dueDate">, due: DueFilter): boolean {
   if (due === "overdue") {
     return isOverdue(task);
   }

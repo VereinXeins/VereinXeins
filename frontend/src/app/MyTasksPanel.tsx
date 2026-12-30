@@ -1,30 +1,27 @@
 import Button from "@mui/material/Button";
 import List from "@mui/material/List";
 import Typography from "@mui/material/Typography";
-import { Link } from "@tanstack/react-router";
+import { createLink } from "@tanstack/react-router";
 
 import { useTenant } from "../features/auth/session";
-import { canSeeTasks } from "../appfunctions/tasks/access";
-import { runsPath } from "../processes/access";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { Panel } from "../shared/Panel";
 import { useOwnWork } from "./useOwnWork";
 
 const shown = 4;
+const ButtonLink = createLink(Button);
 
 export function MyTasksPanel() {
   const tenant = useTenant();
   const { rows, pending, error } = useOwnWork();
-  // Without the tasks app function there is no page with everything, only the runs.
-  const hasPage = canSeeTasks(tenant);
 
   return (
     <Panel
       title="Meine Aufgaben"
       action={
-        <Button size="small" component={Link} to={hasPage ? `/vereine/${tenant.id}/aufgaben` : runsPath(tenant.id)}>
-          {!hasPage ? "Prozesse öffnen" : rows.length > shown ? `Alle ${rows.length}` : "Öffnen"}
-        </Button>
+        <ButtonLink size="small" to="/meine-aufgaben" search={{ verein: tenant.id }}>
+          {rows.length > shown ? `Alle ${rows.length}` : "Öffnen"}
+        </ButtonLink>
       }
     >
       <ErrorAlert error={error} />

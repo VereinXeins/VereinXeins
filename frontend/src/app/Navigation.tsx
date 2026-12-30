@@ -1,3 +1,4 @@
+import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
@@ -14,6 +15,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
+import { seesOwnWork } from "./myWork";
 import { dashboardPage, tenantAdminPages, tenantCategories } from "./tenantPages";
 import { TenantSwitcher } from "./TenantSwitcher";
 
@@ -61,6 +63,9 @@ export function Navigation({ tenant, tenants, onNavigate }: Props) {
     <Box component="nav" aria-label="Hauptnavigation">
       <List dense>
         <TopItem to="/" label="Start" icon={<HomeOutlinedIcon />} selected={pathname === "/"} onNavigate={onNavigate} />
+        {seesOwnWork(tenants) && (
+          <TopItem to="/meine-aufgaben" label="Meine Vereinsaufgaben" icon={<AssignmentIndOutlinedIcon />} selected={pathname === "/meine-aufgaben"} onNavigate={onNavigate} />
+        )}
         <TopItem to="/privat" label="Privat" icon={<LockOutlinedIcon />} selected={`${pathname}/`.startsWith("/privat/")} onNavigate={onNavigate} />
       </List>
       {tenant && tenants.length > 1 && <TenantSwitcher current={tenant} tenants={tenants} onNavigate={onNavigate} />}

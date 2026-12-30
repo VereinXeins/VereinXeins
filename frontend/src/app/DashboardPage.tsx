@@ -1,5 +1,6 @@
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import AddIcon from "@mui/icons-material/Add";
+import AssignmentLateOutlinedIcon from "@mui/icons-material/AssignmentLateOutlined";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import PersonOffOutlinedIcon from "@mui/icons-material/PersonOffOutlined";
@@ -11,7 +12,8 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { listAreasOptions, listAuditEntriesQueryKey, listMembersOptions, listOfficesOptions, listSurveysOptions } from "../api/gen/@tanstack/react-query.gen";
+import { dataWhileAllowed } from "../api/errors";
+import { listAreasOptions, listAuditEntriesQueryKey, listMembersOptions, listOfficesOptions, listSurveysOptions, listTasksOptions } from "../api/gen/@tanstack/react-query.gen";
 import { AreaDialog } from "../features/areas/AreaDialog";
 import { useMe, useTenant } from "../features/auth/session";
 import { AttentionPanel, type AttentionItem } from "../features/dashboard/AttentionPanel";
@@ -25,6 +27,7 @@ import { canCreateSurveys, canSeeSurveys } from "../appfunctions/surveys/access"
 import { surveyAttention } from "../appfunctions/surveys/attention";
 import { RunningSurveysPanel } from "../appfunctions/surveys/RunningSurveysPanel";
 import { canSeeTasks } from "../appfunctions/tasks/access";
+import { filterTasks } from "../appfunctions/tasks/filters";
 import { canSeeProcesses } from "../processes/access";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { membershipLabel } from "../shared/format";
@@ -54,14 +57,18 @@ export function DashboardPage() {
   const officeQueries = useQueries({ queries: activeAreas.map((a) => listOfficesOptions({ path: { ...path, areaId: a.id } })) });
   const members = useQuery({ ...listMembersOptions({ path }), enabled: seesMembers });
   const surveys = useQuery({ ...listSurveysOptions({ path }), enabled: seesSurveys });
+  const seesTasks = canSeeTasks(tenant);
+  const tasks = useQuery({ ...listTasksOptions({ path }), enabled: seesTasks });
+  // The same as the filter the hint leads to, without ideas, which nobody has to do yet.
+  const orphaned = seesTasks ? filterTasks(dataWhileAllowed(tasks) ?? [], { person: "niemand" }).filter((t) => t.status !== "idea").length : 0;
 
-  const queries = [areas, ...officeQueries, ...(seesMembers ? [members] : []), ...(seesSurveys ? [surveys] : [])];
+  const queries = [areas, ...officeQueries, ...(seesMembers ? [members] : []), ...(seesSurveys ? [surveys] : []), ...(seesTasks ? [tasks] : [])];
   const officesLoaded = areas.isSuccess && officeQueries.every((q) => q.isSuccess);
   const offices = officeQueries.flatMap((q) => q.data ?? []);
   const vacant = officesLoaded ? offices.filter((o) => !o.holder) : [];
   const activeMembers = seesMembers ? members.data?.filter((m) => m.active) : undefined;
 
-  const attentionQueries = [...(managesAreas ? [areas, ...officeQueries] : []), ...(seesSurveys ? [surveys] : [])];
+  const attentionQueries = [...(managesAreas ? [areas, ...officeQueries] : []), ...(seesSurveys ? [surveys] : []), ...(seesTasks ? [tasks] : [])];
   const attentionState = attentionQueries.some((q) => q.isError) ? "failed" : attentionQueries.some((q) => q.isPending) ? "pending" : "complete";
   const attention: AttentionItem[] = seesSurveys ? surveyAttention(tenant, me.user.id, surveys.data ?? []) : [];
   if (managesAreas && vacant.length > 0) {
@@ -71,6 +78,16 @@ export function DashboardPage() {
       title: vacant.length === 1 ? "1 Amt ist unbesetzt" : `${vacant.length} Ämter sind unbesetzt`,
       text: vacant.map((o) => o.name).join(", "),
       to: `${base}/bereiche`,
+    });
+  }
+  if (orphaned > 0) {
+    attention.push({
+      key: "orphaned-tasks",
+      icon: <AssignmentLateOutlinedIcon />,
+      title: orphaned === 1 ? "1 Aufgabe ohne Zuständige" : `${orphaned} Aufgaben ohne Zuständige`,
+      text: "Darum kümmert sich gerade niemand.",
+      to: `${base}/aufgaben`,
+      search: { person: "niemand" },
     });
   }
 
@@ -123,7 +140,7 @@ export function DashboardPage() {
 
       <Box sx={{ display: "grid", gap: 3, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" } }}>
         <Stack spacing={3}>
-          {(canSeeTasks(tenant) || canSeeProcesses(tenant)) && <MyTasksPanel />}
+          {(seesTasks || canSeeProcesses(tenant)) && <MyTasksPanel />}
           <AttentionPanel items={attention} state={attentionState} />
           {surveys.data && seesSurveys && <RunningSurveysPanel tenantId={tenant.id} surveys={surveys.data} />}
         </Stack>
