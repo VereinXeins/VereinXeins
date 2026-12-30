@@ -313,7 +313,7 @@ Nachtrag des Auftraggebers vom 30.12.2026, siehe Entwurf „Board im Verein“.
 **Schema:**
 
 - `tasks.tasks.position numeric NOT NULL DEFAULT extract(epoch FROM clock_timestamp())`: Eine neue Karte steht damit am Ende, auch wenn die vorherige Version der App sie anlegt. Vorhandene Aufgaben bekommen je Verein und Status 1, 2, 3 … nach Frist, Priorität, Anlagezeit. Index `(tenant_id, status, position)`.
-- `tasks.column_names (tenant_id, status, name, version)`, Schlüssel `(tenant_id, status)`, `status` nur `idea, open, in_progress, waiting, done`, Name 1 bis 40 Zeichen, RLS wie bei `tasks.labels`.
+- `tasks.columns (tenant_id, status, name, position, version)`, Schlüssel `(tenant_id, status)`, `status` nur `idea, open, in_progress, waiting, done`, Name 1 bis 40 Zeichen oder leer für den Standardnamen, Position leer für die Standardreihenfolge, RLS wie bei `tasks.labels`.
 
 **API:**
 
@@ -321,7 +321,7 @@ Nachtrag des Auftraggebers vom 30.12.2026, siehe Entwurf „Board im Verein“.
 - `PUT …/tasks/{taskId}/status` bekommt `place?: { after?: uuid }`. Mit `place` ohne `after` an den Anfang der Zielspalte, mit `after` direkt unter diese Karte. Steht `after` nicht mehr in der Zielspalte, ans Ende. Ohne `place` und mit neuem Status an den Anfang; ohne `place` und ohne neuen Status bleibt die Stelle.
 - Zwischen zwei Karten liegt `(a + b) * 0.5`, als `numeric` exakt, darum muss nie neu nummeriert werden. Alles in SQL, nicht in Go.
 - Nur umsortieren (gleicher Status und gleiche Angaben zu „Wartet auf“): prüft und erhöht die `version` **nicht**, wie Kommentare, damit es niemandem beim Bearbeiten dazwischenkommt; ein Protokolleintrag `task.reordered` ohne Titel. Liegt die Karte schon dort, passiert nichts. Mit Statuswechsel gilt die Versionsprüfung wie bisher, ein Eintrag.
-- `GET …/task-columns` liefert nur umbenannte Spalten `{status, name, version}` (Recht wie `listTasks`). `PUT …/task-columns/{status}` `{name, version}`, `version: 0` für noch nicht umbenannt; Recht `tasks.labels`; Protokoll `task_column.renamed` ohne Namen. Im privaten Raum darf es der Inhaber.
+- `GET …/task-columns` liefert immer alle fünf Spalten in der Reihenfolge des Boards `{status, name?, version}`, `version: 0` für noch nie geändert (Recht wie `listTasks`). `PUT …/task-columns` `{columns: [{status, version}]}` setzt die Reihenfolge: genau die fünf Spalten, jede Version geprüft und erhöht, ein Eintrag `task_columns.reordered`. `PUT …/task-columns/{status}` `{name, version}`, `version: 0` für noch nicht umbenannt; Recht `tasks.labels`; Protokoll `task_column.renamed` ohne Namen. Dasselbe Recht gilt für die Reihenfolge. Im privaten Raum darf es der Inhaber.
 
 - [ ] **Tests schreiben:** Reihenfolge der vorhandenen Aufgaben nach der Migration; neue Karte am Ende; an den Anfang, in die Mitte, ans Ende, in eine andere Spalte; 200-mal nacheinander in dieselbe Lücke; `after` aus anderer Spalte, fremdem Bereich, fremdem Verein und die Karte selbst; Umsortieren mit alter `version` klappt und lässt sie stehen; falsche Rolle, fremder Bereich, fremder Verein, eigener privater Raum; Spaltenname setzen, ändern, veraltete Version, unbekannter Status, nur Leerzeichen; `requestLog` und Protokoll ohne Namen
 - [ ] Rot sehen, umsetzen, Prüfungen grün, vorherige Version (`origin/main`) gegen das neue Schema
@@ -347,9 +347,9 @@ Nachtrag des Auftraggebers vom 30.12.2026, siehe Entwurf „Karte öffnen“.
 
 **Dateien:** `appfunctions/tasks/{Board,TaskCard,TasksPage,QuickAdd,useMoveTask,columns,labels,queries,StatusChip,StatusPanel,FilterBar}`, Tests, `docs/{gestaltung,architektur}.md`
 
-**Schnittstellen:** `Board` bekommt je Ablage die Karte darüber (`onMove(column, after?)`), außer auf „Meine Vereinsaufgaben“; dort nimmt die Spalte Karten nur als Ganzes an. Das Board liest `order=position`. `useColumnNames()` liefert die Namen des Vereins oder die Standardnamen.
+**Schnittstellen:** `Board` bekommt je Ablage die Karte darüber (`onMove(column, after?)`), außer auf „Meine Vereinsaufgaben“; dort nimmt die Spalte Karten nur als Ganzes an. Das Board liest `order=position`. Ein Hook liefert Namen und Reihenfolge der Spalten des Vereins oder die Standardwerte. Spalten lassen sich am Kopf ziehen und über ein Menü im Kopf umbenennen und verschieben.
 
-- [ ] **Tests schreiben:** Ablegen über, zwischen und unter Karten, in derselben und einer anderen Spalte, in leerer Spalte; mit aktivem Filter unter die sichtbare Karte; Lücke zeigt die Stelle; Karte liegt nach der Antwort sofort dort, bei Fehler wieder am alten Platz mit Meldung; „Wartet auf“ behält beim Umsortieren die Angaben und fragt nicht; Menü „Nach oben“ und „Nach unten“ mit Fokus und Ansage, oben und unten gesperrt; „Meine Vereinsaufgaben“ bleibt nach Frist; Name anklicken, Enter, Escape, leer setzt den Standardnamen, Konflikt; ohne Recht kein Knopf; der neue Name in Reiter, Menü, Liste, Filter und Fenster, aber nicht auf „Meine Vereinsaufgaben“; privat ohne Raum legt ihn an
+- [ ] **Tests schreiben:** Ablegen über, zwischen und unter Karten, in derselben und einer anderen Spalte, in leerer Spalte; mit aktivem Filter unter die sichtbare Karte; Lücke zeigt die Stelle; Karte liegt nach der Antwort sofort dort, bei Fehler wieder am alten Platz mit Meldung; „Wartet auf“ behält beim Umsortieren die Angaben und fragt nicht; Menü „Nach oben“ und „Nach unten“ mit Fokus und Ansage, oben und unten gesperrt; „Meine Vereinsaufgaben“ bleibt nach Frist; Name anklicken, Enter, Escape, leer setzt den Standardnamen, Konflikt; ohne Recht kein Knopf; der neue Name in Reiter, Menü, Liste, Filter und Fenster, aber nicht auf „Meine Vereinsaufgaben“; privat ohne Raum legt ihn an; Spalte an den Anfang, in die Mitte und ans Ende ziehen, per Menü nach links und rechts, Konflikt, Karte und Spalte beim Ziehen nicht verwechselt
 - [ ] Rot sehen, umsetzen, Prüfungen grün, echtes Ziehen im Browser, 360 und 1280 px
 - [ ] Commit `feat: sort cards freely and rename columns`
 
