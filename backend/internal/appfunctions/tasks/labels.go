@@ -139,8 +139,11 @@ func (s *Service) manageLabel(ctx context.Context, p access.Principal, apply fun
 			return err
 		}
 		rows, err := q.ListTaskLabels(ctx, store.ListTaskLabelsParams{TenantID: p.TenantID, ID: &id})
-		if err != nil || len(rows) != 1 {
-			return fmt.Errorf("reload label, %d found: %w", len(rows), err)
+		if err != nil {
+			return fmt.Errorf("reload label: %w", err)
+		}
+		if len(rows) != 1 {
+			return fmt.Errorf("reload label: %d rows", len(rows))
 		}
 		out = rows[0]
 		return nil
@@ -162,9 +165,12 @@ func lockLabels(ctx context.Context, q *store.Queries, p access.Principal, ids .
 
 // removeLabel takes the locked label off its tasks, gives them into if set, and returns how many there were.
 func removeLabel(ctx context.Context, q *store.Queries, p access.Principal, id uuid.UUID, into *uuid.UUID) (int, error) {
-	tasks, err := q.LockLabelledTasks(ctx, store.LockLabelledTasksParams{TenantID: p.TenantID, LabelID: id})
-	if err != nil {
+	if err := q.LockLabelledTasks(ctx, store.LockLabelledTasksParams{TenantID: p.TenantID, LabelID: id}); err != nil {
 		return 0, fmt.Errorf("lock tasks: %w", err)
+	}
+	tasks, err := q.ListLabelledTasks(ctx, store.ListLabelledTasksParams{TenantID: p.TenantID, LabelID: id})
+	if err != nil {
+		return 0, fmt.Errorf("list tasks of label: %w", err)
 	}
 	if err := q.TouchTasks(ctx, store.TouchTasksParams{TenantID: p.TenantID, Ids: tasks}); err != nil {
 		return 0, fmt.Errorf("raise task versions: %w", err)

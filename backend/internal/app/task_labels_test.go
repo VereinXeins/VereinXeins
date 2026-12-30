@@ -17,7 +17,7 @@ type labelEnv struct {
 	board *client
 }
 
-// newLabelEnv adds a member of the board, who has no area and therefore sees no task.
+// newLabelEnv adds a member of the board, who may manage labels and, through tasks.manage, sees every task.
 func newLabelEnv(t *testing.T) labelEnv {
 	t.Helper()
 	e := newTaskEnv(t)
@@ -109,12 +109,11 @@ func TestLabelsAreManagedByFew(t *testing.T) {
 	if got := listLabels(e.board); len(got) != 2 || got[0].Name != "Halle" {
 		t.Errorf("labels by name: %+v", got)
 	}
-	if got := taskTitles(e.board, ""); len(got) != 0 {
-		t.Errorf("the right to manage labels opens tasks: %v", got)
-	}
+	task := labelled(e, e.youth.Id, "Halle buchen", label)
 	only, _ := memberWith(e.admin, "tasks.labels")
 	listLabels(only)
 	only.expectError(http.StatusForbidden, "forbidden", "GET", "/t/tasks", nil)
+	only.expectError(http.StatusForbidden, "forbidden", "GET", taskPath(task, ""), nil)
 }
 
 func TestLabelsOfTasks(t *testing.T) {
@@ -190,13 +189,14 @@ func TestMergingLabels(t *testing.T) {
 	a := labelled(e, e.youth.Id, "A", old)
 	b := labelled(e, e.seniors.Id, "B", old, kept)
 	c := labelled(e, e.youth.Id, "C")
+	hidden := labellerWithoutAreas(t, e)
 
 	e.board.expectError(http.StatusBadRequest, "invalid", "POST", labelPath(old, "/merge"), api.MergeTaskLabelRequest{Version: 1, IntoId: old.Id})
 	e.board.expectError(http.StatusBadRequest, "invalid", "POST", labelPath(old, "/merge"), api.MergeTaskLabelRequest{Version: 1, IntoId: uuid.New()})
 	e.board.expectError(http.StatusConflict, "outdated", "POST", labelPath(old, "/merge"), api.MergeTaskLabelRequest{Version: 2, IntoId: kept.Id})
 
 	var merged api.TaskLabel
-	e.board.mustDo(http.StatusOK, "POST", labelPath(old, "/merge"), api.MergeTaskLabelRequest{Version: 1, IntoId: kept.Id}, &merged)
+	hidden.mustDo(http.StatusOK, "POST", labelPath(old, "/merge"), api.MergeTaskLabelRequest{Version: 1, IntoId: kept.Id}, &merged)
 	if merged.Id != kept.Id || merged.Tasks == nil || *merged.Tasks != 2 {
 		t.Errorf("merged into %+v", merged)
 	}
@@ -216,17 +216,85 @@ func TestMergingLabels(t *testing.T) {
 func TestDeletingLabels(t *testing.T) {
 	e := newLabelEnv(t)
 	gone, kept := createLabel(e.board, "Alt"), createLabel(e.board, "Neu")
-	a, b := labelled(e, e.youth.Id, "A", gone, kept), labelled(e, e.youth.Id, "B", kept)
+	a, b := labelled(e, e.youth.Id, "A", gone, kept), labelled(e, e.seniors.Id, "B", kept)
+	c := labelled(e, e.seniors.Id, "C", gone)
+	hidden := labellerWithoutAreas(t, e)
 
-	e.board.mustDo(http.StatusNoContent, "DELETE", labelPath(gone, ""), nil, nil)
+	hidden.mustDo(http.StatusNoContent, "DELETE", labelPath(gone, ""), nil, nil)
 	expectTask(t, e.zoe, a, 2, "Neu")
 	expectTask(t, e.zoe, b, 1, "Neu")
+	expectTask(t, e.zoe, c, 2)
 	if got := listLabels(e.board); len(got) != 1 || *got[0].Tasks != 2 {
 		t.Errorf("labels: %+v", got)
 	}
 	if n := auditCount(e.env, "task_label.deleted"); n != 1 {
 		t.Errorf("%d deletions recorded", n)
 	}
+}
+
+func TestLabelsOfOtherTenantsStayUntouched(t *testing.T) {
+	e := newLabelEnv(t)
+	own := createLabel(e.board, "Eigen")
+	second := addTenant(e.env, "Zweitverein", adminID(e.admin), isAdmin)
+	foreign := api.TaskLabel{Id: uuid.New()}
+	e.exec("INSERT INTO tasks.labels (id, tenant_id, name) VALUES ('" + foreign.Id.String() + "', '" + second.String() + "', 'Fremd')")
+
+	e.board.expectError(http.StatusNotFound, "not_found", "PUT", labelPath(foreign, ""), api.UpdateTaskLabelRequest{Version: 1, Name: "Neu"})
+	e.board.expectError(http.StatusNotFound, "not_found", "POST", labelPath(foreign, "/merge"), api.MergeTaskLabelRequest{Version: 1, IntoId: own.Id})
+	e.board.expectError(http.StatusBadRequest, "invalid", "POST", labelPath(own, "/merge"), api.MergeTaskLabelRequest{Version: 1, IntoId: foreign.Id})
+	e.board.expectError(http.StatusNotFound, "not_found", "DELETE", labelPath(foreign, ""), nil)
+
+	left := e.strings(`SELECT name || ' ' || version FROM tasks.labels ORDER BY name`)
+	if !slices.Equal(left, []string{"Eigen 1", "Fremd 1"}) {
+		t.Errorf("labels: %v", left)
+	}
+}
+
+// The other request is played by a transaction, so that it is sure to commit while the deletion waits for the task.
+func TestLabelRemovedWhileItIsDeleted(t *testing.T) {
+	e := newLabelEnv(t)
+	label := createLabel(e.board, "Alt")
+	task := labelled(e, e.youth.Id, "A", label)
+	labelled(e, e.youth.Id, "B", label)
+
+	ctx := t.Context()
+	tx, err := e.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	for _, sql := range []string{
+		"UPDATE tasks.tasks SET version = version + 1 WHERE id = $1",
+		"DELETE FROM tasks.task_labels WHERE task_id = $1",
+	} {
+		if _, err := tx.Exec(ctx, sql, task.Task.Id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status := make(chan int, 1)
+	go func() { status <- e.board.do("DELETE", labelPath(label, ""), nil, nil) }()
+	waitForBlocked(t, e.env, 1)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-status; got != http.StatusNoContent {
+		t.Fatalf("delete: %d", got)
+	}
+	expectTask(t, e.zoe, task, 2)
+	counted := e.strings(`SELECT details->>'tasks' FROM audit_log WHERE action = 'task_label.deleted'`)
+	if !slices.Equal(counted, []string{"1"}) {
+		t.Errorf("deletion counted %v tasks, want 1", counted)
+	}
+}
+
+// labellerWithoutAreas may read tasks and manage labels, but has no area and therefore sees no task.
+func labellerWithoutAreas(t *testing.T, e labelEnv) *client {
+	t.Helper()
+	c, _ := memberWith(e.admin, "tasks.read", "tasks.labels")
+	if got := taskTitles(c, ""); len(got) != 0 {
+		t.Fatalf("a member without areas sees %v", got)
+	}
+	return c
 }
 
 // behindLock holds the rows of lockSQL until every request waits, so that they are under way at the same time.
@@ -292,7 +360,6 @@ func TestMigrationGivesTheBoardLabels(t *testing.T) {
 	if err := database.MigrateTo(url, 38); err != nil {
 		t.Fatal(err)
 	}
-	e.exec(`DELETE FROM department_permissions WHERE permission = 'tasks.labels'`)
 	versions := func() []string {
 		return e.strings(`SELECT key || ' ' || version FROM departments WHERE tenant_id = $1 ORDER BY key`, e.tenant)
 	}

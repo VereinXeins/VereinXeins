@@ -245,7 +245,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, version int64, in Input) (Detail, error) {
 	in.LabelIDs = uniqueIDs(in.LabelIDs)
 	var labels []uuid.UUID
-	lockLabels := func(q *store.Queries) (err error) {
+	lockRequested := func(q *store.Queries) (err error) {
 		labels, err = shareLabels(ctx, q, p, in.LabelIDs)
 		return err
 	}
@@ -290,7 +290,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		after := before.TasksTask
 		after.AreaID = in.AreaID
 		return record(ctx, q, p, after, "task.updated", "Aufgabe geändert", map[string]any{"changedFields": changed})
-	}, lockLabels)
+	}, lockRequested)
 }
 
 type StatusInput struct {

@@ -283,6 +283,36 @@ func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (TasksTask, er
 	return i, err
 }
 
+const listLabelledTasks = `-- name: ListLabelledTasks :many
+SELECT task_id FROM tasks.task_labels WHERE tenant_id = $1 AND label_id = $2
+`
+
+type ListLabelledTasksParams struct {
+	TenantID uuid.UUID
+	LabelID  uuid.UUID
+}
+
+// Read after locking: waiting for a lock does not show that the label was taken off the task meanwhile.
+func (q *Queries) ListLabelledTasks(ctx context.Context, arg ListLabelledTasksParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listLabelledTasks, arg.TenantID, arg.LabelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var task_id uuid.UUID
+		if err := rows.Scan(&task_id); err != nil {
+			return nil, err
+		}
+		items = append(items, task_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLabelsOfTasks = `-- name: ListLabelsOfTasks :many
 SELECT t.task_id, l.id, l.name
 FROM tasks.task_labels t
@@ -501,7 +531,7 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]TasksTa
 	return items, nil
 }
 
-const lockLabelledTasks = `-- name: LockLabelledTasks :many
+const lockLabelledTasks = `-- name: LockLabelledTasks :exec
 SELECT t.id FROM tasks.tasks t
 WHERE t.tenant_id = $1
   AND EXISTS (SELECT 1 FROM tasks.task_labels l WHERE l.tenant_id = t.tenant_id AND l.task_id = t.id AND l.label_id = $2)
@@ -513,24 +543,9 @@ type LockLabelledTasksParams struct {
 	LabelID  uuid.UUID
 }
 
-func (q *Queries) LockLabelledTasks(ctx context.Context, arg LockLabelledTasksParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockLabelledTasks, arg.TenantID, arg.LabelID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) LockLabelledTasks(ctx context.Context, arg LockLabelledTasksParams) error {
+	_, err := q.db.Exec(ctx, lockLabelledTasks, arg.TenantID, arg.LabelID)
+	return err
 }
 
 const lockTask = `-- name: LockTask :one

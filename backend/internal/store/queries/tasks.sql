@@ -79,11 +79,15 @@ SELECT * FROM tasks.labels WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[
 -- name: ShareTaskLabels :many
 SELECT id FROM tasks.labels WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) ORDER BY id FOR KEY SHARE;
 
--- name: LockLabelledTasks :many
+-- name: LockLabelledTasks :exec
 SELECT t.id FROM tasks.tasks t
 WHERE t.tenant_id = @tenant_id
   AND EXISTS (SELECT 1 FROM tasks.task_labels l WHERE l.tenant_id = t.tenant_id AND l.task_id = t.id AND l.label_id = @label_id)
 ORDER BY t.id FOR NO KEY UPDATE;
+
+-- Read after locking: waiting for a lock does not show that the label was taken off the task meanwhile.
+-- name: ListLabelledTasks :many
+SELECT task_id FROM tasks.task_labels WHERE tenant_id = @tenant_id AND label_id = @label_id;
 
 -- name: TouchTasks :exec
 UPDATE tasks.tasks SET version = version + 1 WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
