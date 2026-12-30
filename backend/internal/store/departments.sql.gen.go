@@ -113,6 +113,30 @@ func (q *Queries) DropAssignmentsMissingInMemberships(ctx context.Context) error
 	return err
 }
 
+const getDepartment = `-- name: GetDepartment :one
+SELECT tenant_id, key, name, standard, active, version, created_at FROM departments WHERE tenant_id = $1 AND key = $2
+`
+
+type GetDepartmentParams struct {
+	TenantID uuid.UUID
+	Key      string
+}
+
+func (q *Queries) GetDepartment(ctx context.Context, arg GetDepartmentParams) (Department, error) {
+	row := q.db.QueryRow(ctx, getDepartment, arg.TenantID, arg.Key)
+	var i Department
+	err := row.Scan(
+		&i.TenantID,
+		&i.Key,
+		&i.Name,
+		&i.Standard,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAdminIDs = `-- name: ListAdminIDs :many
 SELECT user_id FROM memberships WHERE tenant_id = $1 AND role = 'admin' ORDER BY user_id
 `
@@ -130,6 +154,74 @@ func (q *Queries) ListAdminIDs(ctx context.Context, tenantID uuid.UUID) ([]int64
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDepartmentPeople = `-- name: ListDepartmentPeople :many
+SELECT u.id, u.display_name
+FROM membership_departments md
+JOIN memberships m ON m.tenant_id = md.tenant_id AND m.user_id = md.user_id AND m.active
+JOIN users u ON u.id = md.user_id
+WHERE md.tenant_id = $1 AND md.department_key = $2
+ORDER BY lower(u.display_name), u.id
+`
+
+type ListDepartmentPeopleParams struct {
+	TenantID      uuid.UUID
+	DepartmentKey string
+}
+
+type ListDepartmentPeopleRow struct {
+	ID          int64
+	DisplayName string
+}
+
+func (q *Queries) ListDepartmentPeople(ctx context.Context, arg ListDepartmentPeopleParams) ([]ListDepartmentPeopleRow, error) {
+	rows, err := q.db.Query(ctx, listDepartmentPeople, arg.TenantID, arg.DepartmentKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDepartmentPeopleRow
+	for rows.Next() {
+		var i ListDepartmentPeopleRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDepartmentPermissions = `-- name: ListDepartmentPermissions :many
+SELECT permission FROM department_permissions WHERE tenant_id = $1 AND department_key = $2 ORDER BY permission
+`
+
+type ListDepartmentPermissionsParams struct {
+	TenantID      uuid.UUID
+	DepartmentKey string
+}
+
+func (q *Queries) ListDepartmentPermissions(ctx context.Context, arg ListDepartmentPermissionsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listDepartmentPermissions, arg.TenantID, arg.DepartmentKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var permission string
+		if err := rows.Scan(&permission); err != nil {
+			return nil, err
+		}
+		items = append(items, permission)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -240,6 +332,46 @@ type NameDepartmentForPreviousReleaseParams struct {
 func (q *Queries) NameDepartmentForPreviousRelease(ctx context.Context, arg NameDepartmentForPreviousReleaseParams) error {
 	_, err := q.db.Exec(ctx, nameDepartmentForPreviousRelease, arg.DepartmentKey, arg.TenantID, arg.UserID)
 	return err
+}
+
+const removeDepartmentPermissions = `-- name: RemoveDepartmentPermissions :exec
+DELETE FROM department_permissions
+WHERE tenant_id = $1 AND department_key = $2 AND permission = ANY ($3::text[])
+`
+
+type RemoveDepartmentPermissionsParams struct {
+	TenantID      uuid.UUID
+	DepartmentKey string
+	Permissions   []string
+}
+
+func (q *Queries) RemoveDepartmentPermissions(ctx context.Context, arg RemoveDepartmentPermissionsParams) error {
+	_, err := q.db.Exec(ctx, removeDepartmentPermissions, arg.TenantID, arg.DepartmentKey, arg.Permissions)
+	return err
+}
+
+const touchDepartment = `-- name: TouchDepartment :one
+UPDATE departments SET version = version + 1 WHERE tenant_id = $1 AND key = $2 RETURNING tenant_id, key, name, standard, active, version, created_at
+`
+
+type TouchDepartmentParams struct {
+	TenantID uuid.UUID
+	Key      string
+}
+
+func (q *Queries) TouchDepartment(ctx context.Context, arg TouchDepartmentParams) (Department, error) {
+	row := q.db.QueryRow(ctx, touchDepartment, arg.TenantID, arg.Key)
+	var i Department
+	err := row.Scan(
+		&i.TenantID,
+		&i.Key,
+		&i.Name,
+		&i.Standard,
+		&i.Active,
+		&i.Version,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const updateDepartment = `-- name: UpdateDepartment :one

@@ -131,7 +131,7 @@ describe("routing", () => {
     expect(await screen.findByRole("heading", { name: "Hallo Berta" })).toBeInTheDocument();
     expect(screen.getByText("Verwaltung")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Protokoll" })).toBeInTheDocument();
-    for (const name of ["Konten", "Ressorts", "Kanäle"]) {
+    for (const name of ["Konten", "Ressorts & Rechte", "Kanäle"]) {
       expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
     }
   });

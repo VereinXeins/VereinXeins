@@ -35,7 +35,7 @@ func (h *Handler) CreateDepartment(ctx context.Context, req api.CreateDepartment
 	if err != nil {
 		return nil, err
 	}
-	d, err := h.svc.Create(ctx, p, req.Body.Name)
+	d, err := h.svc.Create(ctx, p, req.Body.Name, req.Body.Permissions)
 	if err != nil {
 		return nil, err
 	}
@@ -56,4 +56,63 @@ func (h *Handler) UpdateDepartment(ctx context.Context, req api.UpdateDepartment
 
 func toAPI(d store.Department) api.DepartmentInfo {
 	return api.DepartmentInfo{Key: d.Key, Version: d.Version, Name: d.Name, Standard: d.Standard, Active: d.Active}
+}
+
+func (h *Handler) GetDepartment(ctx context.Context, req api.GetDepartmentRequestObject) (api.GetDepartmentResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.Get(ctx, p, req.Department)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDepartment200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) SetDepartmentPermissions(ctx context.Context, req api.SetDepartmentPermissionsRequestObject) (api.SetDepartmentPermissionsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.svc.SetPermissions(ctx, p, req.Department, req.Body.Version, req.Body.Permissions)
+	if err != nil {
+		return nil, err
+	}
+	return api.SetDepartmentPermissions200JSONResponse(detailToAPI(d)), nil
+}
+
+func (h *Handler) ListPermissions(ctx context.Context, req api.ListPermissionsRequestObject) (api.ListPermissionsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := h.svc.Catalog(p)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListPermissions200JSONResponse, 0, len(catalog))
+	for _, c := range catalog {
+		info := api.PermissionInfo{
+			Key: c.Key, Name: c.Name, Description: c.Description, Group: c.Group,
+			Standard: []api.Department{}, Administration: c.Administration, Collaboration: c.Collaboration,
+		}
+		for _, d := range c.Standard {
+			info.Standard = append(info.Standard, string(d))
+		}
+		if c.Module != "" {
+			module := api.ModuleKey(c.Module)
+			info.Module = &module
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+func detailToAPI(d Detail) api.DepartmentDetail {
+	out := api.DepartmentDetail{Department: toAPI(d.Department), Permissions: d.Permissions, People: make([]api.UserRef, 0, len(d.People))}
+	for _, person := range d.People {
+		out.People = append(out.People, api.UserRef{Id: person.ID, DisplayName: person.DisplayName})
+	}
+	return out
 }

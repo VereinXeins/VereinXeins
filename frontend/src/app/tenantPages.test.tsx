@@ -16,7 +16,7 @@ const labels = (t: Tenant) => tenantCategories(t).flatMap((c) => c.pages.map((p)
 
 describe("tenantPages", () => {
   it("offers an admin without departments only what admins manage", () => {
-    expect(adminLabels(withPermissions("admin"))).toEqual(["Konten", "Ressorts"]);
+    expect(adminLabels(withPermissions("admin"))).toEqual(["Konten", "Ressorts & Rechte"]);
     expect(labels(withPermissions("admin"))).toEqual(["Bereiche & Ämter", "Alle Umfragen"]);
   });
 

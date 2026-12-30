@@ -9,6 +9,7 @@ import ListItem from "@mui/material/ListItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { DepartmentInfo } from "../../api/gen";
@@ -37,8 +38,8 @@ export function DepartmentsPage() {
   return (
     <ListPage
       icon={<BusinessCenterOutlinedIcon />}
-      title="Ressorts"
-      description="Wofür jemand im Verein zuständig ist. Die Standardressorts kommen in Abläufen vor und bleiben, wie sie sind. Eigene könnt ihr ergänzen."
+      title="Ressorts & Rechte"
+      description="Wofür jemand im Verein zuständig ist und was er dafür darf. Die Standardressorts kommen in Abläufen vor und behalten ihren Namen. Eigene könnt ihr ergänzen. Die Rechte stellt ihr für jedes Ressort ein."
       action={
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
           Ressort anlegen
@@ -61,20 +62,25 @@ export function DepartmentsPage() {
                   </Stack>
                   {!d.active && (
                     <Typography variant="body2" color="textSecondary">
-                      Zählt zurzeit nicht, bleibt aber zugeordnet.
+                      Zählt zurzeit nicht und gibt keine Rechte, bleibt aber zugeordnet.
                     </Typography>
                   )}
                 </Box>
-                {!d.standard && (
-                  <Stack direction="row" spacing={1}>
-                    <Button size="small" onClick={() => setEditing(d)} aria-label={`${d.name} umbenennen`}>
-                      Umbenennen
-                    </Button>
-                    <Button size="small" loading={toggle.isPending && toggle.variables?.path.department === d.key} onClick={() => setActive(d, !d.active)} aria-label={`${d.name} ${d.active ? "deaktivieren" : "aktivieren"}`}>
-                      {d.active ? "Deaktivieren" : "Aktivieren"}
-                    </Button>
-                  </Stack>
-                )}
+                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+                  {!d.standard && (
+                    <>
+                      <Button size="small" onClick={() => setEditing(d)} aria-label={`${d.name} umbenennen`}>
+                        Umbenennen
+                      </Button>
+                      <Button size="small" loading={toggle.isPending && toggle.variables?.path.department === d.key} onClick={() => setActive(d, !d.active)} aria-label={`${d.name} ${d.active ? "deaktivieren" : "aktivieren"}`}>
+                        {d.active ? "Deaktivieren" : "Aktivieren"}
+                      </Button>
+                    </>
+                  )}
+                  <Button size="small" variant="outlined" component={Link} to={`/vereine/${tenant.id}/ressorts/${d.key}`} aria-label={`Rechte von ${d.name}`}>
+                    Rechte
+                  </Button>
+                </Stack>
               </ListItem>
             ))}
           </List>

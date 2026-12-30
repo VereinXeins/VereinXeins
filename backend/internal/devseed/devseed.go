@@ -178,7 +178,7 @@ func (s *seeder) createAccounts(ctx context.Context) error {
 		return fmt.Errorf("%q: %w", admin, err)
 	}
 
-	own, err := departments.NewService(s.pool, s.catalog).Create(ctx, s.principals[admin], ownDepartment)
+	own, err := departments.NewService(s.pool, s.catalog).Create(ctx, s.principals[admin], ownDepartment, nil)
 	if err != nil {
 		return fmt.Errorf("department %q: %w", ownDepartment, err)
 	}

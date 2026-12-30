@@ -144,7 +144,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder und Kanäle | `tenantsetup`, `areas`, `users`, `members`, `channels` | `tenants` und die Tabellen dieser Seiten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; zum Besetzen zusätzlich `…/office-holders` | `areas` | `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Konten | `…/users`, `…/assignable-areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
-| Ressorts | `…/departments`, `…/departments/{department}` | `departments` | `departments`, `department_permissions` |
+| Ressorts und Rechte | `…/departments`, `…/departments/{department}`, `…/departments/{department}/permissions`, `…/permissions` | `departments` | `departments`, `department_permissions`, `membership_departments` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
@@ -428,6 +428,7 @@ Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.m
 
 - **Katalog im Code:** Jedes Fachpaket nennt in `permissions.go` seine Rechte als `access.Permission` (Schlüssel, Name, Beschreibung, Gruppe, Modul, Standardressorts, ob „Verwaltung“ und neue eigene Ressorts es bekommen). `app.Catalog()` fügt sie zusammen; doppelte Schlüssel lehnt der Start ab.
 - **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts; `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
+- **Eingestellt von Admins:** `departments.Service.SetPermissions` ersetzt die Rechte eines Ressorts, prüft und erhöht dessen `version` und protokolliert Vorher und Nachher. `…/permissions` liefert den Katalog, damit die Oberfläche Namen, Erklärungen, Standard und Vorschläge nicht selbst kennen muss. Rechte ausgeschalteter Module lässt `access.Catalog.For` weg; gespeicherte bleiben unberührt.
 - **Geladen mit der Mitgliedschaft:** `access.Principal.Grants` trägt je aktivem Ressort die Rechte. `/api/auth/me` liefert sie als `Tenant.grants`, das Frontend fragt sie mit `can` und `canIn` aus `shared/permissions.ts` ab.
 - **Geprüft im Service:** `access.Require(p, rechte...)` verlangt eines der genannten Rechte, `access.RequireIn(p, ressort, recht)` das Recht in genau diesem Ressort, `access.RequireArea(ctx, q, p, bereich, recht)` den zugeordneten aktiven Bereich oder das Recht, das alle Bereiche öffnet. `access.RequireAdmin` bleibt für Konten, Ressorts und die Ersteinrichtung des Vereins. Die Fehlermeldung nennt das fehlende Recht beim Namen.
 - **Angemeldet in der API:** Jede Operation unter `/api/tenants/{tenantId}` trägt in `openapi.yaml` genau eine Angabe `x-access`: `{ permissions: [...] }`, `{ admin: true }` oder `{ members: true }` (jedes Mitglied; feinere Regeln wie Eigentum prüft der Service). `TestEveryTenantEndpointDeclaresAccess` verlangt die Angabe und dass jedes Recht des Katalogs vorkommt, `TestDeclaredPermissionsAreEnforced` und `TestAdminEndpointsRejectOtherMembers` prüfen, dass der Server sich daran hält.
@@ -931,7 +932,8 @@ frontend/src/
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Stand der Einladungen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
 | `/vereine/{id}/konten` | Konten | Admin des Vereins |
-| `/vereine/{id}/ressorts` | Ressorts des Vereins: eigene anlegen, umbenennen, deaktivieren | Admin des Vereins |
+| `/vereine/{id}/ressorts` | Ressorts & Rechte: Ressorts des Vereins, eigene anlegen (mit Vorschlag für die Rechte), umbenennen, deaktivieren | Admin des Vereins |
+| `/vereine/{id}/ressorts/{ressort}` | Rechte eines Ressorts einstellen, bei Standardressorts auf den Standard zurücksetzen; Personen im Ressort | Admin des Vereins |
 | `/vereine/{id}/kanaele` | Kanäle, die der Verein nutzt, mit Hinweis. Das Postfach gehört zum Kanal E-Mail: Einschalten öffnet die Einrichtung, wenn noch keines eingetragen ist; ebenso in der Ersteinrichtung | `channels.manage` oder `mailbox.manage`; jeder Teil nur mit seinem Recht |
 | `/postfach/microsoft` | Rückweg von der Anmeldung bei Microsoft, führt zum Kanal E-Mail oder in die Ersteinrichtung zurück | angemeldet, Abschluss nur mit `mailbox.manage` |
 | `/vereine/{id}/protokoll` | Protokoll | `audit.read` |

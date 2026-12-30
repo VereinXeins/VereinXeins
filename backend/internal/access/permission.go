@@ -65,6 +65,17 @@ func (c Catalog) keys(include func(Permission) bool) []string {
 	return out
 }
 
+// For leaves out what a tenant cannot use: the permissions of modules that are switched off there.
+func (c Catalog) For(modules []string) Catalog {
+	out := Catalog{}
+	for _, p := range c {
+		if p.Module == "" || slices.Contains(modules, p.Module) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func (c Catalog) Keys() []string { return c.keys(func(Permission) bool { return true }) }
 
 func (c Catalog) StandardOf(d Department) []string {

@@ -7,6 +7,7 @@ import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { granted } from "../../test-grants";
+import { catalog } from "./testdata";
 
 function open(role: Role = "admin") {
   const me: Me = {
@@ -24,7 +25,7 @@ function open(role: Role = "admin") {
     vi.fn(async (input: Request) => {
       const { pathname } = new URL(input.url);
       let status = 200;
-      let body: unknown = pathname.endsWith("/auth/me") ? me : pathname.endsWith("/departments") ? departments : [];
+      let body: unknown = pathname.endsWith("/auth/me") ? me : pathname.endsWith("/departments") ? departments : pathname.endsWith("/permissions") ? catalog : [];
       if (input.method !== "GET") {
         const change = (await input.json()) as { name: string; active?: boolean; version?: number };
         sent.push({ method: input.method, path: pathname, body: change });
@@ -88,7 +89,45 @@ describe("DepartmentsPage", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(await screen.findByRole("listitem", { name: "Kassenprüfung" })).toBeInTheDocument();
-    expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/tenants/t1/departments", body: { name: "Kassenprüfung" } });
+    expect(sent.at(-1)).toEqual({ method: "POST", path: "/api/tenants/t1/departments", body: { name: "Kassenprüfung", permissions: ["members.read"] } });
+  });
+
+  const choose = async (label: string, option: string) => {
+    fireEvent.mouseDown(within(screen.getByRole("dialog")).getByRole("combobox", { name: label }));
+    fireEvent.click(await screen.findByRole("option", { name: option }));
+  };
+
+  it("starts a new department with the suggestion the admin picks and adjusts", async () => {
+    const { sent } = open();
+    fireEvent.click(await screen.findByRole("button", { name: "Ressort anlegen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/Name/), { target: { value: "Kassenprüfung" } });
+    expect(await dialog.findByRole("checkbox", { name: /Mitglieder lesen/ })).toBeChecked();
+
+    await choose("Rechte zum Start", "Leitung");
+    expect(dialog.getByRole("checkbox", { name: /Protokoll lesen/ })).toBeChecked();
+    await choose("Rechte zum Start", "Wie ein Standardressort");
+    await choose("Standardressort", "Vorstand");
+    expect(dialog.getByRole("checkbox", { name: /Mitglieder verwalten/ })).toBeChecked();
+    await choose("Rechte zum Start", "Ohne Rechte");
+    expect(dialog.getByRole("checkbox", { name: /Mitglieder lesen/ })).not.toBeChecked();
+
+    fireEvent.click(dialog.getByRole("checkbox", { name: /Protokoll lesen/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(sent.at(-1)?.body).toEqual({ name: "Kassenprüfung", permissions: ["audit.read"] }));
+  });
+
+  it("renames without touching permissions and leads to the permissions of each department", async () => {
+    const { sent, router } = open();
+    fireEvent.click(await screen.findByRole("button", { name: "Festausschuss umbenennen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByRole("checkbox")).not.toBeInTheDocument();
+    fireEvent.change(dialog.getByLabelText(/Name/), { target: { value: "Feste" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(sent.at(-1)?.body).toEqual({ version: 1, name: "Feste", active: true }));
+
+    fireEvent.click(await screen.findByRole("link", { name: "Rechte von Vorstand" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/vereine/t1/ressorts/board"));
   });
 
   it("switches an own department off with its current version", async () => {
