@@ -247,6 +247,18 @@ paths:
         in: path
         required: true
         schema: { $ref: "#/components/schemas/Department" }
+    get:
+      operationId: getDepartment
+      x-access: { admin: true }
+      tags: [departments]
+      description: A department with its permissions and the active accounts in it. Admins only. Permissions of modules that are switched off are left out.
+      responses:
+        "200":
+          description: Department.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepartmentDetail" }
+        default: { $ref: "#/components/responses/Error" }
     put:
       operationId: updateDepartment
       x-access: { admin: true }
@@ -263,6 +275,51 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DepartmentInfo" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/departments/{department}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - name: department
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/Department" }
+    put:
+      operationId: setDepartmentPermissions
+      x-access: { admin: true }
+      tags: [departments]
+      description: >-
+        Replaces the permissions of a department, standard or own. Admins only. Stored permissions of modules that are
+        switched off stay as they are and cannot be named.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetDepartmentPermissionsRequest" }
+      responses:
+        "200":
+          description: Department with its permissions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepartmentDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listPermissions
+      x-access: { admin: true }
+      tags: [departments]
+      description: The catalogue of permissions a department can have, without those of modules that are switched off. Admins only.
+      responses:
+        "200":
+          description: Permissions in the order they are shown.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PermissionInfo" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/tenants/{tenantId}/channels:
@@ -1783,6 +1840,48 @@ components:
       required: [name]
       properties:
         name: { $ref: "#/components/schemas/DepartmentName" }
+        permissions:
+          description: What the department may do from the start. Without it the department gets the permissions for collaboration.
+          $ref: "#/components/schemas/PermissionKeys"
+
+    DepartmentDetail:
+      type: object
+      required: [department, permissions, people]
+      properties:
+        department: { $ref: "#/components/schemas/DepartmentInfo" }
+        permissions: { $ref: "#/components/schemas/PermissionKeys" }
+        people:
+          type: array
+          description: Active accounts in the department, by name.
+          items: { $ref: "#/components/schemas/UserRef" }
+
+    SetDepartmentPermissionsRequest:
+      type: object
+      required: [version, permissions]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        permissions: { $ref: "#/components/schemas/PermissionKeys" }
+
+    PermissionKeys:
+      type: array
+      maxItems: 100
+      items: { $ref: "#/components/schemas/PermissionKey" }
+
+    PermissionInfo:
+      type: object
+      required: [key, name, description, group, standard, administration, collaboration]
+      properties:
+        key: { $ref: "#/components/schemas/PermissionKey" }
+        name: { type: string }
+        description: { type: string }
+        group: { type: string, description: "The subject the permission is listed under." }
+        module: { $ref: "#/components/schemas/ModuleKey" }
+        standard:
+          type: array
+          description: The standard departments that have the permission in a new club.
+          items: { $ref: "#/components/schemas/Department" }
+        administration: { type: boolean, description: "Part of what the department for admins starts with." }
+        collaboration: { type: boolean, description: "Part of the suggestion for collaboration." }
 
     UpdateDepartmentRequest:
       type: object

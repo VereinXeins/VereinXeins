@@ -4,6 +4,9 @@ INSERT INTO departments (tenant_id, key, name, standard) VALUES ($1, $2, $3, $4)
 -- name: ListDepartments :many
 SELECT * FROM departments WHERE tenant_id = $1 ORDER BY lower(name), key;
 
+-- name: GetDepartment :one
+SELECT * FROM departments WHERE tenant_id = $1 AND key = $2;
+
 -- name: LockDepartment :one
 SELECT * FROM departments WHERE tenant_id = $1 AND key = $2 FOR UPDATE;
 
@@ -46,3 +49,21 @@ ON CONFLICT DO NOTHING;
 -- name: NameDepartmentForPreviousRelease :exec
 UPDATE memberships SET departments = array_append(departments, @department_key::text), version = version + 1
 WHERE tenant_id = @tenant_id AND user_id = @user_id AND NOT (@department_key::text = ANY (departments));
+
+-- name: ListDepartmentPermissions :many
+SELECT permission FROM department_permissions WHERE tenant_id = $1 AND department_key = $2 ORDER BY permission;
+
+-- name: RemoveDepartmentPermissions :exec
+DELETE FROM department_permissions
+WHERE tenant_id = @tenant_id AND department_key = @department_key AND permission = ANY (@permissions::text[]);
+
+-- name: TouchDepartment :one
+UPDATE departments SET version = version + 1 WHERE tenant_id = $1 AND key = $2 RETURNING *;
+
+-- name: ListDepartmentPeople :many
+SELECT u.id, u.display_name
+FROM membership_departments md
+JOIN memberships m ON m.tenant_id = md.tenant_id AND m.user_id = md.user_id AND m.active
+JOIN users u ON u.id = md.user_id
+WHERE md.tenant_id = $1 AND md.department_key = $2
+ORDER BY lower(u.display_name), u.id;

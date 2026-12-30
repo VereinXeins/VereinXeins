@@ -22,7 +22,10 @@ import (
 
 const maxNameLength = 60
 
-var errNameTaken = apperr.Conflict("Ein Ressort mit diesem Namen gibt es schon.")
+var (
+	errNameTaken = apperr.Conflict("Ein Ressort mit diesem Namen gibt es schon.")
+	errNotFound  = apperr.NotFound("Ressort nicht gefunden.")
+)
 
 // administrationName is only a start: the tenant may rename the department like any other of its own.
 const administrationName = "Verwaltung"
@@ -170,13 +173,21 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Departm
 	return out, err
 }
 
-func (s *Service) Create(ctx context.Context, p access.Principal, name string) (store.Department, error) {
+// Create takes the permissions the admin confirmed. The interface of the previous release sends none and
+// gets what own departments started with then.
+func (s *Service) Create(ctx context.Context, p access.Principal, name string, chosen *[]string) (store.Department, error) {
 	if err := access.RequireAdmin(p); err != nil {
 		return store.Department{}, err
 	}
 	name, err := cleanName(name)
 	if err != nil {
 		return store.Department{}, err
+	}
+	permissions := s.catalog.Collaboration()
+	if chosen != nil {
+		if permissions, err = s.selectable(p, *chosen); err != nil {
+			return store.Department{}, err
+		}
 	}
 	key, err := uuid.NewV7()
 	if err != nil {
@@ -192,8 +203,6 @@ func (s *Service) Create(ctx context.Context, p access.Principal, name string) (
 		if err != nil {
 			return fmt.Errorf("create department: %w", err)
 		}
-		// Until admins choose the permissions themselves, a new department can do what own ones always could.
-		permissions := s.catalog.Collaboration()
 		if err := permit(ctx, q, p.TenantID, out.Key, permissions); err != nil {
 			return err
 		}
@@ -230,7 +239,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, in UpdateInput
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		before, err := q.LockDepartment(ctx, store.LockDepartmentParams{TenantID: p.TenantID, Key: in.Key})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.NotFound("Ressort nicht gefunden.")
+			return errNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("lock department: %w", err)
@@ -284,4 +293,140 @@ func cleanName(name string) (string, error) {
 		return "", apperr.Invalid("Bitte einen Namen mit höchstens 60 Zeichen angeben.")
 	}
 	return name, nil
+}
+
+// Catalog lists what admins of the tenant can give to a department.
+func (s *Service) Catalog(p access.Principal) (access.Catalog, error) {
+	if err := access.RequireAdmin(p); err != nil {
+		return nil, err
+	}
+	return s.catalog.For(p.Modules), nil
+}
+
+// selectable returns the permissions once each and sorted. Those of modules that are switched off cannot be
+// named: nobody sees them, so nobody can have meant them.
+func (s *Service) selectable(p access.Principal, permissions []string) ([]string, error) {
+	visible := s.catalog.For(p.Modules)
+	out := []string{}
+	for _, key := range permissions {
+		if _, known := visible.Find(key); !known {
+			return nil, apperr.Invalid(fmt.Sprintf("Das Recht %q gibt es nicht.", key))
+		}
+		if !slices.Contains(out, key) {
+			out = append(out, key)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+type Detail struct {
+	Department  store.Department
+	Permissions []string
+	People      []store.ListDepartmentPeopleRow
+}
+
+func (s *Service) Get(ctx context.Context, p access.Principal, key string) (Detail, error) {
+	if err := access.RequireAdmin(p); err != nil {
+		return Detail{}, err
+	}
+	var out Detail
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		d, err := q.GetDepartment(ctx, store.GetDepartmentParams{TenantID: p.TenantID, Key: key})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("get department: %w", err)
+		}
+		out, err = s.detail(ctx, q, p, d)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) detail(ctx context.Context, q *store.Queries, p access.Principal, d store.Department) (Detail, error) {
+	permissions, err := s.shown(ctx, q, p, d.Key)
+	if err != nil {
+		return Detail{}, err
+	}
+	people, err := q.ListDepartmentPeople(ctx, store.ListDepartmentPeopleParams{TenantID: p.TenantID, DepartmentKey: d.Key})
+	if err != nil {
+		return Detail{}, fmt.Errorf("list people of department: %w", err)
+	}
+	return Detail{Department: d, Permissions: permissions, People: people}, nil
+}
+
+// shown leaves out stored permissions of modules that are switched off. They come back with the module.
+func (s *Service) shown(ctx context.Context, q *store.Queries, p access.Principal, key string) ([]string, error) {
+	stored, err := q.ListDepartmentPermissions(ctx, store.ListDepartmentPermissionsParams{TenantID: p.TenantID, DepartmentKey: key})
+	if err != nil {
+		return nil, fmt.Errorf("list permissions of department: %w", err)
+	}
+	visible := s.catalog.For(p.Modules)
+	out := []string{}
+	for _, k := range stored {
+		if _, known := visible.Find(k); known {
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) SetPermissions(ctx context.Context, p access.Principal, key string, version int64, permissions []string) (Detail, error) {
+	if err := access.RequireAdmin(p); err != nil {
+		return Detail{}, err
+	}
+	wanted, err := s.selectable(p, permissions)
+	if err != nil {
+		return Detail{}, err
+	}
+
+	var out Detail
+	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		d, err := q.LockDepartment(ctx, store.LockDepartmentParams{TenantID: p.TenantID, Key: key})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("lock department: %w", err)
+		}
+		before, err := s.shown(ctx, q, p, key)
+		if err != nil {
+			return err
+		}
+		if !slices.Equal(before, wanted) {
+			if err := apperr.CheckVersion(d.Version, version); err != nil {
+				return err
+			}
+			if d, err = s.replace(ctx, q, p, d, before, wanted); err != nil {
+				return err
+			}
+		}
+		out, err = s.detail(ctx, q, p, d)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) replace(ctx context.Context, q *store.Queries, p access.Principal, d store.Department, before, wanted []string) (store.Department, error) {
+	taken := slices.DeleteFunc(slices.Clone(before), func(k string) bool { return slices.Contains(wanted, k) })
+	err := q.RemoveDepartmentPermissions(ctx, store.RemoveDepartmentPermissionsParams{TenantID: p.TenantID, DepartmentKey: d.Key, Permissions: taken})
+	if err != nil {
+		return d, fmt.Errorf("remove permissions: %w", err)
+	}
+	if err := permit(ctx, q, p.TenantID, d.Key, wanted); err != nil {
+		return d, err
+	}
+	d, err = q.TouchDepartment(ctx, store.TouchDepartmentParams{TenantID: p.TenantID, Key: d.Key})
+	if err != nil {
+		return d, fmt.Errorf("raise version of department: %w", err)
+	}
+	return d, audit.Record(ctx, q, p, audit.Entry{
+		Action:     "department.permissions_changed",
+		EntityType: "department",
+		EntityID:   d.Key,
+		Summary:    fmt.Sprintf("Rechte von Ressort %q geändert", d.Name),
+		Details:    map[string]any{"before": map[string]any{"permissions": before}, "after": map[string]any{"permissions": wanted}},
+	})
 }

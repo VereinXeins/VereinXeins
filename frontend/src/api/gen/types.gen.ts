@@ -102,6 +102,46 @@ export type DepartmentInfo = {
 
 export type CreateDepartmentRequest = {
     name: DepartmentName;
+    permissions?: PermissionKeys;
+};
+
+export type DepartmentDetail = {
+    department: DepartmentInfo;
+    permissions: PermissionKeys;
+    /**
+     * Active accounts in the department, by name.
+     */
+    people: Array<UserRef>;
+};
+
+export type SetDepartmentPermissionsRequest = {
+    version: Version;
+    permissions: PermissionKeys;
+};
+
+export type PermissionKeys = Array<PermissionKey>;
+
+export type PermissionInfo = {
+    key: PermissionKey;
+    name: string;
+    description: string;
+    /**
+     * The subject the permission is listed under.
+     */
+    group: string;
+    module?: ModuleKey;
+    /**
+     * The standard departments that have the permission in a new club.
+     */
+    standard: Array<Department>;
+    /**
+     * Part of what the department for admins starts with.
+     */
+    administration: boolean;
+    /**
+     * Part of the suggestion for collaboration.
+     */
+    collaboration: boolean;
 };
 
 export type UpdateDepartmentRequest = {
@@ -1703,6 +1743,34 @@ export type CreateDepartmentResponses = {
 
 export type CreateDepartmentResponse = CreateDepartmentResponses[keyof CreateDepartmentResponses];
 
+export type GetDepartmentData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        department: Department;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/departments/{department}';
+};
+
+export type GetDepartmentErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type GetDepartmentError = GetDepartmentErrors[keyof GetDepartmentErrors];
+
+export type GetDepartmentResponses = {
+    /**
+     * Department.
+     */
+    200: DepartmentDetail;
+};
+
+export type GetDepartmentResponse = GetDepartmentResponses[keyof GetDepartmentResponses];
+
 export type UpdateDepartmentData = {
     body: UpdateDepartmentRequest;
     path: {
@@ -1730,6 +1798,61 @@ export type UpdateDepartmentResponses = {
 };
 
 export type UpdateDepartmentResponse = UpdateDepartmentResponses[keyof UpdateDepartmentResponses];
+
+export type SetDepartmentPermissionsData = {
+    body: SetDepartmentPermissionsRequest;
+    path: {
+        tenantId: string;
+        department: Department;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/departments/{department}/permissions';
+};
+
+export type SetDepartmentPermissionsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type SetDepartmentPermissionsError = SetDepartmentPermissionsErrors[keyof SetDepartmentPermissionsErrors];
+
+export type SetDepartmentPermissionsResponses = {
+    /**
+     * Department with its permissions.
+     */
+    200: DepartmentDetail;
+};
+
+export type SetDepartmentPermissionsResponse = SetDepartmentPermissionsResponses[keyof SetDepartmentPermissionsResponses];
+
+export type ListPermissionsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/permissions';
+};
+
+export type ListPermissionsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListPermissionsError = ListPermissionsErrors[keyof ListPermissionsErrors];
+
+export type ListPermissionsResponses = {
+    /**
+     * Permissions in the order they are shown.
+     */
+    200: Array<PermissionInfo>;
+};
+
+export type ListPermissionsResponse = ListPermissionsResponses[keyof ListPermissionsResponses];
 
 export type ListTenantChannelsData = {
     body?: never;
