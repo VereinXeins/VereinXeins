@@ -510,6 +510,6 @@ describe("labels", () => {
   ])("%s the labels dialog", async (_, permissions, count) => {
     open("/vereine/t1/aufgaben?ansicht=liste", { access: { grants: [granted("youth", ...permissions)] } });
     await (await main()).findByRole("link", { name: /Halle buchen/ });
-    expect(screen.queryAllByRole("button", { name: "Labels" })).toHaveLength(count);
+    expect(screen.queryAllByRole("button", { name: "Labels verwalten" })).toHaveLength(count);
   });
 });

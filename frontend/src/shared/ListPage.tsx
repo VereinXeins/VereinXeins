@@ -3,8 +3,8 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { PageHeader } from "./PageHeader";
 
-type Props = Omit<ComponentProps<typeof PageHeader>, "compact"> & {
-  /** Uses the full width of large windows, for boards. */
+type Props = Omit<ComponentProps<typeof PageHeader>, "compact" | "slim"> & {
+  /** Leaves as much of the window as possible to the content, for boards. */
   wide?: boolean;
   children: ReactNode;
 };
@@ -21,7 +21,7 @@ export function ListPage({ children, wide, ...header }: Props) {
         "@media (min-height: 500px)": { height: "calc(100dvh - var(--page-inset))" },
       }}
     >
-      <PageHeader compact {...header} />
+      <PageHeader compact slim={wide} {...header} />
       {children}
     </Box>
   );

@@ -78,7 +78,7 @@ export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels, s
   const reset = () => onChange(noFilters);
   const manageLabels = onLabels && (
     <Button color="inherit" startIcon={<LabelOutlinedIcon />} onClick={onLabels} sx={{ height: 40, flexShrink: 0 }}>
-      Labels
+      Labels verwalten
     </Button>
   );
   const selects = (

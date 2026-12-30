@@ -86,7 +86,7 @@ export function MyWorkPage() {
 type BoardProps = { tasks: MyTask[]; steps: MyProcessStep[]; filters: MyWorkFilters; onChange: (changed: Record<string, unknown>) => void };
 
 function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }: BoardProps) {
-  const { move, pendingId, error, dialog } = useMoveTask();
+  const { move, isPending, error, dialog } = useMoveTask();
   const area = useRef<HTMLDivElement>(null);
   const ticks = useStepTicks(
     () => area.current,
@@ -104,7 +104,7 @@ function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }
         return [];
       }
       const to = taskPath(t);
-      const pending = t.id === pendingId;
+      const pending = isPending(t.id);
       const onMove = !onlySteps && t.task.canEdit ? (next: MyTask["status"]) => move(t.task, t.tenant.id, next) : undefined;
       const own = t.role === "responsible" ? [] : t.ownSteps;
       const task = onlySteps ? { ...t.task, dueDate: undefined, waitingFor: undefined } : t.task;

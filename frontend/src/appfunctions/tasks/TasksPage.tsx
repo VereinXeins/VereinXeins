@@ -78,6 +78,7 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
     <ListPage
       wide
       {...header}
+      description={isList ? header.description : undefined}
       action={
         canCreate &&
         (isPrivate || activeAreas.length > 0) && (

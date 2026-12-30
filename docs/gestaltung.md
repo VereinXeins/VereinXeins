@@ -29,6 +29,7 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 | `background.default`, `background.paper` | Seite (Weiß mit 10 % Gold bzw. Navy mit 7 % Weiß), Karten und Dialoge |
 | `AppBar.defaultBg` | Navigation, Kopfleiste, Dialogköpfe, Banner und linke Fläche der Anmeldeseite: reines Navy |
 | `board` | Fläche hinter den Spalten eines Boards: reines Navy in beiden Modi |
+| `raised` | Fläche, die sich von Karte und Spalte abhebt: Karten auf einem Board, kurze Meldungen. Weiß auf hell, Navy mit 17 % Weiß auf dunkel |
 | `divider`, `action.hover`, `action.selected` | Rahmen, Hover, Auswahl |
 
 Die `color`-Prop von `Typography` heißt dagegen `textSecondary`; `text.secondary` wird dort stillschweigend ignoriert.
@@ -92,12 +93,13 @@ Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder
 
 `Board` und `TaskCard` (`frontend/src/appfunctions/tasks/`) zeigen Aufgaben nach Status. Vorbild ist Trello, in den Farben der App:
 
-- **Fläche:** eine abgerundete Navy-Fläche (`board`) so breit wie das Fenster, also `ListPage` mit `wide`. Darauf stehen die Spalten, 272 px breit, in `background.default` und ohne Rahmen. Eine Spalte ist nur so hoch wie ihre Karten; passen die Spalten nicht nebeneinander, scrollt die Fläche seitlich. Kopf und „Aufgabe hinzufügen“ bleiben stehen.
-- **Karte:** oben Labels als Chips in `highlight`, darunter der Titel in normaler Schrift, dann eine Zeile kleiner Angaben mit Icon: Frist, Priorität, „wartet auf …“, Teilschritte, Kommentare, Amt oder „Niemand zuständig“. Personen stehen rechts unten als `UserAvatar`. Was leer ist, fehlt. Überfällig ist golden gefüllt, heute fällig und alle Teilschritte erledigt in Navy, immer mit Text.
-- **Bedienung:** Die ganze Karte öffnet die Aufgabe. Beim Überfahren bekommt sie einen goldenen Rahmen, beim Tastaturfokus einen in der Textfarbe. Verschieben geht durch Ziehen und über den Knopf oben rechts, der beim Überfahren und beim Fokus erscheint und auf Touchgeräten immer da ist. Beim Ziehen kippt die Karte leicht, und eine Lücke zeigt, wo sie landet; die Reihenfolge ergibt sich immer aus Frist und Priorität.
+- **Fläche:** eine abgerundete Navy-Fläche (`board`) so breit wie das Fenster, also `ListPage` mit `wide`. Das verkleinert auch den Seitenrand und hält den Knopf im Kopf auf dem Handy neben dem Titel, dort ohne Icon. Das Board selbst hat keine Beschreibung unter dem Titel, die Liste schon. Auf der Fläche stehen die Spalten, 272 px breit, in `background.default` und ohne Rahmen. Eine Spalte ist nur so hoch wie ihre Karten; passen die Spalten nicht nebeneinander, scrollt die Fläche seitlich. Kopf und „Aufgabe hinzufügen“ bleiben stehen.
+- **Karte:** in `raised`, oben Labels als Chips in `highlight`, darunter der Titel in normaler Schrift, dann eine Zeile kleiner Angaben mit Icon: Frist, Priorität, „wartet auf …“, Teilschritte, Kommentare, Amt oder „Niemand zuständig“. Fristen ab übermorgen und vergangene Fristen erledigter Aufgaben stehen kurz da („Do 14.01.“), mit Jahr erst, wenn sie mehr als ein halbes Jahr entfernt sind; Screenreader lesen die volle Angabe. Personen stehen rechts unten als `UserAvatar`: Zuständige gefüllt, Vertretungen nur umrandet, ohne Zugang blass. Was leer ist, fehlt. Überfällig ist golden gefüllt, heute fällig und alle Teilschritte erledigt in Navy, immer mit Text.
+- **Bedienung:** Die ganze Karte öffnet die Aufgabe. Beim Überfahren bekommt sie einen goldenen Rahmen, beim Tastaturfokus einen in der Textfarbe. Verschieben geht durch Ziehen und über den Knopf oben rechts, der beim Überfahren und beim Fokus erscheint und auf Touchgeräten immer da ist. Beim Ziehen kippt die Karte leicht, und eine Lücke zeigt, wo sie landet; die zurückgebliebene Karte ist blass, ohne Rahmen und Knopf. Die Reihenfolge ergibt sich immer aus Frist und Priorität.
+- **Meldung:** Nach dem Verschieben nennt eine `Snackbar` oben im Kopf der Seite Karte und Spalte („… ist jetzt in …“). Sie verdeckt „Aufgabe hinzufügen“ nicht, lässt Klicks durch und ist zugleich die einzige Ansage für Screenreader.
 - **Schnell anlegen:** „Aufgabe hinzufügen“ öffnet unten in der Spalte ein Feld. Enter speichert, das Feld bleibt für die nächste Aufgabe offen, Escape schließt es. Der goldene Knopf darin ist neben „Aufgabe“ im Kopf erlaubt.
 - **Über mehrere Vereine** („Meine Vereinsaufgaben“): Der Vereinsname steht klein über dem Titel, eigene Teilschritte stehen zum Abhaken unten auf der Karte.
-- **Handy:** eine Spalte nach der anderen, umgeschaltet über Reiter auf der Navy-Fläche. Die Filter liegen hinter einem Knopf „Filter“, der ihre Anzahl nennt; „Nur meine“ bleibt sichtbar.
+- **Handy:** eine Spalte nach der anderen, umgeschaltet über Reiter auf der Navy-Fläche. Die Filter liegen hinter einem Knopf „Filter“, der ihre Anzahl nennt, dort steht auch „Labels verwalten“; „Nur meine“ bleibt sichtbar.
 
 ## Logo
 

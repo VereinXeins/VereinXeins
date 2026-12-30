@@ -1,4 +1,5 @@
 import Box from "@mui/material/Box";
+import Snackbar from "@mui/material/Snackbar";
 import type { Theme } from "@mui/material/styles";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
@@ -6,7 +7,6 @@ import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 
-import { screenReaderOnly } from "../../shared/screenReaderOnly";
 import { columns, type Column } from "./columns";
 import { statusLabel } from "./labels";
 
@@ -29,8 +29,8 @@ export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
   const [over, setOver] = useState<Column>();
   const draggedItem = items.find((i) => i.key === dragged?.key && i.column === dragged.column);
 
+  const [notice, setNotice] = useState({ text: "", open: false });
   const elements = useRef(new Map<string, HTMLElement>());
-  const announcer = useRef<HTMLDivElement>(null);
   const columnsBefore = useRef(new Map<string, Column>());
   const lastFocused = useRef<string>(undefined);
 
@@ -39,8 +39,8 @@ export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
     columnsBefore.current = new Map(items.map((i) => [i.key, i.column]));
 
     const moved = items.filter((i) => before.has(i.key) && before.get(i.key) !== i.column);
-    if (moved.length > 0 && announcer.current) {
-      announcer.current.textContent = moved.map((i) => `„${i.title}“ ist jetzt in „${statusLabel[i.column]}“.`).join(" ");
+    if (moved.length > 0) {
+      setNotice({ text: moved.map((i) => `„${i.title}“ ist jetzt in „${statusLabel[i.column]}“.`).join(" "), open: true });
     }
 
     // A moved card is a new element, so the focus would start over at the top of the page.
@@ -118,11 +118,15 @@ export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
         position: "relative",
         minWidth: 0,
         borderRadius: "8px",
-        bgcolor: "Tooltip.bg",
+        bgcolor: "raised",
         boxShadow: `0 1px 2px color-mix(in srgb, ${t.vars!.palette.board} 25%, transparent)`,
-        opacity: item.key === dragged?.key ? 0.4 : 1,
-        "&:hover": { outline: "2px solid", outlineColor: "secondary.main" },
-        "&:has(:focus-visible)": { outline: "2px solid", outlineColor: "text.primary" },
+        ...(item === draggedItem
+          ? { opacity: 0.4, "& [aria-haspopup=menu]": { visibility: "hidden" } }
+          : {
+              opacity: 1,
+              "&:hover": { outline: "2px solid", outlineColor: "secondary.main" },
+              "&:has(:focus-visible)": { outline: "2px solid", outlineColor: "text.primary" },
+            }),
         "&[data-lifted]": { opacity: 1, transform: "rotate(4deg)", boxShadow: `0 8px 20px color-mix(in srgb, ${t.vars!.palette.board} 45%, transparent)` },
       })}
     >
@@ -190,7 +194,19 @@ export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 240, borderRadius: "14px", bgcolor: "board" }}>
-      <Box ref={announcer} role="status" sx={screenReaderOnly} />
+      {/* Always there, so that screen readers notice the message. At the top it leaves "Aufgabe hinzufügen" free, and clicks go through it. */}
+      <Box role="status">
+        <Snackbar
+          key={notice.text}
+          open={notice.open}
+          message={notice.text}
+          autoHideDuration={6000}
+          onClose={() => setNotice((n) => ({ ...n, open: false }))}
+          anchorOrigin={{ vertical: "top", horizontal: "center" }}
+          slotProps={{ content: { role: "presentation" } }}
+          sx={{ pointerEvents: "none", top: { xs: 8, md: 16 }, left: { sm: "calc(50% + var(--nav-width) / 2)" } }}
+        />
+      </Box>
       {narrow && (
         <Tabs
           data-color-scheme="dark"

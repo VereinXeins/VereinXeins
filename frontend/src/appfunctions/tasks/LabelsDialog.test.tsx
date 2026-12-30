@@ -37,7 +37,7 @@ async function open(failure?: { status: number; code: string }) {
       <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/vereine/t1/aufgaben"] }))} />
     </Providers>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Labels" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Labels verwalten" }));
   await screen.findByRole("button", { name: "„Turniere“ löschen" });
 }
 

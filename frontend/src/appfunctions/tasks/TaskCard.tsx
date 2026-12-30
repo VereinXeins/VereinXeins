@@ -19,7 +19,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import type { Task, TaskPerson, TaskStatus } from "../../api/gen";
 import { daysLeft } from "../../shared/calendarDay";
-import { formatDate } from "../../shared/format";
+import { formatDate, formatShortDay } from "../../shared/format";
 import { screenReaderOnly } from "../../shared/screenReaderOnly";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { isUnassigned } from "./access";
@@ -102,7 +102,7 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove, c
         {/* Above the link for the tooltips, so a click has to be passed on. */}
         <Stack direction="row" spacing={0.5} onClick={() => link.current?.click()} sx={{ position: "relative", zIndex: 1, ml: "auto", cursor: "pointer" }}>
           {!solo && t.responsible && <Person person={t.responsible} />}
-          {t.deputy && <Person person={t.deputy} role="Vertretung" />}
+          {t.deputy && <Person person={t.deputy} deputy />}
         </Stack>
       </Stack>
       {children && <Box sx={{ position: "relative", zIndex: 1 }}>{children}</Box>}
@@ -112,9 +112,17 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove, c
 
 export function DueBadge({ dueDate, status }: { dueDate: string; status: TaskStatus }) {
   const closed = isClosed(status);
+  const days = daysLeft(dueDate);
   return (
-    <Badge icon={<AccessTimeIcon />} filled={isOverdue({ dueDate, status }) ? "gold" : !closed && daysLeft(dueDate) === 0 ? "navy" : undefined}>
-      {closed ? `Frist war ${formatDate(dueDate)}` : dueLabel(dueDate)}
+    <Badge icon={<AccessTimeIcon />} filled={isOverdue({ dueDate, status }) ? "gold" : !closed && days === 0 ? "navy" : undefined}>
+      {closed || days > 1 ? (
+        <span data-due>
+          <span aria-hidden>{formatShortDay(dueDate, Math.abs(days) > 182)}</span>
+          <Hidden>{closed ? `Frist war ${formatDate(dueDate)}` : dueLabel(dueDate)}</Hidden>
+        </span>
+      ) : (
+        dueLabel(dueDate)
+      )}
     </Badge>
   );
 }
@@ -138,13 +146,13 @@ export function Badge({ icon, filled, children }: { icon?: ReactNode; filled?: k
   );
 }
 
-function Person({ person: { displayName, hasAccess }, role }: { person: TaskPerson; role?: string }) {
-  const notes = [role, !hasAccess && "kein Zugang"].filter(Boolean).join(", ");
+function Person({ person: { displayName, hasAccess }, deputy = false }: { person: TaskPerson; deputy?: boolean }) {
+  const notes = [deputy && "Vertretung", !hasAccess && "kein Zugang"].filter(Boolean).join(", ");
   const name = notes ? `${displayName} (${notes})` : displayName;
   return (
     <Tooltip title={name} describeChild>
       <Box sx={{ position: "relative" }}>
-        <Box aria-hidden>
+        <Box aria-hidden sx={{ opacity: hasAccess ? 1 : 0.5, "& .MuiAvatar-root": deputy ? { bgcolor: "transparent", border: "1.5px solid", borderColor: "text.secondary" } : {} }}>
           <UserAvatar name={displayName} size={24} />
         </Box>
         <Hidden>{name}</Hidden>
@@ -177,10 +185,10 @@ function MoveMenu({ task, disabled, onMove }: { task: Task; disabled: boolean; o
             top: 4,
             right: 4,
             p: 0.5,
-            bgcolor: "Tooltip.bg",
+            bgcolor: "raised",
             opacity: anchor ? 1 : 0,
             "li:hover &, li:has(:focus-visible) &": { opacity: 1 },
-            "&:hover": { bgcolor: "Tooltip.bg", color: "text.primary" },
+            "&:hover": { bgcolor: "raised", color: "text.primary" },
           },
         }}
       >

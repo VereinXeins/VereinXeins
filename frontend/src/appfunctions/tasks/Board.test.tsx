@@ -98,7 +98,10 @@ const beNarrow = () => {
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("columns", () => {
   it("shows the status as fixed columns with their number of tasks", async () => {
@@ -126,6 +129,26 @@ describe("columns", () => {
     }
     expect((await card("Leer")).textContent).toBe("LeerNiemand zuständig");
     expect(screen.getByRole("link", { name: "Voll" })).toHaveAttribute("href", "/vereine/t1/aufgaben/Voll");
+  });
+
+  it("shortens due dates for the eyes and spells them out for screen readers", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-05T10:00:00Z") });
+    open("", {
+      tasks: [
+        task("Bald", { dueDate: "2027-01-14" }), task("Übermorgen", { dueDate: "2027-01-07" }), task("Fern", { dueDate: "2027-09-02" }),
+        task("Heute", { dueDate: "2027-01-05" }), task("Spät", { dueDate: "2027-01-03" }), task("Fertig", { dueDate: "2026-12-28", status: "done" }),
+      ],
+    });
+    const due = async (title: string) => {
+      const [seen, read] = (await card(title)).querySelectorAll("[data-due] > *");
+      return [seen?.getAttribute("aria-hidden") && seen.textContent, read?.textContent];
+    };
+    expect(await due("Bald")).toEqual(["Do 14.01.", "fällig am 14.01.2027"]);
+    expect(await due("Übermorgen")).toEqual(["Do 07.01.", "in 2 Tagen fällig"]);
+    expect(await due("Fern")).toEqual(["Do 02.09.2027", "fällig am 02.09.2027"]);
+    expect(await due("Fertig")).toEqual(["Mo 28.12.", "Frist war 28.12.2026"]);
+    expect(await card("Heute")).toHaveTextContent("heute fällig");
+    expect(await card("Spät")).toHaveTextContent("seit 2 Tagen überfällig");
   });
 
   it("leads from finished tasks to older ones in the list and keeps the filters", async () => {
@@ -160,6 +183,7 @@ describe("moving", () => {
     fireEvent.dragOver(column("In Arbeit"), { dataTransfer });
     const [gap, netze] = column("In Arbeit").querySelectorAll("li");
     expect(gap).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("button", { name: "„Halle buchen“ verschieben" })).not.toBeInTheDocument();
     expect(netze).toHaveTextContent("Netze");
     fireEvent.dragEnd(source, { dataTransfer });
     expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(1);
@@ -180,7 +204,11 @@ describe("moving", () => {
     await chooseIn("Halle buchen", "Verschieben nach In Arbeit");
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen"]));
     expect(await sent("PUT")).toEqual({ status: "in_progress", version: 3 });
-    expect(screen.getByText("„Halle buchen“ ist jetzt in „In Arbeit“.")).toHaveAttribute("role", "status");
+    // One text for the eyes and for screen readers, so that it is not read twice.
+    const message = screen.getByText("„Halle buchen“ ist jetzt in „In Arbeit“.");
+    expect(message.closest(".MuiSnackbar-root")).toBeVisible();
+    expect(screen.getByRole("status")).toContainElement(message);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(menuButton("Halle buchen")).toHaveFocus());
   });
 
@@ -371,9 +399,11 @@ describe("filters", () => {
     expect(await screen.findByRole("link", { name: /Fertig/ })).toBeInTheDocument();
     expect(screen.queryByText("Fremd")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Status" })).toBeInTheDocument();
+    expect(screen.getByText(/wer kümmert sich/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Board" }));
     await card("Fremd");
     expect(screen.queryByRole("combobox", { name: "Status" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/wer kümmert sich/)).not.toBeInTheDocument();
     expect(router.state.location.search).toMatchObject({ bereich: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Liste" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ ansicht: "liste", bereich: 1 }));
@@ -399,6 +429,7 @@ describe("narrow windows", () => {
     open("?spalte=idea", { tasks: [task("Sommerfest", { status: "idea" })] });
     await chooseIn("Sommerfest", "Verschieben nach Offen");
     await waitFor(() => expect(screen.queryByRole("link", { name: "Sommerfest" })).not.toBeInTheDocument());
+    expect(screen.getByText("„Sommerfest“ ist jetzt in „Offen“.").closest(".MuiSnackbar-root")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Offen 1" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Idee 0" })).toHaveFocus();
   });
