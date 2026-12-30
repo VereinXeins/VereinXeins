@@ -116,3 +116,19 @@ func detailToAPI(d Detail) api.DepartmentDetail {
 	}
 	return out
 }
+
+func (h *Handler) ListDepartmentPermissions(ctx context.Context, req api.ListDepartmentPermissionsRequestObject) (api.ListDepartmentPermissionsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	grants, err := h.svc.Grants(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListDepartmentPermissions200JSONResponse, 0, len(grants))
+	for _, g := range grants {
+		out = append(out, api.Grant{Department: string(g.Department), Permissions: g.Permissions})
+	}
+	return out, nil
+}

@@ -199,7 +199,7 @@ export type TenantSetup = {
     finished: boolean;
 };
 
-export type SetupStep = 'areas' | 'people' | 'members' | 'channels';
+export type SetupStep = 'areas' | 'people' | 'members' | 'channels' | 'permissions';
 
 /**
  * A way in which a club reaches people.
@@ -1826,6 +1826,33 @@ export type SetDepartmentPermissionsResponses = {
 };
 
 export type SetDepartmentPermissionsResponse = SetDepartmentPermissionsResponses[keyof SetDepartmentPermissionsResponses];
+
+export type ListDepartmentPermissionsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/department-permissions';
+};
+
+export type ListDepartmentPermissionsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListDepartmentPermissionsError = ListDepartmentPermissionsErrors[keyof ListDepartmentPermissionsErrors];
+
+export type ListDepartmentPermissionsResponses = {
+    /**
+     * One entry per department, also for those without permissions.
+     */
+    200: Array<Grant>;
+};
+
+export type ListDepartmentPermissionsResponse = ListDepartmentPermissionsResponses[keyof ListDepartmentPermissionsResponses];
 
 export type ListPermissionsData = {
     body?: never;

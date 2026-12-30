@@ -197,3 +197,28 @@ func TestDepartmentShowsItsPeople(t *testing.T) {
 		t.Fatalf("an empty department lists %v", got)
 	}
 }
+
+func TestAdminsReadThePermissionsOfAllDepartments(t *testing.T) {
+	e := newTaskEnv(t)
+	admin := e.admin
+	empty := []string{}
+	var bare api.DepartmentInfo
+	admin.mustDo(http.StatusCreated, "POST", "/t/departments", api.CreateDepartmentRequest{Name: "Chronik", Permissions: &empty}, &bare)
+
+	var grants []api.Grant
+	admin.mustDo(http.StatusOK, "GET", "/t/department-permissions", nil, &grants)
+	if len(grants) != 12 || grants[0].Department != "board" || grants[10].Department != bare.Key {
+		t.Fatalf("one entry per department in their order: %+v", grants)
+	}
+	if got := grants[10].Permissions; got == nil || len(got) != 0 {
+		t.Fatalf("a department without permissions lists %v", got)
+	}
+	if got, want := grants[3].Permissions, []string{"members.read", "tasks.create", "tasks.read"}; grants[3].Department != "youth" || !slices.Equal(got, want) {
+		t.Fatalf("youth has %v without the module for surveys, want %v", got, want)
+	}
+
+	e.zoe.expectError(http.StatusForbidden, "forbidden", "GET", "/t/department-permissions", nil)
+	other := addTenant(e.env, "Anderer Verein", e.zoeID, api.Contributor)
+	e.zoe.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "department-permissions"), nil)
+	admin.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "department-permissions"), nil)
+}

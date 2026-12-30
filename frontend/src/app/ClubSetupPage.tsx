@@ -20,6 +20,7 @@ import { DoneStep } from "../features/setup/DoneStep";
 import { rememberSetupSeen } from "../features/setup/firstVisit";
 import { MembersStep } from "../features/setup/MembersStep";
 import { PeopleStep } from "../features/setup/PeopleStep";
+import { PermissionsStep } from "../features/setup/PermissionsStep";
 import { stepSlugs, type StepKey } from "../features/setup/stepSearch";
 import { StepStateIcon } from "../features/setup/StepStateIcon";
 import { useSaveSetup } from "../features/setup/useSaveSetup";
@@ -72,6 +73,8 @@ export function ClubSetupPage() {
         return <MembersStep open={open} />;
       case "channels":
         return <ChannelsStep />;
+      case "permissions":
+        return <PermissionsStep />;
       case "done":
         return <DoneStep steps={steps} nextPages={tenantCategories(tenant).flatMap((c) => c.pages)} onStep={go} />;
     }
@@ -91,7 +94,7 @@ export function ClubSetupPage() {
     }
     return open ? (
       <Button variant="outlined" size="large" loading={saving.isPending} onClick={() => save({ skippedSteps: [...(tenant.setup?.skippedSteps ?? []), key] }, goNext)}>
-        Vorerst überspringen
+        {key === "permissions" ? "Standard übernehmen" : "Vorerst überspringen"}
       </Button>
     ) : (
       <Button variant="contained" size="large" endIcon={<ArrowForwardIcon />} onClick={goNext}>

@@ -33,3 +33,8 @@ export function suggestionPermissions(catalog: PermissionInfo[], suggestion: Sug
 
 /** In the order of the catalogue, so the same choice is always sent the same way. */
 export const inCatalogOrder = (catalog: PermissionInfo[], keys: string[]) => catalog.filter((p) => keys.includes(p.key)).map((p) => p.key);
+
+export function matchesStandard(catalog: PermissionInfo[], department: Department, permissions: string[]) {
+  const standard = standardOf(catalog, department);
+  return standard.length === permissions.length && standard.every((k) => permissions.includes(k));
+}
