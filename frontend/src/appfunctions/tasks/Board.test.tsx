@@ -20,10 +20,11 @@ const task = (title: string, change: Partial<Task> = {}): Task => ({
 });
 const detailOf = (t: Task): TaskDetail => ({ task: t, description: "", createdBy: ada, createdAt: "2026-12-01T10:00:00Z", comments: [], steps: [] });
 
-type Server = { tasks: Task[]; areas: Area[]; ownOffices: { id: number }[]; failing: Record<string, { status: number; code: string }> };
+/** own is what /api/my-tasks answers. */
+type Server = { tasks: Task[]; areas: Area[]; own: { id: string }[]; failing: Record<string, { status: number; code: string }> };
 
 function open(search = "", { access = {}, ...given }: Partial<Server> & { access?: Partial<Tenant> } = {}) {
-  const server: Server = { tasks: [task("Halle buchen")], areas: [jugend], ownOffices: [], failing: {}, ...given };
+  const server: Server = { tasks: [task("Halle buchen")], areas: [jugend], own: [], failing: {}, ...given };
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], appFunctions: ["tasks"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
 
@@ -40,7 +41,7 @@ function open(search = "", { access = {}, ...given }: Partial<Server> & { access
       server.tasks = [...server.tasks, created];
       return detailOf(created);
     }
-    return { "/api/auth/me": me, "/api/overview": [{ tenant, areas: [], offices: server.ownOffices }], "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
+    return { "/api/auth/me": me, "/api/my-tasks": server.own, "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
   };
   vi.stubGlobal(
     "fetch",
@@ -196,6 +197,7 @@ describe("moving", () => {
   it("offers all other columns and discarding, which asks first", async () => {
     open();
     await card("Halle buchen");
+    menuButton("Halle buchen").focus();
     fireEvent.click(menuButton("Halle buchen"));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
       "Verschieben nach Idee", "Verschieben nach In Arbeit", "Verschieben nach Wartet auf", "Verschieben nach Erledigt", "Verwerfen",
@@ -226,30 +228,81 @@ describe("moving", () => {
     await card("Halle buchen");
     server.tasks = [task("Halle buchen", { version: 4, status: "done" })];
     await chooseIn("Halle buchen", "Verschieben nach In Arbeit");
-    expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("„Halle buchen“ wurde nicht verschoben. Jemand anderes hat die Aufgabe inzwischen geändert.");
     await waitFor(() => expect(titlesIn("Erledigt")).toEqual(["Halle buchen"]));
     expect(titlesIn("In Arbeit")).toEqual([]);
   });
 
-  it("does not move a card again while it is on its way", async () => {
-    let finish = () => {};
-    open();
+  it("names the card that could not be moved and the reason", async () => {
+    open("", { failing: { "PUT /tasks/Halle%20buchen/status": { status: 500, code: "internal" } } });
+    await drag("Halle buchen", "In Arbeit");
+    expect(await screen.findByRole("alert")).toHaveTextContent("„Halle buchen“ wurde nicht verschoben. Das ging nicht.");
+    expect(titlesIn("Offen")).toEqual(["Halle buchen"]);
+    expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("does not move a card again while it is on its way, even if another one follows", async () => {
+    const finish: Record<string, () => void> = {};
+    open("", { tasks: [task("Halle buchen"), task("Netze")] });
     await card("Halle buchen");
     const answer = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
-      if ((input as Request).method === "PUT") {
-        await new Promise<void>((resolve) => (finish = resolve));
+      const { method, url } = input as Request;
+      if (method === "PUT") {
+        await new Promise<void>((resolve) => (finish[url.includes("Netze") ? "Netze" : "Halle buchen"] = resolve));
       }
       return answer(input, init);
     });
     await drag("Halle buchen", "In Arbeit");
-    await waitFor(() => expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "true"));
-    expect(await card("Halle buchen")).not.toHaveAttribute("draggable", "true");
+    await drag("Netze", "In Arbeit");
+    await waitFor(() => expect(requests("PUT")).toHaveLength(2));
+    for (const title of ["Halle buchen", "Netze"]) {
+      expect(menuButton(title)).toHaveAttribute("aria-disabled", "true");
+      expect(await card(title)).not.toHaveAttribute("draggable", "true");
+    }
     fireEvent.click(menuButton("Halle buchen"));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
-    act(() => finish());
-    await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen"]));
+
+    act(() => finish["Netze"]!());
+    await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Netze"]));
+    expect(menuButton("Netze")).toHaveAttribute("aria-disabled", "false");
+    expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "true");
+    act(() => finish["Halle buchen"]!());
+    await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen", "Netze"]));
+    expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false");
+  });
+
+  const reload = (queryClient: QueryClient) => act(() => queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId: "t1" } }) }));
+
+  it("does not pull the focus back to a card that was left", async () => {
+    const { server, queryClient } = open();
+    const link = within(await card("Halle buchen")).getByRole("link");
+    act(() => link.focus());
+    act(() => link.blur());
+    server.tasks = [task("Halle buchen", { version: 4, status: "done" })];
+    await reload(queryClient);
+    await waitFor(() => expect(titlesIn("Erledigt")).toEqual(["Halle buchen"]));
+    expect(document.body).toHaveFocus();
+  });
+
+  it.each([
+    ["moves", [task("Halle buchen", { version: 4, status: "done" })]],
+    ["disappears", []],
+  ])("stops dragging when the card %s meanwhile", async (_, now) => {
+    const { server, queryClient } = open();
+    const source = await card("Halle buchen");
+    const dataTransfer = { setData: () => {}, setDragImage: () => {} };
+    fireEvent.dragStart(source, { dataTransfer });
+    fireEvent.dragOver(column("In Arbeit"), { dataTransfer });
+    expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(1);
+    server.tasks = now;
+    await reload(queryClient);
+    await waitFor(() => expect(titlesIn("Offen")).toEqual([]));
+    expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(0);
+    server.tasks = [task("Halle buchen", { version: 5 })];
+    await reload(queryClient);
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["Halle buchen"]));
+    expect(await card("Halle buchen")).toHaveStyle({ opacity: "1" });
   });
 });
 
@@ -257,19 +310,50 @@ describe("filters", () => {
   const byOffice = task("Über mein Amt", { office: { id: 7, name: "Jugendwart" }, officeInCharge: true });
   const others = task("Fremd", { responsible: { ...zoe, hasAccess: true } });
 
-  it("shows only own tasks, also those of an own office", async () => {
-    const finished = { ...byOffice, id: "f", title: "Fertig", status: "done" as const, responsible: undefined };
-    const { router } = open("", { tasks: [byOffice, others, finished, { ...finished, id: "g", title: "Fremdes Amt", office: { id: 8, name: "Kasse" } }], ownOffices: [{ id: 7 }] });
+  const finished = { ...byOffice, id: "f", title: "Fertig", status: "done" as const, responsible: undefined };
+  const finishedByOthers = { ...finished, id: "g", title: "Fremdes Amt", office: { id: 8, name: "Kasse" } };
+  const stepOnly = { ...others, id: "s", title: "Nur ein Schritt" };
+
+  it("shows only own tasks, also those with an own step or of an own office", async () => {
+    const { router } = open("", { tasks: [byOffice, others, stepOnly, finished, finishedByOthers], own: [byOffice, stepOnly, finished] });
     await card("Fremd");
     fireEvent.click(screen.getByRole("button", { name: "Nur meine" }));
     await waitFor(() => expect(screen.queryByText("Fremd")).not.toBeInTheDocument());
     expect(router.state.location.search).toEqual({ person: 1 });
-    expect(titlesIn("Offen")).toEqual(["Über mein Amt"]);
-    await waitFor(() => expect(titlesIn("Erledigt")).toEqual(["Fertig"]));
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["Über mein Amt", "Nur ein Schritt"]));
+    expect(titlesIn("Erledigt")).toEqual(["Fertig"]);
+    expect(requests("GET").filter((r) => r.url.includes("/api/my-tasks")).map((r) => new URL(r.url).search)).toEqual([`?closedSince=${dayFromToday(-30)}`]);
     expect(screen.getByRole("button", { name: "Nur meine" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Nur meine" }));
     await card("Fremd");
     expect(router.state.location.search).toEqual({});
+  });
+
+  it("shows the same own tasks in the list", async () => {
+    open("?ansicht=liste&person=1", { tasks: [byOffice, others, stepOnly, finished, finishedByOthers], own: [byOffice, stepOnly, finished] });
+    expect(await screen.findByRole("link", { name: /Nur ein Schritt/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Über mein Amt/ })).toBeInTheDocument();
+    expect(screen.queryByText("Fremd")).not.toBeInTheDocument();
+    filter("Status", "Erledigt");
+    expect(await screen.findByRole("link", { name: /Fertig/ })).toBeInTheDocument();
+    expect(screen.queryByText("Fremdes Amt")).not.toBeInTheDocument();
+    expect(requests("GET").filter((r) => r.url.includes("/api/my-tasks")).map((r) => new URL(r.url).search)).toEqual(["", "?closedSince=1970-01-01"]);
+  });
+
+  it("keeps an own card in sight after moving it, although finishing ends the own step", async () => {
+    const { server } = open("?person=1", { tasks: [stepOnly], own: [stepOnly] });
+    await chooseIn("Nur ein Schritt", "Verschieben nach Erledigt");
+    server.own = [];
+    await waitFor(() => expect(titlesIn("Erledigt")).toEqual(["Nur ein Schritt"]));
+    await waitFor(() => expect(requests("GET").filter((r) => r.url.includes("/api/my-tasks"))).toHaveLength(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(titlesIn("Erledigt")).toEqual(["Nur ein Schritt"]);
+  });
+
+  it("ignores an area that is not among those of the reader", async () => {
+    open("?bereich=999");
+    await card("Halle buchen");
+    expect(screen.getByRole("combobox", { name: "Bereich" })).toHaveTextContent("Alle Bereiche");
   });
 
   it("finds tasks nobody takes care of and can be cleared", async () => {
@@ -371,6 +455,13 @@ describe("quick add", () => {
     open("?frist=today", { tasks: [] });
     add(await start("Offen"), "Turnier");
     expect(await screen.findByText(/„Turnier“ ist angelegt.*Filter/)).toBeInTheDocument();
+  });
+
+  it("shows the new card among the own ones at once", async () => {
+    open("?person=1", { tasks: [], own: [] });
+    add(await start("Offen"), "Turnier");
+    expect(await screen.findByText("„Turnier“ ist angelegt.")).toBeInTheDocument();
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["Turnier"]));
   });
 
   it("asks for the area if there are several", async () => {

@@ -1,6 +1,6 @@
-import type { Task, TaskLabel, TaskStatus } from "../../api/gen";
+import type { Area, Task, TaskLabel, TaskStatus } from "../../api/gen";
 import { daysLeft } from "../../shared/calendarDay";
-import { isUnassigned } from "./access";
+import { isMine, isUnassigned } from "./access";
 import { isColumn, type Column } from "./columns";
 import { isClosed, isOverdue, statusLabel } from "./labels";
 
@@ -33,6 +33,11 @@ export function knownLabels(filters: TaskFilters, labels: TaskLabel[]): TaskFilt
   return { ...filters, label: known?.length ? known : undefined };
 }
 
+// Or an area the reader cannot see. Unknown until the areas are loaded.
+export function knownArea(filters: TaskFilters, areas: Area[] | undefined): TaskFilters {
+  return areas && !areas.some((a) => a.id === filters.bereich) ? { ...filters, bereich: undefined } : filters;
+}
+
 export const noFilters = { bereich: undefined, person: undefined, status: undefined, frist: undefined, label: undefined } satisfies TaskFilters;
 
 export const isFiltered = (filters: TaskFilters) => Object.keys(noFilters).some((name) => filters[name as keyof typeof noFilters] !== undefined);
@@ -50,13 +55,13 @@ export function matchesDue(task: Pick<Task, "status" | "dueDate">, due: DueFilte
   return days >= 0 && ((due === "today" && days === 0) || (due === "week" && days <= 7) || (due === "month" && days <= 31));
 }
 
-/** ownOffices also attributes finished tasks of these offices to the person, although such tasks name nobody. */
-export function filterTasks(tasks: Task[], { bereich, person, status, frist, label }: TaskFilters, ownOffices: number[] = []): Task[] {
-  const ownOffice = ({ office, officeInCharge, status: now }: Task) => officeInCharge && isClosed(now) && !!office && ownOffices.includes(office.id);
+/** own: ids of the tasks /api/my-tasks returned, given if the person is the one looking. A new task that is not among them yet counts by the people it names. */
+export function filterTasks(tasks: Task[], { bereich, person, status, frist, label }: TaskFilters, own?: ReadonlySet<string>): Task[] {
+  const isOf = (t: Task, id: number) => (own ? own.has(t.id) || isMine(t, id) : t.responsible?.id === id || t.deputy?.id === id);
   return tasks.filter(
     (t) =>
       (!bereich || t.area.id === bereich) &&
-      (!person || (person === "niemand" ? isUnassigned(t) && !(t.officeInCharge && isClosed(t.status)) : t.responsible?.id === person || t.deputy?.id === person || ownOffice(t))) &&
+      (!person || (person === "niemand" ? isUnassigned(t) && !(t.officeInCharge && isClosed(t.status)) : isOf(t, person))) &&
       (status === "all" || (status ? t.status === status : !isClosed(t.status))) &&
       (!frist || matchesDue(t, frist)) &&
       (label ?? []).every((id) => t.labels.some((l) => l.id === id)),

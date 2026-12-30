@@ -17,8 +17,8 @@ import { useMoveTask } from "./useMoveTask";
 
 export function StatusPanel({ task }: { task: Task }) {
   const { tenantId = "" } = useTaskSpace();
-  const { move, pendingId, error, dialog } = useMoveTask();
-  const pending = pendingId !== undefined;
+  const { move, isPending, error, dialog } = useMoveTask();
+  const pending = isPending(task.id);
   const choose = (status: TaskStatus) => move(task, tenantId, status);
 
   return (

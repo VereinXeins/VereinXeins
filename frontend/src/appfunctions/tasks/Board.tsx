@@ -25,9 +25,9 @@ type Props = {
 export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
   const narrow = useMediaQuery((t: Theme) => t.breakpoints.down("md"));
   const id = useId();
-  const [dragged, setDragged] = useState<{ key: string; height: number }>();
+  const [dragged, setDragged] = useState<{ key: string; column: Column; height: number }>();
   const [over, setOver] = useState<Column>();
-  const draggedItem = items.find((i) => i.key === dragged?.key);
+  const draggedItem = items.find((i) => i.key === dragged?.key && i.column === dragged.column);
 
   const elements = useRef(new Map<string, HTMLElement>());
   const announcer = useRef<HTMLDivElement>(null);
@@ -63,6 +63,10 @@ export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
     setDragged(undefined);
     setOver(undefined);
   };
+  // The browser reports no end of dragging for an element that is gone.
+  if (dragged && !draggedItem) {
+    endDrag();
+  }
   const dropZone = (c: Column) => {
     const onMove = draggedItem?.column === c ? undefined : draggedItem?.onMove;
     return (
@@ -100,10 +104,16 @@ export function Board({ items, column: shown, onColumn, quickAdd }: Props) {
         e.dataTransfer.setData("text/plain", item.title);
         e.dataTransfer.effectAllowed = "move";
         showTilted(e);
-        setDragged({ key: item.key, height: e.currentTarget.offsetHeight });
+        setDragged({ key: item.key, column: item.column, height: e.currentTarget.offsetHeight });
       }}
       onDragEnd={endDrag}
       onFocus={() => (lastFocused.current = item.key)}
+      onBlur={(e) => {
+        // It stays the active element while only the window loses the focus.
+        if (!e.currentTarget.contains(document.activeElement)) {
+          lastFocused.current = undefined;
+        }
+      }}
       sx={(t) => ({
         position: "relative",
         minWidth: 0,
