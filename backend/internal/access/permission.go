@@ -8,13 +8,13 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 )
 
-// Permission is one thing a department can be allowed to do. Packages announce theirs like modules their manifest.
+// Permission is one thing a department can be allowed to do. Packages announce theirs like app functions their manifest.
 type Permission struct {
 	Key, Name, Description string
 	// Group is the subject the permission is listed under.
 	Group string
-	// Module is empty for the core.
-	Module string
+	// AppFunction is empty for the core.
+	AppFunction string
 	// Standard lists the standard departments that have the permission in a new tenant.
 	Standard []Department
 	// Administration marks what the department for admins gets.
@@ -65,11 +65,11 @@ func (c Catalog) keys(include func(Permission) bool) []string {
 	return out
 }
 
-// For leaves out what a tenant cannot use: the permissions of modules that are switched off there.
-func (c Catalog) For(modules []string) Catalog {
+// For leaves out what a tenant cannot use: the permissions of app functions that are switched off there.
+func (c Catalog) For(appFunctions []string) Catalog {
 	out := Catalog{}
 	for _, p := range c {
-		if p.Module == "" || slices.Contains(modules, p.Module) {
+		if p.AppFunction == "" || slices.Contains(appFunctions, p.AppFunction) {
 			out = append(out, p)
 		}
 	}

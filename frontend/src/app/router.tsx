@@ -20,21 +20,21 @@ import { PlatformAuditPage } from "../features/platform/PlatformAuditPage";
 import { startsWithSetup } from "../features/setup/firstVisit";
 import { validateSetupSearch } from "../features/setup/stepSearch";
 import { StatusPage } from "../features/platform/StatusPage";
-import { TenantModulesPage } from "../features/platform/TenantModulesPage";
+import { TenantAppFunctionsPage } from "../features/platform/TenantAppFunctionsPage";
 import { TenantsPage } from "../features/platform/TenantsPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { UsersPage } from "../features/users/UsersPage";
 import { RouteError } from "./RouteError";
-import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
-import { parseAnswerSearch, parseSurveyFilters } from "../modules/surveys/filters";
-import { PublicSurveyPage } from "../modules/surveys/PublicSurveyPage";
-import { EditSurveyPage, NewSurveyPage } from "../modules/surveys/SurveyEditorPage";
-import { SurveyPage } from "../modules/surveys/SurveyPage";
-import { SurveysPage } from "../modules/surveys/SurveysPage";
-import { canSeeTasks } from "../modules/tasks/access";
-import { parseTaskFilters } from "../modules/tasks/filters";
-import { TaskPage } from "../modules/tasks/TaskPage";
-import { AllTasksPage } from "../modules/tasks/TasksPage";
+import { canCreateSurveys, canSeeSurveys } from "../appfunctions/surveys/access";
+import { parseAnswerSearch, parseSurveyFilters } from "../appfunctions/surveys/filters";
+import { PublicSurveyPage } from "../appfunctions/surveys/PublicSurveyPage";
+import { EditSurveyPage, NewSurveyPage } from "../appfunctions/surveys/SurveyEditorPage";
+import { SurveyPage } from "../appfunctions/surveys/SurveyPage";
+import { SurveysPage } from "../appfunctions/surveys/SurveysPage";
+import { canSeeTasks } from "../appfunctions/tasks/access";
+import { parseTaskFilters } from "../appfunctions/tasks/filters";
+import { TaskPage } from "../appfunctions/tasks/TaskPage";
+import { AllTasksPage } from "../appfunctions/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
 import { can } from "../shared/permissions";
 import { ProcessRunPage } from "../processes/ProcessRunPage";
@@ -123,10 +123,10 @@ const platformRoute = createRoute({
   },
 });
 
-const platformModulesRoute = createRoute({
+const platformAppFunctionsRoute = createRoute({
   getParentRoute: () => platformRoute,
   path: "/app-funktionen",
-  component: TenantModulesPage,
+  component: TenantAppFunctionsPage,
   validateSearch: (search: Record<string, unknown>): { verein?: string } => (typeof search.verein === "string" ? { verein: search.verein } : {}),
 });
 
@@ -187,7 +187,7 @@ const routeTree = rootRoute.addChildren([
         },
       }),
       createRoute({ getParentRoute: () => platformRoute, path: "/vereine", component: TenantsPage }),
-      platformModulesRoute,
+      platformAppFunctionsRoute,
       createRoute({ getParentRoute: () => platformRoute, path: "/protokoll", component: PlatformAuditPage }),
       createRoute({ getParentRoute: () => platformRoute, path: "/status", component: StatusPage }),
     ]),

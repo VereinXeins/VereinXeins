@@ -6,8 +6,8 @@ import Typography from "@mui/material/Typography";
 import { Link } from "@tanstack/react-router";
 
 import type { MyProcessStep } from "../api/gen";
-import { DueDate } from "../modules/tasks/DueDate";
-import { isOverdue } from "../modules/tasks/labels";
+import { DueDate } from "../appfunctions/tasks/DueDate";
+import { isOverdue } from "../appfunctions/tasks/labels";
 import { runPath } from "./access";
 import { stepReason } from "./labels";
 

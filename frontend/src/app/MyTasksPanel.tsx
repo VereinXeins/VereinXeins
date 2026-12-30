@@ -4,7 +4,7 @@ import Typography from "@mui/material/Typography";
 import { Link } from "@tanstack/react-router";
 
 import { useTenant } from "../features/auth/session";
-import { canSeeTasks } from "../modules/tasks/access";
+import { canSeeTasks } from "../appfunctions/tasks/access";
 import { runsPath } from "../processes/access";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { Panel } from "../shared/Panel";
@@ -15,7 +15,7 @@ const shown = 4;
 export function MyTasksPanel() {
   const tenant = useTenant();
   const { rows, pending, error } = useOwnWork();
-  // Without the tasks module there is no page with everything, only the runs.
+  // Without the tasks app function there is no page with everything, only the runs.
   const hasPage = canSeeTasks(tenant);
 
   return (

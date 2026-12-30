@@ -120,7 +120,7 @@ Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandan
 | --- | --- | --- |
 | Vereine auflisten (Name, Art, Anzahl Konten), anlegen, umbenennen, sperren, entsperren (`/api/platform/tenants`) | ✓ | – |
 | Passwort eines beliebigen anderen Kontos zurücksetzen (`/api/platform/password-reset`) | ✓ | – |
-| App-Funktionen je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/modules`) | ✓ | –, auch nicht Admins des Vereins |
+| App-Funktionen je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/app-functions`) | ✓ | –, auch nicht Admins des Vereins |
 | Betriebsprotokoll lesen (`/api/platform/audit`) | ✓ | – |
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat. Das vorläufige Passwort gilt sieben Tage.

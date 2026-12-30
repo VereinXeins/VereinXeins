@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Tenant } from "../api/gen";
 import { tenantAdminPages, tenantCategories } from "./tenantPages";
 
-const base: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: [], grants: [], modules: ["tasks", "surveys"] };
+const base: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: [], grants: [], appFunctions: ["tasks", "surveys"] };
 const withPermissions = (admin: boolean, ...permissions: string[]): Tenant => ({
   ...base,
   admin,

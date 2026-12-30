@@ -28,7 +28,7 @@ const detail: TaskDetail = {
 type Options = { tasks?: Task[]; single?: TaskDetail; access?: Partial<Tenant>; failing?: Record<string, { status: number; code: string }> };
 
 function open(at: string, { tasks = [task], single = detail, access = {}, failing = {} }: Options = {}) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], modules: ["tasks"], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], appFunctions: ["tasks"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",
@@ -123,8 +123,8 @@ describe("task lists", () => {
     await waitFor(() => expect(router.state.location.pathname).not.toContain("aufgaben"));
   });
 
-  it("is not reachable while the module is off", async () => {
-    const router = open("/vereine/t1/aufgaben", { access: { modules: [] } });
+  it("is not reachable while the app function is off", async () => {
+    const router = open("/vereine/t1/aufgaben", { access: { appFunctions: [] } });
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(screen.queryByRole("button", { name: "Aufgaben" })).not.toBeInTheDocument();
   });

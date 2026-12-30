@@ -17,10 +17,10 @@ const step = (title: string, change: Partial<MyProcessStep> = {}): MyProcessStep
   id: title, tenant: { id: "t1", name: "TTV" }, runId: "r1", runTitle: "Sommerausflug", title, claimed: false, department: "events", ...change,
 });
 
-type Data = { tasks?: Task[]; steps?: MyProcessStep[]; areas?: Partial<Area>[]; modules?: Tenant["modules"] };
+type Data = { tasks?: Task[]; steps?: MyProcessStep[]; areas?: Partial<Area>[]; appFunctions?: Tenant["appFunctions"] };
 
-function open(page: string, { tasks = [], steps = [], areas = [area], modules = ["tasks", "processes"] }: Data) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["events"], grants: [granted("events", "tasks.read", "tasks.create")], modules };
+function open(page: string, { tasks = [], steps = [], areas = [area], appFunctions = ["tasks", "processes"] }: Data) {
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["events"], grants: [granted("events", "tasks.read", "tasks.create")], appFunctions };
   const me: Me = { user: { id: eva.id, displayName: eva.displayName, version: 1, username: "eva@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/my-process-steps": steps, "/api/tenants/t1/tasks": tasks, "/api/tenants/t1/areas": areas };
   vi.stubGlobal(
@@ -61,8 +61,8 @@ describe("own tasks of a club", () => {
     expect(await screen.findByText("Für dich ist gerade nichts zu tun")).toBeInTheDocument();
   });
 
-  it("shows steps on the overview even without the tasks module", async () => {
-    open("uebersicht", { modules: ["processes"], steps: [step("Bus buchen")] });
+  it("shows steps on the overview even without the tasks app function", async () => {
+    open("uebersicht", { appFunctions: ["processes"], steps: [step("Bus buchen")] });
     expect(await screen.findByRole("link", { name: /Bus buchen/ })).toHaveAttribute("href", "/vereine/t1/prozesse/r1");
     expect(screen.getByRole("link", { name: "Prozesse öffnen" })).toHaveAttribute("href", "/vereine/t1/prozesse");
   });

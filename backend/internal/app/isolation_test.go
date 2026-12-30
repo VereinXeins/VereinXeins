@@ -16,7 +16,7 @@ import (
 )
 
 // Tables that hold platform data although they mention a tenant.
-var platformTables = []string{"memberships", "tenant_modules", "departments", "membership_departments", "department_permissions"}
+var platformTables = []string{"memberships", "tenant_app_functions", "departments", "membership_departments", "department_permissions"}
 
 func TestEveryTenantTableHasRowLevelSecurity(t *testing.T) {
 	e := newEnv(t)
@@ -49,7 +49,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 	area := listAreas(admin)[0]
 	createOffice(admin, area.Id, api.OfficeInput{Name: "Leitung", HolderId: &user.Id})
 	// Switched on without the API, whose platform entry in the log would be visible without a tenant on purpose.
-	if _, err := e.owner.Exec(ctx, "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'tasks', true), ($1, 'processes', true)", first); err != nil {
+	if _, err := e.owner.Exec(ctx, "INSERT INTO tenant_app_functions (tenant_id, app_function, enabled) VALUES ($1, 'tasks', true), ($1, 'processes', true)", first); err != nil {
 		t.Fatal(err)
 	}
 	task := addStep(admin, createTask(admin, taskInput(area.Id, "Halle buchen")), "Anrufen")

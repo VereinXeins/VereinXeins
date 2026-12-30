@@ -15,13 +15,13 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 )
 
-func modulePath(tenant uuid.UUID, rest string) string {
-	return "/api/platform/tenants/" + tenant.String() + "/modules" + rest
+func appFunctionPath(tenant uuid.UUID, rest string) string {
+	return "/api/platform/tenants/" + tenant.String() + "/app-functions" + rest
 }
 
 func switchSurveys(operator *client, enabled bool) {
 	operator.env.t.Helper()
-	operator.mustDo(http.StatusOK, "PUT", modulePath(operator.env.tenant, "/surveys"), api.UpdateModuleRequest{Enabled: enabled}, nil)
+	operator.mustDo(http.StatusOK, "PUT", appFunctionPath(operator.env.tenant, "/surveys"), api.UpdateAppFunctionRequest{Enabled: enabled}, nil)
 }
 
 func surveyInput(name string, department api.Department) api.SurveyInput {
@@ -83,34 +83,34 @@ func listSurveys(c *client) []api.Survey {
 	return list
 }
 
-func TestModulesAreSwitchedByOperators(t *testing.T) {
+func TestAppFunctionsAreSwitchedByOperators(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	sven := signInWith(admin, "sven", "sports")
 	berta, _ := signIn(admin, "berta", isAdmin)
 
 	for _, c := range []*client{sven, berta} {
-		c.expectError(http.StatusForbidden, "forbidden", "GET", modulePath(e.tenant, ""), nil)
-		c.expectError(http.StatusForbidden, "forbidden", "PUT", modulePath(e.tenant, "/surveys"), api.UpdateModuleRequest{Enabled: true})
+		c.expectError(http.StatusForbidden, "forbidden", "GET", appFunctionPath(e.tenant, ""), nil)
+		c.expectError(http.StatusForbidden, "forbidden", "PUT", appFunctionPath(e.tenant, "/surveys"), api.UpdateAppFunctionRequest{Enabled: true})
 	}
 	sven.expectError(http.StatusNotFound, "not_found", "GET", "/t/surveys", nil)
 	sven.expectError(http.StatusNotFound, "not_found", "POST", "/t/surveys", surveyInput("Feier", "sports"))
 
 	switchSurveys(admin, true)
 	switchSurveys(admin, true)
-	if n := auditCount(e, "module.enabled"); n != 1 {
+	if n := auditCount(e, "app_function.enabled"); n != 1 {
 		t.Errorf("switching on was recorded %d times", n)
 	}
 	survey := createSurvey(sven, surveyInput("Feier", "sports"))
 	var me api.Me
 	sven.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
-	if !slices.Equal(me.Tenants[0].Modules, []api.ModuleKey{"surveys"}) {
-		t.Errorf("modules = %v", me.Tenants[0].Modules)
+	if !slices.Equal(me.Tenants[0].AppFunctions, []api.AppFunctionKey{"surveys"}) {
+		t.Errorf("app functions = %v", me.Tenants[0].AppFunctions)
 	}
 
 	switchSurveys(admin, false)
 	switchSurveys(admin, false)
-	if n := auditCount(e, "module.disabled"); n != 1 {
+	if n := auditCount(e, "app_function.disabled"); n != 1 {
 		t.Errorf("switching off was recorded %d times", n)
 	}
 	if surveysEnabled(admin, e.tenant) {
@@ -124,30 +124,30 @@ func TestModulesAreSwitchedByOperators(t *testing.T) {
 
 	switchSurveys(admin, true)
 	if len(listSurveys(sven)) != 1 {
-		t.Error("the survey was lost while the module was off")
+		t.Error("the survey was lost while the app function was off")
 	}
 }
 
 func surveysEnabled(operator *client, tenant uuid.UUID) bool {
 	operator.env.t.Helper()
-	var modules []api.Module
-	operator.mustDo(http.StatusOK, "GET", modulePath(tenant, ""), nil, &modules)
-	i := slices.IndexFunc(modules, func(m api.Module) bool { return m.Key == "surveys" })
+	var appFunctions []api.AppFunction
+	operator.mustDo(http.StatusOK, "GET", appFunctionPath(tenant, ""), nil, &appFunctions)
+	i := slices.IndexFunc(appFunctions, func(m api.AppFunction) bool { return m.Key == "surveys" })
 	if i < 0 {
-		operator.env.t.Fatalf("surveys missing in %+v", modules)
+		operator.env.t.Fatalf("surveys missing in %+v", appFunctions)
 	}
-	return modules[i].Enabled
+	return appFunctions[i].Enabled
 }
 
-func TestOperatorsSwitchModulesOfForeignTenants(t *testing.T) {
+func TestOperatorsSwitchAppFunctionsOfForeignTenants(t *testing.T) {
 	e := newEnv(t)
 	operator := setupAdmin(t, e)
 	berta, user := signIn(operator, "berta", notAdmin)
 	foreign := addTenant(e, "Zweitverein", user.Id, isAdmin)
 
-	operator.mustDo(http.StatusOK, "PUT", modulePath(foreign, "/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
+	operator.mustDo(http.StatusOK, "PUT", appFunctionPath(foreign, "/surveys"), api.UpdateAppFunctionRequest{Enabled: true}, nil)
 	if !surveysEnabled(operator, foreign) || surveysEnabled(operator, e.tenant) {
-		t.Error("the module was switched in the wrong tenant")
+		t.Error("the app function was switched in the wrong tenant")
 	}
 	berta.mustDo(http.StatusOK, "GET", tenantPath(foreign, "surveys"), nil, nil)
 	operator.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(foreign, "surveys"), nil)
@@ -163,12 +163,12 @@ func TestOperatorsSwitchModulesOfForeignTenants(t *testing.T) {
 	}
 
 	unknown := uuid.New()
-	operator.expectError(http.StatusNotFound, "not_found", "GET", modulePath(unknown, ""), nil)
-	operator.expectError(http.StatusNotFound, "not_found", "PUT", modulePath(unknown, "/surveys"), api.UpdateModuleRequest{Enabled: true})
-	operator.expectError(http.StatusBadRequest, "invalid", "PUT", modulePath(foreign, "/unknown"), api.UpdateModuleRequest{Enabled: true})
+	operator.expectError(http.StatusNotFound, "not_found", "GET", appFunctionPath(unknown, ""), nil)
+	operator.expectError(http.StatusNotFound, "not_found", "PUT", appFunctionPath(unknown, "/surveys"), api.UpdateAppFunctionRequest{Enabled: true})
+	operator.expectError(http.StatusBadRequest, "invalid", "PUT", appFunctionPath(foreign, "/unknown"), api.UpdateAppFunctionRequest{Enabled: true})
 }
 
-func TestModulesBelongToOneTenant(t *testing.T) {
+func TestAppFunctionsBelongToOneTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	switchSurveys(admin, true)
@@ -421,5 +421,34 @@ func TestParallelStartsCreateOneSetOfParticipants(t *testing.T) {
 	}
 	if n := listSurveys(sven)[0].Participants; n != 1 {
 		t.Errorf("%d participants, want 1", n)
+	}
+}
+
+func TestPreviousReleaseStillFindsItsModules(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchSurveys(admin, true)
+	var me api.Me
+	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
+	if old := me.Tenants[0].Modules; old == nil || !slices.Equal(*old, me.Tenants[0].AppFunctions) {
+		t.Fatalf("tabs of the previous release get %v", old)
+	}
+
+	for _, sql := range []string{
+		`INSERT INTO tenant_modules AS tm (tenant_id, module, enabled) VALUES ($1, 'tasks', true)
+		 ON CONFLICT (tenant_id, module) DO UPDATE SET enabled = true WHERE NOT tm.enabled`,
+		`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module = 'surveys' AND enabled`,
+	} {
+		if _, err := e.app.Exec(t.Context(), sql, e.tenant); err != nil {
+			t.Fatalf("statement of the previous release: %v", err)
+		}
+	}
+	got := e.strings(`SELECT tm.module FROM tenant_modules tm JOIN tenants t ON t.id = tm.tenant_id
+		WHERE tm.tenant_id = $1 AND tm.enabled AND t.active FOR SHARE`, e.tenant)
+	if !slices.Equal(got, []string{"tasks"}) {
+		t.Fatalf("the previous release sees %v", got)
+	}
+	if now := e.strings(`SELECT app_function FROM tenant_app_functions WHERE tenant_id = $1 AND enabled`, e.tenant); !slices.Equal(now, []string{"tasks"}) {
+		t.Fatalf("this release sees %v", now)
 	}
 }

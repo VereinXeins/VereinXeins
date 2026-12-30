@@ -20,7 +20,7 @@ function renderAt(path: string, tenants: ManagedTenant[]) {
     vi.fn(async (input: Request) => {
       const { pathname } = new URL(input.url);
       const id = pathname.split("/")[4] ?? "";
-      let body: unknown = pathname.endsWith("/auth/me") ? me : pathname.endsWith("/modules") ? [surveys(id)] : tenants;
+      let body: unknown = pathname.endsWith("/auth/me") ? me : pathname.endsWith("/app-functions") ? [surveys(id)] : tenants;
       if (input.method === "PUT") {
         const change = (await input.json()) as { enabled: boolean };
         sent.push({ path: pathname, body: change });
@@ -43,8 +43,8 @@ beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
-describe("TenantModulesPage", () => {
-  it("switches a module for the chosen club only", async () => {
+describe("TenantAppFunctionsPage", () => {
+  it("switches a app function for the chosen club only", async () => {
     const sent = renderAt("/betrieb/app-funktionen", [north, ttv]);
     expect(await screen.findByText("Wähle zuerst einen Verein aus.")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
@@ -53,7 +53,7 @@ describe("TenantModulesPage", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Bezirk Nord (gesperrt)" }));
     fireEvent.click(await screen.findByRole("switch", { name: "Umfragen für Bezirk Nord" }));
     await waitFor(() => expect(screen.getByRole("switch", { name: "Umfragen für Bezirk Nord" })).toBeChecked());
-    expect(sent).toEqual([{ path: "/api/platform/tenants/t2/modules/surveys", body: { enabled: true } }]);
+    expect(sent).toEqual([{ path: "/api/platform/tenants/t2/app-functions/surveys", body: { enabled: true } }]);
   });
 
   it("opens the club that was picked in the list of clubs", async () => {

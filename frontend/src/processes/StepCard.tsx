@@ -10,7 +10,7 @@ import { useId } from "react";
 
 import type { ProcessStep, ProcessStepActionRequest, UserRef } from "../api/gen";
 import { useMe } from "../features/auth/session";
-import { DueDate } from "../modules/tasks/DueDate";
+import { DueDate } from "../appfunctions/tasks/DueDate";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { formatDateTime } from "../shared/format";
 import { assignee, lightLabel } from "./labels";

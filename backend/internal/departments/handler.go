@@ -100,9 +100,9 @@ func (h *Handler) ListPermissions(ctx context.Context, req api.ListPermissionsRe
 		for _, d := range c.Standard {
 			info.Standard = append(info.Standard, string(d))
 		}
-		if c.Module != "" {
-			module := api.ModuleKey(c.Module)
-			info.Module = &module
+		if c.AppFunction != "" {
+			appFunction := api.AppFunctionKey(c.AppFunction)
+			info.AppFunction = &appFunction
 		}
 		out = append(out, info)
 	}

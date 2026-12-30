@@ -1,5 +1,5 @@
 import type { MyProcessStep } from "../api/gen";
-import { isOverdue } from "../modules/tasks/labels";
+import { isOverdue } from "../appfunctions/tasks/labels";
 import type { CalendarEntry } from "../shared/MonthCalendar";
 import type { Todo } from "../shared/todo";
 import { runPath } from "./access";

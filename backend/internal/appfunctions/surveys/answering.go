@@ -44,7 +44,7 @@ func decodeValues(raw []byte) ([]Value, error) {
 	return values, nil
 }
 
-// visited returns the items someone gets to see with these answers. frontend/src/modules/surveys/form.ts has the same
+// visited returns the items someone gets to see with these answers. frontend/src/appfunctions/surveys/form.ts has the same
 // rules for the public page; both are tested with visited.testdata.json there.
 func visited(items []Item, values map[uuid.UUID]Value) []Item {
 	var out []Item

@@ -21,7 +21,7 @@ import (
 
 func switchProcesses(operator *client, enabled bool) {
 	operator.env.t.Helper()
-	operator.mustDo(http.StatusOK, "PUT", modulePath(operator.env.tenant, "/processes"), api.UpdateModuleRequest{Enabled: enabled}, nil)
+	operator.mustDo(http.StatusOK, "PUT", appFunctionPath(operator.env.tenant, "/processes"), api.UpdateAppFunctionRequest{Enabled: enabled}, nil)
 }
 
 func startRequest(title string) api.StartProcessRunRequest {
@@ -145,7 +145,7 @@ func onlyDepartments(admin *client, userID int64, departments ...api.Department)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", userID), withDepartments(getUser(admin, userID), append([]api.Department{}, departments...)...), nil)
 }
 
-func TestProcessesNeedTheModule(t *testing.T) {
+func TestProcessesNeedTheAppFunction(t *testing.T) {
 	e := newProcessEnv(t)
 	run := startRun(e.eva)
 	switchProcesses(e.admin, false)
@@ -161,13 +161,13 @@ func TestProcessesNeedTheModule(t *testing.T) {
 	}
 }
 
-func TestProcessModuleIsHiddenWithoutProcesses(t *testing.T) {
+func TestProcessAppFunctionIsHiddenWithoutProcesses(t *testing.T) {
 	admin := setupAdmin(t, newEnv(t))
-	var list []api.Module
-	admin.mustDo(http.StatusOK, "GET", modulePath(admin.env.tenant, ""), nil, &list)
+	var list []api.AppFunction
+	admin.mustDo(http.StatusOK, "GET", appFunctionPath(admin.env.tenant, ""), nil, &list)
 	for _, m := range list {
 		if m.Key == "processes" {
-			t.Error("module is offered although the server knows no process")
+			t.Error("app function is offered although the server knows no process")
 		}
 	}
 }
@@ -276,7 +276,7 @@ func TestRunsBelongToOneTenant(t *testing.T) {
 	if _, err := e.owner.Exec(context.Background(), "INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", second); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.owner.Exec(context.Background(), "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)", second); err != nil {
+	if _, err := e.owner.Exec(context.Background(), "INSERT INTO tenant_app_functions (tenant_id, app_function, enabled) VALUES ($1, 'processes', true)", second); err != nil {
 		t.Fatal(err)
 	}
 	e.tenant = second
@@ -646,7 +646,7 @@ func TestMyStepsAreThoseICanDoNow(t *testing.T) {
 	expect("jo", e.jo, "Sommerausflug/"+stepTitles["invitation"]+" false")
 
 	switchProcesses(e.admin, false)
-	expect("eva without the module", e.eva)
+	expect("eva without the app function", e.eva)
 	switchProcesses(e.admin, true)
 	d := getRun(e.eva, run)
 	e.eva.mustDo(http.StatusOK, "PUT", runPath(d, "/state"), closeRun(d, "cancelled"), nil)
@@ -659,7 +659,7 @@ func TestMyStepsCoverAllMyTenants(t *testing.T) {
 	startRun(e.eva)
 	first := e.tenant
 	second := addTenant(e.env, "Zweitverein", e.evaID, notAdmin)
-	for _, sql := range []string{"INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)"} {
+	for _, sql := range []string{"INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", "INSERT INTO tenant_app_functions (tenant_id, app_function, enabled) VALUES ($1, 'processes', true)"} {
 		if _, err := e.owner.Exec(context.Background(), sql, second); err != nil {
 			t.Fatal(err)
 		}

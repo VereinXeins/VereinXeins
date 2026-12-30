@@ -5,7 +5,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import type { Me, Survey, Tenant } from "../api/gen";
 import { meQueryKey } from "../features/auth/session";
 import { client } from "../api/gen/client.gen";
-import { dayFromToday } from "../modules/surveys/deadline";
+import { dayFromToday } from "../appfunctions/surveys/deadline";
 import { Providers } from "./Providers";
 import { createAppRouter } from "./router";
 import { granted } from "../test-grants";
@@ -19,7 +19,7 @@ const member = { id: "m1", version: 1, firstName: "Mia", lastName: "Fantasie", t
 
 function open(access: Partial<Tenant>, data: Record<string, unknown> = {}, failing: string[] = []) {
   const departments = access.departments ?? ["sports"];
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: true, departments, grants: departments.map((d) => granted(d)), modules: ["surveys"], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: true, departments, grants: departments.map((d) => granted(d)), appFunctions: ["surveys"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = {
     "/api/auth/me": me,
@@ -63,14 +63,14 @@ describe("DashboardPage", () => {
   });
 
   it("guides admins through an empty club", async () => {
-    open({ departments: [], modules: [], setup: { version: 2, skippedSteps: ["people"], finished: false } }, { "/api/tenants/t1/areas": [], "/api/tenants/t1/members": [] });
+    open({ departments: [], appFunctions: [], setup: { version: 2, skippedSteps: ["people"], finished: false } }, { "/api/tenants/t1/areas": [], "/api/tenants/t1/members": [] });
     expect(await screen.findByText("1 von 6 Schritten")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Einrichtung fortsetzen" })).toHaveAttribute("href", "/vereine/t1/einrichtung");
     expect(screen.queryByRole("button", { name: "Umfrage anlegen" })).not.toBeInTheDocument();
   });
 
   it("only requests and shows what contributors may see", async () => {
-    open({ admin: false, departments: [], modules: [] });
+    open({ admin: false, departments: [], appFunctions: [] });
     expect(await screen.findByText("Gerade ist nichts offen.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /anlegen/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/Ersteinrichtung/)).not.toBeInTheDocument();

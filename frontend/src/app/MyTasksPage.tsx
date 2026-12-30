@@ -2,7 +2,7 @@ import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import List from "@mui/material/List";
 import type { ReactNode } from "react";
 
-import { TasksFrame } from "../modules/tasks/TasksPage";
+import { TasksFrame } from "../appfunctions/tasks/TasksPage";
 import { EmptyState } from "../shared/EmptyState";
 import { PagedList } from "../shared/PagedList";
 import { usePages } from "../shared/usePages";

@@ -1,4 +1,4 @@
-// Package architecture checks the boundaries between core, modules and processes described in docs/architektur.md.
+// Package architecture checks the boundaries between core, app functions and processes described in docs/architektur.md.
 package architecture
 
 import (
@@ -17,17 +17,17 @@ import (
 )
 
 const (
-	modulesDir    = "internal/modules/"
-	processesDir  = "internal/processes/"
-	queriesDir    = "internal/store/queries"
-	migrationsDir = "internal/platform/database/migrations"
-	jobsDir       = "internal/platform/jobs/"
-	river         = "github.com/riverqueue/"
-	core          = "core"
-	processes     = "processes"
+	appFunctionsDir = "internal/appfunctions/"
+	processesDir    = "internal/processes/"
+	queriesDir      = "internal/store/queries"
+	migrationsDir   = "internal/platform/database/migrations"
+	jobsDir         = "internal/platform/jobs/"
+	river           = "github.com/riverqueue/"
+	core            = "core"
+	processes       = "processes"
 )
 
-// These packages put core, modules and processes together and therefore know them all.
+// These packages put core, app functions and processes together and therefore know them all.
 var wiring = []string{"cmd/", "internal/app/", "internal/devseed/"}
 
 var (
@@ -37,7 +37,7 @@ var (
 	sqlName     = regexp.MustCompile(`[a-z_]+(?:\.[a-z_]+)?`)
 )
 
-func TestModuleBoundaries(t *testing.T) {
+func TestAppFunctionBoundaries(t *testing.T) {
 	for _, v := range violations(t, os.DirFS("../..")) {
 		t.Error(v)
 	}
@@ -54,48 +54,48 @@ func TestViolationsAreFound(t *testing.T) {
 		file, content string
 		want          bool
 	}{
-		"module uses core package":         {"internal/modules/tasks/a.go", goFile(`_ "example.org/internal/areas"`, ""), false},
-		"module uses own subpackage":       {"internal/modules/tasks/a.go", goFile(`_ "example.org/internal/modules/tasks/sub"`, ""), false},
-		"module uses other module":         {"internal/modules/tasks/a.go", goFile(`_ "example.org/internal/modules/booking"`, ""), true},
-		"core uses module":                 {"internal/areas/a.go", goFile(`_ "example.org/internal/modules/tasks"`, ""), true},
-		"wiring uses module":               {"internal/app/a.go", goFile(`_ "example.org/internal/modules/tasks"`, ""), false},
-		"module queries own table":         {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT i.id FROM tasks.items i WHERE i.kind = 'areas'; -- areas", false},
-		"module queries core table":        {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT * FROM tasks.items i, areas a", true},
-		"module queries other module":      {queriesDir + "/tasks.sql", "-- name: A :exec\nDELETE FROM booking.slots", true},
-		"core queries module table":        {queriesDir + "/areas.sql", "-- name: A :one\nSELECT count(*) FROM tasks.items", true},
-		"module calls own query":           {"internal/modules/tasks/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListItems() }"), false},
-		"module calls core query":          {"internal/modules/tasks/a.go", goFile(`"example.org/internal/store"`, "var f = func(q *store.Queries) { q.ListAreas() }"), true},
-		"module opens store itself":        {"internal/modules/tasks/a.go", goFile(`"example.org/internal/store"`, "func f() { store.New(nil).ListAreas() }"), true},
-		"module calls service of core":     {"internal/modules/tasks/a.go", goFile(`"example.org/internal/areas"`, "func f(s *areas.Service) { s.ListAreas() }"), false},
-		"module calls query of booking":    {"internal/modules/tasks/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListSlots() }"), true},
-		"process uses module":              {"internal/processes/a.go", goFile(`_ "example.org/internal/modules/tasks"`, ""), false},
-		"process uses core package":        {"internal/processes/a.go", goFile(`_ "example.org/internal/areas"`, ""), false},
-		"process uses own subpackage":      {"internal/processes/a.go", goFile(`_ "example.org/internal/processes/sample"`, ""), false},
-		"core uses process":                {"internal/areas/a.go", goFile(`_ "example.org/internal/processes"`, ""), true},
-		"module uses process":              {"internal/modules/tasks/a.go", goFile(`_ "example.org/internal/processes/sample"`, ""), true},
-		"process queries own table":        {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM processes.runs", false},
-		"process queries module table":     {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM tasks.items", true},
-		"process queries core table":       {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM areas", true},
-		"module queries process table":     {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT * FROM processes.runs", true},
-		"core queries process table":       {queriesDir + "/areas.sql", "-- name: A :many\nSELECT * FROM processes.runs", true},
-		"process calls own query":          {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListRuns() }"), false},
-		"process calls module query":       {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListItems() }"), true},
-		"process calls core query":         {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListAreas() }"), true},
-		"core uses River":                  {"internal/areas/a.go", goFile(`_ "github.com/riverqueue/river"`, ""), true},
-		"wiring uses River":                {"internal/app/a.go", goFile(`_ "github.com/riverqueue/river"`, ""), true},
-		"queue uses River":                 {"internal/platform/jobs/a.go", goFile(`_ "github.com/riverqueue/river/rivertype"`, ""), false},
-		"core queries table of the queue":  {queriesDir + "/areas.sql", "-- name: A :many\nSELECT * FROM jobs.river_job", true},
-		"test of module uses other module": {"internal/modules/tasks/a_test.go", goFile(`_ "example.org/internal/modules/booking"`, ""), false},
+		"app function uses core package":               {"internal/appfunctions/tasks/a.go", goFile(`_ "example.org/internal/areas"`, ""), false},
+		"app function uses own subpackage":             {"internal/appfunctions/tasks/a.go", goFile(`_ "example.org/internal/appfunctions/tasks/sub"`, ""), false},
+		"app function uses other app function":         {"internal/appfunctions/tasks/a.go", goFile(`_ "example.org/internal/appfunctions/booking"`, ""), true},
+		"core uses app function":                       {"internal/areas/a.go", goFile(`_ "example.org/internal/appfunctions/tasks"`, ""), true},
+		"wiring uses app function":                     {"internal/app/a.go", goFile(`_ "example.org/internal/appfunctions/tasks"`, ""), false},
+		"app function queries own table":               {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT i.id FROM tasks.items i WHERE i.kind = 'areas'; -- areas", false},
+		"app function queries core table":              {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT * FROM tasks.items i, areas a", true},
+		"app function queries other app function":      {queriesDir + "/tasks.sql", "-- name: A :exec\nDELETE FROM booking.slots", true},
+		"core queries app function table":              {queriesDir + "/areas.sql", "-- name: A :one\nSELECT count(*) FROM tasks.items", true},
+		"app function calls own query":                 {"internal/appfunctions/tasks/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListItems() }"), false},
+		"app function calls core query":                {"internal/appfunctions/tasks/a.go", goFile(`"example.org/internal/store"`, "var f = func(q *store.Queries) { q.ListAreas() }"), true},
+		"app function opens store itself":              {"internal/appfunctions/tasks/a.go", goFile(`"example.org/internal/store"`, "func f() { store.New(nil).ListAreas() }"), true},
+		"app function calls service of core":           {"internal/appfunctions/tasks/a.go", goFile(`"example.org/internal/areas"`, "func f(s *areas.Service) { s.ListAreas() }"), false},
+		"app function calls query of booking":          {"internal/appfunctions/tasks/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListSlots() }"), true},
+		"process uses app function":                    {"internal/processes/a.go", goFile(`_ "example.org/internal/appfunctions/tasks"`, ""), false},
+		"process uses core package":                    {"internal/processes/a.go", goFile(`_ "example.org/internal/areas"`, ""), false},
+		"process uses own subpackage":                  {"internal/processes/a.go", goFile(`_ "example.org/internal/processes/sample"`, ""), false},
+		"core uses process":                            {"internal/areas/a.go", goFile(`_ "example.org/internal/processes"`, ""), true},
+		"app function uses process":                    {"internal/appfunctions/tasks/a.go", goFile(`_ "example.org/internal/processes/sample"`, ""), true},
+		"process queries own table":                    {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM processes.runs", false},
+		"process queries app function table":           {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM tasks.items", true},
+		"process queries core table":                   {queriesDir + "/processes.sql", "-- name: A :many\nSELECT * FROM areas", true},
+		"app function queries process table":           {queriesDir + "/tasks.sql", "-- name: A :many\nSELECT * FROM processes.runs", true},
+		"core queries process table":                   {queriesDir + "/areas.sql", "-- name: A :many\nSELECT * FROM processes.runs", true},
+		"process calls own query":                      {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListRuns() }"), false},
+		"process calls app function query":             {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListItems() }"), true},
+		"process calls core query":                     {"internal/processes/a.go", goFile(`"example.org/internal/store"`, "func f(q *store.Queries) { q.ListAreas() }"), true},
+		"core uses River":                              {"internal/areas/a.go", goFile(`_ "github.com/riverqueue/river"`, ""), true},
+		"wiring uses River":                            {"internal/app/a.go", goFile(`_ "github.com/riverqueue/river"`, ""), true},
+		"queue uses River":                             {"internal/platform/jobs/a.go", goFile(`_ "github.com/riverqueue/river/rivertype"`, ""), false},
+		"core queries table of the queue":              {queriesDir + "/areas.sql", "-- name: A :many\nSELECT * FROM jobs.river_job", true},
+		"test of app function uses other app function": {"internal/appfunctions/tasks/a_test.go", goFile(`_ "example.org/internal/appfunctions/booking"`, ""), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			project := fstest.MapFS{
-				migrationsDir + "/000001_x.up.sql": {Data: []byte(migration)},
-				"internal/modules/tasks/doc.go":    {Data: []byte("package tasks")},
-				"internal/modules/booking/doc.go":  {Data: []byte("package booking")},
-				queriesDir + "/areas.sql":          {Data: []byte("-- name: ListAreas :many\nSELECT * FROM areas")},
-				queriesDir + "/tasks.sql":          {Data: []byte("-- name: ListItems :many\nSELECT * FROM tasks.items")},
-				queriesDir + "/processes.sql":      {Data: []byte("-- name: ListRuns :many\nSELECT * FROM processes.runs")},
-				queriesDir + "/booking.sql":        {Data: []byte("-- name: ListSlots :many\nSELECT * FROM booking.slots")},
+				migrationsDir + "/000001_x.up.sql":     {Data: []byte(migration)},
+				"internal/appfunctions/tasks/doc.go":   {Data: []byte("package tasks")},
+				"internal/appfunctions/booking/doc.go": {Data: []byte("package booking")},
+				queriesDir + "/areas.sql":              {Data: []byte("-- name: ListAreas :many\nSELECT * FROM areas")},
+				queriesDir + "/tasks.sql":              {Data: []byte("-- name: ListItems :many\nSELECT * FROM tasks.items")},
+				queriesDir + "/processes.sql":          {Data: []byte("-- name: ListRuns :many\nSELECT * FROM processes.runs")},
+				queriesDir + "/booking.sql":            {Data: []byte("-- name: ListSlots :many\nSELECT * FROM booking.slots")},
 			}
 			project[tc.file] = &fstest.MapFile{Data: []byte(tc.content)}
 			if got := violations(t, project); (len(got) > 0) != tc.want {
@@ -107,14 +107,14 @@ func TestViolationsAreFound(t *testing.T) {
 
 func violations(t *testing.T, project fs.FS) []string {
 	t.Helper()
-	modules := moduleNames(t, project)
-	found, queryOwner := checkQueries(t, project, modules)
+	appFunctions := appFunctionNames(t, project)
+	found, queryOwner := checkQueries(t, project, appFunctions)
 	return append(found, checkGoFiles(t, project, queryOwner)...)
 }
 
-func moduleNames(t *testing.T, project fs.FS) []string {
+func appFunctionNames(t *testing.T, project fs.FS) []string {
 	t.Helper()
-	dirs, err := fs.Glob(project, modulesDir+"*")
+	dirs, err := fs.Glob(project, appFunctionsDir+"*")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func moduleNames(t *testing.T, project fs.FS) []string {
 }
 
 // checkQueries also returns the owner of every named query.
-func checkQueries(t *testing.T, project fs.FS, modules []string) (found []string, queryOwner map[string]string) {
+func checkQueries(t *testing.T, project fs.FS, appFunctions []string) (found []string, queryOwner map[string]string) {
 	t.Helper()
 	tableOwner := map[string]string{}
 	for _, file := range glob(t, project, migrationsDir+"/*.up.sql") {
@@ -143,7 +143,7 @@ func checkQueries(t *testing.T, project fs.FS, modules []string) (found []string
 	queryOwner = map[string]string{}
 	for _, file := range glob(t, project, queriesDir+"/*.sql") {
 		owner := strings.TrimSuffix(path.Base(file), ".sql")
-		if owner != processes && !slices.Contains(modules, owner) {
+		if owner != processes && !slices.Contains(appFunctions, owner) {
 			owner = core
 		}
 		sql := read(t, project, file)
@@ -197,18 +197,18 @@ func checkGoFiles(t *testing.T, project fs.FS, queryOwner map[string]string) []s
 	return found
 }
 
-// Processes sit on top of core and modules, which do not know them.
+// Processes sit on top of core and app functions, which do not know them.
 func mayImport(owner, imported string) bool {
 	return imported == core || imported == owner || owner == processes
 }
 
-// ownerOf returns the name of the module, processes or core.
+// ownerOf returns the name of the app function, processes or core.
 func ownerOf(p string) string {
 	p = "/" + p + "/"
 	if strings.Contains(p, "/"+processesDir) {
 		return processes
 	}
-	_, rest, ok := strings.Cut(p, "/"+modulesDir)
+	_, rest, ok := strings.Cut(p, "/"+appFunctionsDir)
 	if !ok {
 		return core
 	}
@@ -216,7 +216,7 @@ func ownerOf(p string) string {
 	return name
 }
 
-// foreignQueries relies on the convention that modules and processes receive *store.Queries as a parameter, from database.InTenant.
+// foreignQueries relies on the convention that app functions and processes receive *store.Queries as a parameter, from database.InTenant.
 func foreignQueries(file *ast.File, owner string, queryOwner map[string]string) []string {
 	params := map[string]bool{}
 	ast.Inspect(file, func(n ast.Node) bool {

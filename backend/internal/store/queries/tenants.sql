@@ -26,7 +26,7 @@ SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_fin
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
              ORDER BY lower(d.name), d.key)::text[] AS departments,
-       ARRAY(SELECT tm.module FROM tenant_modules tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.module)::text[] AS modules
+       ARRAY(SELECT tm.app_function FROM tenant_app_functions tm WHERE tm.tenant_id = t.id AND tm.enabled ORDER BY tm.app_function)::text[] AS app_functions
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
 WHERE m.user_id = $1 AND m.active AND t.active

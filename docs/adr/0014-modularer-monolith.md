@@ -17,9 +17,9 @@ Ein Backend, ein Frontend, eine Datenbank. Die fachliche Trennung erfolgt über 
 | --- | --- | --- |
 | Technik | `internal/platform/` | Konfiguration, Datenbank, HTTP-Rahmen |
 | Kern | `internal/<fachgebiet>/` | Immer vorhanden: Mandanten, Konten, Anmeldung, Mitgliedschaften, Berechtigungen, Bereiche und Ämter, Protokoll, Freischaltung der App-Funktionen |
-| App-Funktionen | `internal/modules/<modul>/` | Zuschaltbar je Mandant |
+| App-Funktionen | `internal/appfunctions/<funktion>/` | Zuschaltbar je Mandant |
 
-Der Ordner `internal/modules/` entsteht mit der ersten App-Funktion.
+Der Ordner `internal/appfunctions/` entsteht mit der ersten App-Funktion.
 
 **Regeln für App-Funktionen:**
 
@@ -28,10 +28,10 @@ Der Ordner `internal/modules/` entsteht mit der ersten App-Funktion.
 - Eine App-Funktion liest und schreibt nur ihre eigenen Tabellen. Auf Kernobjekte verweist sie per Fremdschlüssel; ändern darf sie diese nur über die Services des Kerns.
 - App-Funktionen tauschen sich über Ereignisse im selben Prozess aus. Die empfangende prüft, ob sie für den Mandanten eingeschaltet ist.
 - Jede App-Funktion meldet sich mit einem Steckbrief an: Schlüssel, Name, Navigationseinträge, Berechtigungen.
-- Welche App-Funktionen ein Mandant nutzt, steht in einer Tabelle (`tenant_modules`). Einschalten ist eine Einstellung, keine Migration. Schnittstellen einer ausgeschalteten App-Funktion antworten mit 404. Die Daten bleiben beim Ausschalten erhalten.
+- Welche App-Funktionen ein Mandant nutzt, steht in einer Tabelle (`tenant_app_functions`). Einschalten ist eine Einstellung, keine Migration. Schnittstellen einer ausgeschalteten App-Funktion antworten mit 404. Die Daten bleiben beim Ausschalten erhalten.
 - Migrationen bleiben eine gemeinsame, nummerierte Folge für alle Schemas. Alle Mandanten nutzen dieselbe Softwareversion.
 
-**Frontend:** Kernseiten bleiben in `src/features/`. App-Funktionen kommen nach `src/modules/<modul>/` und tragen ihre Routen und Navigationseinträge bei. Die Navigation zeigt nur eingeschaltete App-Funktionen.
+**Frontend:** Kernseiten bleiben in `src/features/`. App-Funktionen kommen nach `src/appfunctions/<funktion>/` und tragen ihre Routen und Navigationseinträge bei. Die Navigation zeigt nur eingeschaltete App-Funktionen.
 
 Welche Fachbereiche Kern und welche App-Funktion sind, wird je Fachbereich beim Portieren festgelegt ([offene-fragen.md](../offene-fragen.md)).
 

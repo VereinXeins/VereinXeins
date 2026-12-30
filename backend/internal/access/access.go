@@ -36,9 +36,9 @@ type Membership struct {
 	Departments []Department
 	// Grants are what the active departments of the account allow in this tenant.
 	Grants []Grant
-	// Modules that are switched on in this tenant.
-	Modules []string
-	Setup   Setup
+	// AppFunctions that are switched on in this tenant.
+	AppFunctions []string
+	Setup        Setup
 }
 
 // Setup is how far the guided setup of a tenant is.
@@ -51,11 +51,11 @@ type Setup struct {
 // Principal is an account acting in one tenant. Without a tenant it stands for a platform action.
 type Principal struct {
 	Account
-	TenantID    uuid.UUID
-	Admin       bool
-	Departments []Department
-	Grants      []Grant
-	Modules     []string
+	TenantID     uuid.UUID
+	Admin        bool
+	Departments  []Department
+	Grants       []Grant
+	AppFunctions []string
 }
 
 func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, error) {
@@ -78,14 +78,14 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 	}
 	for _, r := range rows {
 		a.Memberships = append(a.Memberships, Membership{
-			TenantID:    r.ID,
-			Name:        r.Name,
-			Kind:        r.Kind,
-			Admin:       r.Admin,
-			Departments: DepartmentsFromStrings(r.Departments),
-			Grants:      grantsOf(r.ID, DepartmentsFromStrings(r.Departments), granted),
-			Modules:     r.Modules,
-			Setup:       Setup{Version: r.SetupVersion, SkippedSteps: r.SetupSkippedSteps, Finished: r.SetupFinished},
+			TenantID:     r.ID,
+			Name:         r.Name,
+			Kind:         r.Kind,
+			Admin:        r.Admin,
+			Departments:  DepartmentsFromStrings(r.Departments),
+			Grants:       grantsOf(r.ID, DepartmentsFromStrings(r.Departments), granted),
+			AppFunctions: r.AppFunctions,
+			Setup:        Setup{Version: r.SetupVersion, SkippedSteps: r.SetupSkippedSteps, Finished: r.SetupFinished},
 		})
 	}
 	return a, nil
@@ -113,7 +113,7 @@ func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 
 func (a Account) In(tenantID uuid.UUID) (Principal, error) {
 	for _, m := range a.Memberships {
 		if m.TenantID == tenantID {
-			return Principal{Account: a, TenantID: tenantID, Admin: m.Admin, Departments: m.Departments, Grants: m.Grants, Modules: m.Modules}, nil
+			return Principal{Account: a, TenantID: tenantID, Admin: m.Admin, Departments: m.Departments, Grants: m.Grants, AppFunctions: m.AppFunctions}, nil
 		}
 	}
 	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")
@@ -150,9 +150,9 @@ func MustPrincipal(ctx context.Context, tenantID uuid.UUID) (Principal, error) {
 	return a.In(tenantID)
 }
 
-// RequireModule fails like an unknown address if the tenant has not switched the module on.
-func RequireModule(p Principal, module string) error {
-	if !slices.Contains(p.Modules, module) {
+// RequireAppFunction fails like an unknown address if the tenant has not switched the app function on.
+func RequireAppFunction(p Principal, appFunction string) error {
+	if !slices.Contains(p.AppFunctions, appFunction) {
 		return apperr.NotFound("Nicht gefunden.")
 	}
 	return nil

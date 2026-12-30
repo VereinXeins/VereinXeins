@@ -1,4 +1,4 @@
-// Package surveys is the module for process S01: people with a department ask members for answers.
+// Package surveys is the app function for process S01: people with a department ask members for answers.
 package surveys
 
 import (
@@ -23,11 +23,11 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
-var Manifest = tenantmodules.Manifest{
+var Manifest = tenantfunctions.Manifest{
 	Key:         "surveys",
 	Name:        "Umfragen",
 	Description: "Mitglieder befragen und Rückmeldungen auswerten.",
@@ -80,7 +80,7 @@ func (s Survey) visibleTo(p access.Principal) bool {
 
 // List returns only surveys the caller is responsible for or was given access to, for admins as well.
 func (s *Service) List(ctx context.Context, p access.Principal) ([]Survey, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return nil, err
 	}
 	var out []Survey
@@ -97,7 +97,7 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]Survey, error
 }
 
 func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Survey, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return Survey{}, err
 	}
 	var out Survey
@@ -122,7 +122,7 @@ type Input struct {
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Survey, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return Survey{}, err
 	}
 	if err := requireDepartment(p, in.Department); err != nil {
@@ -308,7 +308,7 @@ func (s *Service) SetViewers(ctx context.Context, p access.Principal, id uuid.UU
 
 // change locks the survey, lets the responsible person apply a change and returns the result.
 func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Survey) error) (Survey, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return Survey{}, err
 	}
 	var out Survey

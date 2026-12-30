@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/tasks"
 )
 
 type demoTask struct {

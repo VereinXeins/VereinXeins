@@ -21,7 +21,7 @@ import { dataWhileAllowed } from "../api/errors";
 import type { ProcessRun } from "../api/gen";
 import { listProcessesOptions, listProcessRunsOptions } from "../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../features/auth/session";
-import { DueDate } from "../modules/tasks/DueDate";
+import { DueDate } from "../appfunctions/tasks/DueDate";
 import { EmptyState } from "../shared/EmptyState";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { formatDate } from "../shared/format";

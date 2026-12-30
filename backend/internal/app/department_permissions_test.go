@@ -109,7 +109,7 @@ func TestPermissionsAreSetByAdminsOfTheTenant(t *testing.T) {
 	admin.mustDo(http.StatusOK, "PUT", "/t/departments/board/permissions", permissionsInput(board, "audit.read"), nil)
 }
 
-func TestPermissionsOfSwitchedOffModulesStay(t *testing.T) {
+func TestPermissionsOfSwitchedOffAppFunctionsStay(t *testing.T) {
 	e := newTaskEnv(t)
 	admin := e.admin
 	if got := permissionsOf(e.env, e.tenant, "youth"); !slices.Contains(got, "surveys.create") || !slices.Contains(got, "tasks.read") {
@@ -214,7 +214,7 @@ func TestAdminsReadThePermissionsOfAllDepartments(t *testing.T) {
 		t.Fatalf("a department without permissions lists %v", got)
 	}
 	if got, want := grants[3].Permissions, []string{"members.read", "tasks.create", "tasks.read"}; grants[3].Department != "youth" || !slices.Equal(got, want) {
-		t.Fatalf("youth has %v without the module for surveys, want %v", got, want)
+		t.Fatalf("youth has %v without the app function for surveys, want %v", got, want)
 	}
 
 	e.zoe.expectError(http.StatusForbidden, "forbidden", "GET", "/t/department-permissions", nil)

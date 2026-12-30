@@ -13,7 +13,7 @@ const tenant: Tenant = {
     { department: "youth", permissions: ["members.read", "surveys.create"] },
     { department: "d1", permissions: ["audit.read"] },
   ],
-  modules: [],
+  appFunctions: [],
 };
 
 describe("permissions", () => {

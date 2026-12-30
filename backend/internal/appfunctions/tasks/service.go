@@ -1,4 +1,4 @@
-// Package tasks is the module for tasks with a due date, responsible persons, steps and comments.
+// Package tasks is the app function for tasks with a due date, responsible persons, steps and comments.
 package tasks
 
 import (
@@ -19,11 +19,11 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
-var Manifest = tenantmodules.Manifest{
+var Manifest = tenantfunctions.Manifest{
 	Key:         "tasks",
 	Name:        "Aufgaben",
 	Description: "Aufgaben mit Frist, Verantwortlichen, Teilschritten und Kommentaren.",
@@ -97,9 +97,9 @@ type Detail struct {
 	DoneBy map[int64]string
 }
 
-// require answers like an unknown address while the module is off, before it says anything about permissions.
+// require answers like an unknown address while the app function is off, before it says anything about permissions.
 func require(p access.Principal, permissions ...string) error {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return err
 	}
 	return access.Require(p, permissions...)

@@ -17,7 +17,7 @@ import (
 
 func switchTasks(operator *client, enabled bool) {
 	operator.env.t.Helper()
-	operator.mustDo(http.StatusOK, "PUT", modulePath(operator.env.tenant, "/tasks"), api.UpdateModuleRequest{Enabled: enabled}, nil)
+	operator.mustDo(http.StatusOK, "PUT", appFunctionPath(operator.env.tenant, "/tasks"), api.UpdateAppFunctionRequest{Enabled: enabled}, nil)
 }
 
 func taskInput(areaID int64, title string) api.TaskInput {
@@ -142,7 +142,7 @@ type taskEnv struct {
 	youth, seniors  api.Area
 }
 
-// newTaskEnv has the module on and two contributors who may read and create tasks: zoe in both areas, max only in the first.
+// newTaskEnv has the app function on and two contributors who may read and create tasks: zoe in both areas, max only in the first.
 func newTaskEnv(t *testing.T) taskEnv {
 	t.Helper()
 	e := newEnv(t)
@@ -161,7 +161,7 @@ func newTaskEnv(t *testing.T) taskEnv {
 	return te
 }
 
-func TestTasksNeedTheModule(t *testing.T) {
+func TestTasksNeedTheAppFunction(t *testing.T) {
 	e := newTaskEnv(t)
 	in := taskInput(e.youth.Id, "Halle buchen")
 	in.ResponsibleId = ptr(adminID(e.admin))
@@ -184,7 +184,7 @@ func TestTasksNeedTheModule(t *testing.T) {
 		e.admin.expectError(http.StatusNotFound, "not_found", r.method, r.path, r.body)
 	}
 	if n := len(myTasks(e.admin, "")); n != 0 {
-		t.Errorf("%d own tasks although the module is off", n)
+		t.Errorf("%d own tasks although the app function is off", n)
 	}
 
 	switchTasks(e.admin, true)

@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/surveys"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/testsupport"
@@ -89,7 +89,7 @@ func TestRun(t *testing.T) {
 			t.Errorf("%s: got %+v, want %+v", acc.Username, got, want[i])
 		}
 
-		if slices.Contains(principal.Modules, processes.Manifest.Key) {
+		if slices.Contains(principal.AppFunctions, processes.Manifest.Key) {
 			t.Errorf("%s: processes are switched on although none was given", acc.Username)
 		}
 		if !account.Memberships[0].Setup.Finished {

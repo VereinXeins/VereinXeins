@@ -10,19 +10,19 @@ const (
 
 var Permissions = []access.Permission{
 	{
-		Key: PermRead, Name: "Aufgaben lesen", Group: "Aufgaben", Module: Manifest.Key,
+		Key: PermRead, Name: "Aufgaben lesen", Group: "Aufgaben", AppFunction: Manifest.Key,
 		Description:    "Aufgaben der eigenen Bereiche lesen und kommentieren. Verantwortete, vertretene und selbst angelegte bearbeiten.",
 		Standard:       access.StandardDepartments(),
 		Administration: true, Collaboration: true,
 	},
 	{
-		Key: PermCreate, Name: "Aufgaben anlegen", Group: "Aufgaben", Module: Manifest.Key,
+		Key: PermCreate, Name: "Aufgaben anlegen", Group: "Aufgaben", AppFunction: Manifest.Key,
 		Description:   "Aufgaben in den eigenen Bereichen anlegen.",
 		Standard:      access.StandardDepartments(),
 		Collaboration: true,
 	},
 	{
-		Key: PermManage, Name: "Alle Aufgaben verwalten", Group: "Aufgaben", Module: Manifest.Key,
+		Key: PermManage, Name: "Alle Aufgaben verwalten", Group: "Aufgaben", AppFunction: Manifest.Key,
 		Description:    "Alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen.",
 		Standard:       []access.Department{access.DepartmentBoard},
 		Administration: true,

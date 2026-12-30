@@ -21,7 +21,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantsetup"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
@@ -60,7 +60,7 @@ func WithPassword(password string) []Account {
 
 var seedClient = auth.Client{IP: "127.0.0.1", UserAgent: "devseed"}
 
-// Run starts one run of each given process. Without any, the module for processes stays off.
+// Run starts one run of each given process. Without any, the app function for processes stays off.
 func Run(ctx context.Context, pool *pgxpool.Pool, accounts []Account, definitions ...processes.Definition) error {
 	catalog, err := app.Catalog()
 	if err != nil {
@@ -216,7 +216,7 @@ func (s *seeder) setOwnPassword(ctx context.Context, username, temporary string)
 }
 
 // signIn reads the rights of all accounts, so later steps act with exactly what the people may do.
-// It has to be repeated after switching on a module.
+// It has to be repeated after switching on a app function.
 func (s *seeder) signIn(ctx context.Context) error {
 	for username, account := range s.accounts {
 		a, session, err := s.auth.Login(ctx, username, account.Password, seedClient)
@@ -233,8 +233,8 @@ func (s *seeder) signIn(ctx context.Context) error {
 	return nil
 }
 
-func (s *seeder) switchOn(ctx context.Context, module tenantmodules.Manifest) error {
-	if _, err := tenantmodules.NewService(s.pool, module).SetEnabled(ctx, s.principals[admin].Account, s.tenantID, module.Key, true); err != nil {
+func (s *seeder) switchOn(ctx context.Context, appFunction tenantfunctions.Manifest) error {
+	if _, err := tenantfunctions.NewService(s.pool, appFunction).SetEnabled(ctx, s.principals[admin].Account, s.tenantID, appFunction.Key, true); err != nil {
 		return fmt.Errorf("switch on: %w", err)
 	}
 	return s.signIn(ctx)

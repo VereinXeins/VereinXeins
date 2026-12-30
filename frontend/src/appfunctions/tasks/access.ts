@@ -1,7 +1,7 @@
 import type { MyTask, Task, Tenant } from "../../api/gen";
 import { can } from "../../shared/permissions";
 
-export const canSeeTasks = (tenant: Tenant) => tenant.modules.includes("tasks") && can(tenant, "tasks.read", "tasks.manage");
+export const canSeeTasks = (tenant: Tenant) => tenant.appFunctions.includes("tasks") && can(tenant, "tasks.read", "tasks.manage");
 
 export const canCreateTasks = (tenant: Tenant) => can(tenant, "tasks.create", "tasks.manage");
 

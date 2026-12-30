@@ -15,7 +15,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 )
 
 // reminderCheck is how often the app looks for due reminders.
@@ -51,7 +51,7 @@ func (s *Service) Remind(ctx context.Context, now time.Time) error {
 	if !remindingHours(now) {
 		return nil
 	}
-	tenants, err := tenantmodules.Tenants(ctx, s.pool)
+	tenants, err := tenantfunctions.Tenants(ctx, s.pool)
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func (s *Service) remindClub(ctx context.Context, tenant uuid.UUID, now time.Tim
 
 // remind leaves the reminder for later if the club cannot send mails, so it is made up for as soon as it can.
 func (s *Service) remind(ctx context.Context, q *store.Queries, tenant, id uuid.UUID, now time.Time) error {
-	available, err := tenantmodules.Available(ctx, q, tenant, Manifest.Key)
+	available, err := tenantfunctions.Available(ctx, q, tenant, Manifest.Key)
 	if err != nil || !available {
 		return err
 	}
