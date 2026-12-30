@@ -62,7 +62,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		INSERT INTO mail_messages (id, tenant_id, occasion, subject_id, member_id) SELECT gen_random_uuid(), $1, 'test', gen_random_uuid(), m.id FROM m`, first); err != nil {
 		t.Fatal(err)
 	}
-	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
+	second := addTenant(e, "Zweitverein", adminID(admin), isAdmin)
 
 	count := func(tenant uuid.UUID, table string) (n int) {
 		t.Helper()
@@ -111,7 +111,7 @@ func TestDatabaseRejectsReferencesAcrossTenants(t *testing.T) {
 		taskSQL       = "INSERT INTO tasks.tasks (id, title, description, priority, tenant_id, area_id, created_by) VALUES (gen_random_uuid(), 'X', '', 'normal', "
 		officeTaskSQL = "INSERT INTO tasks.tasks (id, title, description, priority, tenant_id, area_id, created_by, office_id) VALUES (gen_random_uuid(), 'X', '', 'normal', "
 	)
-	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
+	second := addTenant(e, "Zweitverein", adminID(admin), isAdmin)
 	e.tenant = second
 	own := createArea(admin, "Jugend")
 

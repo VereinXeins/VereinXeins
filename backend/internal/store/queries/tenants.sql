@@ -43,16 +43,13 @@ WHERE m.user_id = $1 AND m.active AND t.active AND d.active
 ORDER BY dp.tenant_id, dp.department_key, dp.permission;
 
 -- name: CreateMembership :exec
-INSERT INTO memberships (tenant_id, user_id, admin, role, departments)
-VALUES (@tenant_id, @user_id, @admin, CASE WHEN @admin::boolean THEN 'admin' ELSE 'contributor' END, @departments);
+INSERT INTO memberships (tenant_id, user_id, admin) VALUES (@tenant_id, @user_id, @admin);
 
 -- name: LockMembership :one
-SELECT * FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE;
+SELECT active FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE;
 
 -- name: UpdateMembership :exec
-UPDATE memberships
-SET admin = @admin, role = CASE WHEN @admin::boolean THEN 'admin' ELSE 'contributor' END, active = @active, departments = @departments, version = version + 1
-WHERE tenant_id = @tenant_id AND user_id = @user_id;
+UPDATE memberships SET admin = @admin, active = @active, version = version + 1 WHERE tenant_id = @tenant_id AND user_id = @user_id;
 
 -- name: TouchOtherMemberships :exec
 UPDATE memberships SET version = version + 1 WHERE user_id = @user_id AND tenant_id <> @tenant_id;
@@ -112,9 +109,3 @@ DELETE FROM membership_departments WHERE tenant_id = $1 AND user_id = $2;
 -- name: AddMembershipDepartments :exec
 INSERT INTO membership_departments (tenant_id, user_id, department_key)
 SELECT @tenant_id, @user_id, unnest(@keys::text[]);
-
--- name: AdoptRolesOfPreviousRelease :exec
-UPDATE memberships SET admin = (role = 'admin'), version = version + 1
-WHERE admin <> (role = 'admin')
-  AND NOT EXISTS (SELECT 1 FROM information_schema.columns
-                  WHERE table_schema = current_schema() AND table_name = 'memberships' AND column_name = 'role' AND column_default IS NOT NULL);

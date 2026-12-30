@@ -81,7 +81,7 @@ func TestAdminsSetPermissionsOfADepartment(t *testing.T) {
 func TestPermissionsAreSetByAdminsOfTheTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	contributor, _ := signIn(admin, "berta", api.Contributor)
+	contributor, _ := signIn(admin, "berta", notAdmin)
 	board := getDepartment(admin, "board").Department
 
 	contributor.expectError(http.StatusForbidden, "forbidden", "GET", "/t/permissions", nil)
@@ -89,7 +89,7 @@ func TestPermissionsAreSetByAdminsOfTheTenant(t *testing.T) {
 	contributor.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/departments/board/permissions", permissionsInput(board, "audit.read"))
 
 	own := createDepartment(admin, "Festausschuss")
-	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	other := addTenant(e, "Anderer Verein", adminID(admin), isAdmin)
 	contributor.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "permissions"), nil)
 	contributor.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "departments/board"), nil)
 	contributor.expectError(http.StatusForbidden, "forbidden", "PUT", tenantPath(other, "departments/board/permissions"), permissionsInput(board))
@@ -175,15 +175,15 @@ func TestDepartmentsStartWithTheChosenPermissions(t *testing.T) {
 func TestDepartmentShowsItsPeople(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	_, zoe := signIn(admin, "zoe", api.Contributor)
-	_, anna := signIn(admin, "anna", api.Contributor)
-	_, gone := signIn(admin, "gone", api.Contributor)
+	_, zoe := signIn(admin, "zoe", notAdmin)
+	_, anna := signIn(admin, "anna", notAdmin)
+	_, gone := signIn(admin, "gone", notAdmin)
 	for _, u := range []api.User{zoe, anna, gone} {
 		giveDepartments(admin, u.Id, "youth")
 	}
 	left := getUser(admin, gone.Id)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", gone.Id), api.UpdateUserRequest{
-		Version: left.Version, DisplayName: left.DisplayName, Admin: &left.Admin, Active: false, Departments: left.Departments, AreaIds: left.AreaIds,
+		Version: left.Version, DisplayName: left.DisplayName, Admin: left.Admin, Active: false, Departments: left.Departments, AreaIds: left.AreaIds,
 	}, nil)
 
 	names := []string{}
@@ -218,7 +218,7 @@ func TestAdminsReadThePermissionsOfAllDepartments(t *testing.T) {
 	}
 
 	e.zoe.expectError(http.StatusForbidden, "forbidden", "GET", "/t/department-permissions", nil)
-	other := addTenant(e.env, "Anderer Verein", e.zoeID, api.Contributor)
+	other := addTenant(e.env, "Anderer Verein", e.zoeID, notAdmin)
 	e.zoe.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "department-permissions"), nil)
 	admin.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "department-permissions"), nil)
 }

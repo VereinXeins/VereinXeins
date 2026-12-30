@@ -16,7 +16,7 @@ import (
 
 func withDepartments(u api.User, departments ...api.Department) api.UpdateUserRequest {
 	return api.UpdateUserRequest{
-		Version: u.Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: u.Active, Departments: departments, AreaIds: u.AreaIds,
+		Version: u.Version, DisplayName: u.DisplayName, Admin: u.Admin, Active: u.Active, Departments: departments, AreaIds: u.AreaIds,
 	}
 }
 
@@ -63,11 +63,11 @@ func TestDepartmentsAreAssignedAndRecorded(t *testing.T) {
 func TestDepartmentsAreManagedByAdminsOfTheTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	contributor, berta := signIn(admin, "berta", api.Contributor)
+	contributor, berta := signIn(admin, "berta", notAdmin)
 	path := fmt.Sprintf("/t/users/%d", berta.Id)
 	contributor.expectError(http.StatusForbidden, "forbidden", "PUT", path, withDepartments(berta, "board"))
 
-	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	other := addTenant(e, "Anderer Verein", adminID(admin), isAdmin)
 	foreign := tenantPath(other, fmt.Sprintf("users/%d", berta.Id))
 	admin.expectError(http.StatusNotFound, "not_found", "PUT", foreign, withDepartments(berta, "board"))
 	contributor.expectError(http.StatusForbidden, "forbidden", "PUT", foreign, withDepartments(berta, "board"))
@@ -76,9 +76,9 @@ func TestDepartmentsAreManagedByAdminsOfTheTenant(t *testing.T) {
 func TestDepartmentsBelongToOneTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	_, berta := signIn(admin, "berta", api.Contributor)
-	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
-	addMember(e, other, berta.Id, api.Contributor)
+	_, berta := signIn(admin, "berta", notAdmin)
+	other := addTenant(e, "Anderer Verein", adminID(admin), isAdmin)
+	addMember(e, other, berta.Id, notAdmin)
 
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", berta.Id), withDepartments(berta, "board"), nil)
 

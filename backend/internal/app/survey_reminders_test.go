@@ -195,8 +195,8 @@ func TestSurveysWithoutMailsAreNotReminded(t *testing.T) {
 
 func TestRemindersBelongToTheResponsiblePerson(t *testing.T) {
 	s := startedWithMails(t)
-	berta, _ := signIn(s.admin, "berta", api.Contributor)
-	foreign := addTenant(s.env, "Fremd", adminID(s.admin), api.Admin)
+	berta, _ := signIn(s.admin, "berta", notAdmin)
+	foreign := addTenant(s.env, "Fremd", adminID(s.admin), isAdmin)
 	path, body := "/automatic-reminders", api.AutomaticRemindersRequest{Version: s.reload().Version}
 	for _, c := range []*client{s.admin, berta} {
 		c.expectError(http.StatusNotFound, "not_found", "PUT", surveyPath(s.survey, path), body)

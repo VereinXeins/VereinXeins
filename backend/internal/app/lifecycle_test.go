@@ -49,7 +49,7 @@ func getUser(admin *client, id int64) api.User {
 func setActive(admin *client, u api.User, active bool) {
 	admin.env.t.Helper()
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", u.Id), api.UpdateUserRequest{
-		Version: getUser(admin, u.Id).Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: active, Departments: u.Departments, AreaIds: u.AreaIds,
+		Version: getUser(admin, u.Id).Version, DisplayName: u.DisplayName, Admin: u.Admin, Active: active, Departments: u.Departments, AreaIds: u.AreaIds,
 	}, nil)
 }
 

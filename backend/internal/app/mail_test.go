@@ -224,9 +224,9 @@ func TestMailboxBelongsToAdminsOfTheTenant(t *testing.T) {
 	first := e.tenant
 	admin.mustDo(http.StatusOK, "PUT", "/t/mailbox", mailboxInput(0, "geheim"), nil)
 
-	berta, _ := signIn(admin, "berta", api.Contributor)
-	carl, _ := signIn(admin, "carl", api.Admin)
-	foreign := addTenant(e, "Fremd", adminID(admin), api.Admin)
+	berta, _ := signIn(admin, "berta", notAdmin)
+	carl, _ := signIn(admin, "carl", isAdmin)
+	foreign := addTenant(e, "Fremd", adminID(admin), isAdmin)
 	refused := func(c *client, tenant uuid.UUID) {
 		t.Helper()
 		c.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(tenant, "mailbox"), nil)

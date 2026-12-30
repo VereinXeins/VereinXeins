@@ -153,9 +153,9 @@ func TestLoginAtMicrosoftBelongsToOneAdminAndTenant(t *testing.T) {
 	e := newMicrosoftEnv(t)
 	admin := setupAdmin(t, e.env)
 	first := e.tenant
-	berta, _ := signIn(admin, "berta", api.Contributor)
-	carl, _ := signIn(admin, "carl", api.Admin)
-	foreign := addTenant(e.env, "Fremd", adminID(admin), api.Admin)
+	berta, _ := signIn(admin, "berta", notAdmin)
+	carl, _ := signIn(admin, "carl", isAdmin)
+	foreign := addTenant(e.env, "Fremd", adminID(admin), isAdmin)
 
 	begun := signInAtMicrosoft(admin, "info@example.org")
 	for _, refused := range []struct {

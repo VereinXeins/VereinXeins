@@ -211,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. `memberships.role` und `memberships.departments` schreibt das Backend nur noch für die vorherige Version mit; gelesen werden `memberships.admin` und `membership_departments`. Beim Start übernimmt `users.AdoptRoles` `admin` aus `role`, falls die vorherige Version nach einem gescheiterten Deployment noch Rollen geschrieben hat; gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`; `memberships.role` und `memberships.departments` nennt keine Abfrage mehr, die nächste Migration entfernt sie. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -603,7 +603,7 @@ erDiagram
         boolean active
         bigint version
         text[] setup_skipped_steps "areas | people | members"
-        boolean permissions_seeded "Rechte einmal vergeben"
+        boolean permissions_seeded "ungenutzt"
         boolean setup_finished
         bigint setup_version "zählt Änderungen an der Ersteinrichtung"
         timestamptz created_at
@@ -612,8 +612,8 @@ erDiagram
         uuid tenant_id PK, FK
         bigint user_id PK, FK
         boolean admin "verwaltet Konten, Ressorts und Rechte"
-        text role "nur noch für die vorherige Version mitgeschrieben"
-        text[] departments "nur noch für die vorherige Version mitgeschrieben"
+        text role "ungenutzt, wird entfernt"
+        text[] departments "ungenutzt, wird entfernt"
         boolean active
         bigint version
         timestamptz created_at
@@ -888,7 +888,7 @@ erDiagram
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
 
-`users.role` und `areas.kind` liest die Anwendung nicht mehr. Eine spätere Migration kann sie entfernen. Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
+`users.role`, `tenants.permissions_seeded` und `areas.kind` liest die Anwendung nicht mehr. Eine spätere Migration kann sie entfernen. Papierkorb, Anonymisierung und endgültige Löschung ([ADR-0016](adr/0016-lebenszyklus-und-loeschung.md)) sind noch nicht umgesetzt.
 
 ## Frontend (`frontend/`)
 

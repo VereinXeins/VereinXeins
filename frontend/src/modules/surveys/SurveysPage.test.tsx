@@ -17,7 +17,7 @@ const draft: Survey = {
 
 function open(surveys: Survey[], access: Partial<Tenant> = {}, at = "/vereine/t1/umfragen", single = draft) {
   const departments = access.departments ?? ["sports"];
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", admin: false, departments, grants: departments.map((d) => granted(d, "members.read", "surveys.create")), modules: ["surveys"], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments, grants: departments.map((d) => granted(d, "members.read", "surveys.create")), modules: ["surveys"], ...access };
   const me: Me = { user: { id: 1, version: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",

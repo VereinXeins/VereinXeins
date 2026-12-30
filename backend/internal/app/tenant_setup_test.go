@@ -78,14 +78,14 @@ func TestSetupInputIsValidated(t *testing.T) {
 func TestSetupIsForAdminsOfTheTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, _ := signIn(admin, "berta", api.Contributor)
+	berta, _ := signIn(admin, "berta", notAdmin)
 	if s := setupOf(berta, e.tenant); s != nil {
 		t.Errorf("contributors must not get the setup: %+v", s)
 	}
 	berta.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/setup", setupInput(1, true))
 
-	carl, _ := signIn(admin, "carl", api.Admin)
-	foreign := addTenant(e, "Fremd", adminID(admin), api.Admin)
+	carl, _ := signIn(admin, "carl", isAdmin)
+	foreign := addTenant(e, "Fremd", adminID(admin), isAdmin)
 	for _, tenant := range []uuid.UUID{foreign, uuid.New()} {
 		carl.expectError(http.StatusForbidden, "forbidden", "PUT", tenantPath(tenant, "setup"), setupInput(1, true))
 	}
@@ -102,13 +102,13 @@ func TestMigrationFinishesTheSetupOfTenantsWithData(t *testing.T) {
 	admin := setupAdmin(t, e)
 	withArea := e.tenant
 	createArea(admin, "Jugend")
-	withMember := addTenant(e, "Mit Mitglied", adminID(admin), api.Admin)
+	withMember := addTenant(e, "Mit Mitglied", adminID(admin), isAdmin)
 	e.tenant = withMember
 	createMember(admin, "Mia")
-	withAccounts := addTenant(e, "Mit Konten", adminID(admin), api.Admin)
+	withAccounts := addTenant(e, "Mit Konten", adminID(admin), isAdmin)
 	e.tenant = withArea
-	addMember(e, withAccounts, createUser(admin, "zoe").Id, api.Contributor)
-	empty := addTenant(e, "Leer", adminID(admin), api.Admin)
+	addMember(e, withAccounts, createUser(admin, "zoe").Id, notAdmin)
+	empty := addTenant(e, "Leer", adminID(admin), isAdmin)
 
 	const migration = "../platform/database/migrations/000016_club_setup."
 	for _, direction := range []string{"down", "up"} {

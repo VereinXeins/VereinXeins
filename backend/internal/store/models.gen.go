@@ -65,17 +65,6 @@ type Member struct {
 	PreferredChannel *string
 }
 
-type Membership struct {
-	TenantID    uuid.UUID
-	UserID      int64
-	Role        string
-	Active      bool
-	CreatedAt   time.Time
-	Version     int64
-	Departments []string
-	Admin       bool
-}
-
 type ProcessesRun struct {
 	ID              uuid.UUID
 	TenantID        uuid.UUID

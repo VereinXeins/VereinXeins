@@ -14,7 +14,7 @@ const user: User = {
   version: 1,
   username: "berta@example.org",
   displayName: "Berta",
-  role: "contributor", admin: false,
+  admin: false,
   active: true,
   shared: false,
   mustChangePassword: false,
@@ -24,7 +24,7 @@ const user: User = {
 };
 const me: Me = {
   user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", admin: true, departments: ["board"], grants: [granted("board")], modules: [] }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], modules: [] }],
 };
 
 const departments: DepartmentInfo[] = [
@@ -60,7 +60,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("UserDialog", () => {
   it("lets areas be chosen for admins too", async () => {
-    await openDialog({ ...user, role: "admin", admin: true });
+    await openDialog({ ...user, admin: true });
     expect(screen.queryByText("alle")).not.toBeInTheDocument();
     expect(screen.queryByText(/Admins sehen alle Bereiche/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Bereiche" })).toBeEnabled();

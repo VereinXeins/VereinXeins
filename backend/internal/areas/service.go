@@ -426,8 +426,8 @@ func validateOffice(ctx context.Context, q *store.Queries, p access.Principal, n
 	}
 	slices.Sort(personIDs)
 	for _, id := range personIDs {
-		m, err := q.LockMembership(ctx, store.LockMembershipParams{TenantID: p.TenantID, UserID: id})
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !m.Active) {
+		active, err := q.LockMembership(ctx, store.LockMembershipParams{TenantID: p.TenantID, UserID: id})
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
 			return apperr.Invalid("Inhaber oder Vertretung hat in diesem Verein kein aktives Konto.")
 		}
 		if err != nil {

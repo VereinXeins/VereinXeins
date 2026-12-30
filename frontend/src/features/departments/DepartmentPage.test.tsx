@@ -2,17 +2,17 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { DepartmentDetail, Me, Role } from "../../api/gen";
+import type { DepartmentDetail, Me } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { granted } from "../../test-grants";
 import { catalog } from "./testdata";
 
-function open(key = "board", role: Role = "admin") {
+function open(key = "board", admin = true) {
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, admin: role === "admin", departments: ["board"], grants: [granted("board")], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", admin, departments: ["board"], grants: [granted("board")], modules: [] }],
   };
   const details: Record<string, DepartmentDetail> = {
     board: {
@@ -146,7 +146,7 @@ describe("DepartmentPage", () => {
   });
 
   it("is closed to contributors", async () => {
-    const { router } = open("board", "contributor");
+    const { router } = open("board", false);
     await waitFor(() => expect(router.state.location.pathname).not.toContain("ressorts"));
   });
 });

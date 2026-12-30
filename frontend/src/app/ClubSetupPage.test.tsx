@@ -10,11 +10,11 @@ import { granted } from "../test-grants";
 
 const ada = { id: 1, displayName: "Ada" };
 const jugend = { id: 1, version: 1, name: "Jugend", active: true };
-const adaAccount = { ...ada, version: 1, username: "ada@example.org", role: "admin", admin: true, active: true, departments: [], areaIds: [], operator: false, shared: false, mustChangePassword: false };
+const adaAccount = { ...ada, version: 1, username: "ada@example.org", admin: true, active: true, departments: [], areaIds: [], operator: false, shared: false, mustChangePassword: false };
 const openSetup: TenantSetup = { version: 1, skippedSteps: [], finished: false };
 
 function open(path: string, access: Partial<Tenant> = {}, data: Record<string, unknown> = {}, saveStatus = 200) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", admin: true, departments: ["board"], grants: [granted("board")], modules: [], setup: openSetup, ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], modules: [], setup: openSetup, ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/tenants/t1/users": [adaAccount], "/api/tenants/t1/audit": { entries: [] }, ...data };
   const saved: TenantSetup[] = [];
@@ -86,7 +86,7 @@ describe("club setup", () => {
   });
 
   it("is closed to contributors", async () => {
-    const { router } = open("/vereine/t1/einrichtung", { role: "contributor", admin: false, setup: undefined });
+    const { router } = open("/vereine/t1/einrichtung", { admin: false, setup: undefined });
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 

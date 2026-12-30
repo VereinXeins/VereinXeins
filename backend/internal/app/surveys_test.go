@@ -87,7 +87,7 @@ func TestModulesAreSwitchedByOperators(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	sven := signInWith(admin, "sven", "sports")
-	berta, _ := signIn(admin, "berta", api.Admin)
+	berta, _ := signIn(admin, "berta", isAdmin)
 
 	for _, c := range []*client{sven, berta} {
 		c.expectError(http.StatusForbidden, "forbidden", "GET", modulePath(e.tenant, ""), nil)
@@ -142,8 +142,8 @@ func surveysEnabled(operator *client, tenant uuid.UUID) bool {
 func TestOperatorsSwitchModulesOfForeignTenants(t *testing.T) {
 	e := newEnv(t)
 	operator := setupAdmin(t, e)
-	berta, user := signIn(operator, "berta", api.Contributor)
-	foreign := addTenant(e, "Zweitverein", user.Id, api.Admin)
+	berta, user := signIn(operator, "berta", notAdmin)
+	foreign := addTenant(e, "Zweitverein", user.Id, isAdmin)
 
 	operator.mustDo(http.StatusOK, "PUT", modulePath(foreign, "/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
 	if !surveysEnabled(operator, foreign) || surveysEnabled(operator, e.tenant) {
@@ -172,7 +172,7 @@ func TestModulesBelongToOneTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	switchSurveys(admin, true)
-	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
+	second := addTenant(e, "Zweitverein", adminID(admin), isAdmin)
 	admin.expectError(http.StatusNotFound, "not_found", "GET", tenantPath(second, "surveys"), nil)
 }
 
@@ -205,7 +205,7 @@ func TestSurveysAreVisibleOnlyToChosenPeople(t *testing.T) {
 	createMember(admin, "Mia", "passive")
 	sven := signInWith(admin, "sven", "sports")
 	sara := signInWith(admin, "sara", "sports")
-	zoe, zoeUser := signIn(admin, "zoe", api.Contributor)
+	zoe, zoeUser := signIn(admin, "zoe", notAdmin)
 	survey := createSurvey(sven, surveyInput("Feier", "sports"))
 
 	for name, c := range map[string]*client{"admin": admin, "same department": sara, "contributor": zoe} {
@@ -247,10 +247,10 @@ func TestSurveyAccessIsOnlyForTheTenant(t *testing.T) {
 	sven := signInWith(admin, "sven", "sports")
 	survey := createSurvey(sven, surveyInput("Feier", "sports"))
 	first := e.tenant
-	e.tenant = addTenant(e, "Zweitverein", adminID(admin), api.Admin)
+	e.tenant = addTenant(e, "Zweitverein", adminID(admin), isAdmin)
 	switchSurveys(admin, true)
-	_, stranger := signIn(admin, "olaf", api.Contributor)
-	addMember(e, e.tenant, survey.Responsible.Id, api.Admin)
+	_, stranger := signIn(admin, "olaf", notAdmin)
+	addMember(e, e.tenant, survey.Responsible.Id, isAdmin)
 
 	sven.expectError(http.StatusNotFound, "not_found", "GET", surveyPath(survey, ""), nil)
 	sven.expectError(http.StatusNotFound, "not_found", "POST", surveyPath(survey, "/start"), startIn(t, 1, 14))

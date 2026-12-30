@@ -72,7 +72,7 @@ func TestDepartmentsCanBeReadByAllMembers(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	created := createDepartment(admin, "Festausschuss")
-	contributor, _ := signIn(admin, "berta", api.Contributor)
+	contributor, _ := signIn(admin, "berta", notAdmin)
 
 	if got := listDepartments(contributor); len(got) != 12 {
 		t.Fatalf("contributor sees %d departments", len(got))
@@ -87,15 +87,15 @@ func TestDepartmentsOfOtherTenantsAreOutOfReach(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	created := createDepartment(admin, "Festausschuss")
-	stranger, zoe := signIn(admin, "zoe", api.Contributor)
-	other := addTenant(e, "Anderer Verein", zoe.Id, api.Admin)
+	stranger, zoe := signIn(admin, "zoe", notAdmin)
+	other := addTenant(e, "Anderer Verein", zoe.Id, isAdmin)
 
 	if got := listDepartmentsOf(stranger, tenantPath(other, "departments")); len(got) != 11 {
 		t.Fatalf("the other tenant shows %d departments, want its own 11", len(got))
 	}
 	stranger.expectError(http.StatusNotFound, "not_found", "PUT", tenantPath(other, "departments/"+created.Key), departmentUpdate(created, "Gekapert", true))
 
-	outsider, _ := signIn(admin, "max", api.Contributor)
+	outsider, _ := signIn(admin, "max", notAdmin)
 	outsider.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "departments"), nil)
 	outsider.expectError(http.StatusForbidden, "forbidden", "POST", tenantPath(other, "departments"), api.CreateDepartmentRequest{Name: "Fremd"})
 }
@@ -160,7 +160,7 @@ func TestCustomDepartmentsCanBeAssigned(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	feste := createDepartment(admin, "Festausschuss")
-	berta, user := signIn(admin, "berta", api.Contributor)
+	berta, user := signIn(admin, "berta", notAdmin)
 
 	var changed api.User
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", user.Id), withDepartments(user, feste.Key, "youth", "board"), &changed)
@@ -184,8 +184,8 @@ func TestCustomDepartmentsCanBeAssigned(t *testing.T) {
 func TestUnknownDepartmentsAreRejected(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	_, user := signIn(admin, "berta", api.Contributor)
-	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	_, user := signIn(admin, "berta", notAdmin)
+	other := addTenant(e, "Anderer Verein", adminID(admin), isAdmin)
 	var foreign api.DepartmentInfo
 	admin.mustDo(http.StatusCreated, "POST", tenantPath(other, "departments"), api.CreateDepartmentRequest{Name: "Fremdes Ressort"}, &foreign)
 
@@ -201,7 +201,7 @@ func TestInactiveDepartmentsDoNotCount(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	feste := createDepartment(admin, "Festausschuss")
-	berta, user := signIn(admin, "berta", api.Contributor)
+	berta, user := signIn(admin, "berta", notAdmin)
 	path := fmt.Sprintf("/t/users/%d", user.Id)
 	admin.mustDo(http.StatusOK, "PUT", path, withDepartments(user, feste.Key), &user)
 	berta.mustDo(http.StatusOK, "GET", "/t/members", nil, nil)
@@ -220,7 +220,7 @@ func TestInactiveDepartmentsDoNotCount(t *testing.T) {
 		t.Fatalf("the assignment was lost: %v", kept.Departments)
 	}
 
-	_, zoe := signIn(admin, "zoe", api.Contributor)
+	_, zoe := signIn(admin, "zoe", notAdmin)
 	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/t/users/%d", zoe.Id), withDepartments(zoe, feste.Key))
 }
 
@@ -279,7 +279,7 @@ func TestOwnDepartmentsTakeNoPartInProcesses(t *testing.T) {
 func TestDatabaseRejectsDepartmentsOfOtherTenants(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	other := addTenant(e, "Anderer Verein", adminID(admin), isAdmin)
 	foreign := createDepartmentIn(admin, other, "Fremdes Ressort")
 
 	_, err := e.owner.Exec(t.Context(), `INSERT INTO membership_departments (tenant_id, user_id, department_key) VALUES ($1, $2, $3)`, e.tenant, adminID(admin), foreign.Key)

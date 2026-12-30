@@ -194,7 +194,7 @@ func TestOnlyAccountsGetMailsDuringTheTest(t *testing.T) {
 	mia, tom, eva := e.member("Mia"), e.member("Tom"), e.member("Eva")
 	for name, active := range map[string]bool{"mia": true, "eva": false} {
 		e.exec(`WITH u AS (INSERT INTO users (username, display_name, password_hash) VALUES ($1, 'X', 'x') RETURNING id)
-			INSERT INTO memberships (tenant_id, user_id, role, admin, active) SELECT $2, id, 'admin', true, $3 FROM u`, name+"@example.org", e.tenant, active)
+			INSERT INTO memberships (tenant_id, user_id, admin, active) SELECT $2, id, true, $3 FROM u`, name+"@example.org", e.tenant, active)
 	}
 	e.exec("UPDATE members SET email = 'Mia@Example.org' WHERE id = $1", mia)
 	e.send(mia, tom, eva)

@@ -42,7 +42,7 @@ func TestOperatorCreatesTenantWithNewAdmin(t *testing.T) {
 func TestPlatformIsForOperatorsOnly(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, _ := signIn(admin, "berta", api.Admin)
+	berta, _ := signIn(admin, "berta", isAdmin)
 
 	for _, r := range []struct {
 		method, path string
@@ -65,7 +65,7 @@ func TestLockedTenantIsInaccessibleUntilUnlocked(t *testing.T) {
 	e := newEnv(t)
 	operator := setupAdmin(t, e)
 	createArea(operator, "Jugend")
-	berta, _ := signIn(operator, "berta", api.Contributor)
+	berta, _ := signIn(operator, "berta", notAdmin)
 	path := "/api/platform/tenants/" + e.tenant.String()
 	lock := api.UpdateTenantRequest{Version: 1, Name: "TTV Musterhausen", Kind: api.Club, Active: false}
 
@@ -90,8 +90,8 @@ func TestLockedTenantIsInaccessibleUntilUnlocked(t *testing.T) {
 func TestOperatorResetsPasswordOfSharedAccount(t *testing.T) {
 	e := newEnv(t)
 	operator := setupAdmin(t, e)
-	berta, user := signIn(operator, "berta", api.Contributor)
-	addTenant(e, "Zweitverein", user.Id, api.Admin)
+	berta, user := signIn(operator, "berta", notAdmin)
+	addTenant(e, "Zweitverein", user.Id, isAdmin)
 
 	var reset api.AccountPassword
 	operator.mustDo(http.StatusOK, "POST", "/api/platform/password-reset", api.ResetAccountPasswordRequest{Username: "Berta@example.org"}, &reset)
@@ -124,7 +124,7 @@ func TestOverviewListsOwnOffices(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	area := createArea(admin, "Jugend")
-	berta, user := signIn(admin, "berta", api.Contributor)
+	berta, user := signIn(admin, "berta", notAdmin)
 	createOffice(admin, area.Id, api.OfficeInput{Name: "Leitung", HolderId: &user.Id})
 	createOffice(admin, area.Id, api.OfficeInput{Name: "Kasse", DeputyId: &user.Id})
 	createOffice(admin, area.Id, api.OfficeInput{Name: "Presse"})

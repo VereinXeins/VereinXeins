@@ -110,8 +110,7 @@ Bestehende Vereine sollen nach dem Wechsel dasselbe dürfen wie vorher, soweit d
 - Wer heute als Zuarbeit im Vorstand oder in der Öffentlichkeitsarbeit ist, bekommt mit dem Standard mehr als bisher (etwa Protokoll und alle Aufgaben). Das nehmen wir hin, solange nur Demodaten betroffen sind; vor dem ersten echten Verein ist es erneut zu prüfen.
 - Heutige Zuarbeitende ohne Ressort verlieren Aufgaben. Sie bekommen deshalb ein eigenes Ressort „Mitarbeit“ mit `tasks.read` und `tasks.create`, das der Verein umbenennen oder auflösen kann.
 - Hat ein Verein schon ein eigenes Ressort „Verwaltung“ oder „Mitarbeit“, heißt das neue „Verwaltung 2“ bzw. „Mitarbeit 2“.
-- `tenants.permissions_seeded` hält fest, dass ein Verein seine Rechte bekommen hat. Einen Verein, den die vorherige Version während des Deployments noch ohne Rechte angelegt hat, stattet der nächste Start einmal aus: Standard, „Verwaltung“ und dessen Admins darin. Danach fasst der Start die Rechte dieses Vereins nicht mehr an.
-- Ein Admin, den die vorherige Version in diesem Fenster in einem schon ausgestatteten Verein anlegt, ist nicht in „Verwaltung“ und ordnet sich unter „Konten“ selbst zu.
+- Der Start fasst gespeicherte Ressorts und Rechte nicht an. Der Abgleich für Vereine, die eine Version vor den Rechten noch angelegt hatte, ist entfallen; `tenants.permissions_seeded` bleibt als ungenutzte Spalte stehen.
 
 ## Umsetzung
 
@@ -123,7 +122,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann. Migrationen erst erweite
 4. Schritt in der Ersteinrichtung
 5. Rolle Zuarbeit und alte Spalten entfernen; [berechtigungen.md](../berechtigungen.md) neu fassen, F3 beantworten
 
-Umgesetzt sind die Punkte 1 bis 4 und der erste Teil von Punkt 5: `memberships.admin` entscheidet, die Oberfläche zeigt den Schalter „Admin“, und die API liefert `admin`. `memberships.role`, `memberships.departments` und `role` in der API bleiben eine Version lang für die vorherige stehen und fallen danach in zwei Schritten weg (erst nicht mehr schreiben, dann Spalten löschen). `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Zurücksetzen und Vorschläge belegen in der Oberfläche nur die Häkchen vor und brauchen keinen eigenen Endpunkt; die Liste der Ressorts trägt keine Rechte, weil alle Mitglieder sie lesen. Ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
+Umgesetzt sind die Punkte 1 bis 4 und Punkt 5 bis auf das Löschen der Spalten: `memberships.admin` entscheidet, die Oberfläche zeigt den Schalter „Admin“, und die API kennt nur noch `admin`. `memberships.role` und `memberships.departments` schreibt und liest niemand mehr; die nächste Migration löscht sie. `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Zurücksetzen und Vorschläge belegen in der Oberfläche nur die Häkchen vor und brauchen keinen eigenen Endpunkt; die Liste der Ressorts trägt keine Rechte, weil alle Mitglieder sie lesen. Ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
 
 ## Konsequenzen
 

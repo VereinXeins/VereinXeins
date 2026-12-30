@@ -2,17 +2,17 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { DepartmentInfo, Me, Role } from "../../api/gen";
+import type { DepartmentInfo, Me } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
 import { granted } from "../../test-grants";
 import { catalog } from "./testdata";
 
-function open(role: Role = "admin") {
+function open(admin = true) {
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, admin: role === "admin", departments: ["board"], grants: [granted("board")], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", admin, departments: ["board"], grants: [granted("board")], modules: [] }],
   };
   const departments: DepartmentInfo[] = [
     { key: "board", version: 1, name: "Vorstand", standard: true, active: true },
@@ -138,7 +138,7 @@ describe("DepartmentsPage", () => {
   });
 
   it("is closed to contributors", async () => {
-    const { router } = open("contributor");
+    const { router } = open(false);
     await waitFor(() => expect(router.state.location.pathname).not.toContain("ressorts"));
     expect(screen.queryByRole("button", { name: "Ressort anlegen" })).not.toBeInTheDocument();
   });

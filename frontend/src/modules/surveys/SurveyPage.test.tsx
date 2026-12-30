@@ -42,7 +42,7 @@ const results: SurveyResults = {
 };
 const me: Me = {
   user: { id: 1, version: 1, username: "sven@example.org", displayName: "Sven", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", admin: false, departments: ["sports"], grants: [granted("sports", "members.read", "surveys.create")], modules: ["surveys"] }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", admin: false, departments: ["sports"], grants: [granted("sports", "members.read", "surveys.create")], modules: ["surveys"] }],
 };
 
 function open(at: string, routes: Record<string, unknown>) {

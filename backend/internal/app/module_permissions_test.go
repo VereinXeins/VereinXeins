@@ -103,7 +103,7 @@ func TestAdminsWithoutTheRightSeeOnlyTheirAreas(t *testing.T) {
 func TestPeopleWhoManageTasksCanBeResponsibleAnywhere(t *testing.T) {
 	e := newTaskEnv(t)
 	_, manager := memberWith(e.admin, "tasks.manage")
-	second, _ := signIn(e.admin, "carl", api.Admin)
+	second, _ := signIn(e.admin, "carl", isAdmin)
 	onlyDepartments(e.admin, adminID(second))
 
 	got := assignees(e, e.zoe, e.seniors)

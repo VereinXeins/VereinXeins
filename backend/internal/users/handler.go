@@ -5,7 +5,6 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 )
 
 type Handler struct {
@@ -38,7 +37,7 @@ func (h *Handler) CreateUser(ctx context.Context, req api.CreateUserRequestObjec
 	u, temp, err := h.svc.Create(ctx, p, CreateInput{
 		Username:    req.Body.Username,
 		DisplayName: req.Body.DisplayName,
-		Admin:       isAdmin(req.Body.Admin, req.Body.Role),
+		Admin:       req.Body.Admin,
 		Departments: departmentsFromAPI(req.Body.Departments),
 		AreaIDs:     req.Body.AreaIds,
 	})
@@ -53,13 +52,10 @@ func (h *Handler) UpdateUser(ctx context.Context, req api.UpdateUserRequestObjec
 	if err != nil {
 		return nil, err
 	}
-	if req.Body.Admin == nil && req.Body.Role == nil {
-		return nil, apperr.Invalid("Bitte angeben, ob das Konto Admin ist.")
-	}
 	u, err := h.svc.Update(ctx, p, req.UserId, UpdateInput{
 		Version:     req.Body.Version,
 		DisplayName: req.Body.DisplayName,
-		Admin:       isAdmin(req.Body.Admin, req.Body.Role),
+		Admin:       req.Body.Admin,
 		Departments: departmentsFromAPI(req.Body.Departments),
 		Active:      req.Body.Active,
 		AreaIDs:     req.Body.AreaIds,
@@ -119,7 +115,6 @@ func toAPI(u User) api.User {
 		Id:                 u.ID,
 		Username:           u.Username,
 		DisplayName:        u.DisplayName,
-		Role:               access.RoleToAPI(u.Admin),
 		Admin:              u.Admin,
 		Departments:        access.DepartmentsToAPI(u.Departments),
 		Active:             u.Active,
@@ -129,12 +124,4 @@ func toAPI(u User) api.User {
 		CreatedAt:          u.CreatedAt,
 		LastLoginAt:        u.LastLoginAt,
 	}
-}
-
-// isAdmin also reads role, which the interface of the previous release sends instead of admin.
-func isAdmin(admin *bool, role *api.Role) bool {
-	if admin != nil {
-		return *admin
-	}
-	return role != nil && *role == api.Admin
 }

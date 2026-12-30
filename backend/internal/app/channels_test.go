@@ -93,15 +93,15 @@ func TestChannelsAreChangedByAdminsOfTheTenant(t *testing.T) {
 	first := e.tenant
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, ""), nil)
 
-	berta, _ := signIn(admin, "berta", api.Contributor)
+	berta, _ := signIn(admin, "berta", notAdmin)
 	if !listChannels(berta)[api.ChannelEmail].Used {
 		t.Error("contributors must see which channels the club uses")
 	}
 	berta.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/channels/email", channelInput(2, false, ""))
 	e.client().expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/t/channels", nil)
 
-	carl, _ := signIn(admin, "carl", api.Admin)
-	foreign := addTenant(e, "Fremd", adminID(admin), api.Admin)
+	carl, _ := signIn(admin, "carl", isAdmin)
+	foreign := addTenant(e, "Fremd", adminID(admin), isAdmin)
 	for _, tenant := range []uuid.UUID{foreign, uuid.New()} {
 		carl.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(tenant, "channels"), nil)
 		carl.expectError(http.StatusForbidden, "forbidden", "PUT", tenantPath(tenant, "channels/email"), channelInput(1, true, ""))

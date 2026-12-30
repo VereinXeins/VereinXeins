@@ -14,7 +14,7 @@ Merges gehen automatisch live, und während eines Deployments läuft kurz noch d
 | --- | --- | --- |
 | A | `memberships.admin` kommt dazu und wird aus `role` gefüllt | liest `admin`, schreibt `admin` und `role`, schreibt `memberships.departments` weiter mit. Der Abgleich beim Start (`departments.Reconcile`) entfällt. API: `admin` neben `role`; Anfragen dürfen noch `role` schicken. Oberfläche: Schalter „Admin“ |
 | B | `role` bekommt den Standardwert `contributor` (das schaltet `users.AdoptRoles` von A ab) | schreibt `role` und `memberships.departments` nicht mehr. API ohne `role` |
-| C | `memberships.role` und `memberships.departments` fallen, ebenso `tenants.permissions_seeded` | keine Änderung außer generiertem Code |
+| C | `memberships.role` und `memberships.departments` fallen | keine Änderung außer generiertem Code |
 
 ## Entscheidungen
 
@@ -27,6 +27,8 @@ Eigene Festlegungen, noch zu bestätigen:
 | Anfragen in A | `admin` gewinnt vor `role`. Fehlt beim Ändern beides, 400; beim Anlegen ist das Konto dann kein Admin. |
 | Protokoll | Einträge zu Konten nennen `admin: true/false` statt `role`. Alte Einträge bleiben, wie sie sind. |
 | Anzeige | Statt einer Rolle steht „Verein · Admin“ bzw. nur „Verein“ in Übersicht und Vereinswechsel. Unter „Konten“ heißt die Spalte „Admin“. Im Profil steht bei Admins ein Hinweis, sonst nichts. |
+| `tenants.permissions_seeded` | Bleibt als ungenutzte Spalte stehen wie `users.role`: Fast jede Abfrage auf `tenants` liest die ganze Zeile, und ein Umbau aller dieser Abfragen nur für eine Spalte lohnt nicht. B schreibt sie nicht mehr. |
+| Anfragen in B | `admin` ist beim Anlegen und Ändern Pflicht. Ein Tab der Version davor, der nur `role` schickt, bekommt 400 und muss neu laden. |
 | Demokonten | Heißen weiter „Zoe Zuarbeit“ und `zuarbeit@example.org`; das sind Namen, keine Rolle. |
 
 ## Aufgaben
@@ -41,11 +43,12 @@ Eigene Festlegungen, noch zu bestätigen:
 
 ### Version B
 
-- [ ] Migration: `role` mit Standardwert
-- [ ] `users.AdoptRoles` entfernen
-- [ ] Alle Queries auf `memberships` und `tenants` mit ausdrücklichen Spalten statt `*`, `sqlc.embed` und `RETURNING *`, damit B die Spalten nicht mehr nennt, die C löscht; `MarkPermissionsSeeded` entfernen
-- [ ] `role` aus Queries, Spezifikation, Handlern und Tests entfernen; `memberships.departments` nicht mehr schreiben (`NameDepartmentForPreviousRelease`, `Assign`)
-- [ ] Doku
+- [x] Migration `000031`: `role` mit Standardwert
+- [x] `users.AdoptRoles` entfernen
+- [x] Keine generierte Abfrage nennt mehr `memberships.role` oder `memberships.departments` (geprüft in `store/*.gen.go`); `MarkPermissionsSeeded` entfernt
+- [x] `role` aus Queries, Spezifikation, Handlern und Tests entfernt; `memberships.departments` wird nicht mehr geschrieben
+- [x] Tests: `TestAdminIsAFlagOfTheAccount` prüft die gespeicherten Spalten, `TestAccountsMustSayWhetherTheyAreAdmins`, `TestGoingBackOneReleaseRestoresTheRole`
+- [x] Doku
 
 ### Version C
 

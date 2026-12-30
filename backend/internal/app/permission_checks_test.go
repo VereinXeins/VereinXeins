@@ -18,7 +18,7 @@ func memberWith(admin *client, permissions ...string) (*client, api.User) {
 	name := "p" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 	department := createDepartment(admin, name)
 	setPermissions(e, department.Key, permissions...)
-	c, user := signIn(admin, name, api.Contributor)
+	c, user := signIn(admin, name, notAdmin)
 	giveDepartments(admin, user.Id, department.Key)
 	return c, getUser(admin, user.Id)
 }
@@ -193,7 +193,7 @@ func TestOverviewShowsAssignedAreas(t *testing.T) {
 func assignAreas(admin *client, u api.User, areaIDs ...int64) {
 	admin.env.t.Helper()
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", u.Id), api.UpdateUserRequest{
-		Version: u.Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: u.Active, Departments: u.Departments, AreaIds: areaIDs,
+		Version: u.Version, DisplayName: u.DisplayName, Admin: u.Admin, Active: u.Active, Departments: u.Departments, AreaIds: areaIDs,
 	}, nil)
 }
 
@@ -204,7 +204,7 @@ func TestOfficeHoldersAreListedForWhoManagesAreas(t *testing.T) {
 	member, _ := memberWith(admin)
 	gone := createUser(admin, "gone")
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", gone.Id), api.UpdateUserRequest{
-		Version: gone.Version, DisplayName: gone.DisplayName, Admin: &gone.Admin, Active: false, Departments: gone.Departments, AreaIds: gone.AreaIds,
+		Version: gone.Version, DisplayName: gone.DisplayName, Admin: gone.Admin, Active: false, Departments: gone.Departments, AreaIds: gone.AreaIds,
 	}, nil)
 
 	var holders []api.UserRef
@@ -219,6 +219,6 @@ func TestOfficeHoldersAreListedForWhoManagesAreas(t *testing.T) {
 	}
 	member.expectMissing("Bereiche und Ämter verwalten", "GET", "/t/office-holders", nil)
 
-	foreign := addTenant(e, "Fremd", managing.Id, api.Contributor)
+	foreign := addTenant(e, "Fremd", managing.Id, notAdmin)
 	manager.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(foreign, "office-holders"), nil)
 }

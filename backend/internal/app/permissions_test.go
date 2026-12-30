@@ -78,9 +78,6 @@ func expectAdministration(t *testing.T, e *env, tenant uuid.UUID, name string, a
 		if !slices.Contains(departmentsOf(e, tenant, id), keys[0]) {
 			t.Errorf("admin %d is not in %q", id, name)
 		}
-		if n := e.strings(`SELECT 'x' FROM memberships WHERE tenant_id = $1 AND user_id = $2 AND $3 = ANY (departments)`, tenant, id, keys[0]); len(n) != 1 {
-			t.Errorf("the column for the previous release does not name %q for admin %d", name, id)
-		}
 	}
 	return keys[0]
 }
@@ -130,9 +127,6 @@ func TestNewTenantsGetTheStandardPermissions(t *testing.T) {
 	}, &created)
 	expectStandard(t, e, created.Tenant.Id)
 	expectAdministration(t, e, created.Tenant.Id, "Verwaltung", created.Admin.User.Id)
-	if n := e.strings(`SELECT 'x' FROM tenants WHERE permissions_seeded`); len(n) != 2 {
-		t.Fatalf("%d tenants are marked as equipped", len(n))
-	}
 }
 
 // asBeforePermissions puts the database back to the release before permissions, without what this release added.
@@ -157,9 +151,9 @@ func tenantAsBefore(e *env, name string) uuid.UUID {
 func TestMigrationGivesEveryTenantTheStandard(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	_, youth := signIn(admin, "jugend", api.Contributor)
-	_, bare := signIn(admin, "ohne", api.Contributor)
-	_, resting := signIn(admin, "ruhend", api.Contributor)
+	_, youth := signIn(admin, "jugend", notAdmin)
+	_, bare := signIn(admin, "ohne", notAdmin)
+	_, resting := signIn(admin, "ruhend", notAdmin)
 	adminID := adminID(admin)
 	asBeforePermissions(t, e)
 
@@ -231,7 +225,7 @@ func TestMigrationGivesEveryTenantTheStandard(t *testing.T) {
 func TestMeListsGrants(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	member, berta := signIn(admin, "berta", api.Contributor)
+	member, berta := signIn(admin, "berta", notAdmin)
 	resting := createDepartment(admin, "Ruhend")
 	giveDepartments(admin, berta.Id, "youth", resting.Key)
 	admin.mustDo(http.StatusOK, "PUT", "/t/departments/"+resting.Key, departmentUpdate(resting, resting.Name, false), nil)
@@ -247,7 +241,7 @@ func TestMeListsGrants(t *testing.T) {
 func TestDatabaseRejectsPermissionsForDepartmentsOfOtherTenants(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	other := addTenant(e, "Anderer Verein", adminID(admin), isAdmin)
 	foreign := createDepartmentIn(admin, other, "Fremdes Ressort")
 
 	_, err := e.owner.Exec(t.Context(), `INSERT INTO department_permissions (tenant_id, department_key, permission) VALUES ($1, $2, 'audit.read')`, e.tenant, foreign.Key)

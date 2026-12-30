@@ -18,16 +18,9 @@ INSERT INTO department_permissions (tenant_id, department_key, permission)
 SELECT @tenant_id, @department_key, unnest(@permissions::text[])
 ON CONFLICT DO NOTHING;
 
--- name: MarkPermissionsSeeded :exec
-UPDATE tenants SET permissions_seeded = true WHERE id = $1;
-
 -- name: AssignDepartment :exec
 INSERT INTO membership_departments (tenant_id, user_id, department_key) VALUES (@tenant_id, @user_id, @department_key)
 ON CONFLICT DO NOTHING;
-
--- name: NameDepartmentForPreviousRelease :exec
-UPDATE memberships SET departments = array_append(departments, @department_key::text), version = version + 1
-WHERE tenant_id = @tenant_id AND user_id = @user_id AND NOT (@department_key::text = ANY (departments));
 
 -- name: ListDepartmentPermissions :many
 SELECT permission FROM department_permissions WHERE tenant_id = $1 AND department_key = $2 ORDER BY permission;

@@ -421,7 +421,7 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 	e := newEnv(t)
 	s := startSurvey(t, e, nil)
 	visitor := e.client()
-	second := addTenant(e, "Zweitverein", adminID(s.admin), api.Admin)
+	second := addTenant(e, "Zweitverein", adminID(s.admin), isAdmin)
 	s.admin.mustDo(http.StatusOK, "PUT", modulePath(second, "/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
 
 	expectInvalid := func(name string, tenant uuid.UUID, token string) {
@@ -479,7 +479,7 @@ func TestLinksAndResultsNeedAccess(t *testing.T) {
 	s.answer("Mia Fantasie", "mia@example.org", s.option(0))
 	assign := assignPath(s.Survey, results(s.sven, s.Survey).Answers[0])
 	sara := signInWith(s.admin, "sara", "sports")
-	zoe, zoeUser := signIn(s.admin, "zoe", api.Contributor)
+	zoe, zoeUser := signIn(s.admin, "zoe", notAdmin)
 	s.sven.mustDo(http.StatusOK, "PUT", surveyPath(s.Survey, "/viewers"), api.UpdateSurveyViewersRequest{Version: s.Version, UserIds: []int64{zoeUser.Id}}, nil)
 	daysLater(e, s.Survey, 3)
 
@@ -511,7 +511,7 @@ func TestLinksAndResultsNeedAccess(t *testing.T) {
 	}
 
 	first := e.tenant
-	e.tenant = addTenant(e, "Zweitverein", s.Responsible.Id, api.Admin)
+	e.tenant = addTenant(e, "Zweitverein", s.Responsible.Id, isAdmin)
 	switchSurveys(s.admin, true)
 	expectHidden(s.sven)
 	e.tenant = first

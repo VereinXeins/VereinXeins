@@ -183,7 +183,7 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 	if err != nil {
 		return User{}, "", fmt.Errorf("find or create account: %w", err)
 	}
-	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Admin: m.in.Admin, Departments: toStrings(departments)})
+	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Admin: m.in.Admin})
 	if database.IsUniqueViolation(err) {
 		return User{}, "", apperr.Conflict("Diese Person hat hier bereits ein Konto.")
 	}
@@ -319,7 +319,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 		}
 		if !unchanged {
 			err = q.UpdateMembership(ctx, store.UpdateMembershipParams{
-				TenantID: p.TenantID, UserID: id, Admin: in.Admin, Active: in.Active, Departments: toStrings(departments),
+				TenantID: p.TenantID, UserID: id, Admin: in.Admin, Active: in.Active,
 			})
 			if err != nil {
 				return fmt.Errorf("update membership: %w", err)
@@ -569,18 +569,4 @@ func nonNil(ids []int64) []int64 {
 		return []int64{}
 	}
 	return ids
-}
-
-// AdoptRoles runs at every start. The release before admin was a flag writes only the role, and it keeps
-// running after the migration when a deployment fails. This release writes both, so the role is never older.
-//
-// The next release stops writing the role and gives the column a default; from then on nothing is adopted,
-// so that falling back to this release cannot bring old roles back.
-func AdoptRoles(ctx context.Context, pool *pgxpool.Pool) error {
-	return database.InTx(ctx, pool, func(q *store.Queries) error {
-		if err := q.AdoptRolesOfPreviousRelease(ctx); err != nil {
-			return fmt.Errorf("adopt roles of the previous release: %w", err)
-		}
-		return nil
-	})
 }

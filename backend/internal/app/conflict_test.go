@@ -56,8 +56,8 @@ func TestRenamingAnAccountMakesEditsInOtherTenantsOutdated(t *testing.T) {
 	e := newEnv(t)
 	operator := setupAdmin(t, e)
 	user := createUser(operator, "berta")
-	other := addTenant(e, "Zweitverein", adminID(operator), api.Admin)
-	addMember(e, other, user.Id, api.Contributor)
+	other := addTenant(e, "Zweitverein", adminID(operator), isAdmin)
+	addMember(e, other, user.Id, notAdmin)
 	rename := func(name string) api.UpdateUserRequest {
 		return api.UpdateUserRequest{Version: 1, DisplayName: name, Admin: notAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{}}
 	}

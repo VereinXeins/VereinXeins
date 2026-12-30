@@ -252,31 +252,6 @@ func (q *Queries) LockDepartment(ctx context.Context, arg LockDepartmentParams) 
 	return i, err
 }
 
-const markPermissionsSeeded = `-- name: MarkPermissionsSeeded :exec
-UPDATE tenants SET permissions_seeded = true WHERE id = $1
-`
-
-func (q *Queries) MarkPermissionsSeeded(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, markPermissionsSeeded, id)
-	return err
-}
-
-const nameDepartmentForPreviousRelease = `-- name: NameDepartmentForPreviousRelease :exec
-UPDATE memberships SET departments = array_append(departments, $1::text), version = version + 1
-WHERE tenant_id = $2 AND user_id = $3 AND NOT ($1::text = ANY (departments))
-`
-
-type NameDepartmentForPreviousReleaseParams struct {
-	DepartmentKey string
-	TenantID      uuid.UUID
-	UserID        int64
-}
-
-func (q *Queries) NameDepartmentForPreviousRelease(ctx context.Context, arg NameDepartmentForPreviousReleaseParams) error {
-	_, err := q.db.Exec(ctx, nameDepartmentForPreviousRelease, arg.DepartmentKey, arg.TenantID, arg.UserID)
-	return err
-}
-
 const removeDepartmentPermissions = `-- name: RemoveDepartmentPermissions :exec
 DELETE FROM department_permissions
 WHERE tenant_id = $1 AND department_key = $2 AND permission = ANY ($3::text[])

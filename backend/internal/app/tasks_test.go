@@ -131,7 +131,7 @@ func giveAreas(admin *client, userID int64, areaIDs ...int64) {
 	admin.env.t.Helper()
 	u := getUser(admin, userID)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", userID), api.UpdateUserRequest{
-		Version: u.Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: true, Departments: u.Departments, AreaIds: append([]int64{}, areaIDs...),
+		Version: u.Version, DisplayName: u.DisplayName, Admin: u.Admin, Active: true, Departments: u.Departments, AreaIds: append([]int64{}, areaIDs...),
 	}, nil)
 }
 
@@ -150,8 +150,8 @@ func newTaskEnv(t *testing.T) taskEnv {
 	switchTasks(admin, true)
 	te := taskEnv{env: e, admin: admin, youth: createArea(admin, "Jugend"), seniors: createArea(admin, "Senioren")}
 	var zoe, max api.User
-	te.zoe, zoe = signIn(admin, "zoe", api.Contributor)
-	te.max, max = signIn(admin, "max", api.Contributor)
+	te.zoe, zoe = signIn(admin, "zoe", notAdmin)
+	te.max, max = signIn(admin, "max", notAdmin)
 	te.zoeID, te.maxID = zoe.Id, max.Id
 	for _, id := range []int64{te.zoeID, te.maxID} {
 		giveDepartments(admin, id, "youth")
@@ -256,7 +256,7 @@ func TestTasksOfForeignAreasAreHidden(t *testing.T) {
 func TestTasksOfForeignTenantsAreHidden(t *testing.T) {
 	e := newTaskEnv(t)
 	task := addStep(e.admin, createTask(e.admin, taskInput(e.youth.Id, "Halle buchen")), "Anrufen")
-	second := addTenant(e.env, "Zweitverein", adminID(e.admin), api.Admin)
+	second := addTenant(e.env, "Zweitverein", adminID(e.admin), isAdmin)
 	e.zoe.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(second, "tasks"), nil)
 
 	e.tenant = second
@@ -477,12 +477,12 @@ func TestMyTasksCoverAllTenants(t *testing.T) {
 	finished := create(e.youth.Id, "Fertig", "2027-01-01", &me, nil)
 	e.admin.mustDo(http.StatusOK, "PUT", taskPath(finished, "/status"), api.UpdateTaskStatusRequest{Version: 1, Status: "done"}, nil)
 
-	second := addTenant(e.env, "Bezirk Mitte", me, api.Admin)
+	second := addTenant(e.env, "Bezirk Mitte", me, isAdmin)
 	e.tenant = second
 	switchTasks(e.admin, true)
 	area := createArea(e.admin, "Spielbetrieb")
 	addStep(e.admin, create(area.Id, "Als Vertretung", "2027-02-01", nil, &me), "Anrufen")
-	third := addTenant(e.env, "Ohne Modul", me, api.Admin)
+	third := addTenant(e.env, "Ohne Modul", me, isAdmin)
 
 	titles := func(query string) []string {
 		out := []string{}
