@@ -55,7 +55,13 @@ function open(key = "board", role: Role = "admin") {
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { router, sent, changeMeanwhile: () => (outdated = true) };
+  const changeElsewhere = async () => {
+    details.board!.department.version += 1;
+    details.board!.permissions = ["members.manage"];
+    details.board!.department.name = "Vorstand, neu geladen";
+    await queryClient.invalidateQueries();
+  };
+  return { router, sent, changeMeanwhile: () => (outdated = true), changeElsewhere };
 }
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
@@ -107,6 +113,27 @@ describe("DepartmentPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Trotzdem speichern" }));
     await waitFor(() => expect(sent.at(-1)?.body).toEqual({ version: 5, permissions: ["members.read"] }));
     await waitFor(() => expect(screen.queryByText(/Rechte: Mitglieder verwalten/)).not.toBeInTheDocument());
+  });
+
+  it("keeps the version the ticks are based on when the page reloads underneath them", async () => {
+    const { sent, changeElsewhere } = open();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Protokoll lesen/ }));
+    await changeElsewhere();
+    expect(await screen.findByRole("heading", { name: "Vorstand, neu geladen" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(sent.at(-1)?.body).toEqual({ version: 4, permissions: ["members.read"] }));
+  });
+
+  it("drops the notice about someone else's change together with the own ticks", async () => {
+    const { changeMeanwhile } = open();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Protokoll lesen/ }));
+    changeMeanwhile();
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    expect(await screen.findByText(/Rechte: Mitglieder verwalten/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    expect(screen.queryByText(/Rechte: Mitglieder verwalten/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Speichern" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /Mitglieder verwalten/ })).toBeChecked();
   });
 
   it("has no standard for own departments and says when one gives nothing", async () => {

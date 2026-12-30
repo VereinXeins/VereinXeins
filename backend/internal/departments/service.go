@@ -370,6 +370,8 @@ func (s *Service) shown(ctx context.Context, q *store.Queries, p access.Principa
 			out = append(out, k)
 		}
 	}
+	// Compared with what admins send, which is sorted here and not by the database.
+	slices.Sort(out)
 	return out, nil
 }
 

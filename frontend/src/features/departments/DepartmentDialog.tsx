@@ -88,7 +88,8 @@ function StartingPermissions({ catalog, value, onChange }: { catalog: Permission
   const [suggestion, setSuggestion] = useState<Suggestion>("collaboration");
   const [like, setLike] = useState<Department>("");
 
-  const pick = (next: Suggestion, department: Department) => {
+  // "Like a standard department" starts with the first one, so the choice never silently means no permissions.
+  const pick = (next: Suggestion, department: Department = next === "standard" ? (standard[0]?.key ?? "") : "") => {
     setSuggestion(next);
     setLike(department);
     onChange(suggestionPermissions(catalog, next, department || undefined));
@@ -96,7 +97,7 @@ function StartingPermissions({ catalog, value, onChange }: { catalog: Permission
 
   return (
     <>
-      <TextField select label="Rechte zum Start" value={suggestion} helperText={`${suggestionHint[suggestion]} Ein Vorschlag, den ihr unten anpassen könnt.`} onChange={(e) => pick(e.target.value as Suggestion, "")}>
+      <TextField select label="Rechte zum Start" value={suggestion} helperText={`${suggestionHint[suggestion]} Ein Vorschlag, den ihr unten anpassen könnt.`} onChange={(e) => pick(e.target.value as Suggestion)}>
         {(Object.keys(suggestionLabel) as Suggestion[]).map((s) => (
           <MenuItem key={s} value={s}>
             {suggestionLabel[s]}

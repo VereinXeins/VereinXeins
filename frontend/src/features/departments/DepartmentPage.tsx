@@ -47,7 +47,7 @@ export function DepartmentPage() {
           <Stack spacing={2.5}>
             {!shown.department.active && <Alert severity="info">Das Ressort ist inaktiv und gibt zurzeit keine Rechte. Was hier angehakt ist, gilt wieder, sobald ihr es aktiviert.</Alert>}
             <Box sx={{ display: "grid", gap: 2.5, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" } }}>
-              <Permissions detail={shown} catalog={catalog.data} />
+              <Permissions key={shown.department.key} detail={shown} catalog={catalog.data} />
               <People detail={shown} />
             </Box>
           </Stack>
@@ -61,11 +61,13 @@ function Permissions({ detail, catalog }: { detail: DepartmentDetail; catalog: P
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const path = { tenantId, department: detail.department.key };
-  const [draft, setDraft] = useState<string[]>();
-  const value = draft ?? detail.permissions;
+  // The ticks replace the whole list, so they keep the version they started from: the page may reload underneath them.
+  const [draft, setDraft] = useState<{ base: number; permissions: string[] }>();
+  const edit = (permissions: string[]) => setDraft((d) => ({ base: d?.base ?? detail.department.version, permissions }));
+  const value = draft?.permissions ?? detail.permissions;
   const names = (keys: string[]) => catalog.filter((p) => keys.includes(p.key)).map((p) => p.name);
 
-  const saved = { version: detail.department.version, permissions: detail.permissions };
+  const saved = { version: draft?.base ?? detail.department.version, permissions: detail.permissions };
   const { version, latest, onError, forget } = useEditBase(saved, async () => {
     const now = await queryClient.fetchQuery({ ...getDepartmentOptions({ path }), staleTime: 0 });
     return { version: now.department.version, permissions: now.permissions };
@@ -81,6 +83,12 @@ function Permissions({ detail, catalog }: { detail: DepartmentDetail; catalog: P
     },
   });
 
+  const discard = () => {
+    setDraft(undefined);
+    forget();
+    save.reset();
+  };
+
   const standard = detail.department.standard ? standardOf(catalog, detail.department.key) : undefined;
   const differing = standard ? catalog.filter((p) => value.includes(p.key) !== standard.includes(p.key)).length : 0;
   const changed = value.length !== detail.permissions.length || value.some((k) => !detail.permissions.includes(k));
@@ -90,7 +98,7 @@ function Permissions({ detail, catalog }: { detail: DepartmentDetail; catalog: P
       title="Rechte"
       action={
         standard && (
-          <Button size="small" disabled={differing === 0} onClick={() => setDraft(standard)}>
+          <Button size="small" disabled={differing === 0} onClick={() => edit(standard)}>
             Auf Standard zurücksetzen
           </Button>
         )
@@ -101,12 +109,12 @@ function Permissions({ detail, catalog }: { detail: DepartmentDetail; catalog: P
           Wer in diesem Ressort ist, darf, was hier angehakt ist. Das gilt auch für Admins: Sie verwalten Konten, Ressorts und Rechte, alles andere dürfen sie nur über ihre Ressorts.
         </Typography>
         {standard && <Typography role="status">{differing === 0 ? "Entspricht unserem Standard." : `Weicht in ${differing === 1 ? "einem Recht" : `${differing} Rechten`} von unserem Standard ab.`}</Typography>}
-        <PermissionChecklist catalog={catalog} value={value} onChange={setDraft} standard={standard} />
+        <PermissionChecklist catalog={catalog} value={value} onChange={edit} standard={standard} />
         <ErrorAlert error={save.error} />
         {latest && <LatestState fields={{ Rechte: names(latest.permissions).join(", ") || "keine" }} />}
         <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-          {changed && (
-            <Button onClick={() => setDraft(undefined)} disabled={save.isPending}>
+          {(changed || latest) && (
+            <Button onClick={discard} disabled={save.isPending}>
               Verwerfen
             </Button>
           )}

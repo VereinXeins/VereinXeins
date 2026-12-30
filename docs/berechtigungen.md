@@ -38,7 +38,7 @@ Zwei eigene Ressorts legt die App selbst an; der Verein kann sie wie jedes eigen
 
 Beim Anlegen eines eigenen Ressorts bietet die App Vorschläge an, die nur die Häkchen vorbelegen; gespeichert wird, was der Admin bestätigt:
 
-- **Mitarbeit** (vorbelegt): `members.read`, `tasks.read`, `tasks.create`, `surveys.create`
+- **Mitarbeit** (vorbelegt): `members.read`, `tasks.read`, `tasks.create`, `surveys.create`, soweit die Module eingeschaltet sind
 - **Leitung:** dazu alle verwaltenden Rechte von „Verwaltung“
 - **Wie ein Standardressort:** der Standard des gewählten Ressorts
 - **Ohne Rechte**

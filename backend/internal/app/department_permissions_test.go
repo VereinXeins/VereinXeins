@@ -49,9 +49,10 @@ func TestAdminsSetPermissionsOfADepartment(t *testing.T) {
 		t.Fatalf("change not recorded with before and after: %s %s", page.Entries[0].Action, got)
 	}
 
-	admin.mustDo(http.StatusOK, "PUT", path, permissionsInput(own.Department, "members.read", "audit.read"), nil)
-	if n := auditCount(e, "department.permissions_changed"); n != 1 {
-		t.Fatalf("the same permissions are no change, but %d entries were recorded", n)
+	var same api.DepartmentDetail
+	admin.mustDo(http.StatusOK, "PUT", path, permissionsInput(own.Department, "members.read", "audit.read"), &same)
+	if n := auditCount(e, "department.permissions_changed"); n != 1 || same.Department.Version != changed.Department.Version {
+		t.Fatalf("the same permissions are no change, but there are %d entries and version %d", n, same.Department.Version)
 	}
 
 	admin.expectError(http.StatusConflict, "outdated", "PUT", path, permissionsInput(own.Department, "members.read"))
@@ -60,6 +61,14 @@ func TestAdminsSetPermissionsOfADepartment(t *testing.T) {
 	admin.expectError(http.StatusNotFound, "not_found", "GET", "/t/departments/unbekannt", nil)
 
 	admin.mustDo(http.StatusOK, "PUT", path, permissionsInput(changed.Department), nil)
+	auditor.expectMissing("Protokoll lesen", "GET", "/t/audit", nil)
+
+	var off api.DepartmentInfo
+	admin.mustDo(http.StatusOK, "PUT", "/t/departments/"+own.Department.Key, departmentUpdate(getDepartment(admin, own.Department.Key).Department, own.Department.Name, false), &off)
+	admin.mustDo(http.StatusOK, "PUT", path, permissionsInput(off, "audit.read"), &changed)
+	if !slices.Equal(changed.Permissions, []string{"audit.read"}) {
+		t.Fatalf("an inactive department keeps what is set for later: %+v", changed)
+	}
 	auditor.expectMissing("Protokoll lesen", "GET", "/t/audit", nil)
 
 	board := getDepartment(admin, "board")
@@ -79,8 +88,13 @@ func TestPermissionsAreSetByAdminsOfTheTenant(t *testing.T) {
 	contributor.expectError(http.StatusForbidden, "forbidden", "GET", "/t/departments/board", nil)
 	contributor.expectError(http.StatusForbidden, "forbidden", "PUT", "/t/departments/board/permissions", permissionsInput(board, "audit.read"))
 
+	own := createDepartment(admin, "Festausschuss")
 	other := addTenant(e, "Anderer Verein", adminID(admin), api.Admin)
+	contributor.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "permissions"), nil)
+	contributor.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(other, "departments/board"), nil)
 	contributor.expectError(http.StatusForbidden, "forbidden", "PUT", tenantPath(other, "departments/board/permissions"), permissionsInput(board))
+	admin.expectError(http.StatusNotFound, "not_found", "GET", tenantPath(other, "departments/"+own.Key), nil)
+	admin.expectError(http.StatusNotFound, "not_found", "PUT", tenantPath(other, "departments/"+own.Key+"/permissions"), permissionsInput(own))
 	admin.mustDo(http.StatusOK, "PUT", tenantPath(other, "departments/board/permissions"), permissionsInput(board), nil)
 	if got := permissionsOf(e, e.tenant, "board"); len(got) == 0 {
 		t.Fatal("a change in another tenant reached this one")
