@@ -166,4 +166,55 @@ describe("club setup", () => {
     expect(await screen.findByText("Inzwischen geändert.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Mitglieder" })).toBeInTheDocument();
   });
+
+  describe("step for departments and permissions", () => {
+    const right = (key: string, name: string, standard: string[]) => ({ key, name, group: "Mitglieder", description: `Erklärung zu ${name}`, standard, administration: false, collaboration: true });
+    const catalog = [right("members.read", "Mitglieder lesen", ["board", "youth"]), right("members.manage", "Mitglieder verwalten", ["board"])];
+    const departments = [
+      { key: "board", version: 1, name: "Vorstand", standard: true, active: true },
+      { key: "youth", version: 2, name: "Jugend", standard: true, active: true },
+      { key: "d1", version: 1, name: "Festausschuss", standard: false, active: true },
+    ];
+    const data = (youth: string[]) => ({
+      "/api/tenants/t1/permissions": catalog,
+      "/api/tenants/t1/departments": departments,
+      "/api/tenants/t1/department-permissions": [
+        { department: "board", permissions: ["members.manage", "members.read"] },
+        { department: "youth", permissions: youth },
+        { department: "d1", permissions: ["members.read"] },
+      ],
+      "/api/tenants/t1/departments/youth": { department: departments[1], permissions: youth, people: [] },
+    });
+
+    it("comes last, shows what matches our standard and can be skipped", async () => {
+      const { saved } = open("/vereine/t1/einrichtung?schritt=rechte", {}, data(["members.read"]));
+      expect(await step("Ressorts & Rechte")).toBeInTheDocument();
+      expect(screen.getByText("Schritt 5 von 6")).toBeInTheDocument();
+      const list = within(await screen.findByRole("list", { name: "Ressorts" }));
+      expect(within(list.getByText("Vorstand").closest("li")!).getByText("Entspricht unserem Standard")).toBeInTheDocument();
+      expect(within(list.getByText("Festausschuss").closest("li")!).getByText("Eigenes Ressort, 1 Recht")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Vorerst überspringen" }));
+      expect(await step("Fertig")).toBeInTheDocument();
+      expect(saved).toEqual([{ version: 1, skippedSteps: ["permissions"], finished: false }]);
+    });
+
+    it("is done once a standard department differs and changes permissions in a dialog", async () => {
+      open("/vereine/t1/einrichtung?schritt=rechte", {}, data([]));
+      await step("Ressorts & Rechte");
+      expect(await screen.findByText("Erledigt: 1 Ressort angepasst")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Weiter" })).toBeInTheDocument();
+      const list = within(screen.getByRole("list", { name: "Ressorts" }));
+      expect(within(list.getByText("Jugend").closest("li")!).getByText("Angepasst")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Rechte von Jugend ändern" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      fireEvent.click(await dialog.findByRole("button", { name: "Auf Standard zurücksetzen" }));
+      expect(dialog.getByRole("checkbox", { name: /Mitglieder lesen/ })).toBeChecked();
+      fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      const sent = vi.mocked(fetch).mock.calls.map(([input]) => input as Request).find((r) => r.method === "PUT");
+      expect(new URL(sent!.url).pathname).toBe("/api/tenants/t1/departments/youth/permissions");
+    });
+  });
 });
