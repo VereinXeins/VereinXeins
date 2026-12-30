@@ -24,7 +24,7 @@ var standard = []struct {
 	key  Department
 	name string
 }{
-	{DepartmentBoard, "Vorstand"}, {DepartmentFinance, "Finanzen"}, {DepartmentSports, "Sport"}, {DepartmentYouth, "Jugend"},
+	{DepartmentBoard, "Vorstandschaft"}, {DepartmentFinance, "Finanzen"}, {DepartmentSports, "Sport"}, {DepartmentYouth, "Jugend"},
 	{DepartmentEvents, "Veranstaltungen"}, {DepartmentWorkDuties, "Arbeitseinsätze"}, {DepartmentPublicRelations, "Öffentlichkeitsarbeit"},
 	{DepartmentMembership, "Mitgliederverwaltung"}, {DepartmentFacilities, "Infrastruktur & Material"}, {DepartmentSponsoring, "Sponsoring"},
 }

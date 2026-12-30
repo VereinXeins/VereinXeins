@@ -4,7 +4,7 @@ Durchgesetzt im Backend (`internal/access` und die Services der Fachpakete). Das
 
 ## Rechte, Ressorts und Admins
 
-Was jemand in einem Verein darf, bestimmen die **Ressorts** der Person: Jede Aktion hat ein Recht, und je Ressort ist beim Verein gespeichert, welche Rechte es hat ([ADR-0019](adr/0019-rechte-je-ressort.md)). Wer mehrere Ressorts hat, hat die Rechte aller zusammen. Alles gilt immer **in einem Verein** (Mandant): Dieselbe Person kann in einem Verein im Vorstand sein und im anderen nur Aufgaben lesen.
+Was jemand in einem Verein darf, bestimmen die **Ressorts** der Person: Jede Aktion hat ein Recht, und je Ressort ist beim Verein gespeichert, welche Rechte es hat ([ADR-0019](adr/0019-rechte-je-ressort.md)). Wer mehrere Ressorts hat, hat die Rechte aller zusammen. Alles gilt immer **in einem Verein** (Mandant): Dieselbe Person kann in einem Verein in der Vorstandschaft sein und im anderen nur Aufgaben lesen.
 
 Admins stellen die Rechte unter „Ressorts & Rechte“ je Ressort ein. Ein neuer Verein beginnt mit dem Standard unten; danach gilt, was beim Verein gespeichert ist.
 
@@ -15,21 +15,21 @@ Der Katalog steht im Code, jedes Fachpaket meldet seine Rechte an ([architektur.
 | Recht | Erlaubt | Standardressorts |
 | --- | --- | --- |
 | `members.read` Mitglieder lesen | Mitglieder mit Kontaktdaten sehen | alle zehn |
-| `members.manage` Mitglieder verwalten | anlegen, importieren, ändern, (de)aktivieren; schließt das Lesen ein | Mitgliederverwaltung, Vorstand |
-| `areas.manage` Bereiche und Ämter verwalten | Bereiche anlegen, ändern, (de)aktivieren, Ämter besetzen; sieht alle Bereiche, auch inaktive | Vorstand |
-| `channels.manage` Kanäle verwalten | Kanäle ein- und ausschalten, Hinweis ändern | Vorstand, Öffentlichkeitsarbeit |
+| `members.manage` Mitglieder verwalten | anlegen, importieren, ändern, (de)aktivieren; schließt das Lesen ein | Mitgliederverwaltung, Vorstandschaft |
+| `areas.manage` Bereiche und Ämter verwalten | Bereiche anlegen, ändern, (de)aktivieren, Ämter besetzen; sieht alle Bereiche, auch inaktive | Vorstandschaft |
+| `channels.manage` Kanäle verwalten | Kanäle ein- und ausschalten, Hinweis ändern | Vorstandschaft, Öffentlichkeitsarbeit |
 | `mailbox.manage` Postfach verwalten | Postfach einrichten, verbinden, testen, entfernen | keines, nur „Verwaltung“ |
-| `audit.read` Protokoll lesen | Protokoll des Vereins lesen | Vorstand |
+| `audit.read` Protokoll lesen | Protokoll des Vereins lesen | Vorstandschaft |
 | `tasks.read` Aufgaben lesen | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
 | `tasks.create` Aufgaben anlegen | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
-| `tasks.manage` Alle Aufgaben verwalten | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstand |
+| `tasks.manage` Alle Aufgaben verwalten | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstandschaft |
 | `surveys.create` Umfragen anlegen | Umfragen für dieses Ressort anlegen und starten | alle zehn |
 
 Ohne Recht können alle Mitglieder eines Vereins: das eigene Profil, die Übersicht, Kanäle und Ressorts lesen, zugeordnete aktive Bereiche und deren Ämter lesen.
 
 ### Ressorts
 
-Eine Person kann je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstand, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts & Rechte“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
+Eine Person kann je Verein beliebig viele Ressorts haben. Jeder Verein hat die zehn Standardressorts: Vorstandschaft, Finanzen, Sport, Jugend, Veranstaltungen, Arbeitseinsätze, Öffentlichkeitsarbeit, Mitgliederverwaltung, Infrastruktur & Material, Sponsoring. Prozesse nennen nur sie, deshalb lassen sie sich weder umbenennen noch deaktivieren. Dazu kann ein Verein unter „Ressorts & Rechte“ eigene anlegen, umbenennen und deaktivieren; gelöscht wird keines. Admins ordnen Ressorts unter „Konten“ zu.
 
 Zwei eigene Ressorts legt die App selbst an; der Verein kann sie wie jedes eigene umbenennen oder deaktivieren, und sie kommen in keinem Prozess vor:
 
@@ -38,7 +38,7 @@ Zwei eigene Ressorts legt die App selbst an; der Verein kann sie wie jedes eigen
 
 Beim Anlegen eines eigenen Ressorts bietet die App Vorschläge an, die nur die Häkchen vorbelegen; gespeichert wird, was der Admin bestätigt:
 
-- **Mitarbeit** (vorbelegt): `members.read`, `tasks.read`, `tasks.create`, `surveys.create`, soweit die Module eingeschaltet sind
+- **Mitarbeit** (vorbelegt): `members.read`, `tasks.read`, `tasks.create`, `surveys.create`, soweit die App-Funktionen eingeschaltet sind
 - **Leitung:** dazu alle verwaltenden Rechte von „Verwaltung“
 - **Wie ein Standardressort:** der Standard des gewählten Ressorts
 - **Ohne Rechte**
@@ -49,13 +49,13 @@ Unter „Ressorts & Rechte“ hat jedes Ressort eine Seite mit seinen Rechten, g
 
 - Eine Änderung gilt ab der nächsten Anfrage der Betroffenen, ohne neue Anmeldung. Sie erhöht die Version des Ressorts und steht mit Vorher und Nachher im Protokoll. Hat inzwischen jemand anderes die Rechte geändert, zeigt die Seite den gespeicherten Stand und überschreibt ihn erst nach Bestätigung.
 - Bei Standardressorts zeigt die Seite, welche Rechte vom Standard abweichen. „Auf Standard zurücksetzen“ hakt den Standard an; gespeichert wird er erst mit „Speichern“.
-- Rechte eines ausgeschalteten Moduls erscheinen nicht und lassen sich nicht vergeben. Was davon gespeichert ist, bleibt und gilt wieder, wenn das Modul eingeschaltet wird.
+- Rechte einer ausgeschalteten App-Funktion erscheinen nicht und lassen sich nicht vergeben. Was davon gespeichert ist, bleibt und gilt wieder, wenn die App-Funktion eingeschaltet wird.
 - Die Ersteinrichtung des Vereins zeigt im Schritt „Ressorts & Rechte“ alle Ressorts mit dem Hinweis, ob sie unserem Standard entsprechen, und öffnet denselben Editor. Der Schritt gilt als erledigt, sobald ein Standardressort abweicht oder der Admin „Standard übernehmen“ wählt.
 - Admins können auch dem eigenen Ressort Rechte nehmen. Aussperren können sie sich nicht: Konten, Ressorts und Rechte verwalten sie immer.
 
 Ein deaktiviertes Ressort bleibt zugeordnet, zählt aber nicht: Seine Rechte gelten sofort nicht mehr, und wer nur solche hat, steht da wie ohne Ressort. Es lässt sich niemandem neu zuordnen, bis es wieder aktiv ist. Beim Deaktivieren eines Zugangs bleiben Ressorts wie Bereiche gespeichert.
 
-Ressorts regeln außerdem, wer einen Prozess anstoßen darf und wem dessen Schritte gehören, bei [Umfragen](#umfragen) und [Abläufen](#abläufe).
+Ressorts regeln außerdem, wer einen Prozess anstoßen darf und wem dessen Schritte gehören, bei [Umfragen](#umfragen) und [Prozessen](#prozesse).
 
 ### Admins
 
@@ -69,7 +69,7 @@ Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen
 
 ### Umfragen
 
-Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
 
 - Anlegen und starten kann, wer das Ressort hat, für das die Umfrage läuft, und nur, wenn dieses Ressort `surveys.create` hat. Ein anderes eigenes Ressort mit dem Recht genügt nicht, Admin allein auch nicht.
 - Zum Start gehört die Liste der Eingeladenen: Starten kann nur, wer außerdem Mitglieder lesen darf (`members.read` oder `members.manage`).
@@ -83,13 +83,13 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Passen Name und E-Mail-Adresse zu genau einer eingeladenen Person, wird die Antwort ihr zugeordnet. Alle anderen Antworten bleiben erhalten, zählen mit und können von Hand zugeordnet werden. Je Person zählt die erste Antwort, weitere sind als „zählt nicht“ sichtbar.
 - Das Formular verrät nicht, ob jemand Mitglied ist oder schon geantwortet hat: Die Bestätigung ist immer gleich.
 - Anonyme Umfragen speichern weder Name noch E-Mail-Adresse und zeigen nur Summen. Wer fehlt oder mehrfach antwortet, ist nicht erkennbar. Mit Teilnahmepflicht geht das nicht.
-- Falscher Link, ausgeschaltetes Modul und gesperrter Verein geben dieselbe Antwort (404).
+- Falscher Link, ausgeschaltete App-Funktion und gesperrter Verein geben dieselbe Antwort (404).
 - Eine Umfrage nimmt höchstens 5000 Antworten an, und je Adresse sind die Anfragen über den Link begrenzt ([architektur.md](architektur.md)).
 - Das Protokoll hält fest, dass eine Antwort eingegangen ist, nicht von wem und nicht welche.
 
 ### Aufgaben
 
-Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
 
 - Mit `tasks.read` sieht man alle Aufgaben in den zugeordneten aktiven Bereichen. Alle anderen gibt es nicht (404). Ohne `tasks.read` und `tasks.manage` gibt es keine Aufgaben, auch nicht die eigenen.
 - Mit `tasks.create` legt man Aufgaben in den zugeordneten aktiven Bereichen an.
@@ -100,17 +100,17 @@ Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte m
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
 
-### Abläufe
+### Prozesse
 
-Nur wenn das Modul im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
+Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endpunkte mit 404.
 
-- Starten kann, wer eines der Ressorts hat, die der Ablauf dafür vorsieht. Wer startet, ist verantwortlich.
-- Sehen können ihn die verantwortliche Person, das verantwortliche Ressort und alle Ressorts mit einem Schritt. Für alle anderen, auch Admins, gibt es ihn nicht (404).
+- Starten kann, wer eines der Ressorts hat, die der Prozess dafür vorsieht. Wer startet, ist für den Durchgang verantwortlich.
+- Einen Durchgang sehen können die verantwortliche Person, das verantwortliche Ressort und alle Ressorts mit einem Schritt. Für alle anderen, auch Admins, gibt es ihn nicht (404).
 - Stichtag und Titel ändern, abschließen und abbrechen kann nur die verantwortliche Person.
 - Einen Schritt übernehmen, erledigen, entfallen lassen und wieder öffnen kann jede Person in dessen Ressort. Schritte ohne Ressort gehören der verantwortlichen Person.
 - Wer einen Schritt erledigt hat, kann ihn nicht selbst prüfen oder freigeben.
-- Wer das Ressort verliert, sieht den Ablauf sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
-- Fällt die verantwortliche Person aus, kann jede Person aus dem verantwortlichen Ressort die Verantwortung übernehmen, solange der Ablauf läuft. Die App prüft nicht, ob jemand wirklich ausgefallen ist; die Übernahme steht im Protokoll.
+- Wer das Ressort verliert, sieht den Durchgang sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
+- Fällt die verantwortliche Person aus, kann jede Person aus dem verantwortlichen Ressort die Verantwortung übernehmen, solange der Durchgang läuft. Die App prüft nicht, ob jemand wirklich ausgefallen ist; die Übernahme steht im Protokoll.
 
 ### Betreiber
 
@@ -120,7 +120,7 @@ Unabhängig davon gibt es **Betreiber** (`users.operator`). Sie verwalten Mandan
 | --- | --- | --- |
 | Vereine auflisten (Name, Art, Anzahl Konten), anlegen, umbenennen, sperren, entsperren (`/api/platform/tenants`) | ✓ | – |
 | Passwort eines beliebigen anderen Kontos zurücksetzen (`/api/platform/password-reset`) | ✓ | – |
-| Module je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/modules`) | ✓ | –, auch nicht Admins des Vereins |
+| App-Funktionen je Verein auflisten, ein- und ausschalten (`/api/platform/tenants/{tenantId}/modules`) | ✓ | –, auch nicht Admins des Vereins |
 | Betriebsprotokoll lesen (`/api/platform/audit`) | ✓ | – |
 
 Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/password` und `POST /api/auth/logout` aufrufen, bis es ein eigenes Passwort gesetzt hat. Das vorläufige Passwort gilt sieben Tage.
@@ -159,8 +159,8 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Umfrage beantworten | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen | ein eigenes Ressort mit `surveys.create`, nur für dieses | – | – |
 | Umfrage starten | wie anlegen, dazu `members.read` oder `members.manage` | – | – |
-| Abläufe sehen | Mitglied mit beteiligtem Ressort oder als verantwortliche Person | – | – |
-| Abläufe starten, Schritte erledigen | Mitglied mit dem vorgesehenen Ressort | – | – |
+| Durchgänge von Prozessen sehen | Mitglied mit beteiligtem Ressort oder als verantwortliche Person | – | – |
+| Prozesse starten, Schritte erledigen | Mitglied mit dem vorgesehenen Ressort | – | – |
 | Protokoll des Vereins lesen | `audit.read` | – | – |
 
 ## Regeln

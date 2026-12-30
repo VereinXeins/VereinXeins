@@ -46,7 +46,7 @@ describe("own tasks of a club", () => {
       steps: [step("Bus buchen", { dueDate: "2027-02-01", claimed: true }), step("Anderswo", { tenant: { id: "t2", name: "Bezirk" } })],
     });
     const list = within(await screen.findByRole("region", { name: "Aufgaben" }));
-    expect(list.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/vereine/t1/ablaeufe/r1", "/vereine/t1/aufgaben/Halle", "/vereine/t1/aufgaben/Netze"]);
+    expect(list.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/vereine/t1/prozesse/r1", "/vereine/t1/aufgaben/Halle", "/vereine/t1/aufgaben/Netze"]);
     expect(list.getByRole("link", { name: /Bus buchen.*Sommerausflug.*von dir übernommen/ })).toBeInTheDocument();
   });
 
@@ -63,7 +63,7 @@ describe("own tasks of a club", () => {
 
   it("shows steps on the overview even without the tasks module", async () => {
     open("uebersicht", { modules: ["processes"], steps: [step("Bus buchen")] });
-    expect(await screen.findByRole("link", { name: /Bus buchen/ })).toHaveAttribute("href", "/vereine/t1/ablaeufe/r1");
-    expect(screen.getByRole("link", { name: "Abläufe öffnen" })).toHaveAttribute("href", "/vereine/t1/ablaeufe");
+    expect(await screen.findByRole("link", { name: /Bus buchen/ })).toHaveAttribute("href", "/vereine/t1/prozesse/r1");
+    expect(screen.getByRole("link", { name: "Prozesse öffnen" })).toHaveAttribute("href", "/vereine/t1/prozesse");
   });
 });

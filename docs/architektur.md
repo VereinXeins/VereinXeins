@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Fundament – Mandanten, Konten, Anmeldung, Bereiche, Ämter, Berechtigungen und Protokoll. Fachfunktionen (Aufgaben, Abläufe, Ablage …) bauen darauf auf.
+Stand: Fundament – Mandanten, Konten, Anmeldung, Bereiche, Ämter, Berechtigungen und Protokoll. Fachfunktionen (Aufgaben, Prozesse, Ablage …) bauen darauf auf.
 
 ## Überblick
 
@@ -140,7 +140,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Ersteinrichtung der App | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
-| Start | `/api/overview`; mit eingeschaltetem Modul `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
+| Start | `/api/overview`; mit eingeschalteter App-Funktion `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
 | Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder, Kanäle und Ressorts & Rechte | `tenantsetup`, `areas`, `users`, `members`, `channels`, `departments` | `tenants` und die Tabellen dieser Seiten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; zum Besetzen zusätzlich `…/office-holders` | `areas` | `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Konten | `…/users`, `…/assignable-areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
@@ -149,12 +149,12 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
-| Abläufe | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
+| Prozesse | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
 | Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
-| Betrieb: Module je Verein | `/api/platform/tenants/{tenantId}/modules`, `/api/platform/tenants/{tenantId}/modules/{moduleKey}` | `tenantmodules` | `tenant_modules`, `tenants` |
+| Betrieb: App-Funktionen je Verein | `/api/platform/tenants/{tenantId}/modules`, `/api/platform/tenants/{tenantId}/modules/{moduleKey}` | `tenantmodules` | `tenant_modules`, `tenants` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 | Betrieb: Systemstatus | `/api/health` | `system` | – |
 
@@ -211,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, eine für einen Mandanten eingeschaltete App-Funktion oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -241,12 +241,12 @@ backend/
     channels/               Kanäle, über die ein Verein Menschen erreicht
     departments/            Ressorts eines Vereins: die zehn aus den Prozessen und eigene
     mail/                   Postfach des Vereins und Versand darüber
-    tenantmodules/          Module je Verein ein- und ausschalten
+    tenantmodules/          App-Funktionen je Verein ein- und ausschalten
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
-    modules/surveys/        Modul Umfragen (Prozess S01)
-    modules/tasks/          Modul Aufgaben
-    processes/              Abläufe: Beschreibung, Durchgänge und Schritte; sample/ ist ein erfundener Ablauf
-    architecture/           Test für die Grenzen zwischen Kern, Modulen und Prozessen
+    modules/surveys/        App-Funktion „Umfragen“ für den Prozess S01 (Prozessmodul M-07)
+    modules/tasks/          App-Funktion „Aufgaben“
+    processes/              Prozesse: Beschreibung, Durchgänge und Schritte; sample/ ist ein erfundener Prozess
+    architecture/           Test für die Grenzen zwischen Kern, App-Funktionen und Prozessen
     system/                 Health-Check
     devseed/                Demoverein und -konten über die regulären Services
     testsupport/            frische Testdatenbank je Test
@@ -271,18 +271,18 @@ flowchart TB
         members["members<br/>Mitglieder"]
         channels["channels<br/>Kanäle"]
         mail["mail<br/>Postfach"]
-        tenantmodules["tenantmodules<br/>Modulfreischaltung"]
+        tenantmodules["tenantmodules<br/>Freischaltung der App-Funktionen"]
         tenantsetup["tenantsetup<br/>Stand der Ersteinrichtung"]
         system["system<br/>Health-Check"]
         tenants --> users --> auth --> areas
     end
 
-    subgraph modules["Module"]
+    subgraph modules["App-Funktionen"]
         surveys["modules/surveys<br/>Umfragen"]
         tasks["modules/tasks<br/>Aufgaben"]
     end
 
-    processes["processes<br/>Abläufe"]
+    processes["processes<br/>Prozesse"]
 
     subgraph core["Gemeinsamer Kern"]
         audit["audit<br/>Protokoll"]
@@ -332,7 +332,7 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen, Aufgaben und Durchgänge von Abläufen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen, Aufgaben und Durchgänge von Prozessen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied, ein genutzter Kanal, ein Standardressort, dessen Rechte vom Standard abweichen. Wem der Standard passt, bestätigt ihn im letzten Schritt mit „Standard übernehmen“; das steht als `permissions` bei den übersprungenen Schritten und zählt dort als erledigt. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
@@ -348,8 +348,8 @@ flowchart TB
 
 **Mails an Mitglieder:** `internal/mail` führt eine Liste (`mail_messages`) mit einer Zeile je Mitglied und Anlass. Bisher nutzen sie die Einladungen und Erinnerungen zu Umfragen.
 
-- Ein Modul meldet mit `WrittenBy` an, wer die Mails eines Anlasses schreibt, und legt sie mit `Send` in derselben Transaktion an wie die Änderung, die sie auslöst. Dort entsteht auch der Protokolleintrag. `Mails` liest den Stand, `Repeat` verschickt fehlgeschlagene und entfallene erneut.
-- Text und Adresse werden nicht gespeichert, sondern erst beim Versand gelesen. Dabei entfällt eine Mail, wenn das Mitglied inaktiv ist, keine Adresse hat oder keine Mails möchte, der Kanal E-Mail aus ist oder das Modul sie nicht mehr braucht.
+- Eine App-Funktion meldet mit `WrittenBy` an, wer die Mails eines Anlasses schreibt, und legt sie mit `Send` in derselben Transaktion an wie die Änderung, die sie auslöst. Dort entsteht auch der Protokolleintrag. `Mails` liest den Stand, `Repeat` verschickt fehlgeschlagene und entfallene erneut.
+- Text und Adresse werden nicht gespeichert, sondern erst beim Versand gelesen. Dabei entfällt eine Mail, wenn das Mitglied inaktiv ist, keine Adresse hat oder keine Mails möchte, der Kanal E-Mail aus ist oder die App-Funktion sie nicht mehr braucht.
 - Ein Auftrag je Verein verschickt nacheinander mit zwei Sekunden Abstand und macht nach 30 Sekunden anderen Vereinen Platz. `not_before` sorgt dafür, dass zwei Aufträge nie dieselbe Mail nehmen; nach einem Absturz ist sie nach fünf Minuten wieder frei.
 - Lehnt der Mailserver eine Adresse ab, schlägt nur diese Mail fehl. Ist er nicht erreichbar oder lässt das Postfach nicht senden, wartet der ganze Verein und versucht es mit wachsenden Pausen erneut. Nach 22 Stunden ohne Erfolg gilt eine Mail als fehlgeschlagen.
 - Nimmt er die Anmeldung nicht mehr an, hält der Versand des Vereins an (`login_refused` oder leeres `login_renewed_at`, dazu leeres `tested_at`). Die nächste erfolgreiche Testmail setzt ihn fort; die Pause zählt nicht als Zeit ohne Erfolg. Ein zurückgesicherter Stand hat keine Aufträge mehr, auch dort bringt eine Testmail wartende Mails wieder in Gang.
@@ -395,23 +395,25 @@ sequenceDiagram
 
 **Profilbild:** Der Browser schneidet das gewählte Foto quadratisch zu und verkleinert es auf 256 × 256 Pixel; dabei entfallen auch die Metadaten des Fotos, etwa der Aufnahmeort. Der Server nimmt höchstens 200 KiB an, erkennt JPEG, PNG und WebP am Inhalt und lehnt alles andere ab, auch SVG. Ausgeliefert wird es mit dem erkannten Typ und `X-Content-Type-Options: nosniff`. Das Frontend lädt es über den API-Client und zeigt es als `data:`-URL, weil die Content Security Policy keine `blob:`-URLs erlaubt. Ob es ein Bild gibt, sagt `pictureUpdatedAt` in `/api/auth/me`.
 
-### Kern und Module
+### Kern und App-Funktionen
 
-Zuschaltbare Module liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Darüber liegen die [Prozesse](#abläufe) in `internal/processes/` und `frontend/src/processes/` ([ADR-0017](adr/0017-prozessschicht.md)). Alles andere ist Kern.
+App-Funktionen sind die Teile der App, die der Betreiber je Verein einschaltet; in Code, API und Tabellen heißen sie `modules`. Das ist nicht das Prozessmodul der Prozess-Schablone: Prozessmodul „Umfrage“ (M-07), Prozess „Umfrage durchführen“ (S01), App-Funktion „Umfragen“.
 
-- **Steckbrief:** Jedes Modul hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
-- **Freischaltung:** Nur Betreiber schalten Module je Verein ein und aus (Admin-Bereich, „Module“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
-- **Prüfung:** Jeder Service-Aufruf eines Moduls beginnt mit `access.RequireModule`, erst danach kommen die [Rechte](#rechte). Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
-- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups`, `areas.All` und `users.Directory` nehmen die `*store.Queries` des Moduls entgegen.
+Zuschaltbare App-Funktionen liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Darüber liegen die [Prozesse](#prozesse) in `internal/processes/` und `frontend/src/processes/` ([ADR-0017](adr/0017-prozessschicht.md)). Alles andere ist Kern.
+
+- **Steckbrief:** Jede App-Funktion hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
+- **Freischaltung:** Nur Betreiber schalten App-Funktionen je Verein ein und aus (Admin-Bereich, „App-Funktionen“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
+- **Prüfung:** Jeder Service-Aufruf einer App-Funktion beginnt mit `access.RequireModule`, erst danach kommen die [Rechte](#rechte). Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
+- **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups`, `areas.All` und `users.Directory` nehmen die `*store.Queries` der App-Funktion entgegen.
 
 Diese Regeln prüft `make check`:
 
 | Regel | Prüfung |
 | --- | --- |
-| Der Kern importiert kein Modul, Module importieren einander nicht. Prozesse dürfen beide importieren, werden aber von keinem importiert. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
-| `queries/<modul>.sql` nennt nur Tabellen aus dem Schema des Moduls, `processes.sql` nur die aus `processes`, Kern-Queries keine davon | `internal/architecture` |
+| Der Kern importiert keine App-Funktion, App-Funktionen importieren einander nicht. Prozesse dürfen beide importieren, werden aber von keinem importiert. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
+| `queries/<modul>.sql` nennt nur Tabellen aus dem Schema der App-Funktion, `processes.sql` nur die aus `processes`, Kern-Queries keine davon | `internal/architecture` |
 | Nur `internal/platform/jobs` importiert River | `internal/architecture` |
-| Ein Modul oder Prozess ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommt es über die Services des Kerns | `internal/architecture` |
+| Eine App-Funktion oder ein Prozess ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommen sie über die Services des Kerns | `internal/architecture` |
 
 **Hintergrundaufträge** ([ADR-0018](adr/0018-hintergrundauftraege-und-mails.md)): `internal/platform/jobs` führt Aufträge im Backend-Prozess aus, PostgreSQL ist die Warteschlange. Bisher legt noch kein Fachpaket Aufträge an; ohne angemeldeten Ausführenden startet sie nicht.
 
@@ -426,9 +428,9 @@ Diese Regeln prüft `make check`:
 
 Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.md), [berechtigungen.md](berechtigungen.md)).
 
-- **Katalog im Code:** Jedes Fachpaket nennt in `permissions.go` seine Rechte als `access.Permission` (Schlüssel, Name, Beschreibung, Gruppe, Modul, Standardressorts, ob „Verwaltung“ und neue eigene Ressorts es bekommen). `app.Catalog()` fügt sie zusammen; doppelte Schlüssel lehnt der Start ab.
+- **Katalog im Code:** Jedes Fachpaket nennt in `permissions.go` seine Rechte als `access.Permission` (Schlüssel, Name, Beschreibung, Gruppe, App-Funktion, Standardressorts, ob „Verwaltung“ und neue eigene Ressorts es bekommen). `app.Catalog()` fügt sie zusammen; doppelte Schlüssel lehnt der Start ab.
 - **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts; `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
-- **Eingestellt von Admins:** `departments.Service.SetPermissions` ersetzt die Rechte eines Ressorts, prüft und erhöht dessen `version` und protokolliert Vorher und Nachher. `…/permissions` liefert den Katalog, damit die Oberfläche Namen, Erklärungen, Standard und Vorschläge nicht selbst kennen muss. Rechte ausgeschalteter Module lässt `access.Catalog.For` weg; gespeicherte bleiben unberührt.
+- **Eingestellt von Admins:** `departments.Service.SetPermissions` ersetzt die Rechte eines Ressorts, prüft und erhöht dessen `version` und protokolliert Vorher und Nachher. `…/permissions` liefert den Katalog, damit die Oberfläche Namen, Erklärungen, Standard und Vorschläge nicht selbst kennen muss. Rechte ausgeschalteter App-Funktionen lässt `access.Catalog.For` weg; gespeicherte bleiben unberührt.
 - **Geladen mit der Mitgliedschaft:** `access.Principal.Grants` trägt je aktivem Ressort die Rechte. `/api/auth/me` liefert sie als `Tenant.grants`, das Frontend fragt sie mit `can` und `canIn` aus `shared/permissions.ts` ab.
 - **Geprüft im Service:** `access.Require(p, rechte...)` verlangt eines der genannten Rechte, `access.RequireIn(p, ressort, recht)` das Recht in genau diesem Ressort, `access.RequireArea(ctx, q, p, bereich, recht)` den zugeordneten aktiven Bereich oder das Recht, das alle Bereiche öffnet. `access.RequireAdmin` bleibt für Konten, Ressorts und die Ersteinrichtung des Vereins. Die Fehlermeldung nennt das fehlende Recht beim Namen.
 - **Angemeldet in der API:** Jede Operation unter `/api/tenants/{tenantId}` trägt in `openapi.yaml` genau eine Angabe `x-access`: `{ permissions: [...] }`, `{ admin: true }` oder `{ members: true }` (jedes Mitglied; feinere Regeln wie Eigentum prüft der Service). `TestEveryTenantEndpointDeclaresAccess` verlangt die Angabe und dass jedes Recht des Katalogs vorkommt, `TestDeclaredPermissionsAreEnforced` und `TestAdminEndpointsRejectOtherMembers` prüfen, dass der Server sich daran hält.
@@ -463,7 +465,7 @@ Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.m
 | `COOKIE_SECURE` | `true` | `false` nur lokal ohne HTTPS |
 | `MIGRATE_ON_START` | `true` | `false` im Deployment, dort läuft `/server migrate` als eigener Schritt |
 | `TRUSTED_PROXIES` | leer | Netze (CIDR, mit Komma getrennt), deren `X-Forwarded-For` gilt; sonst zählt die direkte Verbindungs-IP |
-| `SAMPLE_PROCESS` | `false` | `true` bietet einen erfundenen Ablauf zum Ausprobieren an; nur lokal, gesetzt in `docker-compose.yml` |
+| `SAMPLE_PROCESS` | `false` | `true` bietet einen erfundenen Prozess zum Ausprobieren an; nur lokal, gesetzt in `docker-compose.yml` |
 | `SEED_PASSWORD` | – | nur für `/server seed`: Passwort der Demokonten auf einem Testserver |
 
 Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
@@ -496,21 +498,21 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Aufgaben werden nicht gelöscht, sondern erledigt oder verworfen, und lassen sich wieder öffnen.
 - Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich: zugeordnet oder mit `tasks.manage`. Verliert jemand ihn später, bleibt die Person eingetragen und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
 - Ein Amt, auf das eine Aufgabe verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
-- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschaltetem Modul, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
+- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
 
-### Abläufe
+### Prozesse
 
-- Ein Ablauf ist ein Go-Wert (`processes.Definition`): verantwortliches Ressort, wer starten darf und die Schritte mit Zuständigkeit, Frist in Tagen zum Stichtag, Bedingung und Reihenfolge. `cmd/server` übergibt die angebotenen an `app.Options.Processes`; eine fehlerhafte Beschreibung verhindert den Start des Servers. Zurzeit gibt es nur den erfundenen Beispielablauf für Tests und lokale Demodaten.
-- Kennt der Server keinen Ablauf, fehlt „Abläufe“ in der Modulliste der Betreiber.
-- Beim Start werden die Schritte in den Durchgang kopiert. Danach zählt nur noch die Kopie: Auch wenn sich der Ablauf ändert oder entfällt, bleibt der Durchgang bearbeitbar.
+- Ein Prozess ist ein Go-Wert (`processes.Definition`): verantwortliches Ressort, wer starten darf und die Schritte mit Zuständigkeit, Frist in Tagen zum Stichtag, Bedingung und Reihenfolge. `cmd/server` übergibt die angebotenen an `app.Options.Processes`; eine fehlerhafte Beschreibung verhindert den Start des Servers. Zurzeit gibt es nur den erfundenen Beispielprozess für Tests und lokale Demodaten.
+- Kennt der Server keinen Prozess, fehlt „Prozesse“ in der Liste der App-Funktionen der Betreiber.
+- Beim Start werden die Schritte in den Durchgang kopiert. Danach zählt nur noch die Kopie: Auch wenn sich der Prozess ändert oder entfällt, bleibt der Durchgang bearbeitbar.
 - Alle Schritte werden von Hand erledigt, auch grüne. Übernehmen zeigt den anderen im Ressort, wer sich kümmert, und sperrt nichts.
 - Ein Schritt lässt sich erst abschließen, wenn die Schritte davor abgeschlossen sind. Entfallen kann er nur, wenn er eine Bedingung hat. Wieder öffnen geht, solange kein Schritt abgeschlossen ist, der darauf aufbaut.
 - Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften. Deshalb kann er nicht entfallen, und nicht beide Schritte dürfen der verantwortlichen Person gehören; `Definition.Validate` prüft das.
 - Fristen offener Schritte ergeben sich aus dem Stichtag und `due_days`. Sie werden neu berechnet, wenn sich der Stichtag ändert oder ein Schritt wieder geöffnet wird. Abgeschlossene Schritte behalten ihre Frist.
-- `/api/my-process-steps` liefert die Schritte, die das angemeldete Konto jetzt erledigen kann, aus allen eigenen Vereinen mit eingeschaltetem Modul. Es fehlen Schritte, die auf andere warten, die jemand anderes übernommen hat oder die eigene Arbeit prüfen würden. Ein nicht übernommener Schritt steht bei allen im Ressort.
-- Startseite, Übersicht und „Meine Aufgaben“ zeigen diese Schritte zusammen mit den Aufgaben, nach Frist sortiert. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`), weil das Modul Aufgaben keine Abläufe kennen darf. Ohne das Modul Aufgaben gibt es die Seite „Meine Aufgaben“ nicht; die Schritte stehen dann auf Startseite und Übersicht.
+- `/api/my-process-steps` liefert die Schritte, die das angemeldete Konto jetzt erledigen kann, aus allen eigenen Vereinen mit eingeschalteter App-Funktion. Es fehlen Schritte, die auf andere warten, die jemand anderes übernommen hat oder die eigene Arbeit prüfen würden. Ein nicht übernommener Schritt steht bei allen im Ressort.
+- Startseite, Übersicht und „Meine Aufgaben“ zeigen diese Schritte zusammen mit den Aufgaben, nach Frist sortiert. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`), weil die App-Funktion „Aufgaben“ keine Prozesse kennen darf. Ohne die App-Funktion „Aufgaben“ gibt es die Seite „Meine Aufgaben“ nicht; die Schritte stehen dann auf Startseite und Übersicht.
 - Übernimmt jemand die Verantwortung für einen Durchgang, werden übernommene Schritte der verantwortlichen Person wieder frei.
 - Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
 - Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
@@ -518,8 +520,8 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 
 ### Startseite
 
-- `app/HomePage.tsx` setzt die Seite aus Kern und Modulen zusammen. Hat kein eigener Verein das Modul Aufgaben oder Abläufe, entfällt „Deine Aufgaben“; ohne Aufgaben, Abläufe und Umfragen entfällt auch der Kalender.
-- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und Schritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` und `/api/my-process-steps` und je Verein mit dem Modul Umfragen einmal `…/surveys` ab.
+- `app/HomePage.tsx` setzt die Seite aus Kern und App-Funktionen zusammen. Hat kein eigener Verein die App-Funktion „Aufgaben“ oder „Prozesse“, entfällt „Deine Aufgaben“; ohne Aufgaben, Prozesse und Umfragen entfällt auch der Kalender.
+- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und Schritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` und `/api/my-process-steps` und je Verein mit der App-Funktion „Umfragen“ einmal `…/surveys` ab.
 - `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jede Quelle übersetzt ihre Daten selbst (`modules/<modul>/calendar.ts`, `processes/todos.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
 
 ## Datenmodell
@@ -784,7 +786,7 @@ erDiagram
     runs {
         uuid id PK
         uuid tenant_id FK
-        text process_key "Schlüssel des Ablaufs im Code"
+        text process_key "Schlüssel des Prozesses im Code"
         integer process_version
         text process_name
         text owner_department "verantwortliches Ressort"
@@ -868,7 +870,7 @@ erDiagram
 | `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
 | `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Passwort oder Anmeldung bei Microsoft sind mit `MAIL_KEY` verschlüsselt |
 | `mail_messages` | Mails an Mitglieder und was daraus wurde, je Anlass höchstens eine. „sent“ heißt, dass der Mailserver sie angenommen hat |
-| `tenant_modules` | Welche Module ein Mandant eingeschaltet hat. Fehlt die Zeile, ist das Modul aus |
+| `tenant_modules` | Welche App-Funktionen ein Mandant eingeschaltet hat. Fehlt die Zeile, ist die App-Funktion aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich bis auf `automatic_reminders`, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
 | `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. `token` und `responded_at` sind unbenutzt und entfallen mit einer späteren Migration |
@@ -878,7 +880,7 @@ erDiagram
 | `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
 | `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge. Werden gelöscht |
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
-| `processes.runs` | Durchgang eines Ablaufs. Wird abgeschlossen oder abgebrochen statt gelöscht |
+| `processes.runs` | Durchgang eines Prozesses. Wird abgeschlossen oder abgebrochen statt gelöscht |
 | `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
 | `user_areas` | Welche Bereiche einem Konto zugeordnet sind. Dort gelten `tasks.read` und `tasks.create`, und dort sind Ämter ohne `areas.manage` sichtbar |
 | `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
@@ -899,14 +901,14 @@ frontend/src/
     AppShell.tsx            Kopfleiste, Seitenleiste, Benutzermenü; unter /betrieb mit der eigenen Navigation des Admin-Bereichs
     Navigation.tsx          Navigation im Verein: Abschnitte „Verein“ und „Verwaltung“; die Seiten stehen in tenantPages.tsx
     AdminNavigation.tsx     Navigation im Admin-Bereich (/betrieb)
-    DashboardPage.tsx       Übersicht eines Vereins; liegt hier, weil sie Kern und Module zusammensetzt
+    DashboardPage.tsx       Übersicht eines Vereins; liegt hier, weil sie Kern und App-Funktionen zusammensetzt
     Providers.tsx, theme.ts
   api/
     gen/                    generiert (hey-api): Typen, SDK, TanStack-Query-Optionen
     errors.ts               Fehlercodes und Meldungen
   features/<feature>/       Seiten, Dialoge, Hooks und Tests eines Fachbereichs
-  modules/<modul>/          dasselbe für zuschaltbare Module
-  processes/                Abläufe; darf Kern und Module nutzen
+  modules/<modul>/          dasselbe für zuschaltbare App-Funktionen
+  processes/                Prozesse; darf Kern und App-Funktionen nutzen
   shared/                   wirklich geteilte UI-Bausteine und Formatierung
 ```
 
@@ -921,12 +923,12 @@ frontend/src/
 | `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Ressorts und Ämtern, bei Admins mit Hinweis, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | `members.read` oder `members.manage` (Bearbeiten: `members.manage`) |
-| `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | `tasks.read` oder `tasks.manage`, wenn das Modul eingeschaltet ist (Anlegen: `tasks.create` oder `tasks.manage`) |
+| `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | `tasks.read` oder `tasks.manage`, wenn die App-Funktion eingeschaltet ist (Anlegen: `tasks.create` oder `tasks.manage`) |
 | `/vereine/{id}/aufgaben/alle` | Alle Aufgaben der eigenen Bereiche mit Filtern, die in der Adresse stehen | wie oben |
 | `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: `tasks.manage`, Verantwortliche, Vertretung, wer sie angelegt hat) |
-| `/vereine/{id}/ablaeufe` | Abläufe, an denen eigene Ressorts beteiligt sind; `?beendet=true` zeigt auch beendete | Mitglied, wenn das Modul eingeschaltet ist (Starten: vorgesehene Ressorts) |
-| `/vereine/{id}/ablaeufe/{runId}` | Durchgang mit seinen Schritten | verantwortliche Person und beteiligte Ressorts |
-| `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn das Modul eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort, das `surveys.create` hat) |
+| `/vereine/{id}/prozesse` | Alle Durchgänge: Durchgänge, an denen eigene Ressorts beteiligt sind; `?beendet=true` zeigt auch beendete | Mitglied, wenn die App-Funktion eingeschaltet ist (Starten: vorgesehene Ressorts) |
+| `/vereine/{id}/prozesse/{runId}` | Durchgang mit seinen Schritten | verantwortliche Person und beteiligte Ressorts |
+| `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn die App-Funktion eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort, das `surveys.create` hat) |
 | `/vereine/{id}/umfragen/neu`, `/vereine/{id}/umfragen/{surveyId}/bearbeiten` | Formular einer Umfrage bauen, mit Vorschau | mit einem Ressort, das `surveys.create` hat; Bearbeiten nur die verantwortliche Person vor dem Start |
 | `/vereine/{id}/umfragen/{surveyId}` | Link verteilen, Stand der Einladungen, Erinnerungen, Ergebnis, Antworten zuordnen; `?antwort={answerId}` zeigt alles, was eine Person geantwortet hat | verantwortliche Person; mit Zugriff nur das Ergebnis |
 | `/umfrage/{id}#{token}` | Umfrage beantworten. Das Token steht hinter `#` und wird nur im Rumpf gesendet, damit es nicht in Serverprotokollen landet | ohne Anmeldung, mit dem Link der Umfrage |
@@ -937,7 +939,7 @@ frontend/src/
 | `/postfach/microsoft` | Rückweg von der Anmeldung bei Microsoft, führt zum Kanal E-Mail oder in die Ersteinrichtung zurück | angemeldet, Abschluss nur mit `mailbox.manage` |
 | `/vereine/{id}/protokoll` | Protokoll | `audit.read` |
 | `/betrieb/vereine` | Vereine anlegen, umbenennen, sperren; Passwort eines beliebigen Kontos zurücksetzen | Betreiber |
-| `/betrieb/module` | Module je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |
+| `/betrieb/app-funktionen` | App-Funktionen je Verein ein- und ausschalten; `?verein={id}` wählt den Verein | Betreiber |
 | `/betrieb/protokoll` | Betriebsprotokoll | Betreiber |
 | `/betrieb/status` | Systemstatus: Backend und Datenbank erreichbar | Betreiber |
 
@@ -951,7 +953,7 @@ Regeln:
 
 ## Offene Architekturthemen
 
-- **Ereignisse zwischen Modulen** ([ADR-0014](adr/0014-modularer-monolith.md)) entstehen, wenn ein Modul sie braucht.
+- **Ereignisse zwischen App-Funktionen** ([ADR-0014](adr/0014-modularer-monolith.md)) entstehen, wenn eine App-Funktion sie braucht.
 - **Deployment** ([deployment.md](deployment.md)): externe Sicherungen, Überwachung und Absicherung der VM vor dem Betrieb mit echten Daten.
 - Anmeldung über Microsoft 365 / Entra ID als zusätzlicher Weg ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)).
 - Code-Splitting im Frontend, sobald mehr Seiten dazukommen (aktuell ein Bundle von ca. 700 kB, 220 kB gzip).

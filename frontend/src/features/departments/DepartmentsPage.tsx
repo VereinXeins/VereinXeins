@@ -39,7 +39,7 @@ export function DepartmentsPage() {
     <ListPage
       icon={<BusinessCenterOutlinedIcon />}
       title="Ressorts & Rechte"
-      description="Wofür jemand im Verein zuständig ist und was er dafür darf. Die Standardressorts kommen in Abläufen vor und behalten ihren Namen. Eigene könnt ihr ergänzen. Die Rechte stellt ihr für jedes Ressort ein."
+      description="Wofür jemand im Verein zuständig ist und was er dafür darf. Die Standardressorts kommen in Prozessen vor und behalten ihren Namen. Eigene könnt ihr ergänzen. Die Rechte stellt ihr für jedes Ressort ein."
       action={
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing("new")}>
           Ressort anlegen

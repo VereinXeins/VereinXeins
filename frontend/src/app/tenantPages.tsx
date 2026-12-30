@@ -33,7 +33,7 @@ export function tenantCategories(tenant: Tenant): TenantCategory[] {
     },
   ];
   if (canSeeProcesses(tenant)) {
-    categories.unshift({ label: "Abläufe", icon: <AccountTreeOutlinedIcon />, pages: [{ path: "ablaeufe", label: "Alle Abläufe" }] });
+    categories.unshift({ label: "Prozesse", icon: <AccountTreeOutlinedIcon />, pages: [{ path: "prozesse", label: "Alle Durchgänge" }] });
   }
   if (canSeeTasks(tenant)) {
     categories.unshift({

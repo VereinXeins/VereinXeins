@@ -79,7 +79,7 @@ Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment den Demo
 
 | Konto | Admin | Ressorts | Bereiche |
 | --- | --- | --- | --- |
-| `admin@example.org` | Betreiber und Admin | Verwaltung, Vorstand | alle, über das Recht `areas.manage` |
+| `admin@example.org` | Betreiber und Admin | Verwaltung, Vorstandschaft | alle, über das Recht `areas.manage` |
 | `zuarbeit@example.org` | nein | Jugend, Mitgliederverwaltung | Jugend, Turnen |
 | `bezirk@example.org` | nein | Sport, Veranstaltungen | Tischtennis, Fußball, Festausschuss |
 

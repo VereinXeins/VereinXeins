@@ -22,7 +22,7 @@ Im Pilot war das eine Abnahmebedingung (ABN-8). Mit Mandanten gibt es zwei Stufe
 
 ### F3: Welche Rollen gibt es?
 
-Heute Admin und Zuarbeit, im Pilot ebenso. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je Modul?
+Im Pilot gab es Admin und Zuarbeit. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je App-Funktion?
 
 **Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone. Beschlossen in [ADR-0019](adr/0019-rechte-je-ressort.md): Die Ressorts sind die Rollen, Admin bleibt ein fester Schalter am Konto. Vereine legen eigene Ressorts an und stellen unter „Ressorts & Rechte“ ein, was jedes Ressort darf ([berechtigungen.md](berechtigungen.md#rechte-ressorts-und-admins)). Die Rolle Zuarbeit gibt es nicht mehr: Ein Konto ist Admin oder nicht, alles andere bestimmen die Ressorts.
 
@@ -40,19 +40,19 @@ Export aller Daten, vollständige Löschung, Fristen. Bestimmt, wie früh das We
 
 **Antwort:** Regeln nach ADR-0016. Fristen vor echten Daten rechtlich prüfen.
 
-## Fachlicher Umfang und Module
+## Fachlicher Umfang und App-Funktionen
 
-Vorschlag: [ADR-0014](adr/0014-modularer-monolith.md), ein Kern und zuschaltbare Module je Verein.
+Vorschlag: [ADR-0014](adr/0014-modularer-monolith.md), ein Kern und zuschaltbare App-Funktionen je Verein.
 
-### F6: Was ist Kern, was Modul?
+### F6: Was ist Kern, was App-Funktion?
 
-Im Pilot waren Aufgaben, Vorgangsvorlagen, Jahreskalender, Eingang, Ablage, Entwürfe, Automatisierungen, Auskunft, Kennzahlen und Sponsoren fest eingebaut. Zuschaltbar waren Vorstandsarbeit, Ehrenamt & Gemeinschaft, Öffentlichkeitsarbeit, Newsletter & Jahrbuch und Platzbuchung. Soll das so bleiben, oder werden auch bisherige Kernteile (z. B. Automatisierungen, Sponsoren, Spielbetrieb) zu Modulen, die man einzeln verkaufen kann?
+Im Pilot waren Aufgaben, Vorgangsvorlagen, Jahreskalender, Eingang, Ablage, Entwürfe, Automatisierungen, Auskunft, Kennzahlen und Sponsoren fest eingebaut. Zuschaltbar waren Vorstandsarbeit, Ehrenamt & Gemeinschaft, Öffentlichkeitsarbeit, Newsletter & Jahrbuch und Platzbuchung. Soll das so bleiben, oder werden auch bisherige Kernteile (z. B. Automatisierungen, Sponsoren, Spielbetrieb) zu App-Funktionen, die man einzeln verkaufen kann?
 
-**Antwort:** Umfragen und Aufgaben sind zuschaltbare Module. Die übrigen Fachbereiche sind noch offen.
+**Antwort:** Umfragen und Aufgaben sind zuschaltbare App-Funktionen. Die übrigen Fachbereiche sind noch offen.
 
 ### F7: In welcher Reihenfolge wird portiert?
 
-Vorschlag: Aufgaben mit Vorgangsvorlagen, Jahreskalender, Ablage und Entwürfe, Eingang und Automatisierungen mit Freigabe, danach die zuschaltbaren Module einzeln, zuletzt Microsoft 365 und Entra ID. Was braucht der erste echte Verein zuerst?
+Vorschlag: Aufgaben mit Vorgangsvorlagen, Jahreskalender, Ablage und Entwürfe, Eingang und Automatisierungen mit Freigabe, danach die zuschaltbaren App-Funktionen einzeln, zuletzt Microsoft 365 und Entra ID. Was braucht der erste echte Verein zuerst?
 
 **Antwort:** Zuerst Umfragen (Prozess S01, [Plan](superpowers/plans/2026-12-27-s01-umfrage.md)), danach Aufgaben.
 
@@ -66,7 +66,7 @@ Kandidaten: Simulator, KI-Assistent, Asana-Import, Anbindung an den Jugendplaner
 
 ### F10: Tragen wir ADR-0017 mit?
 
-[ADR-0017](adr/0017-prozessschicht.md): Abläufe stehen im Code, einzelne Durchgänge in der Datenbank, Prozesse nutzen Module. Als erster Prozess ist S02 Bewirtung vorgeschlagen, danach K01 Heimspieltag.
+[ADR-0017](adr/0017-prozessschicht.md): Prozesse stehen im Code, einzelne Durchgänge in der Datenbank, Prozesse nutzen App-Funktionen. Als erster Prozess ist S02 Bewirtung vorgeschlagen, danach K01 Heimspieltag.
 
 **Antwort:** Ja. Die Schicht ist gebaut, Kanäle je Verein und die Grundlage für Hintergrundaufträge auch. Der Mailversand folgt vor S02.
 
@@ -90,7 +90,7 @@ Vorschlag: Ihn sehen die verantwortliche Person, das verantwortliche Ressort und
 
 ### F9: Wie sieht das Preismodell aus?
 
-Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatzangebot? Abrechnung wird erst modelliert, wenn das feststeht. Mandanten und Modulfreischaltung sind die Grundlage dafür.
+Pauschale je Verein, Pakete nach Konten oder App-Funktionen, eigene Instanz als Zusatzangebot? Abrechnung wird erst modelliert, wenn das feststeht. Mandanten und die Freischaltung von App-Funktionen sind die Grundlage dafür.
 
 **Antwort:**
 
@@ -101,9 +101,9 @@ Pauschale je Verein, Pakete nach Konten oder Modulen, eigene Instanz als Zusatza
 | Login | Vorerst eigene Konten; Microsoft 365 / Entra ID kommt später ([ADR-0008](adr/0008-eigene-konten-und-sessions.md)) | 2026-12-17 |
 | Pilotdaten | Werden vorerst nicht importiert | 2026-12-17 |
 | Deployment | Eine Azure-VM mit Docker Compose, jeder Merge geht live; ersetzt den Pilot ([ADR-0015](adr/0015-deployment-auf-eine-vm.md)) | 2026-12-27 |
-| Umfragen | Zuschaltbares Modul je Verein | 2026-12-27 |
-| Module einschalten | Nur Betreiber, nicht die Admins der Vereine | 2026-12-28 |
-| Aufgaben | Zuschaltbares Modul je Verein; Rechte wie im Pilot ([berechtigungen.md](berechtigungen.md#aufgaben)) | 2026-12-28 |
+| Umfragen | Zuschaltbare App-Funktion je Verein | 2026-12-27 |
+| App-Funktionen einschalten | Nur Betreiber, nicht die Admins der Vereine | 2026-12-28 |
+| Aufgaben | Zuschaltbare App-Funktion je Verein; Rechte wie im Pilot ([berechtigungen.md](berechtigungen.md#aufgaben)) | 2026-12-28 |
 | Link bei Umfragen | Ein allgemeiner Link je Umfrage statt persönlicher Links. Name und E-Mail-Adresse sind Pflicht, außer die Umfrage ist anonym | 2026-12-27 |
 | Formular bei Umfragen | Aufbau wie Microsoft Forms: mehrere Fragen, Fragetypen, Abschnitte, Verzweigungen. Ohne Datei-Upload | 2026-12-27 |
 | Mails bei Umfragen | Die App soll Einladungen und Erinnerungen selbst verschicken; Umsetzung später, bis dahin von Hand | 2026-12-27 |

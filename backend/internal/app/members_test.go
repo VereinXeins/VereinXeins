@@ -103,8 +103,11 @@ func TestMemberInputIsValidated(t *testing.T) {
 		"blank name":              func(r *api.CreateMemberRequest) { r.FirstName = "  " },
 		"youth without guardian":  func(r *api.CreateMemberRequest) { r.GuardianName = nil },
 		"blank guardian of youth": func(r *api.CreateMemberRequest) { r.GuardianName = str(" ") },
-		"unknown target group":    func(r *api.CreateMemberRequest) { r.TargetGroups = []api.TargetGroup{"parents"} },
-		"broken e-mail address":   func(r *api.CreateMemberRequest) { r.Email = str("petra") },
+		"child without guardian": func(r *api.CreateMemberRequest) {
+			r.TargetGroups, r.GuardianName = []api.TargetGroup{"active_child"}, nil
+		},
+		"unknown target group":  func(r *api.CreateMemberRequest) { r.TargetGroups = []api.TargetGroup{"parents"} },
+		"broken e-mail address": func(r *api.CreateMemberRequest) { r.Email = str("petra") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			req := valid
@@ -116,6 +119,12 @@ func TestMemberInputIsValidated(t *testing.T) {
 	admin.mustDo(http.StatusCreated, "POST", "/t/members", valid, &m)
 	if m.FirstName != "Jan" || m.GuardianName == nil || *m.GuardianName != "Petra Fantasie" || m.Phone != nil {
 		t.Errorf("unexpected member: %+v", m)
+	}
+	child := valid
+	child.FirstName, child.TargetGroups = "Kim", []api.TargetGroup{"passive", "active_child"}
+	admin.mustDo(http.StatusCreated, "POST", "/t/members", child, &m)
+	if !slices.Equal(m.TargetGroups, []api.TargetGroup{"active_child", "passive"}) {
+		t.Errorf("target groups of the child: %v", m.TargetGroups)
 	}
 }
 

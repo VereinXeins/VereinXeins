@@ -31,14 +31,14 @@ import { TakeOverRunDialog } from "./TakeOverRunDialog";
 export function ProcessRunPage() {
   useToday();
   const { id: tenantId } = useTenant();
-  const { runId } = useParams({ from: "/authed/vereine/$tenantId/ablaeufe/$runId" });
+  const { runId } = useParams({ from: "/authed/vereine/$tenantId/prozesse/$runId" });
   const query = useQuery(getProcessRunOptions({ path: { tenantId, runId } }));
   const detail = dataWhileAllowed(query);
 
   return (
     <>
       <Button startIcon={<ArrowBackIcon />} component={Link} to={runsPath(tenantId)} sx={{ mb: 2 }}>
-        Alle Abläufe
+        Alle Durchgänge
       </Button>
       <ErrorAlert error={query.error} />
       {query.isPending && <CircularProgress />}

@@ -45,7 +45,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("TenantModulesPage", () => {
   it("switches a module for the chosen club only", async () => {
-    const sent = renderAt("/betrieb/module", [north, ttv]);
+    const sent = renderAt("/betrieb/app-funktionen", [north, ttv]);
     expect(await screen.findByText("Wähle zuerst einen Verein aus.")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 
@@ -58,18 +58,18 @@ describe("TenantModulesPage", () => {
 
   it("opens the club that was picked in the list of clubs", async () => {
     renderAt("/betrieb/vereine", [north, ttv]);
-    fireEvent.click(await screen.findByRole("link", { name: "Module von TTV" }));
+    fireEvent.click(await screen.findByRole("link", { name: "App-Funktionen von TTV" }));
     expect(await screen.findByRole("switch", { name: "Umfragen für TTV" })).toBeChecked();
   });
 
   it("does not fall back to another club if the link names an unknown one", async () => {
-    renderAt("/betrieb/module?verein=fremd", [ttv]);
+    renderAt("/betrieb/app-funktionen?verein=fremd", [ttv]);
     expect(await screen.findByText(/Diesen Verein gibt es nicht/)).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("needs no choice if there is only one club", async () => {
-    renderAt("/betrieb/module", [ttv]);
+    renderAt("/betrieb/app-funktionen", [ttv]);
     expect(await screen.findByRole("switch", { name: "Umfragen für TTV" })).toBeInTheDocument();
   });
 });

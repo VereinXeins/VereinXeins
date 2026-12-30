@@ -127,7 +127,7 @@ func TestDepartmentNamesAreUnique(t *testing.T) {
 	second := createDepartment(admin, "Kasse")
 
 	admin.expectError(http.StatusConflict, "conflict", "POST", "/t/departments", api.CreateDepartmentRequest{Name: "festAUSSCHUSS"})
-	admin.expectError(http.StatusConflict, "conflict", "POST", "/t/departments", api.CreateDepartmentRequest{Name: "vorstand"})
+	admin.expectError(http.StatusConflict, "conflict", "POST", "/t/departments", api.CreateDepartmentRequest{Name: "vorstandschaft"})
 	admin.expectError(http.StatusConflict, "conflict", "PUT", "/t/departments/"+second.Key, departmentUpdate(second, "Festausschuss", true))
 	admin.mustDo(http.StatusOK, "PUT", "/t/departments/"+first.Key, departmentUpdate(first, "FESTAUSSCHUSS", true), nil)
 

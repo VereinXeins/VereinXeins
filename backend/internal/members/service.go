@@ -23,13 +23,14 @@ import (
 type TargetGroup string
 
 const (
-	HobbyPlayer TargetGroup = "hobby_player"
+	ActiveChild TargetGroup = "active_child"
 	ActiveYouth TargetGroup = "active_youth"
 	ActiveAdult TargetGroup = "active_adult"
+	HobbyPlayer TargetGroup = "hobby_player"
 	Passive     TargetGroup = "passive"
 )
 
-var targetGroups = []TargetGroup{HobbyPlayer, ActiveYouth, ActiveAdult, Passive}
+var targetGroups = []TargetGroup{ActiveChild, ActiveYouth, ActiveAdult, HobbyPlayer, Passive}
 
 type Service struct {
 	pool *pgxpool.Pool
@@ -193,8 +194,8 @@ func normalize(in Input) (Input, error) {
 		return Input{}, err
 	}
 	in.TargetGroups = groups
-	if slices.Contains(groups, ActiveYouth) && in.GuardianName == "" {
-		return Input{}, apperr.Invalid("Bitte bei aktiven Jugendlichen ein Elternteil angeben. E-Mail und Telefon gehören dann dieser Person.")
+	if (slices.Contains(groups, ActiveChild) || slices.Contains(groups, ActiveYouth)) && in.GuardianName == "" {
+		return Input{}, apperr.Invalid("Bitte bei aktiven Kindern und Jugendlichen ein Elternteil angeben. E-Mail und Telefon gehören dann dieser Person.")
 	}
 	if in.PreferredChannel == channels.Email && (in.Email == "" || in.NoEmail) {
 		return Input{}, apperr.Invalid("Wer am liebsten per E-Mail erreicht wird, braucht eine E-Mail-Adresse, an die der Verein schreiben darf.")

@@ -32,7 +32,7 @@ export function TakeOverRunDialog({ run, onClose }: { run: ProcessRun; onClose: 
         <Stack spacing={2.5} sx={{ pt: 1 }}>
           <ErrorAlert error={takeOver.error} />
           <Typography>
-            Bisher ist {run.responsible.displayName} verantwortlich. Danach bist du es: Du änderst den Stichtag, schließt den Ablauf ab und erledigst die Schritte der verantwortlichen Person. Sprecht euch am besten vorher ab.
+            Bisher ist {run.responsible.displayName} verantwortlich. Danach bist du es: Du änderst den Stichtag, schließt den Durchgang ab und erledigst die Schritte der verantwortlichen Person. Sprecht euch am besten vorher ab.
           </Typography>
         </Stack>
       </DialogContent>

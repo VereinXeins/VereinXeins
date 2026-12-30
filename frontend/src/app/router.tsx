@@ -125,7 +125,7 @@ const platformRoute = createRoute({
 
 const platformModulesRoute = createRoute({
   getParentRoute: () => platformRoute,
-  path: "/module",
+  path: "/app-funktionen",
   component: TenantModulesPage,
   validateSearch: (search: Record<string, unknown>): { verein?: string } => (typeof search.verein === "string" ? { verein: search.verein } : {}),
 });
@@ -170,8 +170,8 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/ablaeufe/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/ressorts", component: DepartmentsPage, beforeLoad: adminOnly }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/ressorts/$department", component: DepartmentPage, beforeLoad: adminOnly }),

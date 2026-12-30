@@ -1,8 +1,8 @@
 # Ehrenamt-App
 
-Web-App, die die Ehrenamtsaufgaben aus Verein und Bezirk an einer Stelle bündelt: Aufgaben, wiederkehrende Abläufe, Vorlagen, Ablage und Protokoll. Neuaufbau des Pilots [`albrecfa05/ehrenamt-app`](https://github.com/albrecfa05/ehrenamt-app).
+Web-App, die die Ehrenamtsaufgaben aus Verein und Bezirk an einer Stelle bündelt: Aufgaben, wiederkehrende Prozesse, Vorlagen, Ablage und Protokoll. Neuaufbau des Pilots [`albrecfa05/ehrenamt-app`](https://github.com/albrecfa05/ehrenamt-app).
 
-**Stand:** Fundament – Anmeldung, Konten, Bereiche und Ämter, Berechtigungen und ein unveränderliches Protokoll. Fachfunktionen (Aufgaben, Abläufe, Ablage …) folgen.
+**Stand:** Fundament – Anmeldung, Konten, Bereiche und Ämter, Berechtigungen und ein unveränderliches Protokoll. Fachfunktionen (Aufgaben, Prozesse, Ablage …) folgen.
 
 | Teil | Technik | Ordner |
 | --- | --- | --- |
@@ -29,11 +29,11 @@ Danach:
 
 Für feste Testkonten bei leerer Datenbank `make seed` ausführen (nur für die Entwicklung):
 
-| Benutzer | Passwort | Rolle |
+| Benutzer | Passwort | Admin und Ressorts |
 | --- | --- | --- |
-| `admin@example.org` | `admin-passwort` | Betreiber und Admin, Ressort Vorstand |
-| `zuarbeit@example.org` | `zuarbeit-passwort` | Zuarbeit, Ressorts Jugend und Mitgliederverwaltung |
-| `bezirk@example.org` | `bezirk-passwort` | Zuarbeit, Ressorts Sport und Veranstaltungen |
+| `admin@example.org` | `admin-passwort` | Betreiber und Admin, Ressort Vorstandschaft |
+| `zuarbeit@example.org` | `zuarbeit-passwort` | Ressorts Jugend und Mitgliederverwaltung |
+| `bezirk@example.org` | `bezirk-passwort` | Ressorts Sport und Veranstaltungen |
 
 Ohne Seed führt die App beim ersten Aufruf durch die **Ersteinrichtung** (erster Verein mit Admin-Konto). Danach legst du unter „Bereiche & Ämter“ Abteilungen an und unter „Konten“ weitere Personen. Code in `backend/` und `frontend/` wird bei Änderungen automatisch neu geladen.
 

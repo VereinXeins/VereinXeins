@@ -58,7 +58,7 @@ const lastSent = async (method: string) => {
 };
 const card = async (title: string) => within(await screen.findByRole("listitem", { name: title }));
 
-const list = "/vereine/t1/ablaeufe";
+const list = "/vereine/t1/prozesse";
 const page = `${list}/r1`;
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
@@ -71,7 +71,7 @@ describe("process list", () => {
     const row = await screen.findByRole("link", { name: /Sommerausflug/ });
     expect(row).toHaveAttribute("href", page);
     expect(row).toHaveTextContent("1 von 3 Schritten");
-    expect(row).toHaveTextContent("Als Nächstes: Kosten freigeben (Vorstand)");
+    expect(row).toHaveTextContent("Als Nächstes: Kosten freigeben (Vorstandschaft)");
     expect(row).toHaveTextContent("seit 2 Tagen überfällig");
   });
 
@@ -87,12 +87,12 @@ describe("process list", () => {
   it("offers to start only what the person may start", async () => {
     open(list, { startable: [] });
     await screen.findByRole("link", { name: /Sommerausflug/ });
-    expect(screen.queryByRole("button", { name: "Ablauf starten" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Prozess starten" })).not.toBeInTheDocument();
   });
 
   it("warns about departments without a person and starts anyway", async () => {
     const router = open(list);
-    fireEvent.click(await screen.findByRole("button", { name: "Ablauf starten" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Prozess starten" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("alert")).toHaveTextContent("Finanzen");
     const start = dialog.getByRole("button", { name: "Starten" });
@@ -172,7 +172,7 @@ describe("process run", () => {
     fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByText(/nicht rückgängig/)).toBeInTheDocument();
-    fireEvent.click(dialog.getByRole("button", { name: "Ablauf abbrechen" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Durchgang abbrechen" }));
     await waitFor(() => expect(requests("PUT")).toHaveLength(1));
     expect(await lastSent("PUT")).toEqual({ path: "/api/tenants/t1/process-runs/r1/state", body: { version: 4, state: "cancelled" } });
   });

@@ -46,7 +46,7 @@ export function TaskRow({ task: t }: { task: Task }) {
           <Typography variant="body2">{t.area.active ? t.area.name : `${t.area.name} (deaktiviert)`}</Typography>
           {t.stepsTotal > 0 && (
             <Typography variant="body2">
-              {t.stepsDone} von {t.stepsTotal} Schritten
+              {t.stepsDone} von {t.stepsTotal} Teilschritten
             </Typography>
           )}
         </Stack>

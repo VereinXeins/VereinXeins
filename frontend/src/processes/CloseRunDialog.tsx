@@ -15,8 +15,8 @@ import { ErrorAlert } from "../shared/ErrorAlert";
 import { useRunUpdates } from "./queries";
 
 const texts = {
-  completed: { title: "Ablauf abschließen?", text: "Danach lässt sich nichts mehr ändern. Das lässt sich nicht rückgängig machen.", action: "Ablauf abschließen" },
-  cancelled: { title: "Ablauf abbrechen?", text: "Offene Schritte entfallen, Erledigtes bleibt sichtbar. Das lässt sich nicht rückgängig machen.", action: "Ablauf abbrechen" },
+  completed: { title: "Durchgang abschließen?", text: "Danach lässt sich nichts mehr ändern. Das lässt sich nicht rückgängig machen.", action: "Durchgang abschließen" },
+  cancelled: { title: "Durchgang abbrechen?", text: "Offene Schritte entfallen, Erledigtes bleibt sichtbar. Das lässt sich nicht rückgängig machen.", action: "Durchgang abbrechen" },
 };
 
 export function CloseRunDialog({ run, state, onClose }: { run: ProcessRun; state: keyof typeof texts; onClose: () => void }) {

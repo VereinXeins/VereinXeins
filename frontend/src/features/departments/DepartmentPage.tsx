@@ -38,7 +38,7 @@ export function DepartmentPage() {
           <PageHeader
             icon={<BusinessCenterOutlinedIcon />}
             title={shown.department.name}
-            description={shown.department.standard ? "Standardressort. Es kommt in Abläufen vor und behält deshalb seinen Namen; was es darf, bestimmt ihr." : "Eigenes Ressort eures Vereins."}
+            description={shown.department.standard ? "Standardressort. Es kommt in Prozessen vor und behält deshalb seinen Namen; was es darf, bestimmt ihr." : "Eigenes Ressort eures Vereins."}
           />
           <Stack spacing={2.5}>
             {!shown.department.active && <Alert severity="info">Das Ressort ist inaktiv und gibt zurzeit keine Rechte. Was hier angehakt ist, gilt wieder, sobald ihr es aktiviert.</Alert>}

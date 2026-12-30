@@ -75,7 +75,7 @@ describe("task lists", () => {
     open("/vereine/t1/aufgaben", { tasks: [task, others, paused] });
     const row = await (await main()).findByRole("link", { name: /Halle buchen/ });
     expect(row).toHaveTextContent("seit 2 Tagen überfällig");
-    expect(row).toHaveTextContent("1 von 2 Schritten");
+    expect(row).toHaveTextContent("1 von 2 Teilschritten");
     expect(row).toHaveAttribute("href", "/vereine/t1/aufgaben/a1");
     expect(screen.queryByText("Pokale")).not.toBeInTheDocument();
     expect(screen.queryByText("Ruht")).not.toBeInTheDocument();
@@ -203,20 +203,20 @@ describe("TaskPage", () => {
 
   it("moves steps", async () => {
     open("/vereine/t1/aufgaben/a1");
-    fireEvent.click(await screen.findByRole("button", { name: "Schritte ändern" }));
-    fireEvent.click(screen.getByRole("button", { name: "Schritt 2 nach oben" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    fireEvent.click(screen.getByRole("button", { name: "Teilschritt 2 nach oben" }));
     await waitFor(async () => expect(await sent("PUT")).toEqual({ version: 3, stepIds: ["s2", "s1"] }));
   });
 
   it("keeps an unsaved step title when someone else renames the step", async () => {
     const single = { ...detail };
     const { queryClient } = open("/vereine/t1/aufgaben/a1", { single });
-    fireEvent.click(await screen.findByRole("button", { name: "Schritte ändern" }));
-    fireEvent.change(screen.getByLabelText("Schritt 2"), { target: { value: "Hausmeister anrufen" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    fireEvent.change(screen.getByLabelText("Teilschritt 2"), { target: { value: "Hausmeister anrufen" } });
     single.steps = [detail.steps[0]!, { ...detail.steps[1]!, title: "Mail schreiben" }];
     await queryClient.invalidateQueries({ queryKey: getTaskQueryKey({ path: { tenantId: "t1", taskId: "a1" } }) });
     expect(await screen.findByText(/Jetzt gespeichert: „Mail schreiben“/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Schritt 2")).toHaveValue("Hausmeister anrufen");
+    expect(screen.getByLabelText("Teilschritt 2")).toHaveValue("Hausmeister anrufen");
   });
 
   it("shows the saved status after a conflict in the dialog", async () => {
@@ -250,7 +250,7 @@ describe("TaskPage", () => {
   it("only offers comments to people who may not edit", async () => {
     open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, canEdit: false } } });
     expect(await screen.findByText(/Du kannst unten einen Kommentar schreiben/)).toBeInTheDocument();
-    for (const name of ["Bearbeiten", "Aufgabe erledigt", "Schritte ändern", "Hinzufügen"]) {
+    for (const name of ["Bearbeiten", "Aufgabe erledigt", "Teilschritte ändern", "Hinzufügen"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.getByRole("checkbox", { name: /Anrufen/ })).toBeDisabled();

@@ -294,7 +294,7 @@ func TestRunOutlivesItsDefinition(t *testing.T) {
 	e := newProcessEnv(t)
 	run := startRun(e.eva)
 	other := sample.Definition
-	other.Key, other.Name = "other", "Anderer Ablauf"
+	other.Key, other.Name = "other", "Anderer Prozess"
 	srv := httptest.NewServer(newHandler(t, e.app, processOptions(other)))
 	t.Cleanup(srv.Close)
 	e.url = srv.URL

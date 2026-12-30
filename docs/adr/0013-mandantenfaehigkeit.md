@@ -31,7 +31,7 @@ Eine Anwendung und eine PostgreSQL-Datenbank für alle Vereine. Jeder Verein ode
 
 Die Berechtigungsprüfung im Service bleibt. Row-Level Security ist die zweite Schutzschicht, nicht der Ersatz.
 
-Der Umbau des bestehenden Fundaments erfolgt vor dem ersten weiteren Fachmodul.
+Der Umbau des bestehenden Fundaments erfolgt vor der ersten weiteren Fachfunktion.
 
 ## Konsequenzen
 
@@ -44,7 +44,7 @@ Der Umbau des bestehenden Fundaments erfolgt vor dem ersten weiteren Fachmodul.
 - Vereins-Admins dürfen Namen und Passwort nur bei Konten ändern, die ausschließlich zu ihrem Verein gehören. Sonst könnten sie fremde Vereine übernehmen.
 - Eine Übersicht über mehrere Mandanten einer Person ist nicht automatisch eine Abfrage: Die Policy erlaubt einen Mandanten je Transaktion. Bei Bedarf fragt die Anwendung je Mitgliedschaft ab.
 - Verlangt ein Kunde physische Trennung, läuft dieselbe Software als eigene Instanz mit einem Mandanten.
-- Abrechnung (Pakete, Abos, Nutzungszähler) wird bewusst noch nicht modelliert. Sie setzt auf Mandanten und Modulfreischaltung ([ADR-0014](0014-modularer-monolith.md)) auf, sobald das Preismodell feststeht.
+- Abrechnung (Pakete, Abos, Nutzungszähler) wird bewusst noch nicht modelliert. Sie setzt auf Mandanten und der Freischaltung von App-Funktionen ([ADR-0014](0014-modularer-monolith.md)) auf, sobald das Preismodell feststeht.
 
 ## Verworfene Alternativen
 

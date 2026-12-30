@@ -91,8 +91,8 @@ export function TenantsPage() {
                   <TableCell>{tenant.members}</TableCell>
                   <TableCell sx={{ display: { xs: "none", sm: "table-cell" }, color: "text.secondary", whiteSpace: "nowrap" }}>{formatDateTime(tenant.createdAt)}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                    <LinkButton size="small" to="/betrieb/module" search={{ verein: tenant.id }} aria-label={`Module von ${tenant.name}`} sx={{ mr: 1 }}>
-                      Module
+                    <LinkButton size="small" to="/betrieb/app-funktionen" search={{ verein: tenant.id }} aria-label={`App-Funktionen von ${tenant.name}`} sx={{ mr: 1 }}>
+                      App-Funktionen
                     </LinkButton>
                     <Tooltip title="Bearbeiten">
                       <IconButton size="small" aria-label={`${tenant.name} bearbeiten`} onClick={() => setEditing(tenant)}>

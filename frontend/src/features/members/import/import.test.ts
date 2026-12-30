@@ -111,6 +111,7 @@ describe("columns", () => {
   it("understands common names of target groups and keeps unknown ones", () => {
     expect(parseTargetGroups("Hobbyspieler, aktive jugendliche; Erwachsene / passiv")).toEqual(["hobby_player", "active_youth", "active_adult", "passive"]);
     expect(parseTargetGroups("Passive Mitglieder und Trainer")).toEqual(["passive", "Trainer"]);
+    expect(parseTargetGroups("Aktive Kinder unter 14; Kinder, aktives Kind")).toEqual(["active_child", "active_child", "active_child"]);
     expect(parseTargetGroups("")).toEqual([]);
   });
 });
