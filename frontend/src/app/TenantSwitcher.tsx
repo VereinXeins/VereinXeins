@@ -9,7 +9,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Tenant } from "../api/gen";
-import { roleLabel } from "../shared/format";
+import { membershipLabel } from "../shared/format";
 import { TenantIcon } from "../shared/TenantIcon";
 import { dashboardPage, tenantPages } from "./tenantPages";
 
@@ -54,7 +54,7 @@ export function TenantSwitcher({ current, tenants, onNavigate }: Props) {
             {current.name}
           </Typography>
           <Typography variant="caption" color="textSecondary" noWrap component="div">
-            {roleLabel[current.role]}
+            {membershipLabel(current)}
           </Typography>
         </Box>
         <UnfoldMoreIcon fontSize="small" sx={{ color: "text.secondary" }} />
@@ -68,7 +68,7 @@ export function TenantSwitcher({ current, tenants, onNavigate }: Props) {
         {tenants.map((t) => (
           <MenuItem key={t.id} selected={t.id === current.id} onClick={() => open(t)} sx={{ gap: 1.5 }}>
             <TenantIcon kind={t.kind} size={32} />
-            <ListItemText primary={t.name} secondary={roleLabel[t.role]} slotProps={{ primary: { noWrap: true } }} />
+            <ListItemText primary={t.name} secondary={membershipLabel(t)} slotProps={{ primary: { noWrap: true } }} />
           </MenuItem>
         ))}
       </Menu>

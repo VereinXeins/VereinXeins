@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/devseed"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/config"
@@ -20,6 +19,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
 func main() {
@@ -87,11 +87,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
-	catalog, err := app.Catalog()
-	if err != nil {
-		return err
-	}
-	if err := departments.Reconcile(ctx, pool, catalog); err != nil {
+	if err := users.AdoptRoles(ctx, pool); err != nil {
 		return err
 	}
 

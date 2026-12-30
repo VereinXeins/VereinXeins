@@ -193,7 +193,7 @@ func TestOverviewShowsAssignedAreas(t *testing.T) {
 func assignAreas(admin *client, u api.User, areaIDs ...int64) {
 	admin.env.t.Helper()
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", u.Id), api.UpdateUserRequest{
-		Version: u.Version, DisplayName: u.DisplayName, Role: u.Role, Active: u.Active, Departments: u.Departments, AreaIds: areaIDs,
+		Version: u.Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: u.Active, Departments: u.Departments, AreaIds: areaIDs,
 	}, nil)
 }
 
@@ -204,7 +204,7 @@ func TestOfficeHoldersAreListedForWhoManagesAreas(t *testing.T) {
 	member, _ := memberWith(admin)
 	gone := createUser(admin, "gone")
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", gone.Id), api.UpdateUserRequest{
-		Version: gone.Version, DisplayName: gone.DisplayName, Role: gone.Role, Active: false, Departments: gone.Departments, AreaIds: gone.AreaIds,
+		Version: gone.Version, DisplayName: gone.DisplayName, Admin: &gone.Admin, Active: false, Departments: gone.Departments, AreaIds: gone.AreaIds,
 	}, nil)
 
 	var holders []api.UserRef

@@ -14,7 +14,7 @@ function open(role: Role = "admin", ...permissions: string[]) {
   const grants = role === "admin" || permissions.length > 0 ? [granted("board", ...permissions)] : [];
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, departments: grants.map((g) => g.department), grants, modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role, admin: role === "admin", departments: grants.map((g) => g.department), grants, modules: [] }],
   };
   const channels: TenantChannel[] = keys.map((channel) => ({ channel, version: 1, used: false, note: "" }));
   const sent: { channel: string; body: UpdateTenantChannelRequest }[] = [];

@@ -11,17 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const addAssignmentsFromMemberships = `-- name: AddAssignmentsFromMemberships :exec
-INSERT INTO membership_departments (tenant_id, user_id, department_key)
-SELECT m.tenant_id, m.user_id, d FROM memberships m, unnest(m.departments) AS d
-ON CONFLICT DO NOTHING
-`
-
-func (q *Queries) AddAssignmentsFromMemberships(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, addAssignmentsFromMemberships)
-	return err
-}
-
 const addDepartmentPermissions = `-- name: AddDepartmentPermissions :exec
 INSERT INTO department_permissions (tenant_id, department_key, permission)
 SELECT $1, $2, unnest($3::text[])
@@ -36,22 +25,6 @@ type AddDepartmentPermissionsParams struct {
 
 func (q *Queries) AddDepartmentPermissions(ctx context.Context, arg AddDepartmentPermissionsParams) error {
 	_, err := q.db.Exec(ctx, addDepartmentPermissions, arg.TenantID, arg.DepartmentKey, arg.Permissions)
-	return err
-}
-
-const addMissingStandardDepartment = `-- name: AddMissingStandardDepartment :exec
-INSERT INTO departments (tenant_id, key, name, standard)
-SELECT t.id, $1, $2, true FROM tenants t
-ON CONFLICT DO NOTHING
-`
-
-type AddMissingStandardDepartmentParams struct {
-	Key  string
-	Name string
-}
-
-func (q *Queries) AddMissingStandardDepartment(ctx context.Context, arg AddMissingStandardDepartmentParams) error {
-	_, err := q.db.Exec(ctx, addMissingStandardDepartment, arg.Key, arg.Name)
 	return err
 }
 
@@ -102,17 +75,6 @@ func (q *Queries) CreateDepartment(ctx context.Context, arg CreateDepartmentPara
 	return i, err
 }
 
-const dropAssignmentsMissingInMemberships = `-- name: DropAssignmentsMissingInMemberships :exec
-DELETE FROM membership_departments md
-WHERE NOT EXISTS (SELECT 1 FROM memberships m
-                  WHERE m.tenant_id = md.tenant_id AND m.user_id = md.user_id AND md.department_key = ANY (m.departments))
-`
-
-func (q *Queries) DropAssignmentsMissingInMemberships(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, dropAssignmentsMissingInMemberships)
-	return err
-}
-
 const getDepartment = `-- name: GetDepartment :one
 SELECT tenant_id, key, name, standard, active, version, created_at FROM departments WHERE tenant_id = $1 AND key = $2
 `
@@ -135,30 +97,6 @@ func (q *Queries) GetDepartment(ctx context.Context, arg GetDepartmentParams) (D
 		&i.CreatedAt,
 	)
 	return i, err
-}
-
-const listAdminIDs = `-- name: ListAdminIDs :many
-SELECT user_id FROM memberships WHERE tenant_id = $1 AND role = 'admin' ORDER BY user_id
-`
-
-func (q *Queries) ListAdminIDs(ctx context.Context, tenantID uuid.UUID) ([]int64, error) {
-	rows, err := q.db.Query(ctx, listAdminIDs, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var user_id int64
-		if err := rows.Scan(&user_id); err != nil {
-			return nil, err
-		}
-		items = append(items, user_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const listDepartmentPeople = `-- name: ListDepartmentPeople :many
@@ -312,30 +250,6 @@ func (q *Queries) LockDepartment(ctx context.Context, arg LockDepartmentParams) 
 		&i.CreatedAt,
 	)
 	return i, err
-}
-
-const lockTenantsWithoutPermissions = `-- name: LockTenantsWithoutPermissions :many
-SELECT id FROM tenants WHERE NOT permissions_seeded ORDER BY id FOR UPDATE
-`
-
-func (q *Queries) LockTenantsWithoutPermissions(ctx context.Context) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, lockTenantsWithoutPermissions)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []uuid.UUID
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const markPermissionsSeeded = `-- name: MarkPermissionsSeeded :exec

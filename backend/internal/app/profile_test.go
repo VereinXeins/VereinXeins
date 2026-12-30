@@ -154,7 +154,7 @@ func TestProfileNeedsASessionAndAnOwnPassword(t *testing.T) {
 	admin := setupAdmin(t, e)
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: "berta@example.org", DisplayName: "Berta", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{},
+		Username: "berta@example.org", DisplayName: "Berta", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{},
 	}, &created)
 	temporary := e.client()
 	temporary.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "berta@example.org", Password: *created.TemporaryPassword}, nil)

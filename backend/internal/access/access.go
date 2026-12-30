@@ -13,15 +13,6 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
 )
 
-type Role string
-
-const (
-	RoleAdmin       Role = "admin"
-	RoleContributor Role = "contributor"
-)
-
-func (r Role) Valid() bool { return r == RoleAdmin || r == RoleContributor }
-
 // Account is the signed-in person, independent of any tenant.
 type Account struct {
 	ID          int64
@@ -39,7 +30,8 @@ type Membership struct {
 	TenantID uuid.UUID
 	Name     string
 	Kind     string
-	Role     Role
+	// Admin accounts manage accounts, departments and permissions of the tenant. Everything else comes from departments.
+	Admin bool
 	// Departments of the account in this tenant.
 	Departments []Department
 	// Grants are what the active departments of the account allow in this tenant.
@@ -60,7 +52,7 @@ type Setup struct {
 type Principal struct {
 	Account
 	TenantID    uuid.UUID
-	Role        Role
+	Admin       bool
 	Departments []Department
 	Grants      []Grant
 	Modules     []string
@@ -89,7 +81,7 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 			TenantID:    r.ID,
 			Name:        r.Name,
 			Kind:        r.Kind,
-			Role:        Role(r.Role),
+			Admin:       r.Admin,
 			Departments: DepartmentsFromStrings(r.Departments),
 			Grants:      grantsOf(r.ID, DepartmentsFromStrings(r.Departments), granted),
 			Modules:     r.Modules,
@@ -121,13 +113,13 @@ func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 
 func (a Account) In(tenantID uuid.UUID) (Principal, error) {
 	for _, m := range a.Memberships {
 		if m.TenantID == tenantID {
-			return Principal{Account: a, TenantID: tenantID, Role: m.Role, Departments: m.Departments, Grants: m.Grants, Modules: m.Modules}, nil
+			return Principal{Account: a, TenantID: tenantID, Admin: m.Admin, Departments: m.Departments, Grants: m.Grants, Modules: m.Modules}, nil
 		}
 	}
 	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")
 }
 
-func (p Principal) IsAdmin() bool { return p.Role == RoleAdmin }
+func (p Principal) IsAdmin() bool { return p.Admin }
 
 type accountKey struct{}
 

@@ -138,7 +138,7 @@ const onlyIf =
     }
   };
 
-const adminOnly = onlyIf((tenant) => tenant.role === "admin");
+const adminOnly = onlyIf((tenant) => tenant.admin);
 
 const routeTree = rootRoute.addChildren([
   setupRoute,

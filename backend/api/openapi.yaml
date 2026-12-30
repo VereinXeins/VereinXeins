@@ -1829,7 +1829,7 @@ components:
     Role:
       type: string
       enum: [admin, contributor]
-      description: Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
+      description: Whether the account is an admin of the tenant, as the previous release spelled it. Replaced by admin.
 
     Department:
       type: string
@@ -1938,12 +1938,16 @@ components:
     Tenant:
       type: object
       description: A tenant the signed-in account belongs to.
-      required: [id, name, kind, role, departments, grants, modules]
+      required: [id, name, kind, role, admin, departments, grants, modules]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/TenantName" }
         kind: { $ref: "#/components/schemas/TenantKind" }
-        role: { $ref: "#/components/schemas/Role" }
+        role:
+          deprecated: true
+          description: Only for the interface of the previous release, which does not know admin yet.
+          allOf: [{ $ref: "#/components/schemas/Role" }]
+        admin: { type: boolean, description: "Manages accounts, departments and permissions of the tenant. Everything else comes from the departments." }
         departments:
           type: array
           items: { $ref: "#/components/schemas/Department" }
@@ -2159,13 +2163,17 @@ components:
     User:
       type: object
       description: An account as seen from one tenant.
-      required: [id, version, username, displayName, role, active, shared, mustChangePassword, departments, areaIds, createdAt]
+      required: [id, version, username, displayName, role, admin, active, shared, mustChangePassword, departments, areaIds, createdAt]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         id: { type: integer, format: int64 }
         username: { type: string }
         displayName: { type: string }
-        role: { $ref: "#/components/schemas/Role" }
+        role:
+          deprecated: true
+          description: Only for the interface of the previous release, which does not know admin yet.
+          allOf: [{ $ref: "#/components/schemas/Role" }]
+        admin: { type: boolean, description: "Manages accounts, departments and permissions of the tenant. Everything else comes from the departments." }
         active: { type: boolean, description: Whether the account has access to this tenant. }
         shared:
           type: boolean
@@ -2182,11 +2190,15 @@ components:
 
     CreateUserRequest:
       type: object
-      required: [username, displayName, role, departments, areaIds]
+      required: [username, displayName, departments, areaIds]
       properties:
         username: { $ref: "#/components/schemas/LoginName" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
-        role: { $ref: "#/components/schemas/Role" }
+        role:
+          deprecated: true
+          description: Only for the interface of the previous release, which does not know admin yet.
+          allOf: [{ $ref: "#/components/schemas/Role" }]
+        admin: { type: boolean, description: "Defaults to what role says, and to false without either. Manages accounts, departments and permissions of the tenant. Everything else comes from the departments." }
         departments:
           type: array
           items: { $ref: "#/components/schemas/Department" }
@@ -2196,11 +2208,15 @@ components:
 
     UpdateUserRequest:
       type: object
-      required: [version, displayName, role, active, departments, areaIds]
+      required: [version, displayName, active, departments, areaIds]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         displayName: { $ref: "#/components/schemas/DisplayName" }
-        role: { $ref: "#/components/schemas/Role" }
+        role:
+          deprecated: true
+          description: Only for the interface of the previous release, which does not know admin yet.
+          allOf: [{ $ref: "#/components/schemas/Role" }]
+        admin: { type: boolean, description: "Required unless role is sent. Manages accounts, departments and permissions of the tenant. Everything else comes from the departments." }
         active: { type: boolean }
         departments:
           type: array

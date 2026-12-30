@@ -77,11 +77,11 @@ Das Präfix liefert `gh api repos/<Owner>/<Repo>/actions/oidc/customization/sub`
 
 Ist `SEED_PASSWORD` gesetzt und die Datenbank leer, legt das Deployment den Demoverein „Sportverein Beispieldorf“ mit drei Konten an, alle mit diesem Passwort. Die lokalen Passwörter (`<name>-passwort`) gelten auf dem Server nicht. Sind schon Konten vorhanden, passiert nichts; auch ein geändertes `SEED_PASSWORD` wirkt dann nicht mehr, außer bei einem [Zurücksetzen](#testserver-zurücksetzen).
 
-| Konto | Rolle | Ressorts | Bereiche |
+| Konto | Admin | Ressorts | Bereiche |
 | --- | --- | --- | --- |
 | `admin@example.org` | Betreiber und Admin | Verwaltung, Vorstand | alle, über das Recht `areas.manage` |
-| `zuarbeit@example.org` | Zuarbeit | Jugend, Mitgliederverwaltung | Jugend, Turnen |
-| `bezirk@example.org` | Zuarbeit | Sport, Veranstaltungen | Tischtennis, Fußball, Festausschuss |
+| `zuarbeit@example.org` | nein | Jugend, Mitgliederverwaltung | Jugend, Turnen |
+| `bezirk@example.org` | nein | Sport, Veranstaltungen | Tischtennis, Fußball, Festausschuss |
 
 Dazu kommen Ämter, 30 erfundene Mitglieder, Umfragen als Entwurf und laufend sowie Aufgaben in jedem Status. Alle E-Mail-Adressen enden auf `example.org`.
 

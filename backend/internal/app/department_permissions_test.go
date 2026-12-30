@@ -183,7 +183,7 @@ func TestDepartmentShowsItsPeople(t *testing.T) {
 	}
 	left := getUser(admin, gone.Id)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", gone.Id), api.UpdateUserRequest{
-		Version: left.Version, DisplayName: left.DisplayName, Role: left.Role, Active: false, Departments: left.Departments, AreaIds: left.AreaIds,
+		Version: left.Version, DisplayName: left.DisplayName, Admin: &left.Admin, Active: false, Departments: left.Departments, AreaIds: left.AreaIds,
 	}, nil)
 
 	names := []string{}

@@ -44,8 +44,8 @@ const (
 
 var Accounts = []Account{
 	{Username: admin, DisplayName: "Ada Admin (Vorstand)", Password: "admin-passwort", Access: "Betreiber und Admin, Ressorts Verwaltung und Vorstand"},
-	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit (Jugend)", Password: "zuarbeit-passwort", Access: "Zuarbeit, Ressorts Jugend und Mitgliederverwaltung"},
-	{Username: bezirk, DisplayName: "Ben Zuarbeit (Sport)", Password: "bezirk-passwort", Access: "Zuarbeit, Ressorts Sport und Veranstaltungen"},
+	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit (Jugend)", Password: "zuarbeit-passwort", Access: "Ressorts Jugend und Mitgliederverwaltung"},
+	{Username: bezirk, DisplayName: "Ben Zuarbeit (Sport)", Password: "bezirk-passwort", Access: "Ressorts Sport und Veranstaltungen"},
 }
 
 // WithPassword returns the demo accounts with one shared password. Test servers need it
@@ -173,7 +173,7 @@ func (s *seeder) createAccounts(ctx context.Context) error {
 	}
 	self := list[0]
 	if _, err := svc.Update(ctx, s.principals[admin], self.ID, users.UpdateInput{
-		Version: self.Version, DisplayName: self.DisplayName, Role: self.Role, Active: true, Departments: append(slices.Clone(self.Departments), adminDepartments...),
+		Version: self.Version, DisplayName: self.DisplayName, Admin: self.Admin, Active: true, Departments: append(slices.Clone(self.Departments), adminDepartments...),
 	}); err != nil {
 		return fmt.Errorf("%q: %w", admin, err)
 	}
@@ -191,7 +191,7 @@ func (s *seeder) createAccounts(ctx context.Context) error {
 			ids = append(ids, s.areaIDs[name])
 		}
 		_, temporary, err := svc.Create(ctx, s.principals[admin], users.CreateInput{
-			Username: c.username, DisplayName: s.accounts[c.username].DisplayName, Role: access.RoleContributor,
+			Username: c.username, DisplayName: s.accounts[c.username].DisplayName,
 			Departments: c.departments, AreaIDs: ids,
 		})
 		if err != nil {

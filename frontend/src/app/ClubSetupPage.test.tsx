@@ -10,11 +10,11 @@ import { granted } from "../test-grants";
 
 const ada = { id: 1, displayName: "Ada" };
 const jugend = { id: 1, version: 1, name: "Jugend", active: true };
-const adaAccount = { ...ada, version: 1, username: "ada@example.org", role: "admin", active: true, departments: [], areaIds: [], operator: false, shared: false, mustChangePassword: false };
+const adaAccount = { ...ada, version: 1, username: "ada@example.org", role: "admin", admin: true, active: true, departments: [], areaIds: [], operator: false, shared: false, mustChangePassword: false };
 const openSetup: TenantSetup = { version: 1, skippedSteps: [], finished: false };
 
 function open(path: string, access: Partial<Tenant> = {}, data: Record<string, unknown> = {}, saveStatus = 200) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: [], setup: openSetup, ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "admin", admin: true, departments: ["board"], grants: [granted("board")], modules: [], setup: openSetup, ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/tenants/t1/users": [adaAccount], "/api/tenants/t1/audit": { entries: [] }, ...data };
   const saved: TenantSetup[] = [];
@@ -86,7 +86,7 @@ describe("club setup", () => {
   });
 
   it("is closed to contributors", async () => {
-    const { router } = open("/vereine/t1/einrichtung", { role: "contributor", setup: undefined });
+    const { router } = open("/vereine/t1/einrichtung", { role: "contributor", admin: false, setup: undefined });
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 
@@ -114,10 +114,14 @@ describe("club setup", () => {
     expect(within(await screen.findByRole("dialog")).getByLabelText(/Name/)).toHaveValue("Vorstand");
   });
 
-  it("suggests the admin role for the second admin", async () => {
+  it("switches admin on for the second admin and leaves it off for other accounts", async () => {
     open("/vereine/t1/einrichtung?schritt=personen");
     fireEvent.click(await screen.findByRole("button", { name: "Zweiten Admin anlegen" }));
-    expect(within(await screen.findByRole("dialog")).getByLabelText("Rolle")).toHaveTextContent("Admin");
+    expect(within(await screen.findByRole("dialog")).getByLabelText("Admin")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Konto anlegen" }));
+    expect(within(await screen.findByRole("dialog")).getByLabelText("Admin")).not.toBeChecked();
   });
 
   it("gives the second admin the own departments of who creates the account, not the standard ones", async () => {

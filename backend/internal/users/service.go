@@ -24,13 +24,13 @@ import (
 
 var emailPattern = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
-// User is an account as seen from one tenant: Role, Departments, Active and AreaIDs describe its membership there.
+// User is an account as seen from one tenant: Admin, Departments, Active and AreaIDs describe its membership there.
 type User struct {
 	ID          int64
 	Version     int64
 	Username    string
 	DisplayName string
-	Role        access.Role
+	Admin       bool
 	Departments []access.Department
 	Active      bool
 	// Shared accounts belong to another tenant as well or are operators. An admin of one tenant must not
@@ -121,7 +121,7 @@ func Directory(ctx context.Context, q *store.Queries, p access.Principal) ([]Col
 type CreateInput struct {
 	Username    string
 	DisplayName string
-	Role        access.Role
+	Admin       bool
 	Departments []access.Department
 	AreaIDs     []int64
 }
@@ -138,9 +138,6 @@ func PrepareMember(ctx context.Context, in CreateInput) (_ NewMember, err error)
 	displayName := strings.TrimSpace(in.DisplayName)
 	if displayName == "" {
 		return NewMember{}, apperr.Invalid("Bitte einen Namen angeben.")
-	}
-	if !in.Role.Valid() {
-		return NewMember{}, apperr.Invalid("Unbekannte Rolle.")
 	}
 	password, hash, err := newTemporaryPassword(ctx)
 	if err != nil {
@@ -186,7 +183,7 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 	if err != nil {
 		return User{}, "", fmt.Errorf("find or create account: %w", err)
 	}
-	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Role: string(m.in.Role), Departments: toStrings(departments)})
+	err = q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: p.TenantID, UserID: account.ID, Admin: m.in.Admin, Departments: toStrings(departments)})
 	if database.IsUniqueViolation(err) {
 		return User{}, "", apperr.Conflict("Diese Person hat hier bereits ein Konto.")
 	}
@@ -214,7 +211,7 @@ func (m NewMember) Add(ctx context.Context, q *store.Queries, p access.Principal
 		EntityType: "user",
 		EntityID:   audit.ID(account.ID),
 		Summary:    summary,
-		Details:    map[string]any{"role": m.in.Role, "departments": departments, "areaIds": areaIDs, "existingAccount": exists},
+		Details:    map[string]any{"admin": m.in.Admin, "departments": departments, "areaIds": areaIDs, "existingAccount": exists},
 	})
 	if err != nil {
 		return User{}, "", err
@@ -246,7 +243,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in CreateInput
 type UpdateInput struct {
 	Version     int64
 	DisplayName string
-	Role        access.Role
+	Admin       bool
 	Departments []access.Department
 	Active      bool
 	AreaIDs     []int64
@@ -259,9 +256,6 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 	displayName := strings.TrimSpace(in.DisplayName)
 	if displayName == "" {
 		return User{}, apperr.Invalid("Bitte einen Namen angeben.")
-	}
-	if !in.Role.Valid() {
-		return User{}, apperr.Invalid("Unbekannte Rolle.")
 	}
 	if id == p.ID && !in.Active {
 		return User{}, apperr.Invalid("Du kannst dein eigenes Konto nicht deaktivieren.")
@@ -290,7 +284,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			return err
 		}
 		renamed := before.User.DisplayName != displayName
-		unchanged := !renamed && before.MemberRole == string(in.Role) && before.MemberActive == in.Active &&
+		unchanged := !renamed && before.MemberAdmin == in.Admin && before.MemberActive == in.Active &&
 			slices.Equal(beforeDepartments, departments) && slices.Equal(beforeAreas, areaIDs)
 		if !unchanged {
 			if err := apperr.CheckVersion(before.MemberVersion, in.Version); err != nil {
@@ -303,8 +297,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			}
 		}
 
-		losesAdmin := before.MemberRole == string(access.RoleAdmin) && before.MemberActive &&
-			(in.Role != access.RoleAdmin || !in.Active)
+		losesAdmin := before.MemberAdmin && before.MemberActive && (!in.Admin || !in.Active)
 		if losesAdmin {
 			admins, err := q.CountActiveAdmins(ctx, p.TenantID)
 			if err != nil {
@@ -326,7 +319,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 		}
 		if !unchanged {
 			err = q.UpdateMembership(ctx, store.UpdateMembershipParams{
-				TenantID: p.TenantID, UserID: id, Role: string(in.Role), Active: in.Active, Departments: toStrings(departments),
+				TenantID: p.TenantID, UserID: id, Admin: in.Admin, Active: in.Active, Departments: toStrings(departments),
 			})
 			if err != nil {
 				return fmt.Errorf("update membership: %w", err)
@@ -361,8 +354,8 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id int64, in U
 			Summary:    "Konto geändert",
 			Details: map[string]any{
 				"nameChanged": renamed,
-				"before":      map[string]any{"role": before.MemberRole, "active": before.MemberActive, "departments": beforeDepartments, "areaIds": nonNil(beforeAreas)},
-				"after":       map[string]any{"role": after.MemberRole, "active": after.MemberActive, "departments": departments, "areaIds": areaIDs},
+				"before":      map[string]any{"admin": before.MemberAdmin, "active": before.MemberActive, "departments": beforeDepartments, "areaIds": nonNil(beforeAreas)},
+				"after":       map[string]any{"admin": after.MemberAdmin, "active": after.MemberActive, "departments": departments, "areaIds": areaIDs},
 			},
 		})
 	})
@@ -560,7 +553,7 @@ func fromRow(m store.GetMemberRow, areaIDs []int64) User {
 		Version:            m.MemberVersion,
 		Username:           m.User.Username,
 		DisplayName:        m.User.DisplayName,
-		Role:               access.Role(m.MemberRole),
+		Admin:              m.MemberAdmin,
 		Departments:        access.DepartmentsFromStrings(m.Departments),
 		Active:             m.MemberActive,
 		Shared:             shared(m),
@@ -576,4 +569,18 @@ func nonNil(ids []int64) []int64 {
 		return []int64{}
 	}
 	return ids
+}
+
+// AdoptRoles runs at every start. The release before admin was a flag writes only the role, and it keeps
+// running after the migration when a deployment fails. This release writes both, so the role is never older.
+//
+// The next release stops writing the role and gives the column a default; from then on nothing is adopted,
+// so that falling back to this release cannot bring old roles back.
+func AdoptRoles(ctx context.Context, pool *pgxpool.Pool) error {
+	return database.InTx(ctx, pool, func(q *store.Queries) error {
+		if err := q.AdoptRolesOfPreviousRelease(ctx); err != nil {
+			return fmt.Errorf("adopt roles of the previous release: %w", err)
+		}
+		return nil
+	})
 }

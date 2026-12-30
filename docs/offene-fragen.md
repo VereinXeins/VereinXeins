@@ -24,7 +24,7 @@ Im Pilot war das eine Abnahmebedingung (ABN-8). Mit Mandanten gibt es zwei Stufe
 
 Heute Admin und Zuarbeit, im Pilot ebenso. Mit Mandanten kommt eine Betreiber-Rolle auf Plattformebene dazu. Braucht es innerhalb eines Vereins weitere Rollen, etwa nur lesend, oder Rechte je Modul?
 
-**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone. Beschlossen in [ADR-0019](adr/0019-rechte-je-ressort.md): Die Ressorts sind die Rollen, Admin bleibt ein fester Schalter am Konto. Vereine legen eigene Ressorts an und stellen unter „Ressorts & Rechte“ ein, was jedes Ressort darf ([berechtigungen.md](berechtigungen.md#rechte-ressorts-und-admins)). Die Rolle Zuarbeit gibt es noch; sie entfällt mit dem letzten Schritt des ADR.
+**Antwort:** Vorerst Admin und Zuarbeit je Verein, dazu die Betreiber-Rolle. Später ein Berechtigungssystem mit mitgelieferten Standardrollen, die sich um eigene Rollen und Rechte erweitern lassen; Vorbild ist Schablone. Beschlossen in [ADR-0019](adr/0019-rechte-je-ressort.md): Die Ressorts sind die Rollen, Admin bleibt ein fester Schalter am Konto. Vereine legen eigene Ressorts an und stellen unter „Ressorts & Rechte“ ein, was jedes Ressort darf ([berechtigungen.md](berechtigungen.md#rechte-ressorts-und-admins)). Die Rolle Zuarbeit gibt es nicht mehr: Ein Konto ist Admin oder nicht, alles andere bestimmen die Ressorts.
 
 ### F4: Womit meldet man sich an?
 

@@ -212,7 +212,7 @@ func TestRequestsForAnotherAccountAreRefused(t *testing.T) {
 	c.mustDo(http.StatusOK, "GET", "/t/areas", nil, nil)
 
 	var created api.UserWithTemporaryPassword
-	c.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{Username: "zoe@example.org", DisplayName: "Zoe", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{}}, &created)
+	c.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{Username: "zoe@example.org", DisplayName: "Zoe", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{}}, &created)
 	otherTab := &client{env: e, http: c.http}
 	otherTab.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "zoe@example.org", Password: *created.TemporaryPassword}, nil)
 
@@ -292,7 +292,7 @@ func TestContributorFlowAndAreaSeparation(t *testing.T) {
 
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: "berta@example.org", DisplayName: "Berta Beispiel", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{clubA.Id},
+		Username: "berta@example.org", DisplayName: "Berta Beispiel", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{clubA.Id},
 	}, &created)
 	if !created.User.MustChangePassword || created.TemporaryPassword == nil {
 		t.Fatalf("new user should get a temporary password: %+v", created)
@@ -328,7 +328,7 @@ func TestContributorFlowAndAreaSeparation(t *testing.T) {
 
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", created.User.Id), api.UpdateUserRequest{
 		Version:     created.User.Version,
-		DisplayName: "Berta Beispiel", Role: api.Contributor, Active: false, Departments: []api.Department{}, AreaIds: []int64{clubA.Id},
+		DisplayName: "Berta Beispiel", Admin: notAdmin, Active: false, Departments: []api.Department{}, AreaIds: []int64{clubA.Id},
 	}, nil)
 	berta.expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/auth/me", nil)
 }
@@ -374,10 +374,10 @@ func TestLastAdminIsProtected(t *testing.T) {
 	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
 
 	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/t/users/%d", me.User.Id), api.UpdateUserRequest{
-		Version: 1, DisplayName: "Ada Admin", Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
+		Version: 1, DisplayName: "Ada Admin", Admin: notAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
 	})
 	admin.expectError(http.StatusBadRequest, "invalid", "PUT", fmt.Sprintf("/t/users/%d", me.User.Id), api.UpdateUserRequest{
-		Version: 1, DisplayName: "Ada Admin", Role: api.Admin, Active: false, Departments: []api.Department{}, AreaIds: []int64{},
+		Version: 1, DisplayName: "Ada Admin", Admin: isAdmin, Active: false, Departments: []api.Department{}, AreaIds: []int64{},
 	})
 }
 
@@ -387,7 +387,7 @@ func TestPasswordResetEndsSessions(t *testing.T) {
 
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: "carl@example.org", DisplayName: "Carl", Role: api.Admin, Departments: []api.Department{}, AreaIds: []int64{},
+		Username: "carl@example.org", DisplayName: "Carl", Admin: isAdmin, Departments: []api.Department{}, AreaIds: []int64{},
 	}, &created)
 	carl := e.client()
 	carl.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: "carl@example.org", Password: *created.TemporaryPassword}, nil)
@@ -581,7 +581,7 @@ func TestLoginReturnsCurrentRole(t *testing.T) {
 	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin@example.org' FOR UPDATE"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, "UPDATE memberships SET role = 'contributor'"); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE memberships SET role = 'contributor', admin = false"); err != nil {
 		t.Fatal(err)
 	}
 	login := loginWaitingForLock(t, e)

@@ -75,7 +75,7 @@ export type ChangeDisplayNameRequest = {
 };
 
 /**
- * Role within one tenant. admin sees and manages everything there; contributor sees only assigned areas.
+ * Whether the account is an admin of the tenant, as the previous release spelled it. Replaced by admin.
  */
 export type Role = 'admin' | 'contributor';
 
@@ -174,7 +174,16 @@ export type Tenant = {
     id: string;
     name: TenantName;
     kind: TenantKind;
+    /**
+     * Only for the interface of the previous release, which does not know admin yet.
+     *
+     * @deprecated
+     */
     role: Role;
+    /**
+     * Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
+     */
+    admin: boolean;
     departments: Array<Department>;
     /**
      * What the active departments of the account allow. The interface hides what would be refused.
@@ -385,7 +394,16 @@ export type User = {
     id: number;
     username: string;
     displayName: string;
+    /**
+     * Only for the interface of the previous release, which does not know admin yet.
+     *
+     * @deprecated
+     */
     role: Role;
+    /**
+     * Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
+     */
+    admin: boolean;
     /**
      * Whether the account has access to this tenant.
      */
@@ -404,7 +422,16 @@ export type User = {
 export type CreateUserRequest = {
     username: LoginName;
     displayName: DisplayName;
-    role: Role;
+    /**
+     * Only for the interface of the previous release, which does not know admin yet.
+     *
+     * @deprecated
+     */
+    role?: Role;
+    /**
+     * Defaults to what role says, and to false without either. Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
+     */
+    admin?: boolean;
     departments: Array<Department>;
     areaIds: Array<number>;
 };
@@ -412,7 +439,16 @@ export type CreateUserRequest = {
 export type UpdateUserRequest = {
     version: Version;
     displayName: DisplayName;
-    role: Role;
+    /**
+     * Only for the interface of the previous release, which does not know admin yet.
+     *
+     * @deprecated
+     */
+    role?: Role;
+    /**
+     * Required unless role is sent. Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
+     */
+    admin?: boolean;
     active: boolean;
     departments: Array<Department>;
     areaIds: Array<number>;
