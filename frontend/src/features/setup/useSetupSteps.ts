@@ -38,6 +38,8 @@ export function useSetupSteps() {
   // Own departments have no standard to differ from.
   const adjusted = (grants.data ?? []).filter((g) => g.department in standardDepartmentLabel && !matchesStandard(catalog.data ?? [], g.department, g.permissions)).length;
 
+  const keptStandard = tenant.setup?.skippedSteps.includes("permissions") ?? false;
+
   const step = (key: SetupStep, title: string, done: boolean, text: string): SetupStepInfo => {
     const skipped = tenant.setup?.skippedSteps.includes(key);
     return { key, title, text, state: done ? "done" : skipped ? "skipped" : "open" };
@@ -47,7 +49,8 @@ export function useSetupSteps() {
     step("people", "Personen und Ämter", filled > 0, offices.length === 0 ? "Noch kein Amt" : `${filled} von ${count(offices.length, "Amt", "Ämtern")} besetzt`),
     step("members", "Mitglieder", activeMembers > 0, !seesMembers ? "Nur mit dem Recht „Mitglieder lesen“ zu sehen" : activeMembers === 0 ? "Noch keine Mitglieder" : count(activeMembers, "Mitglied", "Mitglieder")),
     step("channels", "Kanäle", usedChannels > 0, usedChannels === 0 ? "Noch kein Kanal" : count(usedChannels, "Kanal", "Kanäle")),
-    step("permissions", "Ressorts & Rechte", adjusted > 0, adjusted === 0 ? "Unser Standard gilt" : `${count(adjusted, "Ressort", "Ressorts")} angepasst`),
+    // Keeping our standard is a decision, not something left out: once confirmed, the step is done.
+    step("permissions", "Ressorts & Rechte", adjusted > 0 || keptStandard, adjusted === 0 ? "Unser Standard gilt" : `${count(adjusted, "Ressort", "Ressorts")} angepasst`),
   ];
 
   return {

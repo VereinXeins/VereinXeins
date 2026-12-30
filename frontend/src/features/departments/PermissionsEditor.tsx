@@ -54,37 +54,37 @@ export function PermissionsEditor({ detail, catalog, onClose }: Props) {
   const changed = value.length !== detail.permissions.length || value.some((k) => !detail.permissions.includes(k));
 
   return (
-      <Stack spacing={2.5}>
-        <Typography color="textSecondary">
-          Wer in diesem Ressort ist, darf, was hier angehakt ist. Das gilt auch für Admins: Sie verwalten Konten, Ressorts und Rechte, alles andere dürfen sie nur über ihre Ressorts.
-        </Typography>
-        {standard && (
-          <Stack direction="row" useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
-            <Typography role="status">{differing === 0 ? "Entspricht unserem Standard." : `Weicht in ${differing === 1 ? "einem Recht" : `${differing} Rechten`} von unserem Standard ab.`}</Typography>
-            <Button size="small" disabled={differing === 0} onClick={() => edit(standard)}>
-              Auf Standard zurücksetzen
-            </Button>
-          </Stack>
-        )}
-        <PermissionChecklist catalog={catalog} value={value} onChange={edit} standard={standard} />
-        <ErrorAlert error={save.error} />
-        {latest && <LatestState fields={{ Rechte: names(latest.permissions).join(", ") || "keine" }} />}
-        <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-          {onClose ? (
-            <Button onClick={onClose} disabled={save.isPending}>
-              Abbrechen
-            </Button>
-          ) : (
-            (changed || latest) && (
-              <Button onClick={discard} disabled={save.isPending}>
-                Verwerfen
-              </Button>
-            )
-          )}
-          <Button variant="contained" disabled={!changed && !latest} loading={save.isPending} onClick={() => save.mutate({ path, body: { version, permissions: value } })}>
-            {latest ? "Trotzdem speichern" : "Speichern"}
+    <Stack spacing={2.5}>
+      <Typography color="textSecondary">
+        Wer in diesem Ressort ist, darf, was hier angehakt ist. Das gilt auch für Admins: Sie verwalten Konten, Ressorts und Rechte, alles andere dürfen sie nur über ihre Ressorts.
+      </Typography>
+      {standard && (
+        <Stack direction="row" useFlexGap sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+          <Typography role="status">{differing === 0 ? "Entspricht unserem Standard." : `Weicht in ${differing === 1 ? "einem Recht" : `${differing} Rechten`} von unserem Standard ab.`}</Typography>
+          <Button size="small" disabled={differing === 0} onClick={() => edit(standard)}>
+            Auf Standard zurücksetzen
           </Button>
         </Stack>
+      )}
+      <PermissionChecklist catalog={catalog} value={value} onChange={edit} standard={standard} />
+      <ErrorAlert error={save.error} />
+      {latest && <LatestState fields={{ Rechte: names(latest.permissions).join(", ") || "keine" }} />}
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+        {onClose ? (
+          <Button onClick={onClose} disabled={save.isPending}>
+            Abbrechen
+          </Button>
+        ) : (
+          (changed || latest) && (
+            <Button onClick={discard} disabled={save.isPending}>
+              Verwerfen
+            </Button>
+          )
+        )}
+        <Button variant="contained" disabled={!changed && !latest} loading={save.isPending} onClick={() => save.mutate({ path, body: { version, permissions: value } })}>
+          {latest ? "Trotzdem speichern" : "Speichern"}
+        </Button>
       </Stack>
+    </Stack>
   );
 }

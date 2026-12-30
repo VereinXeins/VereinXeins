@@ -186,7 +186,7 @@ describe("club setup", () => {
       "/api/tenants/t1/departments/youth": { department: departments[1], permissions: youth, people: [] },
     });
 
-    it("comes last, shows what matches our standard and can be skipped", async () => {
+    it("comes last, shows what matches our standard and is done by keeping it", async () => {
       const { saved } = open("/vereine/t1/einrichtung?schritt=rechte", {}, data(["members.read"]));
       expect(await step("Ressorts & Rechte")).toBeInTheDocument();
       expect(screen.getByText("Schritt 5 von 6")).toBeInTheDocument();
@@ -194,9 +194,19 @@ describe("club setup", () => {
       expect(within(list.getByText("Vorstand").closest("li")!).getByText("Entspricht unserem Standard")).toBeInTheDocument();
       expect(within(list.getByText("Festausschuss").closest("li")!).getByText("Eigenes Ressort, 1 Recht")).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole("button", { name: "Vorerst überspringen" }));
+      expect(screen.getByText("Noch offen: Unser Standard gilt")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Standard übernehmen" }));
       expect(await step("Fertig")).toBeInTheDocument();
       expect(saved).toEqual([{ version: 1, skippedSteps: ["permissions"], finished: false }]);
+    });
+
+    it("counts a kept standard as done, with nothing left to catch up on", async () => {
+      open("/vereine/t1/einrichtung?schritt=rechte", { setup: { version: 2, skippedSteps: ["permissions"], finished: false } }, data(["members.read"]));
+      await step("Ressorts & Rechte");
+      expect(await screen.findByText("Erledigt: Unser Standard gilt")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+      await step("Fertig");
+      expect(screen.queryByRole("button", { name: "Ressorts & Rechte nachholen" })).not.toBeInTheDocument();
     });
 
     it("is done once a standard department differs and changes permissions in a dialog", async () => {

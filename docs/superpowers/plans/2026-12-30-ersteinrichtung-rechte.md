@@ -14,12 +14,12 @@ Eigene Festlegungen, noch zu bestätigen:
 
 | Thema | Festlegung |
 | --- | --- |
-| Erledigt | Der Schritt gilt als erledigt, sobald mindestens ein Standardressort vom Standard abweicht. Wem der Standard passt, überspringt den Schritt; das sagt der Text des Schritts. Einen eigenen Merker „angesehen“ gibt es nicht, weil der Stand der Ersteinrichtung überall aus den Daten folgt. |
+| Erledigt | Der Schritt gilt als erledigt, sobald mindestens ein Standardressort vom Standard abweicht. Wem der Standard passt, bestätigt ihn mit „Standard übernehmen“; das wird wie ein übersprungener Schritt gespeichert (`permissions` in `skippedSteps`), zählt bei diesem Schritt aber als erledigt, weil der Standard eine Entscheidung ist und nichts nachzuholen bleibt. Ein eigener Merker ist dafür nicht nötig. |
 | Reihenfolge | Letzter Schritt vor „Fertig“, nach „Kanäle“: Erst kommt, was ein Verein zum Start braucht; Rechte anzupassen ist eine Feineinstellung, für die der Standard meist genügt. |
 | Inhalt | Liste aller Ressorts des Vereins mit „Entspricht unserem Standard“, „Angepasst“ oder, bei eigenen, der Zahl der Rechte. „Rechte ändern“ öffnet den Editor im Dialog. Eigene Ressorts legt man weiter unter „Ressorts & Rechte“ an; der Schritt verlinkt dorthin. |
 | API | `GET …/department-permissions`, nur Admins: je Ressort des Vereins die Rechte (ohne die ausgeschalteter Module), damit Übersicht und Schritt nicht jedes Ressort einzeln laden. |
 | Bestehende Vereine | Ist die Ersteinrichtung abgeschlossen, ändert sich nichts. Ist sie offen, kommt der Schritt als offen dazu. |
-| Migration | `000029` erweitert nur die Prüfung von `tenants.setup_skipped_steps` um `permissions`. Die vorherige Version kennt den Wert nicht, schreibt ihn aber auch nicht und liest die Liste nur durch. |
+| Migration | `000029` erweitert nur die Prüfung von `tenants.setup_skipped_steps` um `permissions`. Die vorherige Version schreibt den Wert nicht. Liefe sie nach einem Rückfall wieder, nachdem ein Verein den Schritt bestätigt hat, lehnte sie dessen nächstes Speichern der Ersteinrichtung ab, weil ihre Oberfläche die ganze Liste zurückschickt; das Deployment rollt aber zurück, bevor die neue Version Anfragen bedient. |
 
 ## Aufgaben
 

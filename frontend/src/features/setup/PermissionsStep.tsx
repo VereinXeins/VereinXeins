@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import type { DepartmentInfo } from "../../api/gen";
 import { listDepartmentPermissionsOptions, listPermissionsOptions } from "../../api/gen/@tanstack/react-query.gen";
+import { ErrorAlert } from "../../shared/ErrorAlert";
 import { useTenant } from "../auth/session";
 import { PermissionsDialog } from "../departments/PermissionsDialog";
 import { matchesStandard } from "../departments/suggestions";
@@ -40,13 +41,14 @@ export function PermissionsStep() {
         </Typography>
         <Typography color="textSecondary">
           Was jemand im Verein darf, hängt an seinen Ressorts. Die zehn Standardressorts bringen unseren Standard mit, zum Beispiel verwaltet der Vorstand Bereiche und liest das Protokoll. Passt das für
-          euch, überspringe den Schritt. Ändern könnt ihr die Rechte jederzeit, auch später unter{" "}
+          euch, übernimm den Standard. Ändern könnt ihr die Rechte jederzeit, auch später unter{" "}
           <Link component={RouterLink} to={`/vereine/${tenantId}/ressorts`}>
             Ressorts & Rechte
           </Link>
           . Dort legt ihr auch eigene Ressorts an.
         </Typography>
       </div>
+      <ErrorAlert error={departments.error} />
       <EntryList
         label="Ressorts"
         entries={departments.list.map((d, i) => ({

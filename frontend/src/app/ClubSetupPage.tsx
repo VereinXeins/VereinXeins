@@ -94,7 +94,7 @@ export function ClubSetupPage() {
     }
     return open ? (
       <Button variant="outlined" size="large" loading={saving.isPending} onClick={() => save({ skippedSteps: [...(tenant.setup?.skippedSteps ?? []), key] }, goNext)}>
-        Vorerst überspringen
+        {key === "permissions" ? "Standard übernehmen" : "Vorerst überspringen"}
       </Button>
     ) : (
       <Button variant="contained" size="large" endIcon={<ArrowForwardIcon />} onClick={goNext}>

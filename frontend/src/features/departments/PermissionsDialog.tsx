@@ -1,6 +1,8 @@
 import BusinessCenterOutlinedIcon from "@mui/icons-material/BusinessCenterOutlined";
+import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import { useQuery } from "@tanstack/react-query";
 
@@ -24,6 +26,11 @@ export function PermissionsDialog({ department, onClose }: { department: Departm
         {(detail.isPending || catalog.isPending) && <CircularProgress />}
         {detail.data && catalog.data && <PermissionsEditor detail={detail.data} catalog={catalog.data} onClose={onClose} />}
       </DialogContent>
+      {!(detail.data && catalog.data) && (
+        <DialogActions>
+          <Button onClick={onClose}>Schließen</Button>
+        </DialogActions>
+      )}
     </Dialog>
   );
 }
