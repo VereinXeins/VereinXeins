@@ -63,6 +63,8 @@ func TestAccountsMustSayWhetherTheyAreAdmins(t *testing.T) {
 	if getUser(admin, berta.Id).Admin {
 		t.Fatal("a role from an old tab made an admin")
 	}
+	admin.expectError(http.StatusBadRequest, "invalid", "POST", "/t/users",
+		map[string]any{"username": "carl@example.org", "displayName": "Carl", "role": "admin", "departments": []string{}, "areaIds": []int64{}})
 }
 
 func TestMigrationTakesAdminsFromTheRole(t *testing.T) {
