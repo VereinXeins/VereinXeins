@@ -62,6 +62,9 @@ function open(page: string, { tasks = [], steps = [], tenants = [ttv, district],
       return { task: tasks.find((t) => t.id === id)!.task, comments: [], steps: [] };
     }
     const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/my-tasks": tasks, "/api/my-process-steps": steps };
+    if (path.endsWith("/task-columns")) {
+      return ["done", "open", "idea", "in_progress", "waiting"].map((status) => ({ status, version: 1, name: `Eigen ${status}` }));
+    }
     return bodies[path] ?? (path.endsWith("/areas") ? areas : []);
   };
   vi.stubGlobal(
@@ -131,6 +134,32 @@ describe("own work across all clubs", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Verschieben nach In Arbeit" }));
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Kreistag"]));
     expect(new URL(requests("PUT")[0]!.url).pathname).toBe("/api/tenants/t2/tasks/Kreistag/status");
+  });
+
+  it("stays sorted by due date and takes cards only as a whole column", async () => {
+    open("/meine-aufgaben", { tasks: [own("Halle", {}, { dueDate: dayFromToday(5) }), own("Netze", {}, { dueDate: dayFromToday(2) }), own("Fest", {}, { status: "in_progress" })] });
+    const dataTransfer = { setData: () => {}, setDragImage: () => {} };
+    const source = await card("Halle");
+    expect(titlesIn("Offen")).toEqual(["Netze", "Halle"]);
+    fireEvent.dragStart(source, { dataTransfer });
+    expect(fireEvent.dragOver(column("Offen"), { dataTransfer })).toBe(true);
+    expect(fireEvent.dragOver(column("In Arbeit"), { dataTransfer })).toBe(false);
+    expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(1);
+    fireEvent.drop(column("In Arbeit"), { dataTransfer });
+    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
+    expect(await requests("PUT")[0]!.json()).toEqual({ status: "in_progress", version: 3 });
+    await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle", "Fest"]));
+    fireEvent.click(screen.getByRole("button", { name: "„Netze“ verschieben" }));
+    expect(screen.queryByRole("menuitem", { name: "Nach oben" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the standard names and order of the columns, which nobody can change here", async () => {
+    open("/meine-aufgaben", { tenants: [club("t1", "TTV", { admin: true }), district], tasks: [own("Halle")] });
+    await card("Halle");
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent).filter((t) => /\d$/.test(t))).toEqual(["Idee 0", "Offen 1", "In Arbeit 0", "Wartet auf 0", "Erledigt 0"]);
+    expect(screen.queryByRole("button", { name: /^Spalte|^Offen$/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "„Halle“ verschieben" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Idee", "In Arbeit", "Wartet auf", "Erledigt"].map((n) => `Verschieben nach ${n}`).concat("Verwerfen"));
   });
 
   const heimspiel = (id: string) => ({ labels: [{ id, name: "Heimspiel" }] });

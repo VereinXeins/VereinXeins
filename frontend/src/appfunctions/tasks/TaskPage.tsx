@@ -22,11 +22,12 @@ import { Panel } from "../../shared/Panel";
 import { CommentsPanel } from "./CommentsPanel";
 import { DueDate } from "./DueDate";
 import { LabelChips } from "./LabelChips";
-import { inChargeLabel, isClosed, isOverdue, priorityLabel, statusLabel } from "./labels";
+import { inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
 import { useTaskSpace } from "./space";
 import { StatusPanel } from "./StatusPanel";
 import { StepsPanel } from "./StepsPanel";
 import { TaskDialog } from "./TaskDialog";
+import { useColumns } from "./useColumns";
 
 export function TaskPage() {
   const { tenantId = "", isPrivate } = useTaskSpace();
@@ -98,6 +99,7 @@ function BackButton({ fallback, label }: { fallback: string; label: string }) {
 
 function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: TaskDetail }) {
   const { isPrivate } = useTaskSpace();
+  const { names } = useColumns();
   return (
     <Panel title="Auf einen Blick">
       <Stack component="dl" spacing={2} sx={{ m: 0 }}>
@@ -124,7 +126,7 @@ function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: T
         <Fact label="Angelegt">
           {createdBy.displayName}, {formatDateTime(createdAt)}
         </Fact>
-        {closedAt && <Fact label={statusLabel[task.status]}>{formatDateTime(closedAt)}</Fact>}
+        {closedAt && <Fact label={names[task.status]}>{formatDateTime(closedAt)}</Fact>}
       </Stack>
     </Panel>
   );

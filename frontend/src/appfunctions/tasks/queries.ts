@@ -1,7 +1,7 @@
 import { mutationOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../../api/errors";
-import { createTask, type MyTask, type Task, type TaskDetail, type TaskInput, type UserRef } from "../../api/gen";
+import { createTask, type MyTask, type Task, type TaskDetail, type TaskInput, type TaskPlace, type UserRef } from "../../api/gen";
 import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTaskLabelsQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { useTaskSpace } from "./space";
 
@@ -31,7 +31,18 @@ export function useReloadLabels() {
     );
 }
 
-// Callbacks for every mutation that answers with the changed task. The tenant comes from the request.
+// The same as the server does: a place or a new status moves the card, everything else leaves it where it is.
+function placed(tasks: Task[], task: Task, place?: TaskPlace): Task[] {
+  const before = tasks.find((t) => t.id === task.id);
+  if (!before || before.version > task.version || (!place && before.status === task.status)) {
+    return tasks;
+  }
+  const others = tasks.filter((t) => t !== before);
+  const above = others.findIndex((t) => t.id === place?.after && t.status === task.status);
+  return others.toSpliced(!place?.after ? 0 : above < 0 ? others.length : above + 1, 0, task);
+}
+
+// Callbacks for every mutation that answers with the changed task. The tenant and the place of the card come from the request.
 export function useTaskUpdates() {
   const queryClient = useQueryClient();
   const reload = (tenantId: string, taskId: string) =>
@@ -42,10 +53,13 @@ export function useTaskUpdates() {
     ]);
 
   return {
-    onSuccess: async (detail: TaskDetail, { path: { tenantId } }: { path: { tenantId: string } }) => {
+    onSuccess: async (detail: TaskDetail, { path: { tenantId }, body }: { path: { tenantId: string }; body?: object }) => {
       // Answers can arrive in a different order than the changes were made. Comments do not raise the version.
       queryClient.setQueryData<TaskDetail>(getTaskQueryKey({ path: { tenantId, taskId: detail.task.id } }), (shown) =>
         shown && (shown.task.version > detail.task.version || (shown.task.version === detail.task.version && shown.comments.length > detail.comments.length)) ? shown : detail,
+      );
+      queryClient.setQueriesData<Task[]>({ queryKey: listTasksQueryKey({ path: { tenantId }, query: { order: "position" } }) }, (tasks) =>
+        tasks && placed(tasks, detail.task, (body as { place?: TaskPlace } | undefined)?.place),
       );
       queryClient.setQueriesData<Task[]>({ queryKey: listTasksQueryKey({ path: { tenantId } }) }, (tasks) =>
         tasks?.map((t) => (t.id === detail.task.id && t.version <= detail.task.version ? detail.task : t)),

@@ -10,13 +10,15 @@ import TextField from "@mui/material/TextField";
 import type { Task, TaskStatus } from "../../api/gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { Panel } from "../../shared/Panel";
-import { isClosed, statusLabel } from "./labels";
+import { isClosed } from "./labels";
 import { useTaskSpace } from "./space";
 import { StatusChip } from "./StatusChip";
+import { useColumns } from "./useColumns";
 import { useMoveTask } from "./useMoveTask";
 
 export function StatusPanel({ task }: { task: Task }) {
   const { tenantId = "" } = useTaskSpace();
+  const { names } = useColumns();
   const { move, isPending, error, dialog } = useMoveTask();
   const pending = isPending(task.id);
   const choose = (status: TaskStatus) => move(task, tenantId, status);
@@ -44,7 +46,7 @@ export function StatusPanel({ task }: { task: Task }) {
         {task.canEdit && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <TextField select size="small" label="Status" value={task.status} disabled={pending} onChange={(e) => choose(e.target.value as TaskStatus)} sx={{ minWidth: 240 }}>
-              {Object.entries(statusLabel).map(([value, label]) => (
+              {Object.entries(names).map(([value, label]) => (
                 <MenuItem key={value} value={value}>
                   {label}
                 </MenuItem>

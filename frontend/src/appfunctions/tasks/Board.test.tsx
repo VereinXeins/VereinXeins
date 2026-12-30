@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { Area, Me, Task, TaskDetail, Tenant, UpdateTaskStatusRequest } from "../../api/gen";
+import type { Area, Me, Task, TaskColumn, TaskColumnInput, TaskColumnOrderInput, TaskDetail, Tenant, UpdateTaskStatusRequest } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { Providers } from "../../app/Providers";
@@ -20,20 +20,39 @@ const task = (title: string, change: Partial<Task> = {}): Task => ({
 });
 const detailOf = (t: Task): TaskDetail => ({ task: t, description: "", createdBy: ada, createdAt: "2026-12-01T10:00:00Z", comments: [], steps: [] });
 
-/** own are the tasks /api/my-tasks names. */
-type Server = { tasks: Task[]; areas: Area[]; own: Task[]; failing: Record<string, { status: number; code: string }> };
+const columnsWith = (...changed: TaskColumn[]): TaskColumn[] =>
+  (["idea", "open", "in_progress", "waiting", "done"] as const).map((status) => changed.find((c) => c.status === status) ?? { status, version: 0 });
+
+/** tasks are in the order of the board, own are those /api/my-tasks names, columns are all five in their order. */
+type Server = { tasks: Task[]; areas: Area[]; own: Task[]; columns: TaskColumn[]; failing: Record<string, { status: number; code: string }> };
 
 function open(search = "", { access = {}, ...given }: Partial<Server> & { access?: Partial<Tenant> } = {}) {
-  const server: Server = { tasks: [task("Halle buchen")], areas: [jugend], own: [], failing: {}, ...given };
+  const server: Server = { tasks: [task("Halle buchen")], areas: [jugend], own: [], columns: columnsWith(), failing: {}, ...given };
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], appFunctions: ["tasks"], ...access };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
 
   const answer = async (request: Request, path: string): Promise<unknown> => {
+    if (request.method === "PUT" && path.startsWith("/task-columns/")) {
+      const { name, version } = (await request.clone().json()) as TaskColumnInput;
+      const column = { status: path.split("/")[2] as TaskColumn["status"], name, version: version + 1 };
+      server.columns = server.columns.map((c) => (c.status === column.status ? column : c));
+      return column;
+    }
+    if (request.method === "PUT" && path === "/task-columns") {
+      const { columns } = (await request.clone().json()) as TaskColumnOrderInput;
+      server.columns = columns.map(({ status, version }) => ({ ...server.columns.find((c) => c.status === status)!, version: version + 1 }));
+      return server.columns;
+    }
     if (request.method === "PUT") {
-      const { status, waitingFor } = (await request.clone().json()) as UpdateTaskStatusRequest;
+      const { status, waitingFor, waitingWhat, place } = (await request.clone().json()) as UpdateTaskStatusRequest;
       const id = decodeURIComponent(path.split("/")[2]!);
-      server.tasks = server.tasks.map((t) => (t.id === id ? { ...t, version: t.version + 1, status, waitingFor } : t));
-      return detailOf(server.tasks.find((t) => t.id === id)!);
+      const before = server.tasks.find((t) => t.id === id)!;
+      const same = before.status === status && before.waitingFor === waitingFor && before.waitingWhat === waitingWhat;
+      const now = { ...before, version: before.version + (same ? 0 : 1), status, waitingFor, waitingWhat };
+      const others = server.tasks.filter((t) => t.id !== id);
+      const above = others.findIndex((t) => t.id === place?.after && t.status === status);
+      server.tasks = place?.after ? others.toSpliced(above < 0 ? others.length : above + 1, 0, now) : [now, ...others];
+      return detailOf(now);
     }
     if (request.method === "POST") {
       const { title, status = "open" } = (await request.clone().json()) as Task;
@@ -41,7 +60,7 @@ function open(search = "", { access = {}, ...given }: Partial<Server> & { access
       server.tasks = [...server.tasks, created];
       return detailOf(created);
     }
-    return { "/api/auth/me": me, "/api/my-tasks": server.own.map((t) => ({ id: t.id, task: t, ownSteps: [] })), "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
+    return { "/api/auth/me": me, "/api/my-tasks": server.own.map((t) => ({ id: t.id, task: t, ownSteps: [] })), "/areas": server.areas, "/tasks": server.tasks, "/task-columns": server.columns, [`/tasks/${encodeURIComponent(server.tasks[0]?.id ?? "")}`]: server.tasks[0] && detailOf(server.tasks[0]) }[path] ?? [];
   };
   vi.stubGlobal(
     "fetch",
@@ -67,6 +86,7 @@ const sent = async (method: string) => requests(method).at(-1)?.clone().json();
 const column = (name: string) => screen.getByRole("region", { name: new RegExp(`^${name} \\d+$`) });
 const card = async (title: string) => (await screen.findByRole("link", { name: title })).closest("li")!;
 const titlesIn = (name: string) => within(column(name)).queryAllByRole("link").map((l) => l.textContent);
+const shownMessage = () => screen.getByRole("status").querySelector<HTMLElement>(".MuiSnackbar-root")!;
 const menuButton = (title: string) => screen.getByRole("button", { name: `„${title}“ verschieben` });
 const chooseIn = async (title: string, item: string) => {
   await card(title);
@@ -76,17 +96,38 @@ const chooseIn = async (title: string, item: string) => {
   entry.focus();
   fireEvent.keyDown(entry, { key: "Enter" });
 };
-const drag = async (title: string, to: string) => {
-  const dataTransfer = { setData: () => {}, setDragImage: () => {}, effectAllowed: "" };
+const dataTransfer = { setData: () => {}, setDragImage: () => {}, effectAllowed: "" };
+/** Starts to drag and stays over the column at that height. */
+const dragTo = async (title: string, to: string, y = 0) => {
   const source = await card(title);
   fireEvent.dragStart(source, { dataTransfer });
   const over = createEvent.dragOver(column(to), { dataTransfer });
+  // jsdom has no DragEvent.
+  Object.defineProperty(over, "clientY", { value: y });
   fireEvent(column(to), over);
-  if (over.defaultPrevented) {
+  return { source, allowed: over.defaultPrevented };
+};
+const drag = async (title: string, to: string, y?: number) => {
+  const { source, allowed } = await dragTo(title, to, y);
+  if (allowed) {
     fireEvent.drop(column(to), { dataTransfer });
   }
   fireEvent.dragEnd(source, { dataTransfer });
 };
+/** Every card is 40 px high, the first one starts at 0, the next one at 50. Columns are 200 px wide and start at 0, 250 and so on. */
+const layOut = () =>
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const at = this.parentElement ? [...this.parentElement.children].indexOf(this) : 0;
+    return new DOMRect(this.tagName === "SECTION" ? at * 250 : 0, this.tagName === "LI" ? at * 50 : 0, 200, 40);
+  });
+const rowsIn = (name: string) => [...column(name).querySelectorAll("li")].map((li) => (li.getAttribute("aria-hidden") ? "gap" : within(li).getByRole("link").textContent));
+const columnMenu = (name: string) => screen.getByRole("button", { name: `Spalte „${name}“ ändern` });
+const chooseForColumn = (name: string, item: string) => {
+  columnMenu(name).focus();
+  fireEvent.click(columnMenu(name));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+};
+const reload = (queryClient: QueryClient) => act(() => queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId: "t1" } }) }));
 const filter = (label: string, option: string) => {
   fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
   fireEvent.click(screen.getByRole("option", { name: option }));
@@ -101,6 +142,7 @@ afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("columns", () => {
@@ -165,7 +207,7 @@ describe("moving", () => {
     open();
     await drag("Halle buchen", "In Arbeit");
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen"]));
-    expect(await sent("PUT")).toEqual({ status: "in_progress", version: 3 });
+    expect(await sent("PUT")).toEqual({ status: "in_progress", version: 3, place: {} });
     expect(requests("PUT")[0]!.url).toContain("/api/tenants/t1/tasks/Halle%20buchen/status");
   });
 
@@ -173,20 +215,6 @@ describe("moving", () => {
     open();
     await drag("Halle buchen", "Offen");
     expect(requests("PUT")).toHaveLength(0);
-  });
-
-  it("shows where a dragged card will land", async () => {
-    open("", { tasks: [task("Halle buchen"), task("Netze", { status: "in_progress" })] });
-    const dataTransfer = { setData: () => {}, setDragImage: () => {} };
-    const source = await card("Halle buchen");
-    fireEvent.dragStart(source, { dataTransfer });
-    fireEvent.dragOver(column("In Arbeit"), { dataTransfer });
-    const [gap, netze] = column("In Arbeit").querySelectorAll("li");
-    expect(gap).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByRole("button", { name: "„Halle buchen“ verschieben" })).not.toBeInTheDocument();
-    expect(netze).toHaveTextContent("Netze");
-    fireEvent.dragEnd(source, { dataTransfer });
-    expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(1);
   });
 
   it("asks who owes something and leaves the card in place when cancelled", async () => {
@@ -205,9 +233,11 @@ describe("moving", () => {
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen"]));
     expect(await sent("PUT")).toEqual({ status: "in_progress", version: 3 });
     // One text for the eyes and for screen readers, so that it is not read twice.
-    const message = screen.getByText("„Halle buchen“ ist jetzt in „In Arbeit“.");
-    expect(message.closest(".MuiSnackbar-root")).toBeVisible();
-    expect(screen.getByRole("status")).toContainElement(message);
+    const message = shownMessage();
+    expect(message).toBeVisible();
+    expect(message).toHaveTextContent(/^„Halle buchen“ ist jetzt in „In Arbeit“\.$/);
+    // Where the card went is not in the part that a narrow window cuts.
+    expect(within(message).getByText("„Halle buchen“")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(menuButton("Halle buchen")).toHaveFocus());
   });
@@ -228,7 +258,7 @@ describe("moving", () => {
     menuButton("Halle buchen").focus();
     fireEvent.click(menuButton("Halle buchen"));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Verschieben nach Idee", "Verschieben nach In Arbeit", "Verschieben nach Wartet auf", "Verschieben nach Erledigt", "Verwerfen",
+      "Nach oben", "Nach unten", "Verschieben nach Idee", "Verschieben nach In Arbeit", "Verschieben nach Wartet auf", "Verschieben nach Erledigt", "Verwerfen",
     ]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Verwerfen" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Verwerfen" }));
@@ -266,7 +296,7 @@ describe("moving", () => {
     await drag("Halle buchen", "In Arbeit");
     expect(await screen.findByRole("alert")).toHaveTextContent("„Halle buchen“ wurde nicht verschoben. Das ging nicht.");
     expect(titlesIn("Offen")).toEqual(["Halle buchen"]);
-    expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false");
+    await waitFor(() => expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false"));
   });
 
   it("does not move a card again while it is on its way, even if another one follows", async () => {
@@ -293,14 +323,12 @@ describe("moving", () => {
 
     act(() => finish["Netze"]!());
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Netze"]));
-    expect(menuButton("Netze")).toHaveAttribute("aria-disabled", "false");
+    await waitFor(() => expect(menuButton("Netze")).toHaveAttribute("aria-disabled", "false"));
     expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "true");
     act(() => finish["Halle buchen"]!());
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen", "Netze"]));
-    expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false");
+    await waitFor(() => expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false"));
   });
-
-  const reload = (queryClient: QueryClient) => act(() => queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId: "t1" } }) }));
 
   it("does not pull the focus back to a card that was left", async () => {
     const { server, queryClient } = open();
@@ -318,10 +346,7 @@ describe("moving", () => {
     ["disappears", []],
   ])("stops dragging when the card %s meanwhile", async (_, now) => {
     const { server, queryClient } = open();
-    const source = await card("Halle buchen");
-    const dataTransfer = { setData: () => {}, setDragImage: () => {} };
-    fireEvent.dragStart(source, { dataTransfer });
-    fireEvent.dragOver(column("In Arbeit"), { dataTransfer });
+    await dragTo("Halle buchen", "In Arbeit");
     expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(1);
     server.tasks = now;
     await reload(queryClient);
@@ -331,6 +356,508 @@ describe("moving", () => {
     await reload(queryClient);
     await waitFor(() => expect(titlesIn("Offen")).toEqual(["Halle buchen"]));
     expect(await card("Halle buchen")).toHaveStyle({ opacity: "1" });
+  });
+});
+
+describe("sorting", () => {
+  const three = [task("A"), task("B"), task("C"), task("D", { status: "in_progress" }), task("E", { status: "in_progress" })];
+
+  it("shows the board in its own order and the list by due date", async () => {
+    open("", { tasks: three });
+    await card("A");
+    const orders = () => requests("GET").filter((r) => r.url.includes("/tasks?")).map((r) => new URL(r.url).searchParams.get("order"));
+    expect(orders()).toEqual(["position"]);
+    fireEvent.click(screen.getByRole("button", { name: "Liste" }));
+    await waitFor(() => expect(orders()).toEqual(["position", null]));
+  });
+
+  it.each([
+    ["C", "Offen", 10, {}, ["C", "A", "B"]],
+    ["C", "Offen", 30, { after: "A" }, ["A", "C", "B"]],
+    ["A", "Offen", 130, { after: "C" }, ["B", "C", "A"]],
+    ["A", "In Arbeit", 10, {}, ["A", "D", "E"]],
+    ["A", "In Arbeit", 30, { after: "D" }, ["D", "A", "E"]],
+    ["A", "In Arbeit", 300, { after: "E" }, ["D", "E", "A"]],
+    ["A", "Idee", 300, {}, ["A"]],
+  ])("puts %s in „%s“ at %i px where it was dropped", async (title, to, y, place, order) => {
+    layOut();
+    open("", { tasks: three });
+    await drag(title, to, y);
+    await waitFor(() => expect(titlesIn(to)).toEqual(order));
+    expect(requests("PUT")).toHaveLength(1);
+    expect(await sent("PUT")).toEqual({ status: { Offen: "open", "In Arbeit": "in_progress", Idee: "idea" }[to], version: 3, place });
+  });
+
+  it.each([30, 70, 110])("sends nothing when a card is dropped at its own place (%i px)", async (y) => {
+    layOut();
+    open("", { tasks: three });
+    const { source, allowed } = await dragTo("B", "Offen", y);
+    expect(allowed).toBe(true);
+    expect(rowsIn("Offen")).toEqual(["A", "B", "C"]);
+    fireEvent.drop(column("Offen"), { dataTransfer });
+    fireEvent.dragEnd(source, { dataTransfer });
+    expect(requests("PUT")).toHaveLength(0);
+  });
+
+  it("shows a gap where the card will land", async () => {
+    layOut();
+    open("", { tasks: three });
+    const { source } = await dragTo("A", "In Arbeit", 30);
+    expect(rowsIn("In Arbeit")).toEqual(["D", "gap", "E"]);
+    expect(screen.queryByRole("button", { name: "„A“ verschieben" })).not.toBeInTheDocument();
+    await dragTo("A", "Offen", 130);
+    expect(rowsIn("In Arbeit")).toEqual(["D", "E"]);
+    expect(rowsIn("Offen")).toEqual(["A", "B", "C", "gap"]);
+    fireEvent.dragEnd(source, { dataTransfer });
+    expect(rowsIn("Offen")).toEqual(["A", "B", "C"]);
+  });
+
+  it("goes by the visible cards while a filter is active", async () => {
+    layOut();
+    const hidden = { responsible: { ...zoe, hasAccess: true } };
+    const { server } = open("?person=2", { tasks: [task("Fremd"), task("A", hidden), task("Auch fremd"), task("B", hidden), task("C", hidden)] });
+    await drag("C", "Offen", 30);
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["A", "C", "B"]));
+    expect(await sent("PUT")).toMatchObject({ place: { after: "A" } });
+    expect(server.tasks.map((t) => t.title)).toEqual(["Fremd", "A", "C", "Auch fremd", "B"]);
+    await drag("B", "Offen", 0);
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["B", "A", "C"]));
+    expect((await sent("PUT")).place).toEqual({});
+  });
+
+  it("shows the card at its new place with the answer and keeps it there when the list is loaded", async () => {
+    layOut();
+    open("", { tasks: three });
+    await card("A");
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let load = () => {};
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if ((input as Request).method === "GET") {
+        await new Promise<void>((resolve) => (load = resolve));
+      }
+      return answer(input, init);
+    });
+    await drag("A", "Offen", 130);
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["B", "C", "A"]));
+    expect(requests("GET").filter((r) => r.url.includes("/tasks?"))).toHaveLength(2);
+    await act(async () => load());
+    expect(titlesIn("Offen")).toEqual(["B", "C", "A"]);
+  });
+
+  it("leaves the card at its old place when saving fails", async () => {
+    layOut();
+    open("", { tasks: three, failing: { "PUT /tasks/A/status": { status: 500, code: "internal" } } });
+    await drag("A", "Offen", 130);
+    expect(await screen.findByRole("alert")).toHaveTextContent("„A“ wurde nicht verschoben. Das ging nicht.");
+    expect(titlesIn("Offen")).toEqual(["A", "B", "C"]);
+  });
+
+  it("keeps what a card waits for and asks nothing while sorting", async () => {
+    layOut();
+    const waiting = { status: "waiting" as const, waitingFor: "Gemeinde", waitingWhat: "Bescheid" };
+    open("", { tasks: [task("A", waiting), task("B", waiting)] });
+    await drag("B", "Wartet auf", 10);
+    await waitFor(() => expect(titlesIn("Wartet auf")).toEqual(["B", "A"]));
+    expect(await sent("PUT")).toEqual({ ...waiting, version: 3, place: {} });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("does not ask about open steps of a finished task while sorting", async () => {
+    layOut();
+    const finished = { status: "done" as const, stepsDone: 1, stepsTotal: 2 };
+    open("", { tasks: [task("A", finished), task("B", finished)] });
+    await drag("A", "Erledigt", 80);
+    await waitFor(() => expect(titlesIn("Erledigt")).toEqual(["B", "A"]));
+  });
+
+  it("puts a card where it was dropped even if it has to ask first", async () => {
+    layOut();
+    open("", { tasks: [task("A"), task("B", { status: "waiting", waitingFor: "Gemeinde" })] });
+    await drag("A", "Wartet auf", 30);
+    fireEvent.change(await screen.findByLabelText(/Auf wen wartest du/), { target: { value: "Verband" } });
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(titlesIn("Wartet auf")).toEqual(["B", "A"]));
+    expect(await sent("PUT")).toEqual({ status: "waiting", waitingFor: "Verband", version: 3, place: { after: "B" } });
+  });
+
+  it("sorts by menu, says the new place and keeps the focus on the card", async () => {
+    open("", { tasks: three });
+    await chooseIn("A", "Nach unten");
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["B", "A", "C"]));
+    expect((await sent("PUT")).place).toEqual({ after: "B" });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("„A“ ist jetzt an Stelle 2 von 3 in „Offen“."));
+    await waitFor(() => expect(menuButton("A")).toHaveFocus());
+
+    await chooseIn("C", "Nach oben");
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["B", "C", "A"]));
+    expect((await sent("PUT")).place).toEqual({ after: "B" });
+    await chooseIn("C", "Nach oben");
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["C", "B", "A"]));
+    expect((await sent("PUT")).place).toEqual({});
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("„C“ ist jetzt an Stelle 1 von 3 in „Offen“."));
+    await waitFor(() => expect(menuButton("C")).toHaveFocus());
+  });
+
+  it("does not offer to go beyond the ends", async () => {
+    open("", { tasks: [task("A"), task("B")] });
+    await card("A");
+    const blocked = (title: string) => {
+      fireEvent.click(menuButton(title));
+      const names = screen.getAllByRole("menuitem").filter((i) => i.getAttribute("aria-disabled") === "true").map((i) => i.textContent);
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      return names;
+    };
+    expect(blocked("A")).toEqual(["Nach oben"]);
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(blocked("B")).toEqual(["Nach unten"]);
+  });
+
+  it("does not announce what others have sorted", async () => {
+    const { server, queryClient } = open("", { tasks: three });
+    await card("A");
+    act(() => menuButton("A").focus());
+    server.tasks = [three[1]!, three[0]!, three[2]!];
+    await reload(queryClient);
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["B", "A", "C"]));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});
+
+describe("column names", () => {
+  const labels = { grants: [granted("youth", "tasks.read", "tasks.create", "tasks.labels")] };
+  const todo: TaskColumn = { status: "open", name: "Zu tun", version: 4 };
+  const field = () => screen.getByRole<HTMLInputElement>("textbox", { name: /^Name der Spalte/ });
+  const edit = async (name: string) => {
+    fireEvent.click(await screen.findByRole("button", { name }));
+    return field();
+  };
+  const press = (key: string) => fireEvent.keyDown(field(), { key });
+
+  it("shows the names of the club on the board", async () => {
+    open("", { tasks: [task("Halle buchen", { status: "idea" })], columns: columnsWith(todo) });
+    await chooseIn("Halle buchen", "Verschieben nach Zu tun");
+    await waitFor(() => expect(titlesIn("Zu tun")).toEqual(["Halle buchen"]));
+    expect(screen.getByRole("status")).toHaveTextContent("„Halle buchen“ ist jetzt in „Zu tun“.");
+    expect(screen.getByRole("button", { name: "Aufgabe hinzufügen in „Zu tun“" })).toBeInTheDocument();
+    expect(screen.queryByText("Offen")).not.toBeInTheDocument();
+  });
+
+  it("shows them in the list, its filter and the task", async () => {
+    const { router } = open("?ansicht=liste", { columns: columnsWith(todo) });
+    expect(within(await screen.findByRole("link", { name: /Halle buchen/ })).getByText("Zu tun")).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Status" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Nicht abgeschlossen", "Idee", "Zu tun", "In Arbeit", "Wartet auf", "Erledigt", "Verworfen", "Alle, auch abgeschlossene"]);
+    fireEvent.click(screen.getByRole("option", { name: "Zu tun" }));
+    await act(() => router.navigate({ to: "/vereine/$tenantId/aufgaben/$taskId", params: { tenantId: "t1", taskId: "Halle buchen" } }));
+    expect(await screen.findByRole("combobox", { name: "Status" })).toHaveTextContent("Zu tun");
+  });
+
+  it("shows them on the tabs of narrow windows", async () => {
+    beNarrow();
+    open("", { columns: columnsWith(todo) });
+    await card("Halle buchen");
+    expect(screen.getByRole("tab", { name: "Zu tun 1" })).toHaveTextContent("1Zu tun");
+    expect(screen.queryByRole("button", { name: "Zu tun" })).not.toBeInTheDocument();
+  });
+
+  it("never shows the standard names first", async () => {
+    open("", { columns: columnsWith(todo) });
+    await screen.findByRole("heading", { level: 1 });
+    const seen = new Set<string>();
+    await waitFor(() => {
+      for (const region of screen.queryAllByRole("heading", { level: 2 })) {
+        seen.add(region.textContent);
+      }
+      expect(titlesIn("Zu tun")).toEqual(["Halle buchen"]);
+    });
+    expect([...seen].filter((t) => t.startsWith("Offen"))).toEqual([]);
+  });
+
+  it("renames a column in place with a click and Enter", async () => {
+    open("", { access: labels });
+    const input = await edit("Offen");
+    expect(input).toHaveFocus();
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(["Offen", 0, 5]);
+    fireEvent.change(input, { target: { value: " Zu tun " } });
+    press("Enter");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Zu tun" })).toHaveFocus());
+    expect(titlesIn("Zu tun")).toEqual(["Halle buchen"]);
+    expect(requests("PUT").map((r) => new URL(r.url).pathname)).toEqual(["/api/tenants/t1/task-columns/open"]);
+    expect(await sent("PUT")).toEqual({ name: "Zu tun", version: 0 });
+
+    fireEvent.change(await edit("Zu tun"), { target: { value: "Demnächst" } });
+    press("Enter");
+    await screen.findByRole("button", { name: "Demnächst" });
+    expect(await sent("PUT")).toEqual({ name: "Demnächst", version: 1 });
+  });
+
+  it("saves when the field is left, without pulling the focus back", async () => {
+    open("", { access: labels });
+    fireEvent.change(await edit("Offen"), { target: { value: "Zu tun" } });
+    act(() => screen.getByRole("link", { name: "Halle buchen" }).focus());
+    await screen.findByRole("button", { name: "Zu tun" });
+    expect(requests("PUT")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Halle buchen" })).toHaveFocus();
+  });
+
+  it("keeps the name with Escape and sends nothing if it is the same", async () => {
+    open("", { access: labels });
+    fireEvent.change(await edit("Offen"), { target: { value: "Zu tun" } });
+    press("Escape");
+    expect(screen.getByRole("button", { name: "Offen" })).toHaveFocus();
+    await edit("Offen");
+    press("Enter");
+    expect(screen.getByRole("button", { name: "Offen" })).toHaveFocus();
+    fireEvent.change(await edit("Offen"), { target: { value: "  " } });
+    press("Enter");
+    expect(screen.getByRole("button", { name: "Offen" })).toHaveFocus();
+    expect(requests("PUT")).toHaveLength(0);
+  });
+
+  it("returns to the standard name when it is emptied", async () => {
+    open("", { access: labels, columns: columnsWith(todo) });
+    fireEvent.change(await edit("Zu tun"), { target: { value: "" } });
+    expect(field()).toHaveAttribute("placeholder", "Offen");
+    press("Enter");
+    await screen.findByRole("button", { name: "Offen" });
+    expect(await sent("PUT")).toEqual({ name: "Offen", version: 4 });
+  });
+
+  it("says that somebody else was faster and replaces the name only on purpose", async () => {
+    const { server } = open("", { access: labels, columns: columnsWith(todo), failing: { "PUT /task-columns/open": { status: 409, code: "outdated" } } });
+    fireEvent.change(await edit("Zu tun"), { target: { value: "Anstehend" } });
+    server.columns = columnsWith({ ...todo, name: "Demnächst", version: 5 });
+    press("Enter");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Inzwischen heißt die Spalte „Demnächst“.");
+    expect(field()).toHaveValue("Anstehend");
+    server.failing = {};
+    press("Enter");
+    await screen.findByRole("button", { name: "Anstehend" });
+    expect(await sent("PUT")).toEqual({ name: "Anstehend", version: 5 });
+  });
+
+  it("keeps the name of the other one when the field is left after a conflict", async () => {
+    const { server } = open("", { access: labels, columns: columnsWith(todo), failing: { "PUT /task-columns/open": { status: 409, code: "outdated" } } });
+    fireEvent.change(await edit("Zu tun"), { target: { value: "Anstehend" } });
+    server.columns = columnsWith({ ...todo, name: "Demnächst", version: 5 });
+    press("Enter");
+    await screen.findByRole("alert");
+    act(() => field().blur());
+    expect(screen.getByRole("button", { name: "Demnächst" })).toBeInTheDocument();
+    expect(requests("PUT")).toHaveLength(1);
+  });
+
+  it("keeps the typed name when saving fails", async () => {
+    open("", { access: labels, failing: { "PUT /task-columns/open": { status: 500, code: "internal" } } });
+    fireEvent.change(await edit("Offen"), { target: { value: "Zu tun" } });
+    press("Enter");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nicht gespeichert. Das ging nicht.");
+    expect(field()).toHaveValue("Zu tun");
+  });
+
+  it.each([
+    ["Offen", ""],
+    ["Wartet auf", /Nur der Name ändert sich.*auf wen/],
+    ["Erledigt", "Nur der Name ändert sich. Karten hier gelten weiter als erledigt."],
+  ])("explains while renaming „%s“ what stays", async (name, hint) => {
+    open("", { access: labels });
+    expect(await edit(name)).toHaveAccessibleDescription(hint);
+  });
+
+  it("offers it only to who may manage labels", async () => {
+    open();
+    await card("Halle buchen");
+    expect(screen.getByRole("heading", { name: "Offen 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Offen" })).not.toBeInTheDocument();
+  });
+
+  it("renames the shown column in narrow windows by its menu", async () => {
+    beNarrow();
+    open("", { access: labels });
+    await card("Halle buchen");
+    expect(screen.queryByRole("button", { name: "Offen" })).not.toBeInTheDocument();
+    chooseForColumn("Offen", "Umbenennen");
+    expect(field()).toHaveFocus();
+    fireEvent.change(field(), { target: { value: "Zu tun" } });
+    press("Enter");
+    expect(await screen.findByRole("tab", { name: "Zu tun 1" })).toHaveAttribute("aria-selected", "true");
+    expect(columnMenu("Zu tun")).toHaveFocus();
+    fireEvent.click(screen.getByRole("tab", { name: "Idee 0" }));
+    await waitFor(() => expect(columnMenu("Idee")).toBeInTheDocument());
+  });
+});
+
+describe("order of the columns", () => {
+  const access = { grants: [granted("youth", "tasks.read", "tasks.create", "tasks.labels")] };
+  const standard = ["Idee", "Offen", "In Arbeit", "Wartet auf", "Erledigt"];
+  const shuffled = ["done", "open", "idea", "in_progress", "waiting"].map((status) => columnsWith().find((c) => c.status === status)!);
+  const surface = () => column("Offen").closest("section")!.parentElement!;
+  /** A gap has no heading. */
+  const shown = () => [...surface().children].map((c) => c.querySelector("h2")?.firstChild?.textContent ?? "gap");
+  const head = (name: string) => screen.getByRole("heading", { name: new RegExp(`^${name} \\d+$`) }).closest<HTMLElement>("[draggable]");
+  const overAt = (target: Element, x: number) => {
+    const over = createEvent.dragOver(target, { dataTransfer });
+    Object.defineProperty(over, "clientX", { value: x });
+    fireEvent(target, over);
+    return over.defaultPrevented;
+  };
+  const dragColumn = async (name: string, x: number) => {
+    await card("Halle buchen");
+    const source = head(name)!;
+    fireEvent.dragStart(source, { dataTransfer });
+    overAt(column("Erledigt"), x);
+    return () => {
+      fireEvent.drop(column("Erledigt"), { dataTransfer });
+      fireEvent.dragEnd(source, { dataTransfer });
+    };
+  };
+
+  it.each([
+    ["In Arbeit", 10, ["In Arbeit", "Idee", "Offen", "Wartet auf", "Erledigt"]],
+    ["Idee", 620, ["Offen", "In Arbeit", "Idee", "Wartet auf", "Erledigt"]],
+    ["Offen", 1500, ["Idee", "In Arbeit", "Wartet auf", "Erledigt", "Offen"]],
+  ])("puts „%s“ where its header was dropped (%i px)", async (name, x, order) => {
+    layOut();
+    open("", { access });
+    const drop = await dragColumn(name, x);
+    drop();
+    expect(shown()).toEqual(order);
+    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
+    expect(new URL(requests("PUT")[0]!.url).pathname).toBe("/api/tenants/t1/task-columns");
+    const keys = { Idee: "idea", Offen: "open", "In Arbeit": "in_progress", "Wartet auf": "waiting", Erledigt: "done" } as Record<string, string>;
+    expect(await sent("PUT")).toEqual({ columns: order.map((n) => ({ status: keys[n], version: 0 })) });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`Die Spalte „${name}“ ist jetzt an Stelle ${order.indexOf(name) + 1} von 5.`));
+    expect(shown()).toEqual(order);
+  });
+
+  it("shows a gap where the column will land", async () => {
+    layOut();
+    open("", { access });
+    const drop = await dragColumn("Idee", 620);
+    expect(shown()).toEqual(["Idee", "Offen", "In Arbeit", "gap", "Wartet auf", "Erledigt"]);
+    expect(column("Offen").querySelector("li[aria-hidden=true]")).toBeNull();
+    drop();
+    expect(shown()).not.toContain("gap");
+  });
+
+  it.each([200, 340, 500])("sends nothing when a column is dropped at its own place (%i px)", async (x) => {
+    layOut();
+    open("", { access });
+    const drop = await dragColumn("Offen", x);
+    expect(shown()).toEqual(standard);
+    drop();
+    expect(shown()).toEqual(standard);
+    expect(requests("PUT")).toHaveLength(0);
+  });
+
+  it("never mixes up columns and cards", async () => {
+    layOut();
+    open("", { access });
+    const source = await card("Halle buchen");
+    fireEvent.dragStart(source, { dataTransfer });
+    expect(overAt(surface(), 600)).toBe(false);
+    expect(shown()).toEqual(standard);
+    fireEvent.drop(surface(), { dataTransfer });
+    fireEvent.dragEnd(source, { dataTransfer });
+    expect(requests("PUT")).toHaveLength(0);
+
+    // The header belongs to its column.
+    fireEvent.dragStart(source, { dataTransfer });
+    expect(overAt(head("In Arbeit")!, 600)).toBe(true);
+    expect(shown()).toEqual(standard);
+    fireEvent.drop(head("In Arbeit")!, { dataTransfer });
+    fireEvent.dragEnd(source, { dataTransfer });
+    await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen"]));
+    expect(requests("PUT").map((r) => new URL(r.url).pathname)).toEqual(["/api/tenants/t1/tasks/Halle%20buchen/status"]);
+  });
+
+  it("moves by menu, says the new place and keeps the focus", async () => {
+    open("", { access });
+    await card("Halle buchen");
+    chooseForColumn("Offen", "Nach links");
+    expect(shown()).toEqual(["Offen", "Idee", "In Arbeit", "Wartet auf", "Erledigt"]);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Die Spalte „Offen“ ist jetzt an Stelle 1 von 5."));
+    await waitFor(() => expect(columnMenu("Offen")).toHaveFocus());
+
+    chooseForColumn("Offen", "Nach rechts");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Die Spalte „Offen“ ist jetzt an Stelle 2 von 5."));
+    expect(shown()).toEqual(standard);
+    expect((await sent("PUT")).columns.map((c: TaskColumn) => c.version)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it("does not offer to go beyond the ends", async () => {
+    open("", { access });
+    await card("Halle buchen");
+    for (const [name, blocked] of [["Idee", "Nach links"], ["Erledigt", "Nach rechts"]] as const) {
+      fireEvent.click(columnMenu(name));
+      expect(screen.getAllByRole("menuitem").filter((i) => i.getAttribute("aria-disabled") === "true").map((i) => i.textContent)).toEqual([blocked]);
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    }
+  });
+
+  it("goes back and says why when somebody else was faster", async () => {
+    const { server } = open("", { access, failing: { "PUT /task-columns": { status: 409, code: "outdated" } } });
+    await card("Halle buchen");
+    server.columns = shuffled;
+    chooseForColumn("Offen", "Nach links");
+    expect(shown()[0]).toBe("Offen");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Die Spalte „Offen“ wurde nicht verschoben. Jemand anderes hat die Spalten inzwischen geändert.");
+    await waitFor(() => expect(shown()).toEqual(["Erledigt", "Offen", "Idee", "In Arbeit", "Wartet auf"]));
+  });
+
+  it("goes back when saving fails", async () => {
+    open("", { access, failing: { "PUT /task-columns": { status: 500, code: "internal" } } });
+    await card("Halle buchen");
+    chooseForColumn("Offen", "Nach rechts");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Die Spalte „Offen“ wurde nicht verschoben. Das ging nicht.");
+    expect(shown()).toEqual(standard);
+  });
+
+  it("offers neither menu nor dragging without the right", async () => {
+    open();
+    await card("Halle buchen");
+    expect(screen.queryByRole("button", { name: /^Spalte/ })).not.toBeInTheDocument();
+    expect(head("Offen")?.draggable ?? false).toBe(false);
+  });
+
+  it("does not drag the column while its name is being typed", async () => {
+    open("", { access });
+    await card("Halle buchen");
+    expect(head("Offen")).toHaveAttribute("draggable", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Offen" }));
+    expect(screen.getByRole("textbox").closest("[draggable=true]")).toBeNull();
+  });
+
+  it("is the same in the menu of a card, the filter of the list and the status of a task", async () => {
+    const { router } = open("", { columns: shuffled });
+    await card("Halle buchen");
+    expect(shown()).toEqual(["Erledigt", "Offen", "Idee", "In Arbeit", "Wartet auf"]);
+    fireEvent.click(menuButton("Halle buchen"));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent).filter((t) => t.startsWith("Verschieben"))).toEqual(["Erledigt", "Idee", "In Arbeit", "Wartet auf"].map((n) => `Verschieben nach ${n}`));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Liste" }));
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Status" }));
+    const inOrder = ["Erledigt", "Offen", "Idee", "In Arbeit", "Wartet auf", "Verworfen"];
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Nicht abgeschlossen", ...inOrder, "Alle, auch abgeschlossene"]);
+    fireEvent.click(screen.getByRole("option", { name: "Offen" }));
+    await act(() => router.navigate({ to: "/vereine/$tenantId/aufgaben/$taskId", params: { tenantId: "t1", taskId: "Halle buchen" } }));
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Status" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(inOrder);
+  });
+
+  it("is the same on the tabs, where the menu belongs to the shown column", async () => {
+    beNarrow();
+    open("", { access, columns: shuffled });
+    await card("Halle buchen");
+    const tabs = () => screen.getAllByRole("tab").map((t) => t.textContent.slice(1));
+    expect(tabs()).toEqual(["Erledigt", "Offen", "Idee", "In Arbeit", "Wartet auf"]);
+    chooseForColumn("Offen", "Nach rechts");
+    expect(tabs()).toEqual(["Erledigt", "Idee", "Offen", "In Arbeit", "Wartet auf"]);
+    expect(screen.getByRole("tab", { name: "Offen 1" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(columnMenu("Offen")).toHaveFocus());
   });
 });
 
@@ -429,7 +956,9 @@ describe("narrow windows", () => {
     open("?spalte=idea", { tasks: [task("Sommerfest", { status: "idea" })] });
     await chooseIn("Sommerfest", "Verschieben nach Offen");
     await waitFor(() => expect(screen.queryByRole("link", { name: "Sommerfest" })).not.toBeInTheDocument());
-    expect(screen.getByText("„Sommerfest“ ist jetzt in „Offen“.").closest(".MuiSnackbar-root")).toBeVisible();
+    const message = shownMessage();
+    expect(message).toBeVisible();
+    expect(message).toHaveTextContent("„Sommerfest“ ist jetzt in „Offen“.");
     expect(screen.getByRole("tab", { name: "Offen 1" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Idee 0" })).toHaveFocus();
   });
@@ -540,6 +1069,6 @@ it("hides loaded cards as soon as access is refused", async () => {
   const { server, queryClient } = open();
   await card("Halle buchen");
   server.failing["GET /tasks"] = { status: 404, code: "not_found" };
-  await act(() => queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId: "t1" } }) }));
+  await reload(queryClient);
   await waitFor(() => expect(screen.queryByText("Halle buchen")).not.toBeInTheDocument());
 });

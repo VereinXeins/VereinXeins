@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { Me, Task, TaskDetail, TaskInput, TaskLabel, Tenant } from "../../api/gen";
+import type { Me, Task, TaskColumn, TaskColumnInput, TaskColumnOrderInput, TaskDetail, TaskInput, TaskLabel, Tenant } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
@@ -21,7 +21,7 @@ const detailOf = (t: Task): TaskDetail => ({
 type Options = { space?: boolean; tasks?: Task[]; path?: string; failing?: Record<string, { status: number; code: string }> };
 
 function open({ space = true, tasks = [], path = "/privat", failing = {} }: Options = {}) {
-  const server = { space, tasks, labels: [] as TaskLabel[], failing };
+  const server = { space, tasks, labels: [] as TaskLabel[], columns: (["idea", "open", "in_progress", "waiting", "done"] as const).map((status): TaskColumn => ({ status, version: 0 })), failing };
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth")], appFunctions: [] };
   const me = (): Me => ({ user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant, { ...tenant, id: "t2", name: "Bezirk" }], privateTenantId: server.space ? "p1" : undefined });
 
@@ -41,6 +41,16 @@ function open({ space = true, tasks = [], path = "/privat", failing = {} }: Opti
       server.tasks = [...server.tasks, created];
       return detailOf(created);
     }
+    if (request.method === "PUT" && url === "/api/tenants/p1/task-columns") {
+      server.columns = ((await request.clone().json()) as TaskColumnOrderInput).columns.map(({ status, version }) => ({ status, version: version + 1 }));
+      return server.columns;
+    }
+    if (request.method === "PUT" && url === "/api/tenants/p1/task-columns/open") {
+      const { name, version } = (await request.clone().json()) as TaskColumnInput;
+      server.columns = server.columns.map((c) => (c.status === "open" ? { ...c, name, version: version + 1 } : c));
+      return server.columns.find((c) => c.status === "open");
+    }
+    if (url === "/api/tenants/p1/task-columns") return server.columns;
     if (url === "/api/auth/me") return me();
     if (url === "/api/tenants/p1/tasks") return server.tasks;
     if (url === "/api/tenants/p1/task-labels") return server.labels;
@@ -126,6 +136,29 @@ it("creates the space with the first label", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Anlegen" }));
   expect(await within(dialog).findByText("Haus")).toBeInTheDocument();
   expect(posted()).toEqual(["/api/private-space", "/api/tenants/p1/task-labels"]);
+});
+
+const changed = () => calls().filter((r) => r.method !== "GET").map((r) => new URL(r.url).pathname);
+
+it("creates the space with the first name of a column", async () => {
+  open({ space: false });
+  fireEvent.click(await screen.findByRole("button", { name: "Offen" }));
+  const field = screen.getByRole("textbox", { name: /^Name der Spalte/ });
+  fireEvent.change(field, { target: { value: "Diese Woche" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+  expect(await screen.findByRole("button", { name: "Diese Woche" })).toBeInTheDocument();
+  expect(changed()).toEqual(["/api/private-space", "/api/tenants/p1/task-columns/open"]);
+});
+
+it("creates the space when the columns are arranged first", async () => {
+  open({ space: false });
+  fireEvent.click(await screen.findByRole("button", { name: "Spalte „Offen“ ändern" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Nach links" }));
+  const names = () => screen.getAllByRole("region").map((r) => r.getAttribute("data-scroll-restoration-id"));
+  expect(names().slice(0, 2)).toEqual(["board-open", "board-idea"]);
+  expect(await screen.findByText("Die Spalte „Offen“ ist jetzt an Stelle 1 von 5.")).toBeInTheDocument();
+  expect(changed()).toEqual(["/api/private-space", "/api/tenants/p1/task-columns"]);
+  expect(names().slice(0, 2)).toEqual(["board-open", "board-idea"]);
 });
 
 it("leaves out what only makes sense among several people", async () => {

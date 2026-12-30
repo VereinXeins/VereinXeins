@@ -16,7 +16,7 @@ export type TaskSpace = {
   ensure: () => Promise<string>;
 };
 
-const TaskSpaceContext = createContext<TaskSpace | undefined>(undefined);
+export const TaskSpaceContext = createContext<TaskSpace | undefined>(undefined);
 
 export const TaskSpaceProvider = TaskSpaceContext.Provider;
 

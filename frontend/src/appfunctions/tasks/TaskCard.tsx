@@ -23,9 +23,9 @@ import { formatDate, formatShortDay } from "../../shared/format";
 import { screenReaderOnly } from "../../shared/screenReaderOnly";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { isUnassigned } from "./access";
-import { columns } from "./columns";
 import { LabelChips } from "./LabelChips";
-import { dueLabel, inChargeLabel, isClosed, isOverdue, priorityLabel, statusLabel } from "./labels";
+import { dueLabel, inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
+import { useColumns } from "./useColumns";
 
 type Props = {
   task: Task;
@@ -36,6 +36,8 @@ type Props = {
   solo?: boolean;
   /** Left out for people who may not edit the task. */
   onMove?: (to: TaskStatus) => void;
+  /** Where cards have an order of their own. up and down are left out at the ends. */
+  sort?: { up?: () => void; down?: () => void };
   /** Where cards of several clubs share a board. */
   club?: string;
   /** Further badges, next to the due date. */
@@ -44,7 +46,7 @@ type Props = {
   children?: ReactNode;
 };
 
-export function TaskCard({ task: t, to, pending = false, solo = false, onMove, club, badges, children }: Props) {
+export function TaskCard({ task: t, to, pending = false, solo = false, onMove, sort, club, badges, children }: Props) {
   const link = useRef<HTMLAnchorElement>(null);
   const closed = isClosed(t.status);
   // The avatars name the people, so only the office or what is missing has to be written out.
@@ -83,7 +85,7 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove, c
           {t.title}
         </Typography>
       </Box>
-      {onMove && <MoveMenu task={t} disabled={pending} onMove={onMove} />}
+      {onMove && <MoveMenu task={t} disabled={pending} onMove={onMove} sort={sort} />}
       <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5, mt: 0.75 }}>
         {t.dueDate && <DueBadge dueDate={t.dueDate} status={t.status} />}
         {badges}
@@ -165,11 +167,12 @@ function Person({ person: { displayName, hasAccess }, deputy = false }: { person
   );
 }
 
-function MoveMenu({ task, disabled, onMove }: { task: Task; disabled: boolean; onMove: (to: TaskStatus) => void }) {
+function MoveMenu({ task, disabled, onMove, sort }: Required<Pick<Props, "task" | "onMove">> & Pick<Props, "sort"> & { disabled: boolean }) {
+  const { order, names } = useColumns();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const choose = (to: TaskStatus) => {
+  const choose = (act?: () => void) => () => {
     setAnchor(null);
-    onMove(to);
+    act?.();
   };
   return (
     <>
@@ -199,15 +202,24 @@ function MoveMenu({ task, disabled, onMove }: { task: Task; disabled: boolean; o
         <MoreHorizIcon fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-        {columns
+        {sort && [
+          <MenuItem key="up" disabled={!sort.up} onClick={choose(sort.up)}>
+            Nach oben
+          </MenuItem>,
+          <MenuItem key="down" disabled={!sort.down} onClick={choose(sort.down)}>
+            Nach unten
+          </MenuItem>,
+          <Divider key="divider" />,
+        ]}
+        {order
           .filter((c) => c !== task.status)
           .map((c) => (
-            <MenuItem key={c} onClick={() => choose(c)}>
-              Verschieben nach {statusLabel[c]}
+            <MenuItem key={c} onClick={choose(() => onMove(c))}>
+              Verschieben nach {names[c]}
             </MenuItem>
           ))}
         <Divider />
-        <MenuItem onClick={() => choose("discarded")}>Verwerfen</MenuItem>
+        <MenuItem onClick={choose(() => onMove("discarded"))}>Verwerfen</MenuItem>
       </Menu>
     </>
   );

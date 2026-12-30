@@ -19,6 +19,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { Area, Task, TaskLabel, TaskLabelRef } from "../../api/gen";
 import { useMe } from "../../features/auth/session";
 import { dueFilterLabel, finishedDays, noFilters, statusFilterLabel, type TaskFilters } from "./filters";
+import { useColumns } from "./useColumns";
 
 const ANY = "";
 
@@ -36,6 +37,7 @@ type Props = {
 
 export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels, solo = false }: Props) {
   const me = useMe();
+  const { names } = useColumns();
   const isList = filters.ansicht === "liste";
   const onlyMine = filters.person === me.user.id;
   const active = [filters.bereich, !onlyMine && filters.person, isList && filters.status, filters.frist, filters.label].filter(Boolean).length;
@@ -84,7 +86,7 @@ export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels, s
     >
       {!solo && select("Bereich", "bereich", "Alle Bereiche", areas.map((a) => [a.id, a.active ? a.name : `${a.name} (deaktiviert)`]))}
       {!solo && select("Zuständig", "person", "Alle Personen", [["niemand", "Niemand zuständig"], ...people])}
-      {isList && select("Status", "status", "Nicht abgeschlossen", Object.entries(statusFilterLabel))}
+      {isList && select("Status", "status", "Nicht abgeschlossen", Object.entries({ ...names, all: statusFilterLabel.all }))}
       {select("Frist", "frist", "Jede Frist", Object.entries(dueFilterLabel))}
       <LabelSelect labels={labels} value={filters.label} onChange={(label) => onChange({ label })} />
     </FilterFrame>

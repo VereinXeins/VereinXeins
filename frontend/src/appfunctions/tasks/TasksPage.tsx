@@ -8,7 +8,7 @@ import { createLink, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
-import type { Area, Task } from "../../api/gen";
+import type { Area, Task, TaskPlace } from "../../api/gen";
 import { listAreasOptions, listMyTasksOptions, listTaskLabelsOptions, listTasksOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
 import { dayFromToday } from "../../shared/calendarDay";
@@ -27,6 +27,7 @@ import { useTaskSpace } from "./space";
 import { TaskCard } from "./TaskCard";
 import { TaskDialog } from "./TaskDialog";
 import { TaskList } from "./TaskList";
+import { useColumns } from "./useColumns";
 import { useMoveTask } from "./useMoveTask";
 
 const TextLink = createLink(MuiLink);
@@ -62,8 +63,10 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
   const labels = dataWhileAllowed(labelQuery) ?? [];
   // The list reaches back without a limit.
   const closedSince = !isList ? dayFromToday(-finishedDays) : needsClosed(filters) ? "1970-01-01" : undefined;
-  const query = useQuery({ ...listTasksOptions({ path, query: isList ? { includeClosed: needsClosed(filters) } : { closedSince } }), enabled });
-  const tasks = dataWhileAllowed(query) ?? (isNew ? [] : undefined);
+  const query = useQuery({ ...listTasksOptions({ path, query: isList ? { includeClosed: needsClosed(filters) } : { closedSince, order: "position" } }), enabled });
+  const columns = useColumns();
+  // Otherwise the standard names would show up for a moment.
+  const tasks = isNew || !columns.isLoading ? (dataWhileAllowed(query) ?? (isNew ? [] : undefined)) : undefined;
   const onlyMine = !isPrivate && filters.person === me.user.id;
   const mine = useQuery({ ...listMyTasksOptions({ query: { closedSince } }), enabled: enabled && onlyMine });
   const own = onlyMine ? new Set(mine.data?.map((t) => t.id)) : undefined;
@@ -86,13 +89,13 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
       }
     >
       {notice}
-      <ErrorAlert error={query.error ?? labelQuery.error ?? areas.error ?? (onlyMine && mine.error)} />
+      <ErrorAlert error={query.error ?? columns.error ?? labelQuery.error ?? areas.error ?? (onlyMine && mine.error)} />
       {areas.data?.length === 0 ? (
         <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
       ) : (
         <>
           <FilterBar tasks={tasks ?? []} areas={areas.data ?? []} labels={labels} filters={shown} solo={isPrivate} onChange={onChange} onLabels={canManageLabels ? () => setManagingLabels(true) : undefined} />
-          {((!tasks && query.isPending) || (isList && mine.isLoading)) && <CircularProgress />}
+          {((!tasks && (query.isPending || columns.isLoading)) || (isList && mine.isLoading)) && <CircularProgress />}
           {tasks && !isList && <BoardView tasks={tasks} areas={activeAreas} filters={shown} own={own} onChange={onChange} />}
           {tasks && isList && !mine.isLoading && <ListView tasks={tasks} filters={shown} own={own} onChange={onChange} />}
         </>
@@ -110,19 +113,35 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
   const [movedOwn, setMovedOwn] = useState<string[]>([]);
   const matching = (all: Task[]) => filterTasks(all, { ...filters, status: "all" }, own && new Set([...own, ...movedOwn]));
 
-  const items = matching(tasks).flatMap((t): BoardItem[] => {
-    const onMove = t.canEdit
-      ? (to: Task["status"]) => {
-          if (own) {
-            setMovedOwn([...movedOwn, t.id]);
-          }
-          move(t, tenantId, to);
-        }
-      : undefined;
+  const cards = matching(tasks);
+  const items = cards.flatMap((t): BoardItem[] => {
+    if (!isColumn(t.status)) {
+      return [];
+    }
+    const onMove = (to: Task["status"], place?: TaskPlace) => {
+      if (own) {
+        setMovedOwn([...movedOwn, t.id]);
+      }
+      move(t, tenantId, to, place);
+    };
     const pending = isPending(t.id);
-    return isColumn(t.status)
-      ? [{ key: t.id, title: t.title, column: t.status, onMove: pending ? undefined : onMove, card: <TaskCard task={t} to={taskPath(t.id)} pending={pending} solo={isPrivate} onMove={onMove} /> }]
-      : [];
+    const column = cards.filter((other) => other.status === t.status);
+    const at = column.indexOf(t);
+    const next = column[at + 1];
+    const sort = {
+      up: at > 0 ? () => onMove(t.status, { after: column[at - 2]?.id }) : undefined,
+      down: next && (() => onMove(t.status, { after: next.id })),
+    };
+    return [
+      {
+        key: t.id,
+        title: t.title,
+        column: t.status,
+        pending,
+        onMove: t.canEdit && !pending ? (to, after) => onMove(to, { after }) : undefined,
+        card: <TaskCard task={t} to={taskPath(t.id)} pending={pending} solo={isPrivate} onMove={t.canEdit ? (to) => onMove(to) : undefined} sort={sort} />,
+      },
+    ];
   });
 
   const below = (column: Column) => {
@@ -143,7 +162,7 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
   return (
     <>
       <ErrorAlert error={error} />
-      <Board items={items} column={filters.spalte ?? "open"} onColumn={(spalte) => onChange({ spalte })} quickAdd={below} />
+      <Board sortable items={items} column={filters.spalte ?? "open"} onColumn={(spalte) => onChange({ spalte })} quickAdd={below} />
       {dialog}
     </>
   );

@@ -10,31 +10,33 @@ import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import type { Task, TaskDetail } from "../../api/gen";
+import type { Task, TaskDetail, TaskPlace } from "../../api/gen";
 import { getTaskOptions, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
 import type { AskedStatus } from "./columns";
-import { statusLabel } from "./labels";
 import { useTaskUpdates } from "./queries";
+import { useColumns } from "./useColumns";
 
+// Without a title it is the name of the column.
 const texts = {
-  waiting: { title: "Wartet auf", subtitle: "Wer muss zuerst etwas liefern?", action: "Speichern" },
+  waiting: { title: undefined, subtitle: "Wer muss zuerst etwas liefern?", action: "Speichern" },
   done: { title: "Aufgabe abschließen?", subtitle: undefined, action: "Trotzdem abschließen" },
   discarded: { title: "Aufgabe verwerfen?", subtitle: undefined, action: "Verwerfen" },
 };
 
-type Props = { task: Task; tenantId: string; status: AskedStatus; onClose: () => void };
+type Props = { task: Task; tenantId: string; status: AskedStatus; place?: TaskPlace; onClose: () => void };
 
-export function StatusDialog({ task: current, tenantId, status, onClose }: Props) {
+export function StatusDialog({ task: current, tenantId, status, place, onClose }: Props) {
   const queryClient = useQueryClient();
   // The version sent has to belong to what the dialog started with, not to what a refetch has loaded since.
   const [task] = useState(current);
   const [waitingFor, setWaitingFor] = useState(task.waitingFor ?? "");
   const [waitingWhat, setWaitingWhat] = useState(task.waitingWhat ?? "");
   const updates = useTaskUpdates();
+  const { names } = useColumns();
   const path = { tenantId, taskId: task.id };
   const { version, latest, onError } = useEditBase<Task>(task, async () => (await queryClient.fetchQuery(getTaskOptions({ path }))).task);
   const update = useMutation({
@@ -50,11 +52,11 @@ export function StatusDialog({ task: current, tenantId, status, onClose }: Props
   });
   const { stepsTotal, stepsDone } = latest ?? task;
   const openSteps = stepsTotal - stepsDone;
-  const { title, subtitle, action } = texts[status];
+  const { title = names[status], subtitle, action } = texts[status];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    update.mutate({ path, body: { version, status, ...(status === "waiting" && { waitingFor, waitingWhat: waitingWhat || undefined }) } });
+    update.mutate({ path, body: { version, status, place, ...(status === "waiting" && { waitingFor, waitingWhat: waitingWhat || undefined }) } });
   };
 
   return (
@@ -64,7 +66,7 @@ export function StatusDialog({ task: current, tenantId, status, onClose }: Props
         <DialogContent inert={update.isPending}>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={update.error} />
-            {latest && <LatestState fields={{ Status: statusLabel[latest.status], "Wartet auf": latest.waitingFor, "Es fehlt": latest.waitingWhat }} />}
+            {latest && <LatestState fields={{ Status: names[latest.status], "Wartet auf": latest.waitingFor, "Es fehlt": latest.waitingWhat }} />}
             {status === "done" && openSteps > 0 && <Typography>{openSteps === 1 ? "Ein Teilschritt ist" : `${openSteps} Teilschritte sind`} noch offen.</Typography>}
             {status === "discarded" && <Typography>Die Aufgabe wird nicht mehr gebraucht? Sie bleibt erhalten und lässt sich später wieder öffnen.</Typography>}
             {status === "waiting" && (

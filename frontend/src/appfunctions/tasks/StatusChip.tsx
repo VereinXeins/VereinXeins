@@ -1,7 +1,7 @@
 import Chip from "@mui/material/Chip";
 
 import type { TaskStatus } from "../../api/gen";
-import { statusLabel } from "./labels";
+import { useColumns } from "./useColumns";
 
 const look = {
   idea: { variant: "outlined", color: "default" },
@@ -13,5 +13,6 @@ const look = {
 } as const;
 
 export function StatusChip({ status }: { status: TaskStatus }) {
-  return <Chip size="small" label={statusLabel[status]} {...look[status]} />;
+  const { names } = useColumns();
+  return <Chip size="small" label={names[status]} {...look[status]} />;
 }

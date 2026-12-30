@@ -13,9 +13,9 @@ import { useState, type FormEvent } from "react";
 import type { Area, NewTaskStatus, Task } from "../../api/gen";
 import { useMe } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { statusLabel } from "./labels";
 import { useCreateTask } from "./queries";
 import { useTaskSpace } from "./space";
+import { useColumns } from "./useColumns";
 
 type Props = {
   status: NewTaskStatus;
@@ -29,6 +29,7 @@ type Props = {
 export function QuickAdd({ status, areas, areaId: filtered, isShown }: Props) {
   const me = useMe();
   const { isPrivate } = useTaskSpace();
+  const { names } = useColumns();
   // Undefined before the first use, so that only closing the form moves the focus to the button.
   const [open, setOpen] = useState<boolean>();
   const [title, setTitle] = useState("");
@@ -46,7 +47,7 @@ export function QuickAdd({ status, areas, areaId: filtered, isShown }: Props) {
           fullWidth
           color="inherit"
           startIcon={<AddIcon />}
-          aria-label={`Aufgabe hinzufügen in „${statusLabel[status]}“`}
+          aria-label={`Aufgabe hinzufügen in „${names[status]}“`}
           autoFocus={open === false}
           onClick={() => setOpen(true)}
           sx={{ justifyContent: "flex-start", px: 1.25, color: "text.secondary", fontWeight: 500 }}
