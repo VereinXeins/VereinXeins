@@ -15,6 +15,7 @@ import { useMe } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { statusLabel } from "./labels";
 import { useCreateTask } from "./queries";
+import { useTaskSpace } from "./space";
 
 type Props = {
   status: NewTaskStatus;
@@ -27,6 +28,7 @@ type Props = {
 
 export function QuickAdd({ status, areas, areaId: filtered, isShown }: Props) {
   const me = useMe();
+  const { isPrivate } = useTaskSpace();
   // Undefined before the first use, so that only closing the form moves the focus to the button.
   const [open, setOpen] = useState<boolean>();
   const [title, setTitle] = useState("");
@@ -35,6 +37,7 @@ export function QuickAdd({ status, areas, areaId: filtered, isShown }: Props) {
   const create = useMutation(useCreateTask({ onSuccess: () => setTitle("") }));
   const given = areas.length === 1 ? areas[0]?.id : areas.find((a) => a.id === filtered)?.id;
   const areaId = given ?? chosenArea;
+  const missingArea = !isPrivate && areaId === undefined;
 
   if (!open) {
     return (
@@ -56,9 +59,9 @@ export function QuickAdd({ status, areas, areaId: filtered, isShown }: Props) {
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    setIncomplete(areaId === undefined);
-    if (title.trim() && areaId !== undefined && !create.isPending) {
-      create.mutate({ title, description: "", areaId, responsibleId: status === "idea" ? undefined : me.user.id, priority: "normal", status });
+    setIncomplete(missingArea);
+    if (title.trim() && !missingArea && !create.isPending) {
+      create.mutate({ title, description: "", areaId, responsibleId: isPrivate || status === "idea" ? undefined : me.user.id, priority: "normal", status });
     }
   };
   const close = () => {
@@ -86,15 +89,15 @@ export function QuickAdd({ status, areas, areaId: filtered, isShown }: Props) {
         }}
         slotProps={{ htmlInput: { "aria-label": "Was ist zu tun?", maxLength: 300, readOnly: create.isPending } }}
       />
-      {given === undefined && (
+      {!isPrivate && given === undefined && (
         <TextField
           select
           size="small"
           label="Bereich"
           value={chosenArea ?? ""}
           onChange={(e) => setChosenArea(Number(e.target.value))}
-          error={incomplete && areaId === undefined}
-          helperText={incomplete && areaId === undefined && "Bitte wähle einen Bereich."}
+          error={incomplete && missingArea}
+          helperText={incomplete && missingArea && "Bitte wähle einen Bereich."}
           slotProps={{ formHelperText: { role: "alert" } }}
         >
           {areas.map((a) => (

@@ -1,5 +1,6 @@
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -28,23 +29,24 @@ import { StepsPanel } from "./StepsPanel";
 import { TaskDialog } from "./TaskDialog";
 
 export function TaskPage() {
-  const { tenantId = "" } = useTaskSpace();
-  const { taskId } = useParams({ from: "/authed/vereine/$tenantId/aufgaben/$taskId" });
+  const { tenantId = "", isPrivate } = useTaskSpace();
+  // Shared by the page of a club and the private one.
+  const { taskId = "" } = useParams({ strict: false });
   const query = useQuery(getTaskOptions({ path: { tenantId, taskId } }));
   const detail = dataWhileAllowed(query);
   const [editing, setEditing] = useState(false);
 
   return (
     <>
-      <BackButton fallback={`/vereine/${tenantId}/aufgaben`} />
+      {isPrivate ? <BackButton fallback="/privat" label="Privat" /> : <BackButton fallback={`/vereine/${tenantId}/aufgaben`} label="Aufgaben" />}
       <ErrorAlert error={query.error} />
       {query.isPending && <CircularProgress />}
       {detail && (
         <>
           <PageHeader
-            icon={<TaskAltOutlinedIcon />}
+            icon={isPrivate ? <LockOutlinedIcon titleAccess="Privat" /> : <TaskAltOutlinedIcon />}
             title={detail.task.title}
-            description={[detail.task.area.name, detail.task.office?.name].filter(Boolean).join(" · ")}
+            description={isPrivate ? undefined : [detail.task.area.name, detail.task.office?.name].filter(Boolean).join(" · ")}
             action={
               detail.task.canEdit && (
                 <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => setEditing(true)} sx={{ flexShrink: 0 }}>
@@ -79,7 +81,7 @@ export function TaskPage() {
   );
 }
 
-function BackButton({ fallback }: { fallback: string }) {
+function BackButton({ fallback, label }: { fallback: string; label: string }) {
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const props = { startIcon: <ArrowBackIcon />, sx: { mb: 2 } };
@@ -89,12 +91,13 @@ function BackButton({ fallback }: { fallback: string }) {
     </Button>
   ) : (
     <Button {...props} component={Link} to={fallback}>
-      Aufgaben
+      {label}
     </Button>
   );
 }
 
 function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: TaskDetail }) {
+  const { isPrivate } = useTaskSpace();
   return (
     <Panel title="Auf einen Blick">
       <Stack component="dl" spacing={2} sx={{ m: 0 }}>
@@ -104,8 +107,8 @@ function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: T
             {isOverdue(task) && <DueDate task={task} />}
           </Stack>
         </Fact>
-        <Fact label="Zuständig">{inChargeLabel(task)}</Fact>
-        {!(task.officeInCharge && isClosed(task.status)) && (
+        {!isPrivate && <Fact label="Zuständig">{inChargeLabel(task)}</Fact>}
+        {!isPrivate && !(task.officeInCharge && isClosed(task.status)) && (
           <Fact label="Vertretung">
             <PersonName person={task.deputy} />
           </Fact>

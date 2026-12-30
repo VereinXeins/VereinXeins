@@ -25,7 +25,7 @@ export function TaskList({ tasks }: { tasks: Task[] }) {
 }
 
 export function TaskRow({ task: t }: { task: Task }) {
-  const { taskPath } = useTaskSpace();
+  const { isPrivate, taskPath } = useTaskSpace();
   return (
     <ListItem disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
       <ListItemButton
@@ -41,11 +41,15 @@ export function TaskRow({ task: t }: { task: Task }) {
         </Stack>
         <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 2.5, rowGap: 0.75, mt: 1, color: "text.secondary", "& svg": { fontSize: 18 } }}>
           <DueDate task={t} />
-          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-            <PersonOutlinedIcon />
-            <Typography variant="body2">{inChargeLabel(t)}</Typography>
-          </Stack>
-          <Typography variant="body2">{t.area.active ? t.area.name : `${t.area.name} (deaktiviert)`}</Typography>
+          {!isPrivate && (
+            <>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                <PersonOutlinedIcon />
+                <Typography variant="body2">{inChargeLabel(t)}</Typography>
+              </Stack>
+              <Typography variant="body2">{t.area.active ? t.area.name : `${t.area.name} (deaktiviert)`}</Typography>
+            </>
+          )}
           {t.stepsTotal > 0 && (
             <Typography variant="body2">
               {t.stepsDone} von {t.stepsTotal} Teilschritten

@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 
-import type { Tenant } from "../../api/gen";
-import { canCreateTasks, canManageLabels, taskPath } from "./access";
+import { createPrivateSpace, type Me, type Tenant } from "../../api/gen";
+import { meQueryKey, useMe } from "../../features/auth/session";
+import { canCreateTasks, canManageLabels, privateTaskPath, taskPath } from "./access";
 
 // Where the components of this app function work. A private space may not exist yet and then has no id.
 export type TaskSpace = {
@@ -34,5 +36,25 @@ export function useClubSpace(tenant: Tenant): TaskSpace {
     canManageLabels: canManageLabels(tenant),
     taskPath: (id) => taskPath({ id, tenant }),
     ensure: () => Promise.resolve(tenant.id),
+  };
+}
+
+export function usePrivateSpace(): TaskSpace {
+  const { privateTenantId: tenantId } = useMe();
+  const queryClient = useQueryClient();
+  return {
+    tenantId,
+    isPrivate: true,
+    canCreate: true,
+    canManageLabels: true,
+    taskPath: privateTaskPath,
+    ensure: async () => {
+      if (tenantId) {
+        return tenantId;
+      }
+      const { data } = await createPrivateSpace({ throwOnError: true });
+      queryClient.setQueryData<Me | null>(meQueryKey, (me) => me && { ...me, privateTenantId: data.tenantId });
+      return data.tenantId;
+    },
   };
 }

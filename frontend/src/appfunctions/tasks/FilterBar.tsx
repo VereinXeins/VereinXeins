@@ -29,9 +29,11 @@ type Props = {
   onChange: (changed: Record<string, unknown>) => void;
   /** Left out for people who may not manage labels. */
   onLabels?: () => void;
+  /** Leaves out what only makes sense among several people. */
+  solo?: boolean;
 };
 
-export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels }: Props) {
+export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels, solo = false }: Props) {
   const me = useMe();
   const id = useId();
   const narrow = useMediaQuery((t: Theme) => t.breakpoints.down("md"));
@@ -91,8 +93,8 @@ export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels }:
         gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(auto-fit, minmax(120px, 1fr))" },
       }}
     >
-      {select("Bereich", "bereich", "Alle Bereiche", areas.map((a) => [a.id, a.active ? a.name : `${a.name} (deaktiviert)`]))}
-      {select("Zuständig", "person", "Alle Personen", [["niemand", "Niemand zuständig"], ...people])}
+      {!solo && select("Bereich", "bereich", "Alle Bereiche", areas.map((a) => [a.id, a.active ? a.name : `${a.name} (deaktiviert)`]))}
+      {!solo && select("Zuständig", "person", "Alle Personen", [["niemand", "Niemand zuständig"], ...people])}
       {isList && select("Status", "status", "Nicht abgeschlossen", Object.entries(statusFilterLabel))}
       {select("Frist", "frist", "Jede Frist", Object.entries(dueFilterLabel))}
       {labels.length > 0 && (
@@ -130,9 +132,11 @@ export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels }:
           <ToggleButton value="board">Board</ToggleButton>
           <ToggleButton value="liste">Liste</ToggleButton>
         </ToggleButtonGroup>
-        <ToggleButton value="mine" selected={onlyMine} onChange={() => onChange({ person: onlyMine ? undefined : me.user.id })}>
-          Nur meine
-        </ToggleButton>
+        {!solo && (
+          <ToggleButton value="mine" selected={onlyMine} onChange={() => onChange({ person: onlyMine ? undefined : me.user.id })}>
+            Nur meine
+          </ToggleButton>
+        )}
         {narrow && (
           <Button
             color="inherit"
@@ -153,7 +157,7 @@ export function FilterBar({ tasks, areas, labels, filters, onChange, onLabels }:
         </Collapse>
       ) : (
         // As one group, so that in the list, with one filter more, all of them move to a second row together.
-        <Stack direction="row" spacing={1} sx={{ flex: `1 1 ${isList ? 760 : 620}px`, minWidth: 0, maxWidth: 1080 }}>
+        <Stack direction="row" spacing={1} sx={{ flex: `1 1 ${solo ? 420 : isList ? 760 : 620}px`, minWidth: 0, maxWidth: solo ? 640 : 1080 }}>
           {selects}
           {canReset && (
             <Tooltip title="Filter zurücksetzen">

@@ -32,15 +32,17 @@ type Props = {
   to: string;
   /** While a move is being saved. */
   pending?: boolean;
+  /** Names nobody, because only one person sees the task. */
+  solo?: boolean;
   /** Left out for people who may not edit the task. */
   onMove?: (to: TaskStatus) => void;
 };
 
-export function TaskCard({ task: t, to, pending = false, onMove }: Props) {
+export function TaskCard({ task: t, to, pending = false, solo = false, onMove }: Props) {
   const link = useRef<HTMLAnchorElement>(null);
   const closed = isClosed(t.status);
   // The avatars name the people, so only the office or what is missing has to be written out.
-  const inCharge = isUnassigned(t) ? inChargeLabel(t) : t.office?.name;
+  const inCharge = !solo && (isUnassigned(t) ? inChargeLabel(t) : t.office?.name);
   const isToday = !closed && !!t.dueDate && daysLeft(t.dueDate) === 0;
 
   return (
@@ -95,7 +97,7 @@ export function TaskCard({ task: t, to, pending = false, onMove }: Props) {
         {inCharge && <Badge icon={t.office ? <BadgeOutlinedIcon /> : <PersonOffOutlinedIcon />}>{inCharge}</Badge>}
         {/* Above the link for the tooltips, so a click has to be passed on. */}
         <Stack direction="row" spacing={0.5} onClick={() => link.current?.click()} sx={{ position: "relative", zIndex: 1, ml: "auto", cursor: "pointer" }}>
-          {t.responsible && <Person person={t.responsible} />}
+          {!solo && t.responsible && <Person person={t.responsible} />}
           {t.deputy && <Person person={t.deputy} role="Vertretung" />}
         </Stack>
       </Stack>

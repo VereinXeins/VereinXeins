@@ -12,6 +12,7 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
 import { AssigneeSelect, type Assignee } from "./AssigneeSelect";
 import { useAssigneeOptions, withFormer } from "./queries";
+import { useTaskSpace } from "./space";
 
 type Props = {
   step: TaskStep;
@@ -33,7 +34,8 @@ function stored({ title, office, responsible, dueDate }: TaskStep) {
 const same = (a: Assignee, b: Assignee) => a?.kind === b?.kind && a?.id === b?.id;
 
 export function StepEditor({ step, areaId, number, disabled, onSave, onUp, onDown, onDelete }: Props) {
-  const { offices, assignees } = useAssigneeOptions(areaId);
+  const { isPrivate } = useTaskSpace();
+  const { offices, assignees } = useAssigneeOptions(isPrivate ? undefined : areaId);
   const now = stored(step);
   // Only touched fields are kept, next to what they started from, so that changes by others are not overwritten unnoticed.
   const [draft, setDraft] = useState<{ title?: string; assignee?: { value: Assignee }; dueDate?: string; from: ReturnType<typeof stored> }>();

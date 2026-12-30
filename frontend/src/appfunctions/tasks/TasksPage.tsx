@@ -36,6 +36,10 @@ const finishedDays = 30;
 
 type ViewProps = { filters: TaskFilters; onChange: (changed: Record<string, unknown>) => void };
 
+type PageProps = { icon: ReactNode; title: string; description?: string; notice?: ReactNode };
+
+const clubPage: PageProps = { icon: <TaskAltOutlinedIcon />, title: "Aufgaben", description: "Was ist zu tun, wer kümmert sich und bis wann?" };
+
 export function TasksPage() {
   const { id: tenantId } = useTenant();
   const filters = useSearch({ from: "/authed/vereine/$tenantId/aufgaben" });
@@ -45,43 +49,45 @@ export function TasksPage() {
   return <TasksView filters={filters} onChange={change} />;
 }
 
-export function TasksView({ filters, onChange }: ViewProps) {
-  const { tenantId = "", canCreate, canManageLabels } = useTaskSpace();
+export function TasksView({ filters, onChange, page: { notice, ...header } = clubPage }: ViewProps & { page?: PageProps }) {
+  const { tenantId = "", isPrivate, canCreate, canManageLabels } = useTaskSpace();
   const enabled = !!tenantId;
+  // A space that did not exist when the page opened is empty. Waiting for it would discard the typed title.
+  const [isNew] = useState(!enabled);
   const path = { tenantId };
   const isList = filters.ansicht === "liste";
-  const areas = useQuery({ ...listAreasOptions({ path }), enabled });
+  // The area of a private space is never shown.
+  const areas = useQuery({ ...listAreasOptions({ path }), enabled: enabled && !isPrivate });
   const activeAreas = areas.data?.filter((a) => a.active) ?? [];
   const labelQuery = useQuery({ ...listTaskLabelsOptions({ path }), enabled });
   const labels = dataWhileAllowed(labelQuery) ?? [];
   const query = useQuery({ ...listTasksOptions({ path, query: isList ? { includeClosed: needsClosed(filters) } : { closedSince: dayFromToday(-finishedDays) } }), enabled });
-  const tasks = dataWhileAllowed(query);
-  const shown = knownLabels(filters, labels);
+  const tasks = dataWhileAllowed(query) ?? (isNew ? [] : undefined);
+  const shown = knownLabels(isPrivate ? { ...filters, bereich: undefined, person: undefined } : filters, labels);
   const [creating, setCreating] = useState(false);
   const [managingLabels, setManagingLabels] = useState(false);
 
   return (
     <ListPage
       wide
-      icon={<TaskAltOutlinedIcon />}
-      title="Aufgaben"
-      description="Was ist zu tun, wer kümmert sich und bis wann?"
+      {...header}
       action={
         canCreate &&
-        activeAreas.length > 0 && (
+        (isPrivate || activeAreas.length > 0) && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)} sx={{ flexShrink: 0 }}>
             Aufgabe
           </Button>
         )
       }
     >
+      {notice}
       <ErrorAlert error={query.error ?? labelQuery.error ?? areas.error} />
       {areas.data?.length === 0 ? (
         <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
       ) : (
         <>
-          <FilterBar tasks={tasks ?? []} areas={areas.data ?? []} labels={labels} filters={shown} onChange={onChange} onLabels={canManageLabels ? () => setManagingLabels(true) : undefined} />
-          {query.isPending && <CircularProgress />}
+          <FilterBar tasks={tasks ?? []} areas={areas.data ?? []} labels={labels} filters={shown} solo={isPrivate} onChange={onChange} onLabels={canManageLabels ? () => setManagingLabels(true) : undefined} />
+          {!tasks && query.isPending && <CircularProgress />}
           {tasks && (isList ? <ListView tasks={tasks} filters={shown} onChange={onChange} /> : <BoardView tasks={tasks} areas={activeAreas} filters={shown} onChange={onChange} />)}
         </>
       )}
@@ -93,7 +99,7 @@ export function TasksView({ filters, onChange }: ViewProps) {
 
 function BoardView({ tasks, areas, filters, onChange }: ViewProps & { tasks: Task[]; areas: Area[] }) {
   const me = useMe();
-  const { tenantId = "", canCreate, taskPath } = useTaskSpace();
+  const { tenantId = "", isPrivate, canCreate, taskPath } = useTaskSpace();
   const { move, pendingId, error, dialog } = useMoveTask();
   // Finished tasks of an office name nobody. Without this an own card would vanish once it is finished.
   const overview = useQuery({ ...getOverviewOptions(), enabled: filters.person === me.user.id });
@@ -104,7 +110,7 @@ function BoardView({ tasks, areas, filters, onChange }: ViewProps & { tasks: Tas
     const onMove = t.canEdit ? (to: Task["status"]) => move(t, tenantId, to) : undefined;
     const pending = t.id === pendingId;
     return isColumn(t.status)
-      ? [{ key: t.id, title: t.title, column: t.status, onMove: pending ? undefined : onMove, card: <TaskCard task={t} to={taskPath(t.id)} pending={pending} onMove={onMove} /> }]
+      ? [{ key: t.id, title: t.title, column: t.status, onMove: pending ? undefined : onMove, card: <TaskCard task={t} to={taskPath(t.id)} pending={pending} solo={isPrivate} onMove={onMove} /> }]
       : [];
   });
 
@@ -120,7 +126,7 @@ function BoardView({ tasks, areas, filters, onChange }: ViewProps & { tasks: Tas
       );
     }
     return (
-      column !== "waiting" && canCreate && areas.length > 0 && <QuickAdd key={column} status={column} areas={areas} areaId={filters.bereich} isShown={(t) => matching([t]).length > 0} />
+      column !== "waiting" && canCreate && (isPrivate || areas.length > 0) && <QuickAdd key={column} status={column} areas={areas} areaId={filters.bereich} isShown={(t) => matching([t]).length > 0} />
     );
   };
 
@@ -134,6 +140,7 @@ function BoardView({ tasks, areas, filters, onChange }: ViewProps & { tasks: Tas
 }
 
 function ListView({ tasks, filters, onChange }: ViewProps & { tasks: Task[] }) {
+  const { isPrivate } = useTaskSpace();
   const filterKey = [filters.bereich, filters.person, filters.status, filters.frist, filters.label].join("-");
   return (
     <PagedTasks
@@ -144,7 +151,7 @@ function ListView({ tasks, filters, onChange }: ViewProps & { tasks: Task[] }) {
         isFiltered(filters) ? (
           <EmptyState icon={<TaskAltOutlinedIcon />} title="Keine Aufgaben für diese Filter" action={<Button onClick={() => onChange(noFilters)}>Filter zurücksetzen</Button>} />
         ) : (
-          <EmptyState icon={<TaskAltOutlinedIcon />} title="Keine offenen Aufgaben" text="Halte fest, was zu tun ist, wer sich kümmert und bis wann." />
+          <EmptyState icon={<TaskAltOutlinedIcon />} title="Keine offenen Aufgaben" text={isPrivate ? "Halte fest, was zu tun ist und bis wann." : "Halte fest, was zu tun ist, wer sich kümmert und bis wann."} />
         )
       }
     />

@@ -14,4 +14,6 @@ export const isMine = ({ area, responsible, deputy }: Task, userId: number) => a
 
 export const taskPath = ({ id, tenant }: Pick<MyTask, "id" | "tenant">) => `/vereine/${tenant.id}/aufgaben/${id}`;
 
-export const myTaskPath = (task: MyTask) => (task.private ? `/privat/${task.id}` : taskPath(task));
+export const privateTaskPath = (id: string) => `/privat/${id}`;
+
+export const myTaskPath = (task: MyTask) => (task.private ? privateTaskPath(task.id) : taskPath(task));

@@ -1,5 +1,6 @@
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
@@ -60,6 +61,7 @@ export function Navigation({ tenant, tenants, onNavigate }: Props) {
     <Box component="nav" aria-label="Hauptnavigation">
       <List dense>
         <TopItem to="/" label="Start" icon={<HomeOutlinedIcon />} selected={pathname === "/"} onNavigate={onNavigate} />
+        <TopItem to="/privat" label="Privat" icon={<LockOutlinedIcon />} selected={`${pathname}/`.startsWith("/privat/")} onNavigate={onNavigate} />
       </List>
       {tenant && tenants.length > 1 && <TenantSwitcher current={tenant} tenants={tenants} onNavigate={onNavigate} />}
       {tenant && tenants.length === 1 && (

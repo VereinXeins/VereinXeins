@@ -39,7 +39,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   // The version sent has to belong to the values the form started with, not to what a refetch has loaded since.
   const [detail] = useState(current);
   const me = useMe();
-  const { tenantId = "", canManageLabels, taskPath } = useTaskSpace();
+  const { tenantId = "", isPrivate, canManageLabels, taskPath } = useTaskSpace();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const task = detail?.task;
@@ -63,9 +63,10 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   // Left undefined until someone changes the field, so that it follows what is saved after a conflict.
   const [pickedLabels, setPickedLabels] = useState<string[]>();
 
-  const areas = useQuery(listAreasOptions({ path: { tenantId } }));
+  const areas = useQuery({ ...listAreasOptions({ path: { tenantId } }), enabled: !isPrivate });
   const areaOptions = areas.data?.filter((a) => a.active || a.id === task?.area.id) ?? [];
-  const areaId = chosenArea ?? (areaOptions.length === 1 ? areaOptions[0]?.id : undefined);
+  // Without an area there are no offices and nobody else to choose.
+  const areaId = isPrivate ? undefined : (chosenArea ?? (areaOptions.length === 1 ? areaOptions[0]?.id : undefined));
   const { offices, assignees } = useAssigneeOptions(areaId);
   const selectable = (before: UserRef | undefined) => withFormer(assignees.data ?? [], areaId === task?.area.id ? before : undefined);
   const responsibleOptions = selectable(stored?.responsible);
@@ -117,13 +118,13 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     },
   });
   const mutation = task ? update : create;
-  const labels = useQuery(listTaskLabelsOptions({ path: { tenantId } }));
+  const labels = useQuery({ ...listTaskLabelsOptions({ path: { tenantId } }), enabled: !!tenantId });
   const newest = latest?.task ?? task;
   const labelIds = pickedLabels ?? newest?.labels.map((l) => l.id) ?? [];
   // The task's own labels stay, even if the loaded list is older than the task.
   const labelOptions = [...new Map([...(labels.data ?? []), ...(newest?.labels ?? [])].map((l) => [l.id, l.name]))].map(([id, name]) => ({ id, name }));
   const chosenLabels = labelOptions.filter((l) => labelIds.includes(l.id));
-  const ready = !!title.trim() && areaId !== undefined && offices.isSuccess && assignees.isSuccess && !samePerson;
+  const ready = !!title.trim() && (isPrivate || (areaId !== undefined && offices.isSuccess && assignees.isSuccess && !samePerson));
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -133,8 +134,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     const body = {
       title,
       description,
-      areaId,
-      ...people(),
+      ...(!isPrivate && { areaId, ...people() }),
       dueDate: dueDate || undefined,
       priority,
       // Without the list the field is missing, and then the stored labels must stay.
@@ -150,7 +150,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogHeader icon={<TaskAltOutlinedIcon />} title={task ? "Aufgabe bearbeiten" : "Aufgabe anlegen"} subtitle="Was ist zu tun, wer kümmert sich und bis wann?" />
+        <DialogHeader icon={<TaskAltOutlinedIcon />} title={task ? "Aufgabe bearbeiten" : "Aufgabe anlegen"} subtitle={isPrivate ? "Was ist zu tun und bis wann?" : "Was ist zu tun, wer kümmert sich und bis wann?"} />
         <DialogContent inert={mutation.isPending}>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error ?? areas.error ?? offices.error ?? assignees.error ?? labels.error} />
@@ -158,9 +158,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
               <LatestState
                 fields={{
                   Titel: latest.task.title,
-                  Bereich: latest.task.area.name,
-                  Zuständig: inChargeLabel(latest.task),
-                  Vertretung: latest.task.deputy?.displayName,
+                  ...(!isPrivate && { Bereich: latest.task.area.name, Zuständig: inChargeLabel(latest.task), Vertretung: latest.task.deputy?.displayName }),
                   "Fällig am": latest.task.dueDate && formatDate(latest.task.dueDate),
                   Priorität: priorityLabel[latest.task.priority],
                   Beschreibung: latest.description,
@@ -169,23 +167,27 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
               />
             )}
             <TextField label="Was ist zu tun?" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 300 } }} />
-            <TextField select label="Bereich" required value={areas.data ? (areaId ?? NONE) : NONE} onChange={(e) => setChosenArea(Number(e.target.value))}>
-              {areaOptions.map((a) => (
-                <MenuItem key={a.id} value={a.id}>
-                  {a.active ? a.name : `${a.name} (deaktiviert)`}
-                </MenuItem>
-              ))}
-            </TextField>
+            {!isPrivate && (
+              <TextField select label="Bereich" required value={areas.data ? (areaId ?? NONE) : NONE} onChange={(e) => setChosenArea(Number(e.target.value))}>
+                {areaOptions.map((a) => (
+                  <MenuItem key={a.id} value={a.id}>
+                    {a.active ? a.name : `${a.name} (deaktiviert)`}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
             <TextField label="Fällig am" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-            <AssigneeSelect
-              label="Zuständig"
-              value={assignee}
-              offices={offices.data ?? []}
-              people={assignees.data ? responsibleOptions : []}
-              none="niemand"
-              onChange={(chosen) => setChoice({ assignee: chosen })}
-              helperText={office && "Es gelten Inhaber und Vertretung des Amts, auch nach einem Amtswechsel."}
-            />
+            {!isPrivate && (
+              <AssigneeSelect
+                label="Zuständig"
+                value={assignee}
+                offices={offices.data ?? []}
+                people={assignees.data ? responsibleOptions : []}
+                none="niemand"
+                onChange={(chosen) => setChoice({ assignee: chosen })}
+                helperText={office && "Es gelten Inhaber und Vertretung des Amts, auch nach einem Amtswechsel."}
+              />
+            )}
             {pinned && (
               <Alert severity="info">
                 Zuständig ist {task?.responsible?.displayName}, nicht das Amt. Bei einem Amtswechsel bleibt die Aufgabe bei {task?.responsible?.displayName}.
@@ -197,7 +199,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
             {withoutAccess.length > 0 && (
               <Alert severity="info">Ohne Zugang zum Bereich: {withoutAccess.map((p) => p.displayName).join(", ")}. Admins können den Zugang unter „Konten“ geben.</Alert>
             )}
-            {!office && (
+            {!isPrivate && !office && (
               <TextField
                 select
                 fullWidth

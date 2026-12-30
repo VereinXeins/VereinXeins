@@ -18,9 +18,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { dataWhileAllowed, hasErrorCode } from "../../api/errors";
-import type { TaskLabel } from "../../api/gen";
+import { createTaskLabel, type TaskLabel } from "../../api/gen";
 import {
-  createTaskLabelMutation,
   deleteTaskLabelMutation,
   listTaskLabelsOptions,
   mergeTaskLabelMutation,
@@ -34,13 +33,13 @@ import { useTaskSpace } from "./space";
 // The label as it was when the step was started, so that the version sent belongs to what is shown.
 type Step = { kind: "rename" | "merge" | "delete"; label: TaskLabel };
 
-const affected = (tasks = 0) =>
-  tasks === 0 ? "Keine Aufgabe trägt es." : `Das betrifft ${tasks === 1 ? "1 Aufgabe" : `${tasks} Aufgaben`} im ganzen Verein.`;
+const affected = (tasks = 0, where: string) =>
+  tasks === 0 ? "Keine Aufgabe trägt es." : `Das betrifft ${tasks === 1 ? "1 Aufgabe" : `${tasks} Aufgaben`}${where}.`;
 
 export function LabelsDialog({ onClose }: { onClose: () => void }) {
-  const { tenantId = "" } = useTaskSpace();
+  const { tenantId = "", isPrivate, ensure } = useTaskSpace();
   const query = useQuery({ ...listTaskLabelsOptions({ path: { tenantId } }), enabled: !!tenantId });
-  const labels = dataWhileAllowed(query);
+  const labels = tenantId ? dataWhileAllowed(query) : [];
   const reload = useReloadLabels();
   const [name, setName] = useState("");
   const [step, setStep] = useState<Step>();
@@ -79,7 +78,11 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
     },
   };
   const create = useMutation({
-    ...createTaskLabelMutation(),
+    // The first label of a private space creates it, and the list to reload is then the one of the new id.
+    mutationFn: async (label: string) => {
+      const id = await ensure();
+      await createTaskLabel({ path: { tenantId: id }, body: { name: label }, throwOnError: true });
+    },
     ...settings,
     onSuccess: async () => {
       setName("");
@@ -116,7 +119,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     if (name.trim() && !pending) {
       clearErrors();
-      create.mutate({ path: { tenantId }, body: { name: name.trim() } });
+      create.mutate(name.trim());
     }
   };
 
@@ -188,7 +191,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
         )}
         {(step.kind === "delete" || into) && (
           <Typography id={questionId} sx={{ overflowWrap: "anywhere" }}>
-            {into ? `„${step.label.name}“ in „${into.name}“ überführen?` : `„${step.label.name}“ löschen?`} {affected(step.label.tasks)}
+            {into ? `„${step.label.name}“ in „${into.name}“ überführen?` : `„${step.label.name}“ löschen?`} {affected(step.label.tasks, isPrivate ? "" : " im ganzen Verein")}
           </Typography>
         )}
         <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
@@ -211,7 +214,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogHeader icon={<LabelOutlinedIcon />} title="Labels" subtitle="Sie gelten im ganzen Verein." />
+      <DialogHeader icon={<LabelOutlinedIcon />} title="Labels" subtitle={isPrivate ? "Nur du siehst sie." : "Sie gelten im ganzen Verein."} />
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <ErrorAlert error={error ?? query.error} />
@@ -229,7 +232,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
               Anlegen
             </Button>
           </Stack>
-          {query.isPending && <CircularProgress />}
+          {query.isLoading && <CircularProgress />}
           {labels?.length === 0 && <Typography color="textSecondary">Noch keine Labels.</Typography>}
           {!!labels?.length && (
             <List disablePadding aria-label="Labels">

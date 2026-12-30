@@ -33,6 +33,7 @@ import { SurveyPage } from "../appfunctions/surveys/SurveyPage";
 import { SurveysPage } from "../appfunctions/surveys/SurveysPage";
 import { canSeeTasks } from "../appfunctions/tasks/access";
 import { parseTaskFilters } from "../appfunctions/tasks/filters";
+import { PrivatePage, PrivateTaskPage } from "../appfunctions/tasks/PrivatePage";
 import { TaskPage } from "../appfunctions/tasks/TaskPage";
 import { TasksPage } from "../appfunctions/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
@@ -146,6 +147,17 @@ const routeTree = rootRoute.addChildren([
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: "/privat", component: PrivatePage, validateSearch: parseTaskFilters }),
+    createRoute({
+      getParentRoute: () => authedRoute,
+      path: "/privat/$taskId",
+      component: PrivateTaskPage,
+      beforeLoad: ({ context }) => {
+        if (!context.me.privateTenantId) {
+          throw redirect({ to: "/privat" });
+        }
+      },
+    }),
     createRoute({ getParentRoute: () => authedRoute, path: "/profil", component: ProfilePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/postfach/microsoft", component: MicrosoftReturnPage }),
     tenantRoute.addChildren([
