@@ -58,6 +58,9 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		INSERT INTO tasks.task_labels (tenant_id, task_id, label_id) SELECT $1, $2, l.id FROM l`, first, task.Task.Id); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.owner.Exec(ctx, "INSERT INTO tasks.columns (tenant_id, status, name) VALUES ($1, 'idea', 'Sammelkorb')", first); err != nil {
+		t.Fatal(err)
+	}
 	giveDepartments(admin, adminID(admin), "events")
 	startRun(admin)
 	admin.mustDo(http.StatusOK, "PUT", "/t/channels/email", channelInput(1, true, ""), nil)
@@ -83,7 +86,7 @@ func TestDatabaseHidesOtherTenants(t *testing.T) {
 		}
 		return n
 	}
-	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tenant_mailboxes", "mail_messages", "tasks.tasks", "tasks.steps", "tasks.comments", "tasks.labels", "tasks.task_labels", "processes.runs", "processes.steps"} {
+	for _, table := range []string{"areas", "user_areas", "offices", "audit_log", "tenant_channels", "tenant_mailboxes", "mail_messages", "tasks.tasks", "tasks.steps", "tasks.comments", "tasks.labels", "tasks.task_labels", "tasks.columns", "processes.runs", "processes.steps"} {
 		if count(first, table) == 0 {
 			t.Errorf("%s: own rows are hidden", table)
 		}

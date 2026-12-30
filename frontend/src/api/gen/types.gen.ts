@@ -1430,7 +1430,7 @@ export type UpdateTaskRequest = {
      */
     responsibleId?: number;
     /**
-     * A new person needs access to the area and the right to read tasks.
+     * A new person needs access to the area and the right to read tasks. Left out for a closed task that stays with its office, the stored deputy remains.
      */
     deputyId?: number;
     dueDate?: string;

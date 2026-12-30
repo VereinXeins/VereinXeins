@@ -155,7 +155,7 @@ Bei abgeschlossenen Aufgaben mit `viaOffice` bleiben `Responsible` und `Deputy` 
   - `TestOneEntryPerTask`: drei Schritte für max ergeben einen Eintrag mit drei `ownSteps` und der frühesten Frist als `nextDue`; ist max zugleich Vertretung der Aufgabe, bleibt es ein Eintrag mit `role=deputy`.
   - `TestStepDatesCountWithoutPerson`: Schritt nur mit Frist: steht bei zoe in `ownSteps`.
   - `TestOldClientsKeepStepAssignments`: `UpdateTaskStepRequest` ohne `assignment` ändert `done`, Person und Frist bleiben.
-  - `TestStepOfficesBlockMoving`: Bereichswechsel mit offenem Schritt eines alten Amts: 400 „Der Teilschritt „…“ gehört zu einem Amt des bisherigen Bereichs. Bitte ordne ihn zuerst neu zu.“; mit erledigtem Schritt 200.
+  - `TestStepOfficesBlockMoving`: Bereichswechsel mit offenem Schritt eines alten Amts: 400 „Der Teilschritt „…“ gehört zu einem Amt eines anderen Bereichs. Bitte ordne ihn zuerst neu zu.“; mit erledigtem Schritt 200.
   - Amt mit Teilschritt löschen: 409. Amt aus fremdem Bereich, Person ohne Zugang, Amt und Person zugleich: 400.
 - [ ] Rot sehen, dann Migration, Spezifikation, `make gen`, Umsetzung. `UpdateStep` läuft über `locked` statt `change` und prüft die Befugnis selbst.
 - [ ] `make test-backend` grün, auch `TestTaskAuditHasNoTexts`

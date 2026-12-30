@@ -223,7 +223,7 @@ func TestStepOfficesBlockMoving(t *testing.T) {
 	move.AreaId, move.ResponsibleId = &e.seniors.Id, nil
 	var refused api.Error
 	status := e.admin.do("PUT", taskPath(task, ""), move, &refused)
-	if want := "Der Teilschritt „Halle“ gehört zu einem Amt des bisherigen Bereichs. Bitte ordne ihn zuerst neu zu."; status != http.StatusBadRequest || refused.Message != want {
+	if want := "Der Teilschritt „Halle“ gehört zu einem Amt eines anderen Bereichs. Bitte ordne ihn zuerst neu zu."; status != http.StatusBadRequest || refused.Message != want {
 		t.Fatalf("moving: %d %s", status, refused.Message)
 	}
 	task = checkStep(e.admin, task, 0, true)

@@ -3306,7 +3306,7 @@ components:
         areaId: { type: integer, format: int64, description: "Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId." }
         officeId: { type: integer, format: int64, description: Has to belong to the area. }
         responsibleId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
-        deputyId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
+        deputyId: { type: integer, format: int64, description: "A new person needs access to the area and the right to read tasks. Left out for a closed task that stays with its office, the stored deputy remains." }
         dueDate: { type: string, format: date }
         priority: { $ref: "#/components/schemas/TaskPriority" }
         labelIds: { $ref: "#/components/schemas/TaskLabelIds" }

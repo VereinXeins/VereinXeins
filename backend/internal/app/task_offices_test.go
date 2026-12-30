@@ -146,6 +146,23 @@ func TestClosedTasksNameOnlyTheOffice(t *testing.T) {
 	changeTask(e.zoe, "PUT", done, "/status", api.UpdateTaskStatusRequest{Version: done.Task.Version, Status: "open"})
 }
 
+func TestClosedTasksKeepTheirStoredDeputy(t *testing.T) {
+	e := newTaskEnv(t)
+	office := createOffice(e.admin, e.youth.Id, api.OfficeInput{Name: "Jugendleitung", HolderId: &e.zoeID})
+	in := taskInput(e.youth.Id, "Halle buchen")
+	in.OfficeId, in.DeputyId = &office.Id, &e.maxID
+	task := createTask(e.admin, in)
+	task = changeTask(e.admin, "PUT", task, "/status", api.UpdateTaskStatusRequest{Version: task.Task.Version, Status: "done"})
+
+	rename := updateOfTask(task)
+	rename.Title = "Halle gebucht"
+	task = changeTask(e.admin, "PUT", task, "", rename)
+	reopened := changeTask(e.admin, "PUT", task, "/status", api.UpdateTaskStatusRequest{Version: task.Task.Version, Status: "open"})
+	if got := reopened.Task.Deputy; got == nil || got.Id != e.maxID {
+		t.Errorf("deputy after renaming the closed task: %+v, want the stored one", got)
+	}
+}
+
 func TestPeopleInChargeNeedTheRightToRead(t *testing.T) {
 	e := newTaskEnv(t)
 	bare, user := memberWith(e.admin)

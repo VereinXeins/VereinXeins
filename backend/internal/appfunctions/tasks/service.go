@@ -261,6 +261,10 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if err != nil {
 			return err
 		}
+		// A closed task of an office names nobody, so whoever saves it cannot send its deputy back.
+		if before.OfficeInCharge && Status(before.Status).closed() && equal(before.OfficeID, in.OfficeID) && in.ResponsibleID == nil && in.DeputyID == nil {
+			in.DeputyID = before.DeputyID
+		}
 		changed := changedFields(before.TasksTask, in)
 		relabel := in.LabelIDs != nil && !sameLabels(before.Labels, in.LabelIDs)
 		if relabel {

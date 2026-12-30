@@ -156,7 +156,7 @@ func checkStepOffices(ctx context.Context, q *store.Queries, p access.Principal,
 	}
 	for _, s := range steps {
 		if s.DoneAt == nil && s.OfficeID != nil && !officeInArea(offices, *s.OfficeID, areaID) {
-			return apperr.Invalid(fmt.Sprintf("Der Teilschritt „%s“ gehört zu einem Amt des bisherigen Bereichs. Bitte ordne ihn zuerst neu zu.", s.Title))
+			return apperr.Invalid(fmt.Sprintf("Der Teilschritt „%s“ gehört zu einem Amt eines anderen Bereichs. Bitte ordne ihn zuerst neu zu.", s.Title))
 		}
 	}
 	return nil
