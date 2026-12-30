@@ -27,10 +27,15 @@ describe("tenantPages", () => {
     expect(adminLabels(withPermissions(false, "members.read"))).toEqual([]);
   });
 
+  it("leads straight to the tasks instead of listing pages below them", () => {
+    const tasks = tenantCategories(withPermissions(false, "tasks.read")).find((c) => c.label === "Aufgaben");
+    expect(tasks?.pages).toEqual([{ path: "aufgaben", label: "Aufgaben" }]);
+  });
+
   it("offers members, tasks and creating surveys by permission", () => {
     expect(labels(withPermissions(false, "members.manage"))).toContain("Mitglieder");
-    expect(labels(withPermissions(false, "tasks.manage"))).toContain("Alle Aufgaben");
-    expect(labels(withPermissions(false, "tasks.create"))).not.toContain("Alle Aufgaben");
+    expect(labels(withPermissions(false, "tasks.manage"))).toContain("Aufgaben");
+    expect(labels(withPermissions(false, "tasks.create"))).not.toContain("Aufgaben");
     expect(labels(withPermissions(false, "surveys.create"))).toContain("Umfrage anlegen");
     expect(labels(withPermissions(false, "members.read"))).not.toContain("Umfrage anlegen");
   });

@@ -8,7 +8,6 @@ import { useState, type FormEvent } from "react";
 
 import type { TaskDetail } from "../../api/gen";
 import { addTaskCommentMutation } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { Panel } from "../../shared/Panel";
@@ -16,9 +15,10 @@ import { PagedList } from "../../shared/PagedList";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { usePages } from "../../shared/usePages";
 import { useTaskUpdates } from "./queries";
+import { useTaskSpace } from "./space";
 
 export function CommentsPanel({ detail: { task, comments } }: { detail: TaskDetail }) {
-  const { id: tenantId } = useTenant();
+  const { tenantId = "" } = useTaskSpace();
   const [text, setText] = useState("");
   // The latest comment comes first, right below the field for the next one.
   const pages = usePages(comments.toReversed(), 10);

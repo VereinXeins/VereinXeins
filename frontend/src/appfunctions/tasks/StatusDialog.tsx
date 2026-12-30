@@ -12,15 +12,13 @@ import { useState, type FormEvent } from "react";
 
 import type { Task, TaskDetail } from "../../api/gen";
 import { getTaskOptions, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
+import type { AskedStatus } from "./columns";
 import { statusLabel } from "./labels";
 import { useTaskUpdates } from "./queries";
-
-export type AskedStatus = "waiting" | "done" | "discarded";
 
 const texts = {
   waiting: { title: "Wartet auf", subtitle: "Wer muss zuerst etwas liefern?", action: "Speichern" },
@@ -28,8 +26,9 @@ const texts = {
   discarded: { title: "Aufgabe verwerfen?", subtitle: undefined, action: "Verwerfen" },
 };
 
-export function StatusDialog({ task: current, status, onClose }: { task: Task; status: AskedStatus; onClose: () => void }) {
-  const { id: tenantId } = useTenant();
+type Props = { task: Task; tenantId: string; status: AskedStatus; onClose: () => void };
+
+export function StatusDialog({ task: current, tenantId, status, onClose }: Props) {
   const queryClient = useQueryClient();
   // The version sent has to belong to what the dialog started with, not to what a refetch has loaded since.
   const [task] = useState(current);
@@ -40,10 +39,13 @@ export function StatusDialog({ task: current, status, onClose }: { task: Task; s
   const { version, latest, onError } = useEditBase<Task>(task, async () => (await queryClient.fetchQuery(getTaskOptions({ path }))).task);
   const update = useMutation({
     ...updateTaskStatusMutation(),
-    onError,
-    onSuccess: async (detail: TaskDetail) => {
-      await updates.onSuccess(detail);
+    onError: async (error, variables) => {
+      await Promise.all([onError(error), updates.onError(error, variables)]);
+    },
+    // Closed first, so that the focus is back on the board before the card moves.
+    onSuccess: async (detail: TaskDetail, variables) => {
       onClose();
+      await updates.onSuccess(detail, variables);
     },
   });
   const { stepsTotal, stepsDone } = latest ?? task;

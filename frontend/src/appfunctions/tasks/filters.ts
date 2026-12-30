@@ -1,6 +1,7 @@
 import type { Task, TaskLabel, TaskStatus } from "../../api/gen";
 import { daysLeft } from "../../shared/calendarDay";
 import { isUnassigned } from "./access";
+import { isColumn, type Column } from "./columns";
 import { isClosed, isOverdue, statusLabel } from "./labels";
 
 export const statusFilterLabel = { ...statusLabel, all: "Alle, auch abgeschlossene" };
@@ -8,13 +9,16 @@ export const dueFilterLabel = { overdue: "Überfällig", today: "Heute", week: "
 
 type DueFilter = keyof typeof dueFilterLabel;
 
-// Kept in the URL, so going back from a task leads to the same list. Without a status all unfinished tasks are shown.
-export type TaskFilters = { bereich?: number; person?: number | "niemand"; status?: TaskStatus | "all"; frist?: DueFilter; label?: string[] };
+// Kept in the URL, so going back from a task leads to the same view. Without a status the list shows all unfinished tasks,
+// the board ignores it. spalte is the column shown in narrow windows.
+export type TaskFilters = { ansicht?: "liste"; spalte?: Column; bereich?: number; person?: number | "niemand"; status?: TaskStatus | "all"; frist?: DueFilter; label?: string[] };
 
 export function parseTaskFilters(search: Record<string, unknown>): TaskFilters {
-  const { bereich, person, status, frist, label } = search;
+  const { ansicht, spalte, bereich, person, status, frist, label } = search;
   const labels = [label].flat().filter((id): id is string => typeof id === "string");
   return {
+    ansicht: ansicht === "liste" ? ansicht : undefined,
+    spalte: isColumn(spalte) ? spalte : undefined,
     bereich: typeof bereich === "number" ? bereich : undefined,
     person: typeof person === "number" || person === "niemand" ? person : undefined,
     status: typeof status === "string" && Object.hasOwn(statusFilterLabel, status) ? (status as TaskFilters["status"]) : undefined,
@@ -29,6 +33,10 @@ export function knownLabels(filters: TaskFilters, labels: TaskLabel[]): TaskFilt
   return { ...filters, label: known?.length ? known : undefined };
 }
 
+export const noFilters = { bereich: undefined, person: undefined, status: undefined, frist: undefined, label: undefined } satisfies TaskFilters;
+
+export const isFiltered = (filters: TaskFilters) => Object.keys(noFilters).some((name) => filters[name as keyof typeof noFilters] !== undefined);
+
 export const needsClosed = ({ status }: TaskFilters) => status === "all" || (!!status && isClosed(status));
 
 function matchesDue(task: Task, due: DueFilter): boolean {
@@ -42,11 +50,13 @@ function matchesDue(task: Task, due: DueFilter): boolean {
   return days >= 0 && ((due === "today" && days === 0) || (due === "week" && days <= 7) || (due === "month" && days <= 31));
 }
 
-export function filterTasks(tasks: Task[], { bereich, person, status, frist, label }: TaskFilters): Task[] {
+/** ownOffices also attributes finished tasks of these offices to the person, although such tasks name nobody. */
+export function filterTasks(tasks: Task[], { bereich, person, status, frist, label }: TaskFilters, ownOffices: number[] = []): Task[] {
+  const ownOffice = ({ office, officeInCharge, status: now }: Task) => officeInCharge && isClosed(now) && !!office && ownOffices.includes(office.id);
   return tasks.filter(
     (t) =>
       (!bereich || t.area.id === bereich) &&
-      (!person || (person === "niemand" ? isUnassigned(t) && !(t.officeInCharge && isClosed(t.status)) : t.responsible?.id === person || t.deputy?.id === person)) &&
+      (!person || (person === "niemand" ? isUnassigned(t) && !(t.officeInCharge && isClosed(t.status)) : t.responsible?.id === person || t.deputy?.id === person || ownOffice(t))) &&
       (status === "all" || (status ? t.status === status : !isClosed(t.status))) &&
       (!frist || matchesDue(t, frist)) &&
       (label ?? []).every((id) => t.labels.some((l) => l.id === id)),

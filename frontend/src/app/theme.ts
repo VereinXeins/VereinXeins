@@ -4,11 +4,13 @@ import { alpha, createTheme, darken, lighten } from "@mui/material/styles";
 declare module "@mui/material/styles" {
   type ChartSlot = { fill: string; text: string };
   interface Palette {
+    board: string;
     chart: ChartSlot[];
     highlight: string;
     meter: string;
   }
   interface PaletteOptions {
+    board?: string;
     chart?: ChartSlot[];
     highlight?: string;
     meter?: string;
@@ -53,6 +55,7 @@ function brandPalette(ink: string, canvas: string, gold: string, meter: string, 
     error: inkColor,
     warning: goldColor,
     highlight: alpha(gold, 0.18),
+    board: navy,
     meter,
     background: { default: page, paper },
     divider: alpha(ink, 0.16),
@@ -83,6 +86,7 @@ function brandPalette(ink: string, canvas: string, gold: string, meter: string, 
 
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "data-color-scheme" },
+  motion: { reducedMotion: "system" },
   colorSchemes: {
     light: {
       palette: {

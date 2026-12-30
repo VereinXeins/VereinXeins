@@ -14,23 +14,22 @@ import { useState, type FormEvent } from "react";
 
 import type { TaskDetail, TaskPriority, UserRef } from "../../api/gen";
 import {
-  createTaskMutation,
   getTaskOptions,
   listAreasOptions,
   listTaskLabelsOptions,
   listTaskLabelsQueryKey,
   updateTaskMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
-import { useMe, useTenant } from "../../features/auth/session";
+import { useMe } from "../../features/auth/session";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
-import { canManageLabels } from "./access";
 import { AssigneeSelect, type Assignee } from "./AssigneeSelect";
 import { inChargeLabel, priorityLabel } from "./labels";
-import { useAssigneeOptions, useTaskUpdates, withFormer } from "./queries";
+import { useAssigneeOptions, useCreateTask, useTaskUpdates, withFormer } from "./queries";
+import { useTaskSpace } from "./space";
 
 const NONE = "";
 
@@ -40,8 +39,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   // The version sent has to belong to the values the form started with, not to what a refetch has loaded since.
   const [detail] = useState(current);
   const me = useMe();
-  const tenant = useTenant();
-  const tenantId = tenant.id;
+  const { tenantId = "", canManageLabels, taskPath } = useTaskSpace();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const task = detail?.task;
@@ -97,15 +95,15 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     task ? versioned(await queryClient.fetchQuery(getTaskOptions({ path: { tenantId, taskId: task.id } }))) : undefined,
   );
   const reloadLabels = () => queryClient.invalidateQueries({ queryKey: listTaskLabelsQueryKey({ path: { tenantId } }) });
-  const create = useMutation({
-    ...createTaskMutation(),
-    onError: reloadLabels,
-    onSuccess: async (created) => {
-      await updates.onSuccess(created);
-      onClose();
-      await navigate({ to: `/vereine/${tenantId}/aufgaben/${created.task.id}` });
-    },
-  });
+  const create = useMutation(
+    useCreateTask({
+      onError: reloadLabels,
+      onSuccess: async (created) => {
+        onClose();
+        await navigate({ to: taskPath(created.task.id) });
+      },
+    }),
+  );
   const update = useMutation({
     ...updateTaskMutation(),
     // Before the saved task, so that a label merged or deleted meanwhile is gone from the choice by then.
@@ -113,8 +111,8 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
       await reloadLabels();
       await onError(error);
     },
-    onSuccess: async (updated) => {
-      await updates.onSuccess(updated);
+    onSuccess: async (updated, variables) => {
+      await updates.onSuccess(updated, variables);
       onClose();
     },
   });
@@ -145,7 +143,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     if (task) {
       update.mutate({ path: { tenantId, taskId: task.id }, body: { ...body, version } });
     } else {
-      create.mutate({ path: { tenantId }, body });
+      create.mutate(body);
     }
   };
 
@@ -226,7 +224,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
                 </MenuItem>
               ))}
             </TextField>
-            {labels.data && (labelOptions.length > 0 || canManageLabels(tenant)) && (
+            {labels.data && (labelOptions.length > 0 || canManageLabels) && (
               <Autocomplete
                 multiple
                 disableCloseOnSelect

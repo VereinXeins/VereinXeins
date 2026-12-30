@@ -14,7 +14,6 @@ import { useState, type ReactNode } from "react";
 import { dataWhileAllowed } from "../../api/errors";
 import type { TaskDetail, TaskPerson } from "../../api/gen";
 import { getTaskOptions } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate, formatDateTime } from "../../shared/format";
 import { PageHeader } from "../../shared/PageHeader";
@@ -23,12 +22,13 @@ import { CommentsPanel } from "./CommentsPanel";
 import { DueDate } from "./DueDate";
 import { LabelChips } from "./LabelChips";
 import { inChargeLabel, isClosed, isOverdue, priorityLabel, statusLabel } from "./labels";
+import { useTaskSpace } from "./space";
 import { StatusPanel } from "./StatusPanel";
 import { StepsPanel } from "./StepsPanel";
 import { TaskDialog } from "./TaskDialog";
 
 export function TaskPage() {
-  const { id: tenantId } = useTenant();
+  const { tenantId = "" } = useTaskSpace();
   const { taskId } = useParams({ from: "/authed/vereine/$tenantId/aufgaben/$taskId" });
   const query = useQuery(getTaskOptions({ path: { tenantId, taskId } }));
   const detail = dataWhileAllowed(query);
@@ -89,7 +89,7 @@ function BackButton({ fallback }: { fallback: string }) {
     </Button>
   ) : (
     <Button {...props} component={Link} to={fallback}>
-      Meine Aufgaben
+      Aufgaben
     </Button>
   );
 }

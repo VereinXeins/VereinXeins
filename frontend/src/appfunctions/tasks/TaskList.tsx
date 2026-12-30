@@ -8,10 +8,10 @@ import Typography from "@mui/material/Typography";
 import { Link } from "@tanstack/react-router";
 
 import type { Task } from "../../api/gen";
-import { useTenant } from "../../features/auth/session";
 import { DueDate } from "./DueDate";
 import { LabelChips } from "./LabelChips";
 import { inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
+import { useTaskSpace } from "./space";
 import { StatusChip } from "./StatusChip";
 
 export function TaskList({ tasks }: { tasks: Task[] }) {
@@ -25,12 +25,12 @@ export function TaskList({ tasks }: { tasks: Task[] }) {
 }
 
 export function TaskRow({ task: t }: { task: Task }) {
-  const { id: tenantId } = useTenant();
+  const { taskPath } = useTaskSpace();
   return (
     <ListItem disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
       <ListItemButton
         component={Link}
-        to={`/vereine/${tenantId}/aufgaben/${t.id}`}
+        to={taskPath(t.id)}
         sx={{ display: "block", px: 2.5, py: 2, borderLeft: 4, borderColor: isOverdue(t) ? "secondary.main" : "transparent" }}
       >
         <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5 }}>

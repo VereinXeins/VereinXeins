@@ -1,7 +1,8 @@
 import Avatar from "@mui/material/Avatar";
 
 function initials(name: string) {
-  const parts = name.trim().split(/\s+/);
+  // Skips additions such as "(Vorstand)".
+  const parts = name.split(/\s+/).filter((part) => /^\p{L}/u.test(part));
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toUpperCase() || "?";
 }
 

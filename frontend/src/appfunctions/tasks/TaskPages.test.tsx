@@ -73,33 +73,34 @@ afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("task lists", () => {
-  it("shows own tasks first and marks overdue ones in words", async () => {
-    const others = { ...task, id: "a2", title: "Pokale", responsible: { ...zoe, hasAccess: true } };
-    const paused = { ...task, id: "a3", title: "Ruht", area: { ...jugend, active: false } };
-    open("/vereine/t1/aufgaben", { tasks: [task, others, paused] });
+  it("marks overdue tasks in words", async () => {
+    open("/vereine/t1/aufgaben?ansicht=liste");
     const row = await (await main()).findByRole("link", { name: /Halle buchen/ });
     expect(row).toHaveTextContent("seit 2 Tagen überfällig");
     expect(row).toHaveTextContent("1 von 2 Teilschritten");
     expect(row).toHaveAttribute("href", "/vereine/t1/aufgaben/a1");
-    expect(screen.queryByText("Pokale")).not.toBeInTheDocument();
-    expect(screen.queryByText("Ruht")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
+  });
+
+  it("moves old links to the list and keeps their filters", async () => {
+    const router = open("/vereine/t1/aufgaben/alle?status=done", { tasks: [{ ...task, title: "Fertig", status: "done" }] });
+    expect(await (await main()).findByRole("link", { name: /Fertig/ })).toBeInTheDocument();
+    expect(router.state.location.href).toBe("/vereine/t1/aufgaben?ansicht=liste&status=done");
   });
 
   it("keeps filters in the address and loads finished tasks only when needed", async () => {
-    const router = open("/vereine/t1/aufgaben/alle", { tasks: [task, { ...task, id: "a2", title: "Fertig", status: "done" }] });
+    const router = open("/vereine/t1/aufgaben?ansicht=liste", { tasks: [task, { ...task, id: "a2", title: "Fertig", status: "done" }] });
     await (await main()).findByRole("link", { name: /Halle buchen/ });
     expect(requests("GET").some((r) => r.url.includes("includeClosed=true"))).toBe(false);
     choose("Status", "Erledigt");
     expect(await (await main()).findByRole("link", { name: /Fertig/ })).toBeInTheDocument();
     expect(screen.queryByText("Halle buchen")).not.toBeInTheDocument();
-    expect(router.state.location.search).toEqual({ status: "done" });
+    expect(router.state.location.search).toEqual({ ansicht: "liste", status: "done" });
     expect(requests("GET").some((r) => r.url.includes("includeClosed=true"))).toBe(true);
   });
 
   it("hides loaded tasks as soon as access is refused", async () => {
     const failing: Options["failing"] = {};
-    const { queryClient } = open("/vereine/t1/aufgaben/alle", { failing });
+    const { queryClient } = open("/vereine/t1/aufgaben?ansicht=liste", { failing });
     await (await main()).findByRole("link", { name: /Halle buchen/ });
     failing["GET /tasks"] = { status: 404, code: "not_found" };
     await queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId: "t1" } }) });
@@ -107,30 +108,30 @@ describe("task lists", () => {
   });
 
   it("names the deputy when nobody is responsible", async () => {
-    open("/vereine/t1/aufgaben", { tasks: [{ ...task, responsible: undefined, deputy: { ...ada, hasAccess: true } }] });
+    open("/vereine/t1/aufgaben?ansicht=liste", { tasks: [{ ...task, responsible: undefined, deputy: { ...ada, hasAccess: true } }] });
     expect(await (await main()).findByRole("link", { name: /Halle buchen/ })).toHaveTextContent("Ada (Vertretung)");
   });
 
   it("offers creating only with the permission for it", async () => {
-    open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", "tasks.read")] } });
+    open("/vereine/t1/aufgaben?ansicht=liste", { access: { grants: [granted("youth", "tasks.read")] } });
     expect(await screen.findByText(task.title)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Aufgabe anlegen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Aufgabe" })).not.toBeInTheDocument();
   });
 
   it("offers creating to who manages all tasks", async () => {
-    open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", "tasks.manage")] } });
-    expect(await screen.findByRole("button", { name: "Aufgabe anlegen" })).toBeInTheDocument();
+    open("/vereine/t1/aufgaben?ansicht=liste", { access: { grants: [granted("youth", "tasks.manage")] } });
+    expect(await screen.findByRole("button", { name: "Aufgabe" })).toBeInTheDocument();
   });
 
   it("is not reachable without a permission to read tasks", async () => {
-    const router = open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", "tasks.create")] } });
+    const router = open("/vereine/t1/aufgaben?ansicht=liste", { access: { grants: [granted("youth", "tasks.create")] } });
     await waitFor(() => expect(router.state.location.pathname).not.toContain("aufgaben"));
   });
 
   it("is not reachable while the app function is off", async () => {
     const router = open("/vereine/t1/aufgaben", { access: { appFunctions: [] } });
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-    expect(screen.queryByRole("button", { name: "Aufgaben" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Aufgaben" })).not.toBeInTheDocument();
   });
 });
 
@@ -140,7 +141,7 @@ describe("TaskDialog", () => {
   const mixedTask: Task = { ...task, office: jugendwart, deputy: { ...zoe, hasAccess: true } };
   const openNew = async () => {
     const router = open("/vereine/t1/aufgaben", { tasks: [] });
-    fireEvent.click(await screen.findByRole("button", { name: "Aufgabe anlegen" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Aufgabe" }));
     fireEvent.change(screen.getByLabelText(/Was ist zu tun/), { target: { value: "Turnier" } });
     choose(/Bereich/, "Jugend");
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("Ada"));
@@ -419,34 +420,34 @@ describe("labels", () => {
   const one = { ...task, id: "a3", title: "Nur Turnier", labels: [turnier] };
 
   it("shows only tasks that carry all chosen labels", async () => {
-    const router = open("/vereine/t1/aufgaben/alle", { tasks: [both, one], labels });
+    const router = open("/vereine/t1/aufgaben?ansicht=liste", { tasks: [both, one], labels });
     await (await main()).findByRole("link", { name: /Nur Turnier/ });
     fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Label" }));
     fireEvent.click(screen.getByRole("option", { name: "Turnier" }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ label: ["l1"] }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ ansicht: "liste", label: ["l1"] }));
     fireEvent.click(screen.getByRole("option", { name: "Halle" }));
     await waitFor(() => expect(screen.queryByText("Nur Turnier")).not.toBeInTheDocument());
     expect(screen.getByText("Beide")).toBeInTheDocument();
-    expect(router.state.location.search).toEqual({ label: ["l1", "l2"] });
+    expect(router.state.location.search).toEqual({ ansicht: "liste", label: ["l1", "l2"] });
   });
 
   it.each(["label=gone", "label=42", 'label=["gone",7]'])("ignores %s in the address", async (search) => {
-    open(`/vereine/t1/aufgaben/alle?${search}`, { tasks: [both, one], labels });
+    open(`/vereine/t1/aufgaben?ansicht=liste&${search}`, { tasks: [both, one], labels });
     expect(await (await main()).findByRole("link", { name: /Nur Turnier/ })).toBeInTheDocument();
     expect(await screen.findByRole("combobox", { name: "Label" })).toHaveTextContent("Jedes Label");
     expect(screen.getByRole("link", { name: /Beide/ })).toBeInTheDocument();
   });
 
   it("keeps the address while the labels cannot be loaded", async () => {
-    const router = open("/vereine/t1/aufgaben/alle?label=l2", { tasks: [both, one], failing: { "GET /task-labels": { status: 500, code: "internal" } } });
+    const router = open("/vereine/t1/aufgaben?ansicht=liste&label=l2", { tasks: [both, one], failing: { "GET /task-labels": { status: 500, code: "internal" } } });
     expect(await (await main()).findByRole("link", { name: /Nur Turnier/ })).toBeInTheDocument();
-    expect(router.state.location.search).toEqual({ label: ["l2"] });
+    expect(router.state.location.search).toEqual({ ansicht: "liste", label: ["l2"] });
     expect(screen.getByText("Das ging nicht.")).toBeInTheDocument();
   });
 
   it("names three labels in a row and counts the rest", async () => {
     const many = { ...task, labels: [...labels, { id: "l4", name: "Verein" }, { id: "l5", name: "Zelt" }] };
-    open("/vereine/t1/aufgaben", { tasks: [many] });
+    open("/vereine/t1/aufgaben?ansicht=liste", { tasks: [many] });
     const row = await (await main()).findByRole("link", { name: /Halle buchen/ });
     expect(row).toHaveTextContent("Presse");
     expect(within(row).getByText("+2")).toHaveAttribute("aria-hidden", "true");
@@ -507,7 +508,7 @@ describe("labels", () => {
     ["offers", ["tasks.read", "tasks.labels"], 1],
     ["hides", ["tasks.read"], 0],
   ])("%s the labels dialog", async (_, permissions, count) => {
-    open("/vereine/t1/aufgaben/alle", { access: { grants: [granted("youth", ...permissions)] } });
+    open("/vereine/t1/aufgaben?ansicht=liste", { access: { grants: [granted("youth", ...permissions)] } });
     await (await main()).findByRole("link", { name: /Halle buchen/ });
     expect(screen.queryAllByRole("button", { name: "Labels" })).toHaveLength(count);
   });

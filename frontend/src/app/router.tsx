@@ -34,7 +34,7 @@ import { SurveysPage } from "../appfunctions/surveys/SurveysPage";
 import { canSeeTasks } from "../appfunctions/tasks/access";
 import { parseTaskFilters } from "../appfunctions/tasks/filters";
 import { TaskPage } from "../appfunctions/tasks/TaskPage";
-import { AllTasksPage } from "../appfunctions/tasks/TasksPage";
+import { TasksPage } from "../appfunctions/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
 import { can } from "../shared/permissions";
 import { ProcessRunPage } from "../processes/ProcessRunPage";
@@ -43,7 +43,6 @@ import { AppShell } from "./AppShell";
 import { ClubSetupPage } from "./ClubSetupPage";
 import { DashboardPage } from "./DashboardPage";
 import { HomePage } from "./HomePage";
-import { MyTasksPage } from "./MyTasksPage";
 import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };
@@ -167,8 +166,15 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/neu", component: NewSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys), validateSearch: parseAnswerSearch }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: TasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
+      createRoute({
+        getParentRoute: () => tenantRoute,
+        path: "/aufgaben/alle",
+        validateSearch: parseTaskFilters,
+        beforeLoad: ({ params, search }) => {
+          throw redirect({ to: "/vereine/$tenantId/aufgaben", params, search: parseTaskFilters({ ...search, ansicht: "liste" }) });
+        },
+      }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),

@@ -11,7 +11,6 @@ import { useState, type FormEvent } from "react";
 
 import type { TaskDetail, TaskStatus, TaskStep, UpdateTaskStepRequest } from "../../api/gen";
 import { addTaskStepMutation, deleteTaskStepMutation, orderTaskStepsMutation, updateTaskStatusMutation, updateTaskStepMutation } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { Meter } from "../../shared/Meter";
@@ -19,10 +18,11 @@ import { Panel } from "../../shared/Panel";
 import { DueDate } from "./DueDate";
 import { inChargeLabel, isClosed } from "./labels";
 import { useTaskUpdates } from "./queries";
+import { useTaskSpace } from "./space";
 import { StepEditor } from "./StepEditor";
 
 export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) {
-  const { id: tenantId } = useTenant();
+  const { tenantId = "" } = useTaskSpace();
   const path = { tenantId, taskId: task.id };
   const { version } = task;
   const updates = useTaskUpdates();

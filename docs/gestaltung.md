@@ -28,6 +28,7 @@ Es gibt genau drei Farben, abgeleitet aus dem Logo:
 | `text.primary`, `text.secondary`, `text.disabled` | Text, zurückgenommener Text, Text für fehlende Angaben |
 | `background.default`, `background.paper` | Seite (Weiß mit 10 % Gold bzw. Navy mit 7 % Weiß), Karten und Dialoge |
 | `AppBar.defaultBg` | Navigation, Kopfleiste, Dialogköpfe, Banner und linke Fläche der Anmeldeseite: reines Navy |
+| `board` | Fläche hinter den Spalten eines Boards: reines Navy in beiden Modi |
 | `divider`, `action.hover`, `action.selected` | Rahmen, Hover, Auswahl |
 
 Die `color`-Prop von `Typography` heißt dagegen `textSecondary`; `text.secondary` wird dort stillschweigend ignoriert.
@@ -38,12 +39,14 @@ Ausnahme: `index.html`, `site.webmanifest` und die Logodateien können keine The
 
 Standard ist die Geräteeinstellung. Die Auswahl über `ColorModeToggle` liegt je Browser in `localStorage` (`mui-mode`); `index.html` liest sie vor dem Start von React, damit die Seite nicht im falschen Modus aufblitzt. Neue Oberflächen in beiden Modi prüfen.
 
+Wer im Gerät „Bewegung reduzieren“ eingestellt hat, sieht die Übergänge von MUI nicht (`motion` im Theme). Eigene Animationen müssen das ebenfalls beachten.
+
 Die Navigation, die mobile Kopfleiste, Dialogköpfe, Banner und die linke Fläche der Anmeldeseite sind in beiden Modi dunkel (`data-color-scheme="dark"` am Element). Sie sind reines Navy und setzen sich damit in beiden Modi von der Seite ab. Menüs, die sich daraus öffnen, folgen dem gewählten Modus.
 
 ## Navigation und Karten
 
 - Die Navigation im Verein besteht aus Start, Vereinswechsel, Übersicht und zwei beschrifteten Abschnitten: „Verein“ für die Vereinsarbeit und „Verwaltung“ für Admins des Vereins (Konten, Kanäle, Protokoll und, bis sie abgeschlossen ist, die Ersteinrichtung).
-- „Verein“ enthält aufklappbare Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. „Verwaltung“ zeigt ihre Seiten direkt. Neue Seiten kommen in `app/tenantPages.tsx` dazu.
+- „Verein“ enthält aufklappbare Kategorien mit Unterpunkten. Es ist immer höchstens eine Kategorie offen; beim Seitenwechsel öffnet sich die der aktuellen Seite. Hat eine Kategorie nur eine Seite und heißt sie wie diese, führt sie direkt dorthin („Aufgaben“). „Verwaltung“ zeigt ihre Seiten direkt. Neue Seiten kommen in `app/tenantPages.tsx` dazu.
 - Der Admin-Bereich für Betreiber (`/betrieb`) hat eine eigene Navigation (`app/AdminNavigation.tsx`) und teilt keine Einträge mit dem Verein. Ein golden umrandetes Feld „Admin-Bereich“ kennzeichnet ihn, auf dem Handy auch in der Kopfleiste. Hinein führt der Knopf „Admin-Bereich“ unten in der Navigation, an derselben Stelle zurück „Zurück zu den Vereinen“.
 - Icons haben alle Einträge der obersten Ebene und die Kategorien, Unterpunkte nicht. Der aktive Punkt hat einen goldenen Balken am linken Rand, seine Kategorie ein goldenes Icon.
 - Inhalte liegen auf `Card`: ohne Rahmen, auf hell mit weichem Schatten, auf dunkel durch die hellere Fläche und eine feine helle Kante abgesetzt. Beides kommt aus dem Theme.
@@ -79,9 +82,21 @@ Kopf der Seite, Filter, Spaltenköpfe und Seitenwechsel sind immer zu sehen. Nur
 - Tabellen darin bekommen `stickyHeader` und keinen `TableContainer`, sonst bleiben die Spaltenköpfe nicht stehen.
 - Nach einem Seitenwechsel oder mit anderen Filtern beginnt die Liste oben; Listen mit Filtern in der Adresse bekommen dafür einen `scrollKey`. Zurück von einer Unterseite steht sie wieder, wo sie war.
 
+Ein Board ist die Ausnahme: Es hat keinen Seitenwechsel, und jede Spalte scrollt für sich.
+
 Die Startseite ist bewusst schlicht, auch für Menschen, die selten am Computer sitzen: wenige Abschnitte, Text ab 16 px, große Klickflächen, Fristen in Worten, nichts Technisches und keine Ankündigungen.
 
 Je Ansicht gibt es eine goldene Hauptaktion; weitere Aktionen sind umrandet oder reiner Text.
+
+### Board
+
+`Board` und `TaskCard` (`frontend/src/appfunctions/tasks/`) zeigen Aufgaben nach Status. Vorbild ist Trello, in den Farben der App:
+
+- **Fläche:** eine abgerundete Navy-Fläche (`board`) so breit wie das Fenster, also `ListPage` mit `wide`. Darauf stehen die Spalten, 272 px breit, in `background.default` und ohne Rahmen. Eine Spalte ist nur so hoch wie ihre Karten; passen die Spalten nicht nebeneinander, scrollt die Fläche seitlich. Kopf und „Aufgabe hinzufügen“ bleiben stehen.
+- **Karte:** oben Labels als Chips in `highlight`, darunter der Titel in normaler Schrift, dann eine Zeile kleiner Angaben mit Icon: Frist, Priorität, „wartet auf …“, Teilschritte, Kommentare, Amt oder „Niemand zuständig“. Personen stehen rechts unten als `UserAvatar`. Was leer ist, fehlt. Überfällig ist golden gefüllt, heute fällig und alle Teilschritte erledigt in Navy, immer mit Text.
+- **Bedienung:** Die ganze Karte öffnet die Aufgabe. Beim Überfahren bekommt sie einen goldenen Rahmen, beim Tastaturfokus einen in der Textfarbe. Verschieben geht durch Ziehen und über den Knopf oben rechts, der beim Überfahren und beim Fokus erscheint und auf Touchgeräten immer da ist. Beim Ziehen kippt die Karte leicht, und eine Lücke zeigt, wo sie landet; die Reihenfolge ergibt sich immer aus Frist und Priorität.
+- **Schnell anlegen:** „Aufgabe hinzufügen“ öffnet unten in der Spalte ein Feld. Enter speichert, das Feld bleibt für die nächste Aufgabe offen, Escape schließt es. Der goldene Knopf darin ist neben „Aufgabe“ im Kopf erlaubt.
+- **Handy:** eine Spalte nach der anderen, umgeschaltet über Reiter auf der Navy-Fläche. Die Filter liegen hinter einem Knopf „Filter“, der ihre Anzahl nennt; „Nur meine“ bleibt sichtbar.
 
 ## Logo
 

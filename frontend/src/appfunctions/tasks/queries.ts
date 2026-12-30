@@ -1,14 +1,14 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { mutationOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../../api/errors";
-import type { TaskDetail, UserRef } from "../../api/gen";
+import { createTask, type Task, type TaskDetail, type TaskInput, type UserRef } from "../../api/gen";
 import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTaskLabelsQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
+import { useTaskSpace } from "./space";
 
 // Who can be chosen for a task or step of the area.
 export function useAssigneeOptions(areaId: number | undefined) {
-  const { id: tenantId } = useTenant();
-  const enabled = areaId !== undefined;
+  const { tenantId = "" } = useTaskSpace();
+  const enabled = areaId !== undefined && !!tenantId;
   const offices = useQuery({ ...listOfficesOptions({ path: { tenantId, areaId: areaId ?? 0 } }), enabled });
   const assignees = useQuery({ ...listTaskAssigneesOptions({ path: { tenantId }, query: { areaId: areaId ?? 0 } }), enabled });
   return { offices, assignees };
@@ -21,7 +21,7 @@ export function withFormer(people: UserRef[], before: UserRef | undefined): User
 
 // A label shows up on every task that carries it.
 export function useReloadLabels() {
-  const { id: tenantId } = useTenant();
+  const { tenantId = "" } = useTaskSpace();
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
@@ -31,11 +31,10 @@ export function useReloadLabels() {
     );
 }
 
-// Callbacks for every mutation that answers with the changed task.
+// Callbacks for every mutation that answers with the changed task. The tenant comes from the request.
 export function useTaskUpdates() {
-  const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
-  const reload = (taskId: string) =>
+  const reload = (tenantId: string, taskId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: getTaskQueryKey({ path: { tenantId, taskId } }) }),
       queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId } }) }),
@@ -43,18 +42,37 @@ export function useTaskUpdates() {
     ]);
 
   return {
-    onSuccess: async (detail: TaskDetail) => {
+    onSuccess: async (detail: TaskDetail, { path: { tenantId } }: { path: { tenantId: string } }) => {
       // Answers can arrive in a different order than the changes were made. Comments do not raise the version.
       queryClient.setQueryData<TaskDetail>(getTaskQueryKey({ path: { tenantId, taskId: detail.task.id } }), (shown) =>
         shown && (shown.task.version > detail.task.version || (shown.task.version === detail.task.version && shown.comments.length > detail.comments.length)) ? shown : detail,
       );
-      await reload(detail.task.id);
+      queryClient.setQueriesData<Task[]>({ queryKey: listTasksQueryKey({ path: { tenantId } }) }, (tasks) =>
+        tasks?.map((t) => (t.id === detail.task.id && t.version <= detail.task.version ? detail.task : t)),
+      );
+      await reload(tenantId, detail.task.id);
     },
     // Without the current version every further attempt would fail as well.
-    onError: async (error: unknown, { path }: { path: { taskId: string } }) => {
+    onError: async (error: unknown, { path }: { path: { tenantId: string; taskId: string } }) => {
       if (["outdated", "not_found", "forbidden"].some((code) => hasErrorCode(error, code))) {
-        await queryClient.invalidateQueries({ queryKey: getTaskQueryKey({ path: { tenantId, taskId: path.taskId } }) });
+        await reload(path.tenantId, path.taskId);
       }
     },
   };
+}
+
+export function useCreateTask({ onSuccess, onError }: { onSuccess?: (created: TaskDetail) => unknown; onError?: () => unknown } = {}) {
+  const { ensure } = useTaskSpace();
+  const updates = useTaskUpdates();
+  return mutationOptions({
+    mutationFn: async (body: TaskInput) => {
+      const tenantId = await ensure();
+      const { data } = await createTask({ path: { tenantId }, body, throwOnError: true });
+      // Not awaited, so that the next title can be typed at once.
+      void updates.onSuccess(data, { path: { tenantId } });
+      return data;
+    },
+    onSuccess,
+    onError,
+  });
 }

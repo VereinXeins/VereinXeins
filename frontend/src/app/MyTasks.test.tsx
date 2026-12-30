@@ -41,24 +41,20 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("own tasks of a club", () => {
   it("lists tasks and process steps by due date", async () => {
-    open("aufgaben", {
+    open("uebersicht", {
       tasks: [task("Halle", { dueDate: "2027-03-01" }), task("Netze"), task("Fremd", { responsible: { id: 2, displayName: "Emil", hasAccess: true } })],
       steps: [step("Bus buchen", { dueDate: "2027-02-01", claimed: true }), step("Anderswo", { tenant: { id: "t2", name: "Bezirk" } })],
     });
-    const list = within(await screen.findByRole("region", { name: "Aufgaben" }));
-    expect(list.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/vereine/t1/prozesse/r1", "/vereine/t1/aufgaben/Halle", "/vereine/t1/aufgaben/Netze"]);
+    expect(await screen.findByRole("link", { name: /Netze/ })).toBeInTheDocument();
+    const list = within(await screen.findByRole("main"));
+    const own = list.getAllByRole("link").map((l) => l.getAttribute("href")).filter((href) => /(aufgaben|prozesse)\//.test(href!));
+    expect(own).toEqual(["/vereine/t1/prozesse/r1", "/vereine/t1/aufgaben/Halle", "/vereine/t1/aufgaben/Netze"]);
     expect(list.getByRole("link", { name: /Bus buchen.*Sommerausflug.*von dir übernommen/ })).toBeInTheDocument();
   });
 
-  it("shows steps to people without an area", async () => {
-    open("aufgaben", { areas: [], steps: [step("Bus buchen")] });
-    expect(await screen.findByRole("link", { name: /Bus buchen/ })).toBeInTheDocument();
-    expect(screen.queryByText("Noch kein Bereich für dich")).not.toBeInTheDocument();
-  });
-
   it("says so when there is nothing to do", async () => {
-    open("aufgaben", {});
-    expect(await screen.findByText("Für dich ist gerade nichts zu tun")).toBeInTheDocument();
+    open("uebersicht", {});
+    expect(await screen.findByText("Für dich ist gerade nichts zu tun.")).toBeInTheDocument();
   });
 
   it("shows steps on the overview even without the tasks app function", async () => {

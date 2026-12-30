@@ -79,16 +79,21 @@ export function Navigation({ tenant, tenants, onNavigate }: Props) {
             />
           </List>
           <Section title="Verein">
-            {categories.map((category) => (
-              <CategoryItem
-                key={category.label}
-                category={category}
-                current={category.label === currentCategory ? current : undefined}
-                open={category.label === open}
-                onToggle={() => setChoice({ open: category.label === open ? undefined : category.label })}
-                onNavigate={onNavigate}
-              />
-            ))}
+            {categories.map((category) => {
+              const only = category.pages.length === 1 ? category.pages[0] : undefined;
+              return only?.label === category.label ? (
+                <TopItem key={category.label} to={only.to} label={category.label} icon={category.icon} selected={only.to === current} onNavigate={onNavigate} />
+              ) : (
+                <CategoryItem
+                  key={category.label}
+                  category={category}
+                  current={category.label === currentCategory ? current : undefined}
+                  open={category.label === open}
+                  onToggle={() => setChoice({ open: category.label === open ? undefined : category.label })}
+                  onNavigate={onNavigate}
+                />
+              );
+            })}
           </Section>
         </>
       )}

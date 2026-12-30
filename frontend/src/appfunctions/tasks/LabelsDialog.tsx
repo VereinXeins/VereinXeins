@@ -26,10 +26,10 @@ import {
   mergeTaskLabelMutation,
   updateTaskLabelMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { useReloadLabels } from "./queries";
+import { useTaskSpace } from "./space";
 
 // The label as it was when the step was started, so that the version sent belongs to what is shown.
 type Step = { kind: "rename" | "merge" | "delete"; label: TaskLabel };
@@ -38,8 +38,8 @@ const affected = (tasks = 0) =>
   tasks === 0 ? "Keine Aufgabe trägt es." : `Das betrifft ${tasks === 1 ? "1 Aufgabe" : `${tasks} Aufgaben`} im ganzen Verein.`;
 
 export function LabelsDialog({ onClose }: { onClose: () => void }) {
-  const { id: tenantId } = useTenant();
-  const query = useQuery(listTaskLabelsOptions({ path: { tenantId } }));
+  const { tenantId = "" } = useTaskSpace();
+  const query = useQuery({ ...listTaskLabelsOptions({ path: { tenantId } }), enabled: !!tenantId });
   const labels = dataWhileAllowed(query);
   const reload = useReloadLabels();
   const [name, setName] = useState("");

@@ -184,6 +184,28 @@ describe("routing", () => {
     await waitFor(() => expect(screen.getAllByRole("link", { current: "page" }).map((l) => l.textContent)).toEqual(["Umfrage anlegen"]));
   });
 
+  it("links to the tasks directly, without a category to open", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: {
+          user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false },
+          tenants: [{ ...club, admin: false, appFunctions: ["tasks"] }],
+        },
+      },
+      "/api/tenants/t1/tasks": { status: 200, body: [] },
+      "/api/tenants/t1/areas": { status: 200, body: [] },
+      "/api/tenants/t1/task-labels": { status: 200, body: [] },
+    });
+    renderAt("/vereine/t1/aufgaben");
+    const link = await screen.findByRole("link", { name: "Aufgaben" });
+    expect(link).toHaveAttribute("href", "/vereine/t1/aufgaben");
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Aufgaben" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Meine Aufgaben")).not.toBeInTheDocument();
+    expect(screen.queryByText("Alle Aufgaben")).not.toBeInTheDocument();
+  });
+
   it("gives operators an area of their own, separate from the club", async () => {
     mockApi({
       "/api/auth/me": {

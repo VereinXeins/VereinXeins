@@ -1,124 +1,153 @@
 import AddIcon from "@mui/icons-material/Add";
-import LabelOutlinedIcon from "@mui/icons-material/LabelOutlined";
 import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
-import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import MenuItem from "@mui/material/MenuItem";
-import Stack from "@mui/material/Stack";
-import Tab from "@mui/material/Tab";
-import Tabs from "@mui/material/Tabs";
-import TextField from "@mui/material/TextField";
+import MuiLink from "@mui/material/Link";
+import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { createLink, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
 import { dataWhileAllowed } from "../../api/errors";
-import type { Task, TaskLabel } from "../../api/gen";
-import { listAreasOptions, listTaskLabelsOptions, listTasksOptions } from "../../api/gen/@tanstack/react-query.gen";
+import type { Area, Task } from "../../api/gen";
+import { getOverviewOptions, listAreasOptions, listTaskLabelsOptions, listTasksOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
+import { dayFromToday } from "../../shared/calendarDay";
 import { EmptyState } from "../../shared/EmptyState";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
-import { canCreateTasks, canManageLabels } from "./access";
-import { dueFilterLabel, filterTasks, knownLabels, needsClosed, parseTaskFilters, statusFilterLabel, type TaskFilters } from "./filters";
+import { Board, type BoardItem } from "./Board";
+import { isColumn, type Column } from "./columns";
+import { FilterBar } from "./FilterBar";
+import { filterTasks, isFiltered, knownLabels, needsClosed, noFilters, parseTaskFilters, type TaskFilters } from "./filters";
 import { LabelsDialog } from "./LabelsDialog";
+import { QuickAdd } from "./QuickAdd";
+import { useTaskSpace } from "./space";
+import { TaskCard } from "./TaskCard";
 import { TaskDialog } from "./TaskDialog";
 import { TaskList } from "./TaskList";
+import { useMoveTask } from "./useMoveTask";
 
-export function AllTasksPage() {
+const TextLink = createLink(MuiLink);
+
+const finishedDays = 30;
+
+type ViewProps = { filters: TaskFilters; onChange: (changed: Record<string, unknown>) => void };
+
+export function TasksPage() {
   const { id: tenantId } = useTenant();
-  const filters = useSearch({ from: "/authed/vereine/$tenantId/aufgaben/alle" });
+  const filters = useSearch({ from: "/authed/vereine/$tenantId/aufgaben" });
   const navigate = useNavigate();
-  const query = useQuery(listTasksOptions({ path: { tenantId }, query: { includeClosed: needsClosed(filters) } }));
-  const tasks = dataWhileAllowed(query);
-  const labelQuery = useQuery(listTaskLabelsOptions({ path: { tenantId } }));
-  const labels = dataWhileAllowed(labelQuery) ?? [];
-  const shown = knownLabels(filters, labels);
-  const setFilter = (changed: Record<string, unknown>) =>
-    navigate({ to: "/vereine/$tenantId/aufgaben/alle", params: { tenantId }, search: parseTaskFilters({ ...filters, ...changed }), replace: true });
-  const filterKey = [shown.bereich, shown.person, shown.status, shown.frist, shown.label].join("-");
-  const filtered = Object.values(shown).some((value) => value !== undefined);
-
-  return (
-    <TasksFrame tab="all" error={query.error ?? labelQuery.error} loading={query.isPending}>
-      <Filters tasks={tasks ?? []} labels={labels} filters={shown} onChange={setFilter} />
-      {tasks && (
-        <PagedTasks
-          key={filterKey}
-          scrollKey={filterKey}
-          tasks={filterTasks(tasks, shown)}
-          empty={
-            filtered ? (
-              <EmptyState
-                icon={<TaskAltOutlinedIcon />}
-                title="Keine Aufgaben für diese Filter"
-                action={<Button onClick={() => setFilter({ bereich: undefined, person: undefined, status: undefined, frist: undefined, label: undefined })}>Filter zurücksetzen</Button>}
-              />
-            ) : (
-              <EmptyState icon={<TaskAltOutlinedIcon />} title="Keine offenen Aufgaben" text="Halte fest, was zu tun ist, wer sich kümmert und bis wann." />
-            )
-          }
-        />
-      )}
-    </TasksFrame>
-  );
+  const change = (changed: Record<string, unknown>) =>
+    void navigate({ to: "/vereine/$tenantId/aufgaben", params: { tenantId }, search: parseTaskFilters({ ...filters, ...changed }), replace: true });
+  return <TasksView filters={filters} onChange={change} />;
 }
 
-type FrameProps = {
-  tab: "mine" | "all";
-  error: unknown;
-  loading: boolean;
-  /** Set if there is something to show even for people without an area. */
-  worksWithoutArea?: boolean;
-  children: ReactNode;
-};
-
-export function TasksFrame({ tab, error, loading, worksWithoutArea = false, children }: FrameProps) {
-  const tenant = useTenant();
-  const tenantId = tenant.id;
-  const base = `/vereine/${tenantId}/aufgaben`;
-  const areas = useQuery(listAreasOptions({ path: { tenantId } }));
-  const canCreate = canCreateTasks(tenant) && areas.data?.some((a) => a.active);
+export function TasksView({ filters, onChange }: ViewProps) {
+  const { tenantId = "", canCreate, canManageLabels } = useTaskSpace();
+  const enabled = !!tenantId;
+  const path = { tenantId };
+  const isList = filters.ansicht === "liste";
+  const areas = useQuery({ ...listAreasOptions({ path }), enabled });
+  const activeAreas = areas.data?.filter((a) => a.active) ?? [];
+  const labelQuery = useQuery({ ...listTaskLabelsOptions({ path }), enabled });
+  const labels = dataWhileAllowed(labelQuery) ?? [];
+  const query = useQuery({ ...listTasksOptions({ path, query: isList ? { includeClosed: needsClosed(filters) } : { closedSince: dayFromToday(-finishedDays) } }), enabled });
+  const tasks = dataWhileAllowed(query);
+  const shown = knownLabels(filters, labels);
   const [creating, setCreating] = useState(false);
   const [managingLabels, setManagingLabels] = useState(false);
 
   return (
     <ListPage
+      wide
       icon={<TaskAltOutlinedIcon />}
       title="Aufgaben"
       description="Was ist zu tun, wer kümmert sich und bis wann?"
       action={
-        <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap", flexShrink: 0 }}>
-          {canManageLabels(tenant) && (
-            <Button variant="outlined" startIcon={<LabelOutlinedIcon />} onClick={() => setManagingLabels(true)}>
-              Labels
-            </Button>
-          )}
-          {canCreate && (
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
-              Aufgabe anlegen
-            </Button>
-          )}
-        </Stack>
+        canCreate &&
+        activeAreas.length > 0 && (
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)} sx={{ flexShrink: 0 }}>
+            Aufgabe
+          </Button>
+        )
       }
     >
-      <Tabs value={tab} textColor="inherit" indicatorColor="secondary" aria-label="Ansicht" sx={{ flexShrink: 0 }}>
-        <Tab value="mine" label="Meine Aufgaben" component={Link} to={base} />
-        <Tab value="all" label="Alle Aufgaben" component={Link} to={`${base}/alle`} />
-      </Tabs>
-      <ErrorAlert error={error ?? areas.error} />
-      {loading && <CircularProgress />}
-      {areas.data?.length === 0 && !worksWithoutArea ? (
+      <ErrorAlert error={query.error ?? labelQuery.error ?? areas.error} />
+      {areas.data?.length === 0 ? (
         <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
       ) : (
-        children
+        <>
+          <FilterBar tasks={tasks ?? []} areas={areas.data ?? []} labels={labels} filters={shown} onChange={onChange} onLabels={canManageLabels ? () => setManagingLabels(true) : undefined} />
+          {query.isPending && <CircularProgress />}
+          {tasks && (isList ? <ListView tasks={tasks} filters={shown} onChange={onChange} /> : <BoardView tasks={tasks} areas={activeAreas} filters={shown} onChange={onChange} />)}
+        </>
       )}
       {creating && <TaskDialog onClose={() => setCreating(false)} />}
       {managingLabels && <LabelsDialog onClose={() => setManagingLabels(false)} />}
     </ListPage>
+  );
+}
+
+function BoardView({ tasks, areas, filters, onChange }: ViewProps & { tasks: Task[]; areas: Area[] }) {
+  const me = useMe();
+  const { tenantId = "", canCreate, taskPath } = useTaskSpace();
+  const { move, pendingId, error, dialog } = useMoveTask();
+  // Finished tasks of an office name nobody. Without this an own card would vanish once it is finished.
+  const overview = useQuery({ ...getOverviewOptions(), enabled: filters.person === me.user.id });
+  const ownOffices = overview.data?.find((o) => o.tenant.id === tenantId)?.offices.map((o) => o.id);
+  const matching = (all: Task[]) => filterTasks(all, { ...filters, status: "all" }, ownOffices);
+
+  const items = matching(tasks).flatMap((t): BoardItem[] => {
+    const onMove = t.canEdit ? (to: Task["status"]) => move(t, tenantId, to) : undefined;
+    const pending = t.id === pendingId;
+    return isColumn(t.status)
+      ? [{ key: t.id, title: t.title, column: t.status, onMove: pending ? undefined : onMove, card: <TaskCard task={t} to={taskPath(t.id)} pending={pending} onMove={onMove} /> }]
+      : [];
+  });
+
+  const below = (column: Column) => {
+    if (column === "done") {
+      return (
+        <Typography variant="body2" color="textSecondary" sx={{ px: 1.5, pt: 0.5, pb: 1.25 }}>
+          Zeigt die letzten {finishedDays} Tage.{" "}
+          <TextLink to="." search={{ ...filters, ansicht: "liste", status: "done" }} color="inherit">
+            Ältere in der Liste
+          </TextLink>
+        </Typography>
+      );
+    }
+    return (
+      column !== "waiting" && canCreate && areas.length > 0 && <QuickAdd key={column} status={column} areas={areas} areaId={filters.bereich} isShown={(t) => matching([t]).length > 0} />
+    );
+  };
+
+  return (
+    <>
+      <ErrorAlert error={error} />
+      <Board items={items} column={filters.spalte ?? "open"} onColumn={(spalte) => onChange({ spalte })} quickAdd={below} />
+      {dialog}
+    </>
+  );
+}
+
+function ListView({ tasks, filters, onChange }: ViewProps & { tasks: Task[] }) {
+  const filterKey = [filters.bereich, filters.person, filters.status, filters.frist, filters.label].join("-");
+  return (
+    <PagedTasks
+      key={filterKey}
+      scrollKey={filterKey}
+      tasks={filterTasks(tasks, filters)}
+      empty={
+        isFiltered(filters) ? (
+          <EmptyState icon={<TaskAltOutlinedIcon />} title="Keine Aufgaben für diese Filter" action={<Button onClick={() => onChange(noFilters)}>Filter zurücksetzen</Button>} />
+        ) : (
+          <EmptyState icon={<TaskAltOutlinedIcon />} title="Keine offenen Aufgaben" text="Halte fest, was zu tun ist, wer sich kümmert und bis wann." />
+        )
+      }
+    />
   );
 }
 
@@ -131,76 +160,5 @@ function PagedTasks({ tasks, empty, scrollKey }: { tasks: Task[]; empty: ReactNo
     <PagedList label="Aufgaben" pager={pages.pager} scrollKey={scrollKey}>
       <TaskList tasks={pages.rows} />
     </PagedList>
-  );
-}
-
-const ANY = "";
-
-function Filters({ tasks, labels, filters, onChange }: { tasks: Task[]; labels: TaskLabel[]; filters: TaskFilters; onChange: (changed: Record<string, unknown>) => void }) {
-  const me = useMe();
-  const { id: tenantId } = useTenant();
-  const areas = useQuery(listAreasOptions({ path: { tenantId } }));
-  const people = new Map([[me.user.id, `${me.user.displayName} (ich)`]]);
-  for (const person of tasks.flatMap((t) => [t.responsible, t.deputy])) {
-    if (person && !people.has(person.id)) {
-      people.set(person.id, person.displayName);
-    }
-  }
-  if (typeof filters.person === "number" && !people.has(filters.person)) {
-    people.set(filters.person, "Ausgewählte Person");
-  }
-  const areaOptions = areas.data?.map((a): [number, string] => [a.id, a.active ? a.name : `${a.name} (deaktiviert)`]) ?? [];
-
-  const select = (label: string, name: Exclude<keyof TaskFilters, "label">, any: string, options: [string | number, string][]) => {
-    const value = filters[name];
-    return (
-      <TextField
-        select
-        size="small"
-        label={label}
-        value={options.some(([key]) => key === value) ? value : ANY}
-        onChange={(e) => onChange({ [name]: e.target.value === ANY ? undefined : e.target.value })}
-        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-      >
-        <MenuItem value={ANY}>{any}</MenuItem>
-        {options.map(([key, text]) => (
-          <MenuItem key={key} value={key}>
-            {text}
-          </MenuItem>
-        ))}
-      </TextField>
-    );
-  };
-
-  return (
-    <Box sx={{ display: "grid", gap: { xs: 1.5, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: `repeat(${labels.length > 0 ? 5 : 4}, minmax(0, 1fr))` } }}>
-      {select("Bereich", "bereich", "Alle Bereiche", areaOptions)}
-      {select("Person", "person", "Alle Personen", [["niemand", "Niemand zuständig"], ...people])}
-      {select("Status", "status", "Nicht abgeschlossen", Object.entries(statusFilterLabel))}
-      {select("Frist", "frist", "Jede Frist", Object.entries(dueFilterLabel))}
-      {labels.length > 0 && (
-        <TextField
-          select
-          size="small"
-          label="Label"
-          value={filters.label ?? []}
-          onChange={(e) => onChange({ label: e.target.value })}
-          slotProps={{
-            inputLabel: { shrink: true },
-            select: {
-              multiple: true,
-              displayEmpty: true,
-              renderValue: (ids) => labels.filter((l) => (ids as string[]).includes(l.id)).map((l) => l.name).join(", ") || "Jedes Label",
-            },
-          }}
-        >
-          {labels.map((l) => (
-            <MenuItem key={l.id} value={l.id}>
-              {l.name}
-            </MenuItem>
-          ))}
-        </TextField>
-      )}
-    </Box>
   );
 }

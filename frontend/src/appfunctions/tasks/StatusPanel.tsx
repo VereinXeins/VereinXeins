@@ -6,38 +6,25 @@ import Button from "@mui/material/Button";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
 
 import type { Task, TaskStatus } from "../../api/gen";
-import { updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { Panel } from "../../shared/Panel";
 import { isClosed, statusLabel } from "./labels";
-import { useTaskUpdates } from "./queries";
+import { useTaskSpace } from "./space";
 import { StatusChip } from "./StatusChip";
-import { StatusDialog, type AskedStatus } from "./StatusDialog";
+import { useMoveTask } from "./useMoveTask";
 
 export function StatusPanel({ task }: { task: Task }) {
-  const { id: tenantId } = useTenant();
-  const updates = useTaskUpdates();
-  const [asking, setAsking] = useState<AskedStatus>();
-  const update = useMutation({ ...updateTaskStatusMutation(), ...updates });
-
-  const choose = (status: TaskStatus) => {
-    update.reset();
-    if (status === "waiting" || status === "discarded" || (status === "done" && task.stepsDone < task.stepsTotal)) {
-      setAsking(status);
-    } else {
-      update.mutate({ path: { tenantId, taskId: task.id }, body: { status, version: task.version } });
-    }
-  };
+  const { tenantId = "" } = useTaskSpace();
+  const { move, pendingId, error, dialog } = useMoveTask();
+  const pending = pendingId !== undefined;
+  const choose = (status: TaskStatus) => move(task, tenantId, status);
 
   return (
     <Panel title="Status" action={!task.canEdit && <StatusChip status={task.status} />}>
       <Stack spacing={2}>
-        <ErrorAlert error={update.error} />
+        <ErrorAlert error={error} />
         {task.waitingFor && (
           <Alert
             severity="warning"
@@ -56,7 +43,7 @@ export function StatusPanel({ task }: { task: Task }) {
         )}
         {task.canEdit && (
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField select size="small" label="Status" value={task.status} disabled={update.isPending} onChange={(e) => choose(e.target.value as TaskStatus)} sx={{ minWidth: 240 }}>
+            <TextField select size="small" label="Status" value={task.status} disabled={pending} onChange={(e) => choose(e.target.value as TaskStatus)} sx={{ minWidth: 240 }}>
               {Object.entries(statusLabel).map(([value, label]) => (
                 <MenuItem key={value} value={value}>
                   {label}
@@ -64,18 +51,18 @@ export function StatusPanel({ task }: { task: Task }) {
               ))}
             </TextField>
             {isClosed(task.status) ? (
-              <Button variant="outlined" startIcon={<ReplayIcon />} loading={update.isPending} onClick={() => choose("open")}>
+              <Button variant="outlined" startIcon={<ReplayIcon />} loading={pending} onClick={() => choose("open")}>
                 Wieder öffnen
               </Button>
             ) : (
-              <Button variant="contained" startIcon={<CheckIcon />} loading={update.isPending} onClick={() => choose("done")}>
+              <Button variant="contained" startIcon={<CheckIcon />} loading={pending} onClick={() => choose("done")}>
                 Aufgabe erledigt
               </Button>
             )}
           </Stack>
         )}
       </Stack>
-      {asking && <StatusDialog task={task} status={asking} onClose={() => setAsking(undefined)} />}
+      {dialog}
     </Panel>
   );
 }
