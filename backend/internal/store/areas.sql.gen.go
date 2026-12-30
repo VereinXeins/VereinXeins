@@ -78,6 +78,23 @@ func (q *Queries) CreateOffice(ctx context.Context, arg CreateOfficeParams) (int
 	return id, err
 }
 
+const createPrivateArea = `-- name: CreatePrivateArea :exec
+INSERT INTO areas (id, tenant_id, name) OVERRIDING SYSTEM VALUE VALUES (-$1::bigint, $2, $3)
+`
+
+type CreatePrivateAreaParams struct {
+	OwnerID  int64
+	TenantID uuid.UUID
+	Name     string
+}
+
+// The owner sees the id of the only area and clubs see the ids of theirs. Taken from the account,
+// it tells neither of them how many private spaces there are.
+func (q *Queries) CreatePrivateArea(ctx context.Context, arg CreatePrivateAreaParams) error {
+	_, err := q.db.Exec(ctx, createPrivateArea, arg.OwnerID, arg.TenantID, arg.Name)
+	return err
+}
+
 const deleteOffice = `-- name: DeleteOffice :exec
 DELETE FROM offices WHERE tenant_id = $1 AND id = $2
 `

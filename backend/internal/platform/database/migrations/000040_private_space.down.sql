@@ -6,3 +6,4 @@ DROP INDEX tenants_name_key;
 CREATE UNIQUE INDEX tenants_name_key ON tenants (lower(name));
 
 ALTER TABLE tenants DROP COLUMN owner_id;
+DROP SEQUENCE private_audit_log_id_seq;

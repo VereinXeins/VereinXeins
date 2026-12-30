@@ -363,6 +363,56 @@ func TestPrivateTasks(t *testing.T) {
 	}
 }
 
+func TestPrivateActivityLeavesNoGapsInIDs(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	switchTasks(admin, true)
+	zoe, zoeUser := signIn(admin, "zoe", notAdmin)
+	max, maxUser := signIn(admin, "max", notAdmin)
+	club := e.tenant
+
+	next := func(name string) (areaID, auditID int64) {
+		t.Helper()
+		area := createArea(admin, name)
+		var page api.AuditPage
+		admin.mustDo(http.StatusOK, "GET", "/t/audit?limit=1", nil, &page)
+		return area.Id, page.Entries[0].Id
+	}
+	counters := func() []string {
+		t.Helper()
+		return e.strings(`SELECT schemaname || '.' || sequencename || ' ' || COALESCE(last_value, 0) FROM pg_sequences
+			WHERE sequencename <> 'private_audit_log_id_seq' ORDER BY 1`)
+	}
+	bePrivate := func(c *client, owner api.User) {
+		t.Helper()
+		e.tenant = openPrivateSpace(c)
+		for _, title := range []string{"Zahnarzt", "Garten", "Steuer", "Keller", "Auto"} {
+			task := comment(c, addStep(c, createTask(c, privateInput(title)), "Anfangen"), "Bald")
+			if task.Task.Area.Id != -owner.Id {
+				t.Errorf("%s sees the area %d, which may tell how many others there are", owner.DisplayName, task.Task.Area.Id)
+			}
+		}
+		createLabel(c, "Familie")
+		e.tenant = club
+	}
+
+	area1, audit1 := next("Jugend")
+	area2, audit2 := next("Damen")
+	before := counters()
+	bePrivate(zoe, zoeUser)
+	bePrivate(max, maxUser)
+	if after := counters(); !slices.Equal(after, before) {
+		t.Errorf("private activity advances shared counters from %v to %v", before, after)
+	}
+	area3, audit3 := next("Herren")
+	if area3-area2 != area2-area1 {
+		t.Errorf("area ids %d, %d, %d: private activity leaves a gap", area1, area2, area3)
+	}
+	if audit3-audit2 != audit2-audit1 {
+		t.Errorf("audit ids %d, %d, %d: private activity leaves a gap", audit1, audit2, audit3)
+	}
+}
+
 func TestClubTasksNeedAnArea(t *testing.T) {
 	e := newTaskEnv(t)
 	e.zoe.expectError(http.StatusBadRequest, "invalid", "POST", "/t/tasks", privateInput("Trikots"))
@@ -380,5 +430,36 @@ func TestMigrationBackKeepsPrivateSpaces(t *testing.T) {
 	}
 	if rows := e.strings("SELECT kind FROM tenants WHERE id = $1", private); !slices.Equal(rows, []string{"private"}) {
 		t.Errorf("the private space is now %v", rows)
+	}
+}
+
+// The permissions of the private space are those of the release that brought it, as text. Do not add new ones here:
+// if this fails, a migration has to give the new permission to the department private of the spaces that exist.
+func TestMigrationsKeepPrivateSpacesComplete(t *testing.T) {
+	e := newEnv(t)
+	_, user := signIn(setupAdmin(t, e), "zoe", notAdmin)
+	url := e.owner.Config().ConnString()
+	if err := database.MigrateTo(url, 40); err != nil {
+		t.Fatal(err)
+	}
+	private := uuid.New()
+	e.exec(fmt.Sprintf(`INSERT INTO tenants (id, name, kind, owner_id) VALUES ('%s', 'Privat', 'private', %d)`, private, user.Id))
+	e.exec(fmt.Sprintf(`INSERT INTO departments (tenant_id, key, name) VALUES ('%s', 'private', 'Privat')`, private))
+	for _, permission := range []string{"tasks.create", "tasks.labels", "tasks.manage", "tasks.read"} {
+		e.exec(fmt.Sprintf(`INSERT INTO department_permissions (tenant_id, department_key, permission) VALUES ('%s', 'private', '%s')`, private, permission))
+	}
+	if err := database.Migrate(url); err != nil {
+		t.Fatal(err)
+	}
+
+	var want []string
+	for _, p := range catalog(t) {
+		if p.AppFunction == "tasks" {
+			want = append(want, p.Key)
+		}
+	}
+	slices.Sort(want)
+	if got := permissionsOf(e, private, "private"); !slices.Equal(got, want) {
+		t.Errorf("a private space from before has %v after all migrations, want %v", got, want)
 	}
 }

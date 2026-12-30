@@ -74,7 +74,7 @@ func (s *Service) furnish(ctx context.Context, q *store.Queries, p access.Princi
 	if err := departments.Assign(ctx, q, p.TenantID, p.ID, department); err != nil {
 		return err
 	}
-	if _, err := q.CreateArea(ctx, store.CreateAreaParams{TenantID: p.TenantID, Name: name}); err != nil {
+	if err := q.CreatePrivateArea(ctx, store.CreatePrivateAreaParams{OwnerID: p.ID, TenantID: p.TenantID, Name: name}); err != nil {
 		return fmt.Errorf("create area: %w", err)
 	}
 	for _, key := range s.appFunctions {

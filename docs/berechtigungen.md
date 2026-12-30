@@ -123,7 +123,7 @@ Jedes Konto, das sich anmelden kann, kann einen privaten Raum für eigene Aufgab
 - Nur das Konto, dem er gehört, kommt hinein. Alle anderen, auch Admins und Betreiber, bekommen dieselbe Antwort wie bei einem unbekannten Verein (403).
 - Dort gehen nur Aufgaben mit allem, was dazugehört. Alles andere (Mitglieder, Konten, Protokoll und so weiter) antwortet auch dem Eigentümer mit 403.
 - Die eigene Person ist immer zuständig. Bereich, Amt, Verantwortliche und Vertretung aus einer Anfrage gelten nicht, auch nicht bei Teilschritten; Fristen schon.
-- Er zählt nirgends mit: nicht bei den eigenen Vereinen, nicht in der Übersicht, nicht bei den Betreibern und nicht bei der Frage, ob ein Konto noch zu einem anderen Verein gehört.
+- Er zählt nirgends mit: nicht bei den eigenen Vereinen, nicht in der Übersicht, nicht bei den Betreibern und nicht bei der Frage, ob ein Konto noch zu einem anderen Verein gehört. Auch Lücken in den Nummern von Protokoll oder Bereichen verraten nicht, was dort geschieht.
 - `/api/my-tasks` nennt private Aufgaben nur mit `includePrivate=true` und kennzeichnet sie mit `private`.
 - Er berechtigt nicht zur Anmeldung. Wer in keinem Verein mehr ist, kommt auch an Privates nicht mehr heran; es bleibt gespeichert und ist wieder da, sobald ein Verein die Person aufnimmt. Betreiber brauchen keinen Verein.
 - Wer das Passwort eines Kontos zurücksetzen darf, könnte sich damit anmelden und Privates lesen. Das ist bewusst hingenommen.

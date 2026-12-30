@@ -13,8 +13,14 @@ import (
 )
 
 const insertAuditEntry = `-- name: InsertAuditEntry :exec
-INSERT INTO audit_log (tenant_id, actor_id, action, entity_type, entity_ref, area_id, summary, details)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO audit_log (id, tenant_id, actor_id, action, entity_type, entity_ref, area_id, summary, details)
+OVERRIDING SYSTEM VALUE
+VALUES (
+    -- Clubs see their ids, so entries of a private space must not leave gaps between them.
+    nextval(CASE WHEN EXISTS (SELECT 1 FROM tenants t WHERE t.id = $1::uuid AND t.kind = 'private')
+        THEN 'private_audit_log_id_seq'::regclass ELSE 'audit_log_id_seq'::regclass END),
+    $1::uuid, $2, $3, $4, $5, $6, $7, $8
+)
 `
 
 type InsertAuditEntryParams struct {
