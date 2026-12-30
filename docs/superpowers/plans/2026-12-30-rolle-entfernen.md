@@ -52,5 +52,5 @@ Eigene Festlegungen, noch zu bestätigen:
 
 ### Version C
 
-- [ ] Migration: Spalten löschen; `make gen`
-- [ ] Doku: ER-Diagramm, ADR „umgesetzt“
+- [x] Migration `000032`: Spalten löschen; zurück füllt sie aus `admin` und `membership_departments` (`TestGoingBackRestoresRoleAndDepartments`); `make gen` ohne Änderung
+- [x] Doku: ER-Diagramm, ADR „umgesetzt“

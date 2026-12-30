@@ -211,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`; `memberships.role` und `memberships.departments` nennt keine Abfrage mehr, die nächste Migration entfernt sie. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -612,8 +612,6 @@ erDiagram
         uuid tenant_id PK, FK
         bigint user_id PK, FK
         boolean admin "verwaltet Konten, Ressorts und Rechte"
-        text role "ungenutzt, wird entfernt"
-        text[] departments "ungenutzt, wird entfernt"
         boolean active
         bigint version
         timestamptz created_at

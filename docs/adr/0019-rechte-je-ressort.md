@@ -1,6 +1,6 @@
 # 0019: Rechte je Ressort
 
-- **Status:** angenommen, Umsetzung schrittweise
+- **Status:** angenommen, umgesetzt
 - **Datum:** 2026-12-29
 
 ## Kontext
@@ -122,7 +122,7 @@ Je Punkt ein eigener PR, der für sich live gehen kann. Migrationen erst erweite
 4. Schritt in der Ersteinrichtung
 5. Rolle Zuarbeit und alte Spalten entfernen; [berechtigungen.md](../berechtigungen.md) neu fassen, F3 beantworten
 
-Umgesetzt sind die Punkte 1 bis 4 und Punkt 5 bis auf das Löschen der Spalten: `memberships.admin` entscheidet, die Oberfläche zeigt den Schalter „Admin“, und die API kennt nur noch `admin`. `memberships.role` und `memberships.departments` schreibt und liest niemand mehr; die nächste Migration löscht sie. `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Zurücksetzen und Vorschläge belegen in der Oberfläche nur die Häkchen vor und brauchen keinen eigenen Endpunkt; die Liste der Ressorts trägt keine Rechte, weil alle Mitglieder sie lesen. Ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
+Alle fünf Punkte sind umgesetzt: `memberships.admin` entscheidet, die Oberfläche zeigt den Schalter „Admin“, und die API kennt nur noch `admin`. `memberships.role` und `memberships.departments` gibt es nicht mehr. `departments`, `membership_departments` und `department_permissions` sind Plattformtabellen ohne Row-Level Security wie `memberships`, weil die Anmeldung Ressorts und Rechte aller Vereine eines Kontos liest, bevor ein Mandant gesetzt ist. Jede Operation eines Vereins nennt in `openapi.yaml` unter `x-access`, was sie verlangt; Tests halten Angabe und Verhalten zusammen. Zurücksetzen und Vorschläge belegen in der Oberfläche nur die Häkchen vor und brauchen keinen eigenen Endpunkt; die Liste der Ressorts trägt keine Rechte, weil alle Mitglieder sie lesen. Ein unter „Konten“ neu ernannter Admin kommt nicht von selbst in „Verwaltung“.
 
 ## Konsequenzen
 

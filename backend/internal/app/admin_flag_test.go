@@ -11,15 +11,14 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 )
 
-// storedMembership also shows the columns that are only kept until the next release drops them.
-func storedMembership(e *env, userID int64) []string {
-	return e.strings(`SELECT admin || ' ' || role || ' ' || departments::text FROM memberships WHERE tenant_id = $1 AND user_id = $2`, e.tenant, userID)
+func storedAdmin(e *env, userID int64) []string {
+	return e.strings(`SELECT admin::text FROM memberships WHERE tenant_id = $1 AND user_id = $2`, e.tenant, userID)
 }
 
 func TestAdminIsAFlagOfTheAccount(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	if got := storedMembership(e, adminID(admin)); !slices.Equal(got, []string{"true contributor {}"}) {
+	if got := storedAdmin(e, adminID(admin)); !slices.Equal(got, []string{"true"}) {
 		t.Fatalf("the first account is stored as %v", got)
 	}
 
@@ -28,8 +27,8 @@ func TestAdminIsAFlagOfTheAccount(t *testing.T) {
 		Username: "carl@example.org", DisplayName: "Carl", Admin: true, Departments: []api.Department{"youth"}, AreaIds: []int64{},
 	}, &created)
 	carl := created.User
-	if !carl.Admin || !slices.Equal(storedMembership(e, carl.Id), []string{"true contributor {}"}) {
-		t.Fatalf("unexpected admin: %+v, stored %v", carl, storedMembership(e, carl.Id))
+	if !carl.Admin || !slices.Equal(storedAdmin(e, carl.Id), []string{"true"}) {
+		t.Fatalf("unexpected admin: %+v, stored %v", carl, storedAdmin(e, carl.Id))
 	}
 
 	path := fmt.Sprintf("/t/users/%d", carl.Id)
@@ -38,8 +37,8 @@ func TestAdminIsAFlagOfTheAccount(t *testing.T) {
 		Version: carl.Version, DisplayName: carl.DisplayName, Admin: false, Active: true, Departments: []api.Department{"youth", "board"}, AreaIds: []int64{},
 	}, &demoted)
 	if demoted.Admin || !slices.Equal(demoted.Departments, []api.Department{"board", "youth"}) ||
-		!slices.Equal(storedMembership(e, carl.Id), []string{"false contributor {}"}) {
-		t.Fatalf("unexpected account after losing admin: %+v, stored %v", demoted, storedMembership(e, carl.Id))
+		!slices.Equal(storedAdmin(e, carl.Id), []string{"false"}) {
+		t.Fatalf("unexpected account after losing admin: %+v, stored %v", demoted, storedAdmin(e, carl.Id))
 	}
 	var page api.AuditPage
 	admin.mustDo(http.StatusOK, "GET", "/t/audit?limit=1", nil, &page)
@@ -88,15 +87,18 @@ func TestMigrationTakesAdminsFromTheRole(t *testing.T) {
 	}
 }
 
-func TestGoingBackOneReleaseRestoresTheRole(t *testing.T) {
+func TestGoingBackRestoresRoleAndDepartments(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	signIn(admin, "berta", notAdmin)
+	_, berta := signIn(admin, "berta", notAdmin)
+	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", berta.Id), api.UpdateUserRequest{
+		Version: berta.Version, DisplayName: berta.DisplayName, Active: true, Departments: []api.Department{"youth", "board"}, AreaIds: []int64{},
+	}, nil)
 	if err := database.MigrateTo(e.owner.Config().ConnString(), 30); err != nil {
 		t.Fatal(err)
 	}
-	got := e.strings(`SELECT u.username || ' ' || m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.tenant_id = $1 ORDER BY 1`, e.tenant)
-	if want := []string{"admin@example.org admin", "berta@example.org contributor"}; !slices.Equal(got, want) {
+	got := e.strings(`SELECT u.username || ' ' || m.role || ' ' || CASE WHEN m.admin THEN cardinality(m.departments)::text ELSE m.departments::text END FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.tenant_id = $1 ORDER BY 1`, e.tenant)
+	if want := []string{"admin@example.org admin 1", "berta@example.org contributor {board,youth}"}; !slices.Equal(got, want) {
 		t.Fatalf("roles after going back: %v, want %v", got, want)
 	}
 }
