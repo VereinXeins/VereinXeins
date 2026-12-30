@@ -57,6 +57,17 @@ func TestSetupOfANewTenantIsRememberedAndRecorded(t *testing.T) {
 	}
 }
 
+func TestSetupStepForPermissionsCanBeSkipped(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	all := []api.SetupStep{api.Areas, api.People, api.Members, api.Channels, api.Permissions}
+	var saved api.TenantSetup
+	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(1, false, all...), &saved)
+	if s := setupOf(admin, e.tenant); len(s.SkippedSteps) != 5 || !slices.Contains(s.SkippedSteps, api.Permissions) {
+		t.Fatalf("skipped steps = %v", s.SkippedSteps)
+	}
+}
+
 func TestSetupInputIsValidated(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)

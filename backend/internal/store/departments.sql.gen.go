@@ -261,6 +261,35 @@ func (q *Queries) ListDepartments(ctx context.Context, tenantID uuid.UUID) ([]De
 	return items, nil
 }
 
+const listPermissionsOfDepartments = `-- name: ListPermissionsOfDepartments :many
+SELECT department_key, permission FROM department_permissions WHERE tenant_id = $1 ORDER BY department_key, permission
+`
+
+type ListPermissionsOfDepartmentsRow struct {
+	DepartmentKey string
+	Permission    string
+}
+
+func (q *Queries) ListPermissionsOfDepartments(ctx context.Context, tenantID uuid.UUID) ([]ListPermissionsOfDepartmentsRow, error) {
+	rows, err := q.db.Query(ctx, listPermissionsOfDepartments, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPermissionsOfDepartmentsRow
+	for rows.Next() {
+		var i ListPermissionsOfDepartmentsRow
+		if err := rows.Scan(&i.DepartmentKey, &i.Permission); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockDepartment = `-- name: LockDepartment :one
 SELECT tenant_id, key, name, standard, active, version, created_at FROM departments WHERE tenant_id = $1 AND key = $2 FOR UPDATE
 `

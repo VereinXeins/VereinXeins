@@ -67,3 +67,6 @@ JOIN memberships m ON m.tenant_id = md.tenant_id AND m.user_id = md.user_id AND 
 JOIN users u ON u.id = md.user_id
 WHERE md.tenant_id = $1 AND md.department_key = $2
 ORDER BY lower(u.display_name), u.id;
+
+-- name: ListPermissionsOfDepartments :many
+SELECT department_key, permission FROM department_permissions WHERE tenant_id = $1 ORDER BY department_key, permission;

@@ -432,3 +432,35 @@ func (s *Service) replace(ctx context.Context, q *store.Queries, p access.Princi
 		Details:    map[string]any{"before": map[string]any{"permissions": before}, "after": map[string]any{"permissions": wanted}},
 	})
 }
+
+// Grants lists what every department of the tenant may do, also those without permissions.
+func (s *Service) Grants(ctx context.Context, p access.Principal) ([]access.Grant, error) {
+	if err := access.RequireAdmin(p); err != nil {
+		return nil, err
+	}
+	visible := s.catalog.For(p.Modules)
+	var out []access.Grant
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		list, err := List(ctx, q, p.TenantID)
+		if err != nil {
+			return err
+		}
+		rows, err := q.ListPermissionsOfDepartments(ctx, p.TenantID)
+		if err != nil {
+			return fmt.Errorf("list permissions of departments: %w", err)
+		}
+		out = make([]access.Grant, 0, len(list))
+		for _, d := range list {
+			grant := access.Grant{Department: access.Department(d.Key), Permissions: []string{}}
+			for _, r := range rows {
+				if _, known := visible.Find(r.Permission); known && r.DepartmentKey == d.Key {
+					grant.Permissions = append(grant.Permissions, r.Permission)
+				}
+			}
+			slices.Sort(grant.Permissions)
+			out = append(out, grant)
+		}
+		return nil
+	})
+	return out, err
+}

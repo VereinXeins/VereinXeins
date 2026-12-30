@@ -304,6 +304,26 @@ paths:
               schema: { $ref: "#/components/schemas/DepartmentDetail" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/department-permissions:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listDepartmentPermissions
+      x-access: { admin: true }
+      tags: [departments]
+      description: >-
+        What every department of the club may do, in the order of the departments. Admins only. Permissions of modules
+        that are switched off are left out.
+      responses:
+        "200":
+          description: One entry per department, also for those without permissions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Grant" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/permissions:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1947,13 +1967,13 @@ components:
           type: array
           description: Steps left out on purpose. Whether a step is done follows from the data of the tenant.
           uniqueItems: true
-          maxItems: 4
+          maxItems: 5
           items: { $ref: "#/components/schemas/SetupStep" }
         finished: { type: boolean }
 
     SetupStep:
       type: string
-      enum: [areas, people, members, channels]
+      enum: [areas, people, members, channels, permissions]
 
     Channel:
       type: string
