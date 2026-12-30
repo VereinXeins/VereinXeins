@@ -504,9 +504,13 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 
 ### Prozesse
 
-- Ein Prozess ist ein Go-Wert (`processes.Definition`): verantwortliches Ressort, wer starten darf und die Schritte mit Zuständigkeit, Frist in Tagen zum Stichtag, Bedingung und Reihenfolge. `cmd/server` übergibt die angebotenen an `app.Options.Processes`; eine fehlerhafte Beschreibung verhindert den Start des Servers. Zurzeit gibt es nur den erfundenen Beispielprozess für Tests und lokale Demodaten.
+- Ein Prozess ist ein Go-Wert (`processes.Definition`): verantwortliches Ressort, wer starten darf, Angaben beim Start, vorgesehene Kanäle und die Schritte mit Prozessmodul, Zuständigkeit, Frist in Tagen zum Stichtag, Bedingung, Reihenfolge und Ergebnis. `cmd/server` übergibt die angebotenen an `app.Options.Processes`; eine fehlerhafte Beschreibung verhindert den Start des Servers. Zurzeit gibt es nur den erfundenen Beispielprozess für Tests und lokale Demodaten.
 - Kennt der Server keinen Prozess, fehlt „Prozesse“ in der Liste der App-Funktionen der Betreiber.
-- Beim Start werden die Schritte in den Durchgang kopiert. Danach zählt nur noch die Kopie: Auch wenn sich der Prozess ändert oder entfällt, bleibt der Durchgang bearbeitbar.
+- Beim Start werden die Schritte in den Durchgang kopiert, samt den Feldern für Angaben und Ergebnisse und den vorgesehenen Kanälen. Danach zählt nur noch die Kopie: Auch wenn sich der Prozess ändert oder entfällt, bleibt der Durchgang bearbeitbar und fragt weiter, was er beim Start gefragt hat.
+- Jeder Schritt nennt sein Prozessmodul aus dem Katalog des Teams (`processes.Module`, M-01 bis M-24 ohne M-03). `Definition.Validate` lehnt Schritte ohne oder mit unbekanntem Modul ab. Gespeichert wird die Nummer, der Name kommt aus `modules.go`.
+- Angaben beim Start und Ergebnisse von Schritten sind Felder (`processes.Field`) der Arten Text, Zahl, Datum, Ja/Nein, Auswahl und Kanäle. Die Werte liegen als JSON am Durchgang (`inputs`) und am Schritt (`result`); `processes.CheckValues` prüft sie gegen die kopierten Felder: Pflicht, Art, bekannte Auswahl, keine fremden Schlüssel, Text bis 2000 Zeichen, Zahlen bis eine Milliarde mit sechs Nachkommastellen. Tabellen je Prozess gibt es nicht.
+- Angaben macht, wer startet; die verantwortliche Person kann sie korrigieren, solange der Durchgang läuft. Das Ergebnis gehört zum Erledigen eines Schritts. Wird der Schritt wieder geöffnet, ist es weg; ein Ergebnis an einem offenen Schritt zählt nie. Alle, die den Durchgang sehen, sehen Angaben und Ergebnisse.
+- Ein Feld der Art Kanäle bietet nur an, was der Prozess vorsieht **und** der Verein unter „Kanäle“ eingeschaltet hat (`channels.UsedOf`), geprüft im Augenblick der Eingabe. Bleibt keiner übrig, sagt das die Seite des Durchgangs; ein Schritt, der einen Kanal verlangt, lässt sich dann nicht erledigen (409), bis ein Admin einen einschaltet. Ein schon gewählter Kanal bleibt in den Angaben erhalten, auch wenn der Verein ihn später ausschaltet.
 - Alle Schritte werden von Hand erledigt, auch grüne. Übernehmen zeigt den anderen im Ressort, wer sich kümmert, und sperrt nichts.
 - Ein Schritt lässt sich erst abschließen, wenn die Schritte davor abgeschlossen sind. Entfallen kann er nur, wenn er eine Bedingung hat. Wieder öffnen geht, solange kein Schritt abgeschlossen ist, der darauf aufbaut.
 - Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften. Deshalb kann er nicht entfallen, und nicht beide Schritte dürfen der verantwortlichen Person gehören; `Definition.Validate` prüft das.
@@ -516,7 +520,7 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Übernimmt jemand die Verantwortung für einen Durchgang, werden übernommene Schritte der verantwortlichen Person wieder frei.
 - Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
 - Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
-- Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können.
+- Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können. Aus demselben Grund stehen dort weder Angaben noch Ergebnisse; bei geänderten Angaben heißt es nur `inputs`.
 
 ### Startseite
 
@@ -793,6 +797,9 @@ erDiagram
         text title
         date event_date "Stichtag"
         bigint responsible_id FK
+        jsonb input_fields "Felder für die Angaben, beim Start kopiert"
+        jsonb inputs "Angaben nach Schlüssel des Felds"
+        text[] channels "Kanäle, die der Prozess vorsieht"
         text state "running | completed | cancelled"
         timestamptz closed_at "leer: läuft"
         bigint version
@@ -804,8 +811,11 @@ erDiagram
         uuid run_id FK
         integer position "eindeutig je Durchgang"
         text key "eindeutig je Durchgang"
+        text module "Prozessmodul, z. B. M-12; leer bei alten Durchgängen"
         text title
         text instruction
+        jsonb result_fields "Felder für das Ergebnis, beim Start kopiert"
+        jsonb result "nur bei erledigten Schritten"
         text condition "optional"
         text department "leer: verantwortliche Person"
         text light "red | yellow | green"

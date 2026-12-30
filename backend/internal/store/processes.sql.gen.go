@@ -13,24 +13,26 @@ import (
 )
 
 const addProcessStep = `-- name: AddProcessStep :exec
-INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_days, after_steps, checks_step)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+INSERT INTO processes.steps (id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_days, after_steps, checks_step, module, result_fields)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 `
 
 type AddProcessStepParams struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	RunID       uuid.UUID
-	Position    int32
-	Key         string
-	Title       string
-	Instruction string
-	Condition   *string
-	Department  *string
-	Light       string
-	DueDays     *int32
-	AfterSteps  []string
-	ChecksStep  *string
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	RunID        uuid.UUID
+	Position     int32
+	Key          string
+	Title        string
+	Instruction  string
+	Condition    *string
+	Department   *string
+	Light        string
+	DueDays      *int32
+	AfterSteps   []string
+	ChecksStep   *string
+	Module       *string
+	ResultFields []byte
 }
 
 func (q *Queries) AddProcessStep(ctx context.Context, arg AddProcessStepParams) error {
@@ -48,6 +50,8 @@ func (q *Queries) AddProcessStep(ctx context.Context, arg AddProcessStepParams) 
 		arg.DueDays,
 		arg.AfterSteps,
 		arg.ChecksStep,
+		arg.Module,
+		arg.ResultFields,
 	)
 	return err
 }
@@ -83,8 +87,8 @@ func (q *Queries) CloseProcessRun(ctx context.Context, arg CloseProcessRunParams
 }
 
 const createProcessRun = `-- name: CreateProcessRun :exec
-INSERT INTO processes.runs (id, tenant_id, process_key, process_version, process_name, owner_department, title, event_date, responsible_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO processes.runs (id, tenant_id, process_key, process_version, process_name, owner_department, title, event_date, responsible_id, input_fields, inputs, channels)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type CreateProcessRunParams struct {
@@ -97,6 +101,9 @@ type CreateProcessRunParams struct {
 	Title           string
 	EventDate       time.Time
 	ResponsibleID   int64
+	InputFields     []byte
+	Inputs          []byte
+	Channels        []string
 }
 
 func (q *Queries) CreateProcessRun(ctx context.Context, arg CreateProcessRunParams) error {
@@ -110,12 +117,15 @@ func (q *Queries) CreateProcessRun(ctx context.Context, arg CreateProcessRunPara
 		arg.Title,
 		arg.EventDate,
 		arg.ResponsibleID,
+		arg.InputFields,
+		arg.Inputs,
+		arg.Channels,
 	)
 	return err
 }
 
 const listProcessRuns = `-- name: ListProcessRuns :many
-SELECT id, tenant_id, process_key, process_version, process_name, owner_department, title, event_date, responsible_id, state, closed_at, version, created_at FROM processes.runs r
+SELECT id, tenant_id, process_key, process_version, process_name, owner_department, title, event_date, responsible_id, state, closed_at, version, created_at, input_fields, inputs, channels FROM processes.runs r
 WHERE r.tenant_id = $1
   AND ($2::uuid IS NULL OR r.id = $2::uuid)
   AND ($3::boolean OR r.closed_at IS NULL)
@@ -163,6 +173,9 @@ func (q *Queries) ListProcessRuns(ctx context.Context, arg ListProcessRunsParams
 			&i.ClosedAt,
 			&i.Version,
 			&i.CreatedAt,
+			&i.InputFields,
+			&i.Inputs,
+			&i.Channels,
 		); err != nil {
 			return nil, err
 		}
@@ -175,7 +188,7 @@ func (q *Queries) ListProcessRuns(ctx context.Context, arg ListProcessRunsParams
 }
 
 const listProcessSteps = `-- name: ListProcessSteps :many
-SELECT id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_date, after_steps, checks_step, state, claimed_by, closed_by, closed_at, due_days FROM processes.steps WHERE tenant_id = $1 AND run_id = ANY($2::uuid[]) ORDER BY run_id, position
+SELECT id, tenant_id, run_id, position, key, title, instruction, condition, department, light, due_date, after_steps, checks_step, state, claimed_by, closed_by, closed_at, due_days, module, result_fields, result FROM processes.steps WHERE tenant_id = $1 AND run_id = ANY($2::uuid[]) ORDER BY run_id, position
 `
 
 type ListProcessStepsParams struct {
@@ -211,6 +224,9 @@ func (q *Queries) ListProcessSteps(ctx context.Context, arg ListProcessStepsPara
 			&i.ClosedBy,
 			&i.ClosedAt,
 			&i.DueDays,
+			&i.Module,
+			&i.ResultFields,
+			&i.Result,
 		); err != nil {
 			return nil, err
 		}
@@ -285,7 +301,7 @@ func (q *Queries) SetProcessRunResponsible(ctx context.Context, arg SetProcessRu
 }
 
 const setProcessStepState = `-- name: SetProcessStepState :exec
-UPDATE processes.steps SET state = $3, closed_by = $4, closed_at = $5 WHERE tenant_id = $1 AND id = $2
+UPDATE processes.steps SET state = $3, closed_by = $4, closed_at = $5, result = $6 WHERE tenant_id = $1 AND id = $2
 `
 
 type SetProcessStepStateParams struct {
@@ -294,6 +310,7 @@ type SetProcessStepStateParams struct {
 	State    string
 	ClosedBy *int64
 	ClosedAt *time.Time
+	Result   []byte
 }
 
 func (q *Queries) SetProcessStepState(ctx context.Context, arg SetProcessStepStateParams) error {
@@ -303,6 +320,7 @@ func (q *Queries) SetProcessStepState(ctx context.Context, arg SetProcessStepSta
 		arg.State,
 		arg.ClosedBy,
 		arg.ClosedAt,
+		arg.Result,
 	)
 	return err
 }
@@ -338,7 +356,7 @@ func (q *Queries) TouchProcessRun(ctx context.Context, arg TouchProcessRunParams
 }
 
 const updateProcessRun = `-- name: UpdateProcessRun :exec
-UPDATE processes.runs SET title = $3, event_date = $4 WHERE tenant_id = $1 AND id = $2
+UPDATE processes.runs SET title = $3, event_date = $4, inputs = $5 WHERE tenant_id = $1 AND id = $2
 `
 
 type UpdateProcessRunParams struct {
@@ -346,6 +364,7 @@ type UpdateProcessRunParams struct {
 	ID        uuid.UUID
 	Title     string
 	EventDate time.Time
+	Inputs    []byte
 }
 
 func (q *Queries) UpdateProcessRun(ctx context.Context, arg UpdateProcessRunParams) error {
@@ -354,6 +373,7 @@ func (q *Queries) UpdateProcessRun(ctx context.Context, arg UpdateProcessRunPara
 		arg.ID,
 		arg.Title,
 		arg.EventDate,
+		arg.Inputs,
 	)
 	return err
 }

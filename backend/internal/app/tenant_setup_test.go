@@ -35,17 +35,17 @@ func TestSetupOfANewTenantIsRememberedAndRecorded(t *testing.T) {
 	}
 
 	var saved api.TenantSetup
-	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(1, false, api.People, api.Areas), &saved)
+	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(1, false, api.SetupStepPeople, api.SetupStepAreas), &saved)
 	if current := setupOf(admin, e.tenant); saved.Version != 2 || current.Version != 2 || !slices.Equal(saved.SkippedSteps, current.SkippedSteps) || len(current.SkippedSteps) != 2 {
 		t.Errorf("skipped steps were not saved: %+v, %+v", saved, current)
 	}
 
-	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(1, false, api.Areas, api.People), &saved)
+	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(1, false, api.SetupStepAreas, api.SetupStepPeople), &saved)
 	if saved.Version != 2 || auditCount(e, "setup.updated") != 1 {
 		t.Errorf("unchanged input must not count as a change: %+v", saved)
 	}
 	admin.expectError(http.StatusConflict, "outdated", "PUT", "/t/setup", setupInput(1, true))
-	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(2, true, api.People, api.Channels), nil)
+	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(2, true, api.SetupStepPeople, api.SetupStepChannels), nil)
 	if s := setupOf(admin, e.tenant); !s.Finished || s.Version != 3 || len(s.SkippedSteps) != 2 {
 		t.Errorf("setup is not finished: %+v", s)
 	}
@@ -60,10 +60,10 @@ func TestSetupOfANewTenantIsRememberedAndRecorded(t *testing.T) {
 func TestSetupStepForPermissionsCanBeSkipped(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	all := []api.SetupStep{api.Areas, api.People, api.Members, api.Channels, api.Permissions}
+	all := []api.SetupStep{api.SetupStepAreas, api.SetupStepPeople, api.SetupStepMembers, api.SetupStepChannels, api.SetupStepPermissions}
 	var saved api.TenantSetup
 	admin.mustDo(http.StatusOK, "PUT", "/t/setup", setupInput(1, false, all...), &saved)
-	if s := setupOf(admin, e.tenant); len(s.SkippedSteps) != 5 || !slices.Contains(s.SkippedSteps, api.Permissions) {
+	if s := setupOf(admin, e.tenant); len(s.SkippedSteps) != 5 || !slices.Contains(s.SkippedSteps, api.SetupStepPermissions) {
 		t.Fatalf("skipped steps = %v", s.SkippedSteps)
 	}
 }
@@ -72,7 +72,7 @@ func TestSetupInputIsValidated(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	admin.expectError(http.StatusBadRequest, "invalid", "PUT", "/t/setup", setupInput(1, false, "finance"))
-	admin.expectError(http.StatusBadRequest, "invalid", "PUT", "/t/setup", setupInput(1, false, api.Areas, api.Areas))
+	admin.expectError(http.StatusBadRequest, "invalid", "PUT", "/t/setup", setupInput(1, false, api.SetupStepAreas, api.SetupStepAreas))
 }
 
 func TestSetupIsForAdminsOfTheTenant(t *testing.T) {

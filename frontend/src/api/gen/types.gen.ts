@@ -968,9 +968,59 @@ export type Process = {
     name: string;
     description: string;
     /**
+     * What has to be said when starting a run.
+     */
+    inputs: Array<ProcessField>;
+    /**
+     * The channels through which the process reaches people.
+     */
+    channels: Array<Channel>;
+    /**
      * Departments with a step that no active person has.
      */
     unstaffedDepartments: Array<Department>;
+};
+
+/**
+ * One value that a person enters, when starting a run or as the result of a step.
+ */
+export type ProcessField = {
+    key: string;
+    label: string;
+    help?: string;
+    kind: ProcessFieldKind;
+    required: boolean;
+    /**
+     * What can be chosen. Only for the kind choice.
+     */
+    options?: Array<ProcessFieldOption>;
+};
+
+/**
+ * Decides the JSON type of the value: text and date (YYYY-MM-DD) are strings, number is a number, yes_no a boolean,
+ * choice the key of an option and channels an array of channels.
+ *
+ */
+export type ProcessFieldKind = 'text' | 'number' | 'date' | 'yes_no' | 'choice' | 'channels';
+
+export type ProcessFieldOption = {
+    key: string;
+    label: string;
+};
+
+/**
+ * Values by the key of their field. Fields without a value are left out.
+ */
+export type ProcessValues = {
+    [key: string]: unknown;
+};
+
+/**
+ * The process module (Prozessmodul) a step uses, as the team's catalogue names it.
+ */
+export type ProcessModule = {
+    key: string;
+    name: string;
 };
 
 export type ProcessRunTitle = string;
@@ -1031,10 +1081,26 @@ export type ProcessStep = {
      * True if the caller did the step that this one checks. Somebody else has to do it then.
      */
     checksOwnWork: boolean;
+    module?: ProcessModule;
+    /**
+     * What has to be said when completing the step.
+     */
+    resultFields: Array<ProcessField>;
+    result?: ProcessValues;
 };
 
 export type ProcessRunDetail = {
     run: ProcessRun;
+    inputFields: Array<ProcessField>;
+    inputs: ProcessValues;
+    /**
+     * The channels through which the process reaches people.
+     */
+    foreseenChannels: Array<Channel>;
+    /**
+     * Those of the foreseen channels that the club uses. Only these can be chosen in the run.
+     */
+    availableChannels: Array<Channel>;
     /**
      * Whether the caller may change and close the run.
      */
@@ -1068,12 +1134,17 @@ export type StartProcessRunRequest = {
     process: string;
     title: ProcessRunTitle;
     eventDate: string;
+    inputs?: ProcessValues;
 };
 
 export type UpdateProcessRunRequest = {
     version: Version;
     title: ProcessRunTitle;
     eventDate: string;
+    /**
+     * Left out, the inputs stay as they are.
+     */
+    inputs?: ProcessValues;
 };
 
 export type CloseProcessRunRequest = {
@@ -1084,6 +1155,10 @@ export type CloseProcessRunRequest = {
 export type ProcessStepActionRequest = {
     version: Version;
     action: 'claim' | 'release' | 'complete' | 'skip' | 'reopen';
+    /**
+     * Only with complete.
+     */
+    result?: ProcessValues;
 };
 
 export type TaskTitle = string;

@@ -2711,15 +2711,61 @@ components:
 
     Process:
       type: object
-      required: [key, name, description, unstaffedDepartments]
+      required: [key, name, description, unstaffedDepartments, inputs, channels]
       properties:
         key: { type: string }
         name: { type: string }
         description: { type: string }
+        inputs:
+          type: array
+          description: What has to be said when starting a run.
+          items: { $ref: "#/components/schemas/ProcessField" }
+        channels:
+          type: array
+          description: The channels through which the process reaches people.
+          items: { $ref: "#/components/schemas/Channel" }
         unstaffedDepartments:
           type: array
           description: Departments with a step that no active person has.
           items: { $ref: "#/components/schemas/Department" }
+    ProcessField:
+      type: object
+      description: One value that a person enters, when starting a run or as the result of a step.
+      required: [key, label, kind, required]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        help: { type: string }
+        kind: { $ref: "#/components/schemas/ProcessFieldKind" }
+        required: { type: boolean }
+        options:
+          type: array
+          description: What can be chosen. Only for the kind choice.
+          items: { $ref: "#/components/schemas/ProcessFieldOption" }
+    ProcessFieldKind:
+      type: string
+      description: |
+        Decides the JSON type of the value: text and date (YYYY-MM-DD) are strings, number is a number, yes_no a boolean,
+        choice the key of an option and channels an array of channels.
+      enum: [text, number, date, yes_no, choice, channels]
+    ProcessFieldOption:
+      type: object
+      required: [key, label]
+      properties:
+        key: { type: string }
+        label: { type: string }
+    ProcessValues:
+      type: object
+      description: Values by the key of their field. Fields without a value are left out.
+      additionalProperties: true
+      maxProperties: 50
+    ProcessModule:
+      type: object
+      description: The process module (Prozessmodul) a step uses, as the team's catalogue names it.
+      required: [key, name]
+      properties:
+        key: { type: string, example: M-12 }
+        name: { type: string, example: Prüfen & freigeben }
     ProcessRunTitle:
       type: string
       minLength: 1
@@ -2757,7 +2803,7 @@ components:
         nextStep: { $ref: "#/components/schemas/ProcessNextStep" }
     ProcessStep:
       type: object
-      required: [id, title, instruction, light, state, canAct, canReopen, waitingFor, checksOwnWork]
+      required: [id, title, instruction, light, state, canAct, canReopen, waitingFor, checksOwnWork, resultFields]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -2777,11 +2823,29 @@ components:
           description: Titles of open steps that come first.
           items: { type: string }
         checksOwnWork: { type: boolean, description: True if the caller did the step that this one checks. Somebody else has to do it then. }
+        module: { $ref: "#/components/schemas/ProcessModule" }
+        resultFields:
+          type: array
+          description: What has to be said when completing the step.
+          items: { $ref: "#/components/schemas/ProcessField" }
+        result: { $ref: "#/components/schemas/ProcessValues" }
     ProcessRunDetail:
       type: object
-      required: [run, canManage, canTakeOver, steps]
+      required: [run, canManage, canTakeOver, steps, inputFields, inputs, foreseenChannels, availableChannels]
       properties:
         run: { $ref: "#/components/schemas/ProcessRun" }
+        inputFields:
+          type: array
+          items: { $ref: "#/components/schemas/ProcessField" }
+        inputs: { $ref: "#/components/schemas/ProcessValues" }
+        foreseenChannels:
+          type: array
+          description: The channels through which the process reaches people.
+          items: { $ref: "#/components/schemas/Channel" }
+        availableChannels:
+          type: array
+          description: Those of the foreseen channels that the club uses. Only these can be chosen in the run.
+          items: { $ref: "#/components/schemas/Channel" }
         canManage: { type: boolean, description: Whether the caller may change and close the run. }
         canTakeOver: { type: boolean, description: Whether the caller may become responsible instead of somebody else. }
         steps:
@@ -2811,6 +2875,7 @@ components:
         process: { type: string, minLength: 1, maxLength: 50 }
         title: { $ref: "#/components/schemas/ProcessRunTitle" }
         eventDate: { type: string, format: date }
+        inputs: { $ref: "#/components/schemas/ProcessValues" }
     UpdateProcessRunRequest:
       type: object
       required: [version, title, eventDate]
@@ -2818,6 +2883,9 @@ components:
         version: { $ref: "#/components/schemas/Version" }
         title: { $ref: "#/components/schemas/ProcessRunTitle" }
         eventDate: { type: string, format: date }
+        inputs:
+          allOf: [{ $ref: "#/components/schemas/ProcessValues" }]
+          description: Left out, the inputs stay as they are.
     CloseProcessRunRequest:
       type: object
       required: [version, state]
@@ -2830,6 +2898,9 @@ components:
       properties:
         version: { $ref: "#/components/schemas/Version" }
         action: { type: string, enum: [claim, release, complete, skip, reopen] }
+        result:
+          allOf: [{ $ref: "#/components/schemas/ProcessValues" }]
+          description: Only with complete.
 
     TaskTitle:
       type: string

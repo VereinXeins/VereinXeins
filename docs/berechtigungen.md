@@ -106,8 +106,9 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 
 - Starten kann, wer eines der Ressorts hat, die der Prozess dafür vorsieht. Wer startet, ist für den Durchgang verantwortlich.
 - Einen Durchgang sehen können die verantwortliche Person, das verantwortliche Ressort und alle Ressorts mit einem Schritt. Für alle anderen, auch Admins, gibt es ihn nicht (404).
-- Stichtag und Titel ändern, abschließen und abbrechen kann nur die verantwortliche Person.
+- Stichtag, Titel und die Angaben vom Start ändern, abschließen und abbrechen kann nur die verantwortliche Person.
 - Einen Schritt übernehmen, erledigen, entfallen lassen und wieder öffnen kann jede Person in dessen Ressort. Schritte ohne Ressort gehören der verantwortlichen Person.
+- Wer einen Schritt erledigt, trägt dessen Ergebnis ein. Angaben und Ergebnisse sehen alle, die den Durchgang sehen.
 - Wer einen Schritt erledigt hat, kann ihn nicht selbst prüfen oder freigeben.
 - Wer das Ressort verliert, sieht den Durchgang sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
 - Fällt die verantwortliche Person aus, kann jede Person aus dem verantwortlichen Ressort die Verantwortung übernehmen, solange der Durchgang läuft. Die App prüft nicht, ob jemand wirklich ausgefallen ist; die Übernahme steht im Protokoll.
