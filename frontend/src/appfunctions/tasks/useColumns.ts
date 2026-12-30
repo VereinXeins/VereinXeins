@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 
-import { dataWhileAllowed } from "../../api/errors";
+import { dataWhileAllowed, hasErrorCode } from "../../api/errors";
 import { orderTaskColumns, updateTaskColumn, type TaskColumn, type TaskColumnOrderInput, type TaskStatus } from "../../api/gen";
 import { listTaskColumnsOptions, listTaskColumnsQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { columns, type Column } from "./columns";
@@ -47,10 +47,20 @@ export function useColumnChanges() {
     queryClient.setQueryData<TaskColumn[]>(queryKey, change);
   };
 
+  const reload = async () => toColumns(await queryClient.fetchQuery({ ...listTaskColumnsOptions({ path: { tenantId: await space!.ensure() } }), staleTime: 0 }));
+
   return {
-    rename: async ({ column, name, version }: { column: Column; name: string; version: number }) => {
+    rename: async ({ column, name, before }: { column: Column; name: string; before: { name: string; version: number } }) => {
       const tenantId = await space!.ensure();
-      const { data } = await updateTaskColumn({ path: { tenantId, status: column }, body: { name, version }, throwOnError: true });
+      const send = (version: number) => updateTaskColumn({ path: { tenantId, status: column }, body: { name, version }, throwOnError: true });
+      const { data } = await send(before.version).catch(async (error: unknown) => {
+        // Moving the columns raises the versions too, but only another name is worth a question.
+        const now = hasErrorCode(error, "outdated") && (await reload());
+        if (!now || now.names[column] !== before.name) {
+          throw error;
+        }
+        return send(now.versions[column]);
+      });
       await keep(tenantId, (all = unchanged) => all.map((c) => (c.status === column ? data : c)));
     },
     arrange: async (order: Column[]) => {
@@ -58,6 +68,6 @@ export function useColumnChanges() {
       const { data } = await orderTaskColumns({ path: { tenantId }, body: { columns: order.map((status) => ({ status, version: versions[status] })) as TaskColumnOrderInput["columns"] }, throwOnError: true });
       await keep(tenantId, () => data);
     },
-    reload: async () => toColumns(await queryClient.fetchQuery({ ...listTaskColumnsOptions({ path: { tenantId: await space!.ensure() } }), staleTime: 0 })),
+    reload,
   };
 }

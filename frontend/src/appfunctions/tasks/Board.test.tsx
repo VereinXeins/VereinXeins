@@ -127,6 +127,19 @@ const chooseForColumn = (name: string, item: string) => {
   fireEvent.click(columnMenu(name));
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 };
+/** Changes get their answer only when the returned function is called with a part of their address. */
+const holdChanges = () => {
+  const answer = vi.mocked(fetch).getMockImplementation()!;
+  const held = new Map<string, () => void>();
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const { method, url } = input as Request;
+    if (method === "PUT") {
+      await new Promise<void>((resolve) => held.set(url, resolve));
+    }
+    return answer(input, init);
+  });
+  return (part: string) => [...held].find(([url]) => url.includes(part))![1]();
+};
 const reload = (queryClient: QueryClient) => act(() => queryClient.invalidateQueries({ queryKey: listTasksQueryKey({ path: { tenantId: "t1" } }) }));
 const filter = (label: string, option: string) => {
   fireEvent.mouseDown(screen.getByRole("combobox", { name: label }));
@@ -300,17 +313,9 @@ describe("moving", () => {
   });
 
   it("does not move a card again while it is on its way, even if another one follows", async () => {
-    const finish: Record<string, () => void> = {};
     open("", { tasks: [task("Halle buchen"), task("Netze")] });
     await card("Halle buchen");
-    const answer = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation(async (input, init) => {
-      const { method, url } = input as Request;
-      if (method === "PUT") {
-        await new Promise<void>((resolve) => (finish[url.includes("Netze") ? "Netze" : "Halle buchen"] = resolve));
-      }
-      return answer(input, init);
-    });
+    const finish = holdChanges();
     await drag("Halle buchen", "In Arbeit");
     await drag("Netze", "In Arbeit");
     await waitFor(() => expect(requests("PUT")).toHaveLength(2));
@@ -321,13 +326,23 @@ describe("moving", () => {
     fireEvent.click(menuButton("Halle buchen"));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
-    act(() => finish["Netze"]!());
+    act(() => finish("/Netze/"));
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Netze"]));
     await waitFor(() => expect(menuButton("Netze")).toHaveAttribute("aria-disabled", "false"));
     expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "true");
-    act(() => finish["Halle buchen"]!());
+    act(() => finish("/Halle%20buchen/"));
     await waitFor(() => expect(titlesIn("In Arbeit")).toEqual(["Halle buchen", "Netze"]));
     await waitFor(() => expect(menuButton("Halle buchen")).toHaveAttribute("aria-disabled", "false"));
+  });
+
+  it.each(["link", "text"])("does not take a %s dragged out of a card for the card", async (what) => {
+    open();
+    const link = within(await card("Halle buchen")).getByRole("link");
+    fireEvent.dragStart(what === "link" ? link : link.firstChild!, { dataTransfer });
+    expect(fireEvent.dragOver(column("In Arbeit"), { dataTransfer })).toBe(true);
+    fireEvent.drop(column("In Arbeit"), { dataTransfer });
+    expect(column("In Arbeit").querySelectorAll("li")).toHaveLength(0);
+    expect(requests("PUT")).toHaveLength(0);
   });
 
   it("does not pull the focus back to a card that was left", async () => {
@@ -498,6 +513,41 @@ describe("sorting", () => {
     await waitFor(() => expect(menuButton("C")).toHaveFocus());
   });
 
+  it.each([
+    ["C", 30, {}],
+    ["C", 80, "its own place"],
+    ["D", 30, {}],
+    ["D", 130, { after: "B" }],
+  ])("puts %s at %i px next to cards that stay, not to one that is just leaving", async (title, y, place) => {
+    layOut();
+    open("", { tasks: [task("A"), task("B"), task("X"), task("C"), task("D", { status: "in_progress" })] });
+    await card("A");
+    holdChanges();
+    await drag("A", "Idee");
+    await drag("X", "Idee");
+    await waitFor(() => expect(requests("PUT")).toHaveLength(2));
+    await drag(title, "Offen", y);
+    // Time for a request that should not be there.
+    await act(async () => {});
+    const third = requests("PUT")[2];
+    expect(third ? (await third.clone().json()).place : "its own place").toEqual(place);
+  });
+
+  it("goes by menu past cards that are just leaving", async () => {
+    open("", { tasks: [task("A"), task("B"), task("X"), task("C"), task("D")] });
+    await card("A");
+    const finish = holdChanges();
+    await drag("X", "Idee", 0);
+    await chooseIn("B", "Nach unten");
+    await waitFor(() => expect(requests("PUT")).toHaveLength(2));
+    expect((await sent("PUT")).place).toEqual({ after: "C" });
+    act(() => finish("/B/"));
+    await waitFor(() => expect(titlesIn("Offen")).toEqual(["A", "X", "C", "B", "D"]));
+    await chooseIn("C", "Nach oben");
+    await waitFor(() => expect(requests("PUT")).toHaveLength(3));
+    expect((await sent("PUT")).place).toEqual({});
+  });
+
   it("does not offer to go beyond the ends", async () => {
     open("", { tasks: [task("A"), task("B")] });
     await card("A");
@@ -645,6 +695,61 @@ describe("column names", () => {
     act(() => field().blur());
     expect(screen.getByRole("button", { name: "Demnächst" })).toBeInTheDocument();
     expect(requests("PUT")).toHaveLength(1);
+  });
+
+  it("saves the name anyway when only the order of the columns has changed meanwhile", async () => {
+    const { server } = open("", { access: labels, columns: columnsWith(todo) });
+    fireEvent.change(await edit("Zu tun"), { target: { value: "Anstehend" } });
+    server.columns = columnsWith({ ...todo, version: 5 }).toReversed();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      (input as Request).method === "PUT" && ((await (input as Request).clone().json()) as TaskColumnInput).version !== 5
+        ? new Response(JSON.stringify({ code: "outdated", message: "Inzwischen geändert." }), { status: 409, headers: { "Content-Type": "application/json" } })
+        : answer(input, init),
+    );
+    press("Enter");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Anstehend" })).toHaveFocus());
+    expect(requests("PUT")).toHaveLength(2);
+    expect(await sent("PUT")).toEqual({ name: "Anstehend", version: 5 });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [500, "internal", "Das ging nicht."],
+    [409, "outdated", "Jemand anderes hat die Spalten inzwischen geändert."],
+  ])("says that a name was not saved even if its tab was left (%i)", async (status, code, reason) => {
+    beNarrow();
+    const { server } = open("", { access: labels, failing: { "PUT /task-columns/open": { status, code } } });
+    await card("Halle buchen");
+    const finish = holdChanges();
+    chooseForColumn("Offen", "Umbenennen");
+    fireEvent.change(field(), { target: { value: "Zu tun" } });
+    act(() => screen.getByRole("tab", { name: "Idee 0" }).focus());
+    fireEvent.click(screen.getByRole("tab", { name: "Idee 0" }));
+    await waitFor(() => expect(columnMenu("Idee")).toBeInTheDocument());
+    server.columns = columnsWith({ ...todo, name: "Demnächst" });
+    await act(async () => finish("/open"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(`Die Spalte „${code === "outdated" ? "Demnächst" : "Offen"}“ wurde nicht umbenannt. ${reason}`);
+
+    server.failing = {};
+    chooseForColumn("Idee", "Umbenennen");
+    fireEvent.change(field(), { target: { value: "Einfall" } });
+    press("Enter");
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it.each(["Enter", " "])("opens the field with the key „%s“", async (key) => {
+    open("", { access: labels });
+    const name = await screen.findByRole("button", { name: "Offen" });
+    // Firefox drags nothing that starts on a real button.
+    expect(name.tagName).toBe("SPAN");
+    expect(name).toHaveAttribute("tabindex", "0");
+    act(() => name.focus());
+    fireEvent.keyDown(name, { key });
+    fireEvent.keyUp(name, { key });
+    expect(field()).toHaveFocus();
+    press("Escape");
+    expect(screen.getByRole("button", { name: "Offen" })).toHaveFocus();
   });
 
   it("keeps the typed name when saving fails", async () => {
@@ -826,7 +931,15 @@ describe("order of the columns", () => {
     await card("Halle buchen");
     expect(head("Offen")).toHaveAttribute("draggable", "true");
     fireEvent.click(screen.getByRole("button", { name: "Offen" }));
-    expect(screen.getByRole("textbox").closest("[draggable=true]")).toBeNull();
+    const input = screen.getByRole("textbox");
+    expect(input.closest("[draggable=true]")).toBeNull();
+    // Selected text can be dragged by itself.
+    layOut();
+    fireEvent.dragStart(input, { dataTransfer });
+    expect(overAt(column("Erledigt"), 1500)).toBe(false);
+    expect(shown()).toHaveLength(5);
+    fireEvent.drop(column("Erledigt"), { dataTransfer });
+    expect(requests("PUT")).toHaveLength(0);
   });
 
   it("is the same in the menu of a card, the filter of the list and the status of a task", async () => {

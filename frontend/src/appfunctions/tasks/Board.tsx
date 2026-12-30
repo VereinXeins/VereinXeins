@@ -48,6 +48,8 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
       }
     },
   });
+  // A name that could not be saved after its field was gone, for example behind another tab.
+  const [unsaved, setUnsaved] = useState<{ column: Column; error: unknown }>();
   // The new order while it is being saved.
   const [arranged, setArranged] = useState<Column[]>();
   const order = arranged ?? savedOrder;
@@ -107,7 +109,7 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
     if (!sortable) {
       return { column: c };
     }
-    const inColumn = items.filter((i) => i.column === c);
+    const inColumn = items.filter((i) => i.column === c && !i.pending);
     const after = lastPassed(currentTarget, "li", dragged?.key, (box) => box.top + box.height / 2 < clientY);
     return draggedItem?.column === c && inColumn[inColumn.indexOf(draggedItem) - 1]?.key === after ? undefined : { column: c, after };
   };
@@ -163,7 +165,8 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
     <Box
       key={item.key}
       component="li"
-      data-key={item.key}
+      // A card that is just leaving is no neighbour to put another one below.
+      data-key={item.pending ? undefined : item.key}
       ref={(element: HTMLElement | null) => {
         if (element) {
           elements.current.set(item.key, element);
@@ -172,6 +175,9 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
       }}
       draggable={!narrow && !!item.onMove}
       onDragStart={(e: DragEvent<HTMLElement>) => {
+        if (!isItself(e)) {
+          return;
+        }
         e.dataTransfer.setData("text/plain", item.title);
         e.dataTransfer.effectAllowed = "move";
         showTilted(e, e.currentTarget);
@@ -222,6 +228,9 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
         onDragStart={
           canPut && !narrow
             ? (e) => {
+                if (!isItself(e)) {
+                  return;
+                }
                 const column = e.currentTarget.parentElement!;
                 e.dataTransfer.setData("text/plain", names[c]);
                 e.dataTransfer.effectAllowed = "move";
@@ -231,6 +240,7 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
             : undefined
         }
         onDragEnd={endDrag}
+        onUnsaved={(error) => setUnsaved(error ? { column: c, error } : undefined)}
       />
     );
     return (
@@ -291,15 +301,15 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
   // Only the title is cut in a narrow window, never where the card went.
   const target = notice.text.lastIndexOf(" ist jetzt in ");
 
-  const { error, variables } = arranging;
-  const problem = error && {
-    code: "not_moved",
-    message: `Die Spalte „${names[variables.column]}“ wurde nicht verschoben. ${hasErrorCode(error, "outdated") ? "Jemand anderes hat die Spalten inzwischen geändert." : errorMessage(error)}`,
-  };
+  const problem = (what: string, { column }: { column: Column }, error: unknown) => ({
+    code: "not_saved",
+    message: `Die Spalte „${names[column]}“ wurde nicht ${what}. ${hasErrorCode(error, "outdated") ? "Jemand anderes hat die Spalten inzwischen geändert." : errorMessage(error)}`,
+  });
 
   return (
     <>
-      <ErrorAlert error={problem} />
+      <ErrorAlert error={arranging.error && problem("verschoben", arranging.variables, arranging.error)} />
+      <ErrorAlert error={unsaved && problem("umbenannt", unsaved, unsaved.error)} />
       <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 240, borderRadius: "14px", bgcolor: "board" }}>
         {/* Always there, so that screen readers notice the message. At the top it leaves "Aufgabe hinzufügen" free, and clicks go through it. */}
         <Box role="status">
@@ -366,6 +376,9 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
     </>
   );
 }
+
+/** Text that is selected inside can be dragged as well, and its events come by here. */
+const isItself = (e: DragEvent) => e.target === e.currentTarget;
 
 /** The key of the last card or column, apart from the dragged one, whose middle the pointer has passed. */
 const lastPassed = (within: Element, tag: "li" | "section", dragged: string | undefined, isPassed: (box: DOMRect) => boolean) =>

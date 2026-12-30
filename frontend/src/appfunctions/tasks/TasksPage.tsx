@@ -125,7 +125,8 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
       move(t, tenantId, to, place);
     };
     const pending = isPending(t.id);
-    const column = cards.filter((other) => other.status === t.status);
+    // Cards that are just leaving are no neighbours.
+    const column = cards.filter((other) => other.status === t.status && !isPending(other.id));
     const at = column.indexOf(t);
     const next = column[at + 1];
     const sort = {

@@ -33,9 +33,11 @@ type Props = {
   /** Left out where the column cannot be dragged. */
   onDragStart?: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
+  /** Why a name was not saved, if its field is gone by then. Nothing as soon as a name is saved again. */
+  onUnsaved: (error?: unknown) => void;
 };
 
-export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragStart, onDragEnd }: Props) {
+export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragStart, onDragEnd, onUnsaved }: Props) {
   const { names, canChange } = useColumns();
   const name = names[column];
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -64,10 +66,12 @@ export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragS
     >
       <Typography id={id} variant="subtitle2" component="h2" sx={{ display: "flex", flexGrow: 1, minWidth: 0, justifyContent: "space-between", columnGap: 1, py: 0.625, fontWeight: 700 }}>
         {editing ? (
-          <NameField column={column} onClose={(focused) => setEditing(focused ? false : undefined)} />
+          <NameField column={column} onUnsaved={onUnsaved} onClose={(focused) => setEditing(focused ? false : undefined)} />
         ) : canChange && !narrow ? (
           <ButtonBase
             ref={opener}
+            // Firefox starts no drag on a real button.
+            component="span"
             // A Tooltip would stay open while the column is dragged.
             title="Umbenennen"
             disableRipple
@@ -108,7 +112,7 @@ export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragS
 }
 
 /** Tells onClose whether the focus was still in the field. */
-function NameField({ column, onClose }: { column: Column; onClose: (focused: boolean) => void }) {
+function NameField({ column, onClose, onUnsaved }: { column: Column; onClose: (focused: boolean) => void } & Pick<Props, "onUnsaved">) {
   const { names, versions } = useColumns();
   const { rename: save, reload } = useColumnChanges();
   // The version sent has to belong to the name that was there when the field opened.
@@ -116,18 +120,28 @@ function NameField({ column, onClose }: { column: Column; onClose: (focused: boo
   const [name, setName] = useState(base.name);
   const field = useRef<HTMLInputElement>(null);
   const close = () => onClose(document.activeElement === field.current);
-  const { version, latest, onError } = useEditBase(base, async () => {
+  const { latest, onError } = useEditBase(base, async () => {
     const now = await reload();
     return { name: now.names[column], version: now.versions[column] };
   });
-  const rename = useMutation({ mutationFn: save, onSuccess: close, onError });
+  const rename = useMutation({
+    mutationFn: save,
+    onMutate: () => onUnsaved(),
+    onSuccess: close,
+    onError: async (error) => {
+      await onError(error);
+      if (!field.current) {
+        onUnsaved(error);
+      }
+    },
+  });
 
   const submit = () => {
     const next = name.trim() || statusLabel[column];
     if (next === (latest ?? base).name) {
       close();
     } else if (!rename.isPending) {
-      rename.mutate({ column, name: next, version });
+      rename.mutate({ column, name: next, before: latest ?? base });
     }
   };
   const conflict = latest && `Inzwischen heißt die Spalte „${latest.name}“. Enter ersetzt den Namen.`;
