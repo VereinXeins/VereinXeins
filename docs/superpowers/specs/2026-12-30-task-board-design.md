@@ -1,8 +1,8 @@
 # Aufgaben-Board für Verein und Privat: Entwurf
 
-> **Status: Entwurf, noch nicht freigegeben.** Eigener Entwurf des Teams, keine Vorgabe aus der Prozess-Schablone. Gebaut wird erst nach Freigabe. Die technische Grundsatzentscheidung steht in [ADR-0020](../../adr/0020-privater-raum.md).
+> **Status: vom Auftraggeber freigegeben am 30.12.2026.** Eigener Entwurf des Teams, keine Vorgabe aus der Prozess-Schablone. Umsetzung: [Plan](../plans/2026-12-30-task-board.md). Die technische Grundsatzentscheidung steht in [ADR-0020](../../adr/0020-privater-raum.md).
 >
-> **(E)** = vom Auftraggeber entschieden. **(A)** = Annahme aus dem Entwurf, bitte prüfen.
+> **(E)** = vom Auftraggeber entschieden. **(A)** = Annahme aus dem Entwurf, mit freigegeben.
 
 ## Warum
 
