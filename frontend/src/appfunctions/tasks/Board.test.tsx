@@ -41,7 +41,7 @@ function open(search = "", { access = {}, ...given }: Partial<Server> & { access
       server.tasks = [...server.tasks, created];
       return detailOf(created);
     }
-    return { "/api/auth/me": me, "/api/my-tasks": server.own.map((t) => ({ id: t.id, task: t })), "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
+    return { "/api/auth/me": me, "/api/my-tasks": server.own.map((t) => ({ id: t.id, task: t, ownSteps: [] })), "/areas": server.areas, "/tasks": server.tasks }[path] ?? [];
   };
   vi.stubGlobal(
     "fetch",

@@ -196,10 +196,10 @@ describe("own work across all clubs", () => {
     await card("Fest");
     fireEvent.click(screen.getByRole("button", { name: "„Fest“ verschieben" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Verschieben nach In Arbeit" }));
-    expect(await screen.findByText(/Inzwischen geändert \(status\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/„Fest“ wurde nicht verschoben/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "Zelt holen" }));
     expect(await screen.findByText(/Inzwischen geändert \(s2\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Inzwischen geändert \(status\)/)).toBeInTheDocument();
+    expect(screen.getByText(/„Fest“ wurde nicht verschoben/)).toBeInTheDocument();
   });
 
   it("takes tasks and process steps only from the clubs that have them", async () => {
