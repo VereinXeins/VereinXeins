@@ -31,7 +31,12 @@ func (h *Handler) ListMyTasks(ctx context.Context, req api.ListMyTasksRequestObj
 	out := make(api.ListMyTasks200JSONResponse, 0, len(list))
 	for _, t := range list {
 		done, next := t.stepsDone()
+		steps := make([]api.TaskStep, 0, len(t.OwnSteps))
+		for _, s := range t.OwnSteps {
+			steps = append(steps, stepToAPI(s))
+		}
 		out = append(out, api.MyTask{
+			OwnSteps: steps, NextDue: dayToAPI(t.NextDue),
 			Id: t.ID, Tenant: api.TaskTenant{Id: t.Tenant.TenantID, Name: t.Tenant.Name}, Area: areaToAPI(t.Area), Title: t.Title,
 			Status: api.TaskStatus(t.Status), Priority: api.TaskPriority(t.Priority), DueDate: dayToAPI(t.DueDate),
 			Deputy: t.Role == RoleDeputy, Role: api.MyTaskRole(t.Role), Task: taskToAPI(t.Task), WaitingFor: t.WaitingFor, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
@@ -136,7 +141,7 @@ func (h *Handler) AddTaskStep(ctx context.Context, req api.AddTaskStepRequestObj
 	if err != nil {
 		return nil, err
 	}
-	d, err := h.svc.AddStep(ctx, p, req.TaskId, req.Body.Version, req.Body.Title)
+	d, err := h.svc.AddStep(ctx, p, req.TaskId, req.Body.Version, StepInput{Title: req.Body.Title, Assignment: assignmentFromAPI(req.Body.Assignment)})
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +153,8 @@ func (h *Handler) UpdateTaskStep(ctx context.Context, req api.UpdateTaskStepRequ
 	if err != nil {
 		return nil, err
 	}
-	d, err := h.svc.UpdateStep(ctx, p, req.TaskId, req.StepId, req.Body.Version, req.Body.Title, req.Body.Done)
+	d, err := h.svc.UpdateStep(ctx, p, req.TaskId, req.StepId, req.Body.Version,
+		StepInput{Title: req.Body.Title, Done: req.Body.Done, Assignment: assignmentFromAPI(req.Body.Assignment)})
 	if err != nil {
 		return nil, err
 	}
@@ -211,10 +217,30 @@ func taskToAPI(t Task) api.Task {
 		WaitingFor: t.WaitingFor, WaitingWhat: t.WaitingWhat, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
 		Comments: t.CommentCount, CanEdit: t.CanEdit, OfficeInCharge: t.OfficeInCharge,
 	}
-	if t.Office != nil {
-		out.Office = &api.TaskOffice{Id: t.Office.ID, Name: t.Office.Name}
-	}
+	out.Office = officeToAPI(t.Office)
 	return out
+}
+
+// stepToAPI leaves out who finished the step, which only the task itself names.
+func stepToAPI(s Step) api.TaskStep {
+	return api.TaskStep{
+		Id: s.ID, Title: s.Title, Done: s.DoneAt != nil, DoneAt: s.DoneAt, Office: officeToAPI(s.Office),
+		Responsible: personToAPI(s.Responsible), Deputy: personToAPI(s.Deputy), DueDate: dayToAPI(s.DueDate), CanCheck: s.CanCheck,
+	}
+}
+
+func officeToAPI(o *Office) *api.TaskOffice {
+	if o == nil {
+		return nil
+	}
+	return &api.TaskOffice{Id: o.ID, Name: o.Name}
+}
+
+func assignmentFromAPI(a *api.TaskStepAssignment) *Assignment {
+	if a == nil {
+		return nil
+	}
+	return &Assignment{OfficeID: a.OfficeId, ResponsibleID: a.ResponsibleId, DueDate: dayFromAPI(a.DueDate)}
 }
 
 func detailToAPI(d Detail) api.TaskDetail {
@@ -223,7 +249,7 @@ func detailToAPI(d Detail) api.TaskDetail {
 		Steps: make([]api.TaskStep, 0, len(d.Steps)), Comments: make([]api.TaskComment, 0, len(d.Comments)),
 	}
 	for _, s := range d.Steps {
-		step := api.TaskStep{Id: s.ID, Title: s.Title, Done: s.DoneAt != nil, DoneAt: s.DoneAt}
+		step := stepToAPI(s)
 		if s.DoneBy != nil {
 			step.DoneBy = &api.UserRef{Id: *s.DoneBy, DisplayName: d.DoneBy[*s.DoneBy]}
 		}

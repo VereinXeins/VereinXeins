@@ -6,8 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
@@ -19,12 +17,50 @@ type Role string
 const (
 	RoleResponsible Role = "responsible"
 	RoleDeputy      Role = "deputy"
+	// RoleStep is for who only has steps of the task.
+	RoleStep Role = "step"
 )
 
 type OwnTask struct {
 	Task
 	Tenant access.Membership
 	Role   Role
+	// OwnSteps are the open steps the account should see with the task.
+	OwnSteps []Step
+	NextDue  *time.Time
+}
+
+// ownTask takes the people of the task apart from t, which does not name them once a task of an office is closed.
+func ownTask(userID int64, t Task, c inCharge) (OwnTask, bool) {
+	out := OwnTask{Task: t}
+	switch {
+	case equal(c.responsible, &userID):
+		out.Role = RoleResponsible
+	case equal(c.deputy, &userID):
+		out.Role = RoleDeputy
+	}
+	if !Status(t.Status).closed() {
+		for _, s := range t.Steps {
+			unclaimed := s.people == inCharge{} && s.DueDate != nil && out.Role != ""
+			if s.DoneAt == nil && (s.people.includes(userID) || unclaimed) {
+				out.OwnSteps = append(out.OwnSteps, s)
+			}
+		}
+	}
+	if out.Role == "" {
+		if len(out.OwnSteps) == 0 {
+			return OwnTask{}, false
+		}
+		out.Role = RoleStep
+	} else {
+		out.NextDue = t.DueDate
+	}
+	for _, s := range out.OwnSteps {
+		if compareDays(s.DueDate, out.NextDue) < 0 {
+			out.NextDue = s.DueDate
+		}
+	}
+	return out, true
 }
 
 type MineOptions struct {
@@ -66,7 +102,12 @@ func (s *Service) Mine(ctx context.Context, a access.Account, opts MineOptions) 
 			return nil, err
 		}
 	}
-	slices.SortStableFunc(out, func(a, b OwnTask) int { return compareUrgency(a.TasksTask, b.TasksTask) })
+	slices.SortStableFunc(out, func(a, b OwnTask) int {
+		if c := compareDays(a.NextDue, b.NextDue); c != 0 {
+			return c
+		}
+		return slices.Index(priorities, Priority(a.Priority)) - slices.Index(priorities, Priority(b.Priority))
+	})
 	return out, nil
 }
 
@@ -80,28 +121,16 @@ func ownTasks(ctx context.Context, q *store.Queries, p access.Principal, opts Mi
 	if err != nil {
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
-	var own []store.TasksTask
-	roles := map[uuid.UUID]Role{}
-	for _, row := range rows {
-		c := dir.inCharge(row.OfficeID, row.ResponsibleID, row.DeputyID)
-		role := RoleResponsible
-		if !equal(c.responsible, &p.ID) {
-			if !equal(c.deputy, &p.ID) {
-				continue
-			}
-			role = RoleDeputy
-		}
-		if opts.dueWithin(row.DueDate) {
-			own, roles[row.ID] = append(own, row), role
-		}
-	}
-	list, err := withSteps(ctx, q, p, dir, own)
+	list, err := withSteps(ctx, q, p, dir, rows)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]OwnTask, 0, len(list))
+	var out []OwnTask
 	for _, t := range list {
-		out = append(out, OwnTask{Task: t, Role: roles[t.ID]})
+		own, ok := ownTask(p.ID, t, dir.inCharge(t.OfficeID, t.ResponsibleID, t.DeputyID))
+		if ok && opts.dueWithin(own.NextDue) {
+			out = append(out, own)
+		}
 	}
 	return out, nil
 }

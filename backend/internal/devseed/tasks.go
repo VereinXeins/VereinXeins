@@ -110,12 +110,12 @@ func (s *seeder) createTask(ctx context.Context, svc *tasks.Service, d demoTask)
 		return err
 	}
 	for _, title := range d.steps {
-		if task, err = svc.AddStep(ctx, creator, task.ID, task.Version, title); err != nil {
+		if task, err = svc.AddStep(ctx, creator, task.ID, task.Version, tasks.StepInput{Title: title}); err != nil {
 			return fmt.Errorf("add step: %w", err)
 		}
 	}
 	for _, step := range task.Steps[:d.stepsDone] {
-		if task, err = svc.UpdateStep(ctx, creator, task.ID, step.ID, task.Version, step.Title, true); err != nil {
+		if task, err = svc.UpdateStep(ctx, creator, task.ID, step.ID, task.Version, tasks.StepInput{Title: step.Title, Done: true}); err != nil {
 			return fmt.Errorf("finish step: %w", err)
 		}
 	}

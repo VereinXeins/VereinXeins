@@ -65,13 +65,22 @@ type Office struct {
 	Name string
 }
 
+type Step struct {
+	store.TasksStep
+	Office              *Office
+	Responsible, Deputy *Person
+	CanCheck            bool
+	// people is empty if the step has nobody of its own.
+	people inCharge
+}
+
 type Task struct {
 	store.TasksTask
 	Area                store.Area
 	Office              *Office
 	Responsible, Deputy *Person
 	OfficeInCharge      bool
-	Steps               []store.TasksStep
+	Steps               []Step
 	CommentCount        int64
 	CanEdit             bool
 }
@@ -235,6 +244,11 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if err := checkReferences(ctx, q, p, &before.TasksTask, in); err != nil {
 			return err
 		}
+		if before.AreaID != in.AreaID {
+			if err := checkStepOffices(ctx, q, p, before.Steps, in.AreaID); err != nil {
+				return err
+			}
+		}
 		if err := q.UpdateTask(ctx, store.UpdateTaskParams{
 			TenantID: p.TenantID, ID: id, AreaID: in.AreaID, OfficeID: in.OfficeID, Title: in.Title, Description: in.Description,
 			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority),
@@ -293,11 +307,13 @@ func (s *Service) AddComment(ctx context.Context, p access.Principal, id uuid.UU
 func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
 	return s.locked(ctx, p, id, func(q *store.Queries, before Task) error {
 		if !before.CanEdit {
-			return apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf, bearbeiten. Du kannst sie kommentieren.")
+			return errNotEditor
 		}
 		return apply(q, before)
 	})
 }
+
+var errNotEditor = apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf, bearbeiten. Du kannst sie kommentieren.")
 
 // locked keeps the task in its area until apply is done, so nobody writes to a task that just moved out of reach.
 func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
@@ -351,27 +367,53 @@ func checkReferences(ctx context.Context, q *store.Queries, p access.Principal, 
 		return apperr.Invalid("Der Bereich ist deaktiviert und kann keine Aufgaben bekommen.")
 	}
 	if in.OfficeID != nil {
-		offices, err := areas.Offices(ctx, q, p)
-		if err != nil {
+		if err := checkOffice(ctx, q, p, *in.OfficeID, in.AreaID); err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(offices, func(o store.ListTenantOfficesRow) bool { return o.ID == *in.OfficeID && o.AreaID == in.AreaID }) {
-			return apperr.Invalid("Das Amt gibt es in diesem Bereich nicht.")
-		}
 	}
-	people, err := users.Directory(ctx, q, p)
+	var added []*int64
+	if moved || !equal(before.ResponsibleID, in.ResponsibleID) {
+		added = append(added, in.ResponsibleID)
+	}
+	if moved || !equal(before.DeputyID, in.DeputyID) {
+		added = append(added, in.DeputyID)
+	}
+	ok, err := canAllTakeOver(ctx, q, p, area, added...)
 	if err != nil {
 		return err
 	}
-	canTakeOver := func(id *int64) bool {
-		return id == nil || slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && canTakeTasks(c, area) })
-	}
-	keepsResponsible := !moved && equal(before.ResponsibleID, in.ResponsibleID)
-	keepsDeputy := !moved && equal(before.DeputyID, in.DeputyID)
-	if (!keepsResponsible && !canTakeOver(in.ResponsibleID)) || (!keepsDeputy && !canTakeOver(in.DeputyID)) {
+	if !ok {
 		return apperr.Invalid("Verantwortliche und Vertretung brauchen Zugang zu diesem Bereich und das Recht, Aufgaben zu lesen.")
 	}
 	return nil
+}
+
+func officeInArea(offices []store.ListTenantOfficesRow, officeID, areaID int64) bool {
+	return slices.ContainsFunc(offices, func(o store.ListTenantOfficesRow) bool { return o.ID == officeID && o.AreaID == areaID })
+}
+
+func checkOffice(ctx context.Context, q *store.Queries, p access.Principal, officeID, areaID int64) error {
+	offices, err := areas.Offices(ctx, q, p)
+	if err != nil {
+		return err
+	}
+	if !officeInArea(offices, officeID, areaID) {
+		return apperr.Invalid("Das Amt gibt es in diesem Bereich nicht.")
+	}
+	return nil
+}
+
+func canAllTakeOver(ctx context.Context, q *store.Queries, p access.Principal, area store.Area, ids ...*int64) (bool, error) {
+	people, err := users.Directory(ctx, q, p)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range ids {
+		if id != nil && !slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && canTakeTasks(c, area) }) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func normalize(in Input) (Input, error) {
@@ -405,13 +447,6 @@ func changedFields(before store.TasksTask, in Input) []string {
 		}
 	}
 	return out
-}
-
-func compareUrgency(a, b store.TasksTask) int {
-	if c := compareDays(a.DueDate, b.DueDate); c != 0 {
-		return c
-	}
-	return slices.Index(priorities, Priority(a.Priority)) - slices.Index(priorities, Priority(b.Priority))
 }
 
 // compareDays puts a missing day last.

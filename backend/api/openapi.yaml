@@ -914,15 +914,15 @@ paths:
     get:
       operationId: listMyTasks
       tags: [tasks]
-      description: Open tasks the signed-in account is responsible for or deputises, itself or through an office, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+      description: Open tasks the signed-in account is responsible for or deputises, or has a step of, itself or through an office, one entry per task, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
       parameters:
         - name: dueFrom
           in: query
-          description: First due date to include. With either limit, tasks without a due date are left out.
+          description: First next due date to include. With either limit, entries without a next due date are left out.
           schema: { type: string, format: date }
         - name: dueTo
           in: query
-          description: Last due date to include.
+          description: Last next due date to include.
           schema: { type: string, format: date }
         - name: closedSince
           in: query
@@ -930,7 +930,7 @@ paths:
           schema: { type: string, format: date }
       responses:
         "200":
-          description: Tasks by due date, those without one last.
+          description: Tasks by next due date, then priority, those without a date last.
           content:
             application/json:
               schema:
@@ -1129,7 +1129,7 @@ paths:
       operationId: updateTaskStep
       x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
-      description: For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+      description: For admins and for whoever is responsible, deputises or created the task. Whoever is in charge of the step may only tick it off, and remove their own tick while the task is not closed, with title and assignment unchanged. The first finished step moves an open task to in_progress.
       requestBody:
         required: true
         content:
@@ -2986,13 +2986,18 @@ components:
         closedAt: { type: string, format: date-time, description: When the task was done or discarded. }
     TaskStep:
       type: object
-      required: [id, title, done]
+      required: [id, title, done, canCheck]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
         done: { type: boolean }
         doneAt: { type: string, format: date-time }
         doneBy: { $ref: "#/components/schemas/UserRef" }
+        office: { $ref: "#/components/schemas/TaskOffice" }
+        responsible: { $ref: "#/components/schemas/TaskPerson" }
+        deputy: { $ref: "#/components/schemas/TaskPerson" }
+        dueDate: { type: string, format: date }
+        canCheck: { type: boolean, description: True if the caller may tick the step off or remove the tick. }
     TaskComment:
       type: object
       required: [id, author, text, createdAt]
@@ -3037,12 +3042,20 @@ components:
         status: { $ref: "#/components/schemas/TaskStatus" }
         waitingFor: { type: string, maxLength: 200, description: Required for waiting. Ignored otherwise. }
         waitingWhat: { type: string, maxLength: 1000, description: Ignored unless waiting. }
+    TaskStepAssignment:
+      type: object
+      description: Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are.
+      properties:
+        officeId: { type: integer, format: int64, description: Office of the area of the task. Not together with responsibleId. }
+        responsibleId: { type: integer, format: int64 }
+        dueDate: { type: string, format: date }
     AddTaskStepRequest:
       type: object
       required: [version, title]
       properties:
         version: { $ref: "#/components/schemas/Version" }
         title: { $ref: "#/components/schemas/TaskTitle" }
+        assignment: { $ref: "#/components/schemas/TaskStepAssignment" }
     UpdateTaskStepRequest:
       type: object
       required: [version, title, done]
@@ -3050,6 +3063,7 @@ components:
         version: { $ref: "#/components/schemas/Version" }
         title: { $ref: "#/components/schemas/TaskTitle" }
         done: { type: boolean }
+        assignment: { $ref: "#/components/schemas/TaskStepAssignment" }
     OrderTaskStepsRequest:
       type: object
       required: [version, stepIds]
@@ -3067,7 +3081,7 @@ components:
         text: { type: string, minLength: 1, maxLength: 10000 }
     MyTask:
       type: object
-      required: [id, tenant, area, title, status, priority, deputy, stepsDone, stepsTotal, task, role]
+      required: [id, tenant, area, title, status, priority, deputy, stepsDone, stepsTotal, task, role, ownSteps]
       properties:
         id: { type: string, format: uuid }
         tenant: { $ref: "#/components/schemas/TaskTenant" }
@@ -3082,7 +3096,12 @@ components:
         stepsDone: { type: integer }
         stepsTotal: { type: integer }
         task: { $ref: "#/components/schemas/Task" }
-        role: { type: string, enum: [responsible, deputy] }
+        role: { type: string, enum: [responsible, deputy, step], description: The strongest one that applies. step if the caller only has steps of the task. }
+        ownSteps:
+          type: array
+          description: Open steps the caller is in charge of, and for who is responsible or deputises also those with a due date that nobody else has.
+          items: { $ref: "#/components/schemas/TaskStep" }
+        nextDue: { type: string, format: date, description: Earliest due date of ownSteps and, unless role is step, of the task. }
     TaskTenant:
       type: object
       required: [id, name]

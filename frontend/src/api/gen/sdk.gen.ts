@@ -720,7 +720,7 @@ export const getSurveyResults = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Open tasks the signed-in account is responsible for or deputises, itself or through an office, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+ * Open tasks the signed-in account is responsible for or deputises, or has a step of, itself or through an office, one entry per task, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
  */
 export const listMyTasks = <ThrowOnError extends boolean = false>(options?: Options<ListMyTasksData, ThrowOnError>): RequestResult<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError>({
     security: [{
@@ -883,7 +883,7 @@ export const deleteTaskStep = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ * For admins and for whoever is responsible, deputises or created the task. Whoever is in charge of the step may only tick it off, and remove their own tick while the task is not closed, with title and assignment unchanged. The first finished step moves an open task to in_progress.
  */
 export const updateTaskStep = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStepData, ThrowOnError>): RequestResult<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError>({
     security: [{

@@ -94,6 +94,7 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 - Mit `tasks.read` sieht man alle Aufgaben in den zugeordneten aktiven Bereichen. Alle anderen gibt es nicht (404). Ohne `tasks.read` und `tasks.manage` gibt es keine Aufgaben, auch nicht die eigenen.
 - Mit `tasks.create` legt man Aufgaben in den zugeordneten aktiven Bereichen an.
 - Bearbeiten, auch Status und Teilschritte, kann man nur Aufgaben, die man verantwortet, vertritt (selbst oder über ein Amt) oder angelegt hat.
+- Wer für einen Teilschritt zuständig ist (selbst oder über ein Amt), aber die Aufgabe nicht bearbeiten darf, darf nur diesen Schritt abhaken und den eigenen Haken wieder entfernen, solange die Aufgabe offen ist. Titel, Zuständige und Frist bleiben ihm verwehrt. Die Zuteilung verschafft keinen Zugang zum Bereich.
 - Kommentieren kann man jede Aufgabe, die man sieht.
 - `tasks.manage` schließt Lesen, Anlegen und Bearbeiten ein und gilt im ganzen Verein, unabhängig von den Bereichen.
 - Verantwortlich sein oder vertreten kann, wer die Aufgabe auch lesen darf: aktiv, dem Bereich zugeordnet mit `tasks.read`, oder mit `tasks.manage`. Ein Amt verschafft diesen Zugang nicht. Wer Aufgaben eines Bereichs lesen oder anlegen darf, sieht die Namen dieser Personen, sonst nichts über deren Konten.
@@ -156,6 +157,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Aufgaben anlegen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Namen der möglichen Verantwortlichen lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
+| Eigenen Teilschritt abhaken und den eigenen Haken entfernen | `tasks.read` (oder `tasks.manage`), solange die Aufgabe offen ist | – | – |
 | Eigene Aufgaben über alle Vereine (`/api/my-tasks`; offene, mit `closedSince` auch abgeschlossene) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
 | Umfragen lesen | Mitglied: eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | mit dem Link der Umfrage |

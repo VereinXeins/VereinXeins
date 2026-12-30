@@ -887,7 +887,7 @@ export const getSurveyResultsOptions = (options: Options<GetSurveyResultsData>) 
 export const listMyTasksQueryKey = (options?: Options<ListMyTasksData>) => createQueryKey('listMyTasks', options);
 
 /**
- * Open tasks the signed-in account is responsible for or deputises, itself or through an office, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+ * Open tasks the signed-in account is responsible for or deputises, or has a step of, itself or through an office, one entry per task, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
  */
 export const listMyTasksOptions = (options?: Options<ListMyTasksData>) => queryOptions<ListMyTasksResponse, ListMyTasksError, ListMyTasksResponse, ReturnType<typeof listMyTasksQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1077,7 +1077,7 @@ export const deleteTaskStepMutation = (options?: Partial<Options<DeleteTaskStepD
 };
 
 /**
- * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ * For admins and for whoever is responsible, deputises or created the task. Whoever is in charge of the step may only tick it off, and remove their own tick while the task is not closed, with title and assignment unchanged. The first finished step moves an open task to in_progress.
  */
 export const updateTaskStepMutation = (options?: Partial<Options<UpdateTaskStepData>>): UseMutationOptions<UpdateTaskStepResponse, UpdateTaskStepError, Options<UpdateTaskStepData>> => {
     const mutationOptions: UseMutationOptions<UpdateTaskStepResponse, UpdateTaskStepError, Options<UpdateTaskStepData>> = {

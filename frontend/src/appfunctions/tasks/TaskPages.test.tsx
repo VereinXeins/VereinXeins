@@ -20,8 +20,8 @@ const task: Task = {
 const detail: TaskDetail = {
   task, description: "Für das Turnier.", createdBy: ada, createdAt: "2026-12-01T10:00:00Z", comments: [],
   steps: [
-    { id: "s1", title: "Termin klären", done: true, doneAt: "2026-12-02T10:00:00Z", doneBy: ada },
-    { id: "s2", title: "Anrufen", done: false },
+    { id: "s1", title: "Termin klären", done: true, doneAt: "2026-12-02T10:00:00Z", doneBy: ada, canCheck: true },
+    { id: "s2", title: "Anrufen", done: false, canCheck: true },
   ],
 };
 

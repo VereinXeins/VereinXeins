@@ -91,16 +91,36 @@ func (d directory) task(p access.Principal, row store.TasksTask) Task {
 	c := d.inCharge(row.OfficeID, row.ResponsibleID, row.DeputyID)
 	t := Task{
 		TasksTask: row, Area: area, OfficeInCharge: c.viaOffice,
-		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || equal(c.responsible, &p.ID) || equal(c.deputy, &p.ID),
+		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || c.includes(p.ID),
 	}
 	// Naming today's holder on a closed task would credit the successor with it.
 	if !c.viaOffice || !Status(row.Status).closed() {
 		t.Responsible, t.Deputy = d.person(c.responsible, area), d.person(c.deputy, area)
 	}
-	if row.OfficeID != nil {
-		t.Office = &Office{ID: *row.OfficeID, Name: d.offices[*row.OfficeID].Name}
-	}
+	t.Office = d.office(row.OfficeID)
 	return t
+}
+
+func (d directory) office(id *int64) *Office {
+	if id == nil {
+		return nil
+	}
+	return &Office{ID: *id, Name: d.offices[*id].Name}
+}
+
+func (d directory) step(p access.Principal, t Task, row store.TasksStep) Step {
+	c := d.inCharge(row.OfficeID, row.ResponsibleID, nil)
+	s := Step{TasksStep: row, Office: d.office(row.OfficeID)}
+	closed := Status(t.Status).closed()
+	if !c.viaOffice || !closed {
+		s.Responsible, s.Deputy = d.person(c.responsible, t.Area), d.person(c.deputy, t.Area)
+	}
+	// Without anybody who can see it, a step falls to the people of the task.
+	if s.Responsible != nil && s.Responsible.HasAccess || s.Deputy != nil && s.Deputy.HasAccess {
+		s.people = c
+	}
+	s.CanCheck = t.CanEdit || !closed && s.people.includes(p.ID) && (row.DoneAt == nil || equal(row.DoneBy, &p.ID))
+	return s
 }
 
 // visible hides tasks in areas without access, as if they did not exist.
@@ -144,7 +164,10 @@ func withSteps(ctx context.Context, q *store.Queries, p access.Principal, dir di
 	out := make([]Task, 0, len(rows))
 	for _, r := range rows {
 		t := dir.task(p, r)
-		t.Steps, t.CommentCount = stepsOf[r.ID], commentsOf[r.ID]
+		t.CommentCount = commentsOf[r.ID]
+		for _, s := range stepsOf[r.ID] {
+			t.Steps = append(t.Steps, dir.step(p, t, s))
+		}
 		out = append(out, t)
 	}
 	return out, nil

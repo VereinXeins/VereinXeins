@@ -1250,6 +1250,14 @@ export type TaskStep = {
     done: boolean;
     doneAt?: string;
     doneBy?: UserRef;
+    office?: TaskOffice;
+    responsible?: TaskPerson;
+    deputy?: TaskPerson;
+    dueDate?: string;
+    /**
+     * True if the caller may tick the step off or remove the tick.
+     */
+    canCheck: boolean;
 };
 
 export type TaskComment = {
@@ -1317,15 +1325,29 @@ export type UpdateTaskStatusRequest = {
     waitingWhat?: string;
 };
 
+/**
+ * Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are.
+ */
+export type TaskStepAssignment = {
+    /**
+     * Office of the area of the task. Not together with responsibleId.
+     */
+    officeId?: number;
+    responsibleId?: number;
+    dueDate?: string;
+};
+
 export type AddTaskStepRequest = {
     version: Version;
     title: TaskTitle;
+    assignment?: TaskStepAssignment;
 };
 
 export type UpdateTaskStepRequest = {
     version: Version;
     title: TaskTitle;
     done: boolean;
+    assignment?: TaskStepAssignment;
 };
 
 export type OrderTaskStepsRequest = {
@@ -1363,7 +1385,18 @@ export type MyTask = {
     stepsDone: number;
     stepsTotal: number;
     task: Task;
-    role: 'responsible' | 'deputy';
+    /**
+     * The strongest one that applies. step if the caller only has steps of the task.
+     */
+    role: 'responsible' | 'deputy' | 'step';
+    /**
+     * Open steps the caller is in charge of, and for who is responsible or deputises also those with a due date that nobody else has.
+     */
+    ownSteps: Array<TaskStep>;
+    /**
+     * Earliest due date of ownSteps and
+     */
+    nextDue?: string;
 };
 
 export type TaskTenant = {
@@ -2809,11 +2842,11 @@ export type ListMyTasksData = {
     path?: never;
     query?: {
         /**
-         * First due date to include. With either limit, tasks without a due date are left out.
+         * First next due date to include. With either limit, entries without a next due date are left out.
          */
         dueFrom?: string;
         /**
-         * Last due date to include.
+         * Last next due date to include.
          */
         dueTo?: string;
         /**
@@ -2835,7 +2868,7 @@ export type ListMyTasksError = ListMyTasksErrors[keyof ListMyTasksErrors];
 
 export type ListMyTasksResponses = {
     /**
-     * Tasks by due date, those without one last.
+     * Tasks by next due date, then priority, those without a date last.
      */
     200: Array<MyTask>;
 };

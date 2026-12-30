@@ -32,12 +32,12 @@ UPDATE tasks.tasks SET version = version + 1 WHERE tenant_id = $1 AND id = $2;
 SELECT * FROM tasks.steps WHERE tenant_id = @tenant_id AND task_id = ANY(@task_ids::uuid[]) ORDER BY task_id, position;
 
 -- name: AddTaskStep :exec
-INSERT INTO tasks.steps (id, tenant_id, task_id, title, position)
-SELECT @id, @tenant_id, @task_id, @title, COALESCE(max(s.position), 0) + 1
+INSERT INTO tasks.steps (id, tenant_id, task_id, title, office_id, responsible_id, due_date, position)
+SELECT @id, @tenant_id, @task_id, @title, sqlc.narg('office_id'), sqlc.narg('responsible_id'), sqlc.narg('due_date'), COALESCE(max(s.position), 0) + 1
 FROM tasks.steps s WHERE s.tenant_id = @tenant_id AND s.task_id = @task_id;
 
 -- name: UpdateTaskStep :exec
-UPDATE tasks.steps SET title = $3, done_at = $4, done_by = $5 WHERE tenant_id = $1 AND id = $2;
+UPDATE tasks.steps SET title = $3, done_at = $4, done_by = $5, office_id = $6, responsible_id = $7, due_date = $8 WHERE tenant_id = $1 AND id = $2;
 
 -- name: OrderTaskSteps :exec
 UPDATE tasks.steps SET position = array_position(@step_ids::uuid[], id)

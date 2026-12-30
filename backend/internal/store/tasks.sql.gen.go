@@ -36,16 +36,19 @@ func (q *Queries) AddTaskComment(ctx context.Context, arg AddTaskCommentParams) 
 }
 
 const addTaskStep = `-- name: AddTaskStep :exec
-INSERT INTO tasks.steps (id, tenant_id, task_id, title, position)
-SELECT $1, $2, $3, $4, COALESCE(max(s.position), 0) + 1
+INSERT INTO tasks.steps (id, tenant_id, task_id, title, office_id, responsible_id, due_date, position)
+SELECT $1, $2, $3, $4, $5, $6, $7, COALESCE(max(s.position), 0) + 1
 FROM tasks.steps s WHERE s.tenant_id = $2 AND s.task_id = $3
 `
 
 type AddTaskStepParams struct {
-	ID       uuid.UUID
-	TenantID uuid.UUID
-	TaskID   uuid.UUID
-	Title    string
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	TaskID        uuid.UUID
+	Title         string
+	OfficeID      *int64
+	ResponsibleID *int64
+	DueDate       *time.Time
 }
 
 func (q *Queries) AddTaskStep(ctx context.Context, arg AddTaskStepParams) error {
@@ -54,6 +57,9 @@ func (q *Queries) AddTaskStep(ctx context.Context, arg AddTaskStepParams) error 
 		arg.TenantID,
 		arg.TaskID,
 		arg.Title,
+		arg.OfficeID,
+		arg.ResponsibleID,
+		arg.DueDate,
 	)
 	return err
 }
@@ -239,7 +245,7 @@ func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsPara
 }
 
 const listTaskSteps = `-- name: ListTaskSteps :many
-SELECT id, tenant_id, task_id, position, title, done_at, done_by FROM tasks.steps WHERE tenant_id = $1 AND task_id = ANY($2::uuid[]) ORDER BY task_id, position
+SELECT id, tenant_id, task_id, position, title, done_at, done_by, office_id, responsible_id, due_date FROM tasks.steps WHERE tenant_id = $1 AND task_id = ANY($2::uuid[]) ORDER BY task_id, position
 `
 
 type ListTaskStepsParams struct {
@@ -264,6 +270,9 @@ func (q *Queries) ListTaskSteps(ctx context.Context, arg ListTaskStepsParams) ([
 			&i.Title,
 			&i.DoneAt,
 			&i.DoneBy,
+			&i.OfficeID,
+			&i.ResponsibleID,
+			&i.DueDate,
 		); err != nil {
 			return nil, err
 		}
@@ -459,15 +468,18 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) error {
 }
 
 const updateTaskStep = `-- name: UpdateTaskStep :exec
-UPDATE tasks.steps SET title = $3, done_at = $4, done_by = $5 WHERE tenant_id = $1 AND id = $2
+UPDATE tasks.steps SET title = $3, done_at = $4, done_by = $5, office_id = $6, responsible_id = $7, due_date = $8 WHERE tenant_id = $1 AND id = $2
 `
 
 type UpdateTaskStepParams struct {
-	TenantID uuid.UUID
-	ID       uuid.UUID
-	Title    string
-	DoneAt   *time.Time
-	DoneBy   *int64
+	TenantID      uuid.UUID
+	ID            uuid.UUID
+	Title         string
+	DoneAt        *time.Time
+	DoneBy        *int64
+	OfficeID      *int64
+	ResponsibleID *int64
+	DueDate       *time.Time
 }
 
 func (q *Queries) UpdateTaskStep(ctx context.Context, arg UpdateTaskStepParams) error {
@@ -477,6 +489,9 @@ func (q *Queries) UpdateTaskStep(ctx context.Context, arg UpdateTaskStepParams) 
 		arg.Title,
 		arg.DoneAt,
 		arg.DoneBy,
+		arg.OfficeID,
+		arg.ResponsibleID,
+		arg.DueDate,
 	)
 	return err
 }

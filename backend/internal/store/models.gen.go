@@ -168,13 +168,16 @@ type TasksComment struct {
 }
 
 type TasksStep struct {
-	ID       uuid.UUID
-	TenantID uuid.UUID
-	TaskID   uuid.UUID
-	Position int32
-	Title    string
-	DoneAt   *time.Time
-	DoneBy   *int64
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	TaskID        uuid.UUID
+	Position      int32
+	Title         string
+	DoneAt        *time.Time
+	DoneBy        *int64
+	OfficeID      *int64
+	ResponsibleID *int64
+	DueDate       *time.Time
 }
 
 type TasksTask struct {

@@ -15,6 +15,10 @@ type inCharge struct {
 	viaOffice           bool
 }
 
+func (c inCharge) includes(userID int64) bool {
+	return equal(c.responsible, &userID) || equal(c.deputy, &userID)
+}
+
 // inCharge is the only place that says who is in charge, so that tasks follow their office.
 func (d directory) inCharge(officeID, responsibleID, deputyID *int64) inCharge {
 	// The person of a task counts before its office, because older tasks carry both.

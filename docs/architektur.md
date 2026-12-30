@@ -499,8 +499,10 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Aufgaben werden nicht gelöscht, sondern erledigt oder verworfen, und lassen sich wieder öffnen.
 - Wer zuständig ist, ermittelt allein `inCharge` (`appfunctions/tasks/incharge.go`) beim Lesen. Eine eingetragene Person zählt vor dem Amt, weil ältere Aufgaben beides tragen. Sonst sind es Inhaber und Vertretung des Amts (eine an der Aufgabe eingetragene Vertretung zählt nur, wenn das Amt keine hat), und die Aufgabe wandert bei einem Amtswechsel mit, ohne dass sich ihre `version` ändert. Die API kennzeichnet das mit `officeInCharge`; erledigte und verworfene Aufgaben nennen dann nur das Amt, damit Vergangenes nicht dem Nachfolger zugeschrieben wird. Das Formular wählt entweder ein Amt oder eine Person und schickt die so ermittelten Zuständigen nicht als eingetragene zurück; trägt eine ältere Aufgabe beides, bleibt das beim Speichern erhalten, bis jemand die Auswahl ändert.
 - Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich und das Recht zu lesen: zugeordnet mit `tasks.read`, oder `tasks.manage`. Verliert jemand das später oder fehlt es Inhaber oder Vertretung eines Amts, bleibt die Person genannt und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
-- Ein Amt, auf das eine Aufgabe verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
-- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, selbst oder über ein Amt (`role`), aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist. `closedSince` nimmt, auch bei `…/tasks`, die seit diesem Tag (deutsche Zeit) erledigten und verworfenen dazu. Die Einzelfelder neben `task` bleiben für Browserfenster, die beim Deployment noch offen sind.
+- Ein Teilschritt kann ein Amt oder eine Person und eine Frist haben (`assignment`; fehlt es in einer Anfrage, bleibt alles, wie es ist). Für die Zuständigen gilt `inCharge` wie bei der Aufgabe. Hat weder Inhaber noch Vertretung Zugang oder ist niemand eingetragen, fällt der Schritt an die Zuständigen der Aufgabe; die API nennt trotzdem, was eingetragen ist. Erledigte und verworfene Aufgaben nennen auch beim Schritt nur das Amt. `canCheck` sagt, ob das Konto den Haken setzen oder entfernen darf.
+- Beim Wechsel des Bereichs darf kein offener Teilschritt an einem Amt eines anderen Bereichs hängen, sonst wird der Wechsel abgelehnt. Bei Personen ohne Zugang zum neuen Bereich fällt der Schritt an die Zuständigen der Aufgabe.
+- Ein Amt, auf das eine Aufgabe oder ein Teilschritt verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
+- `/api/my-tasks` liefert je Aufgabe einen Eintrag für die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist, die es vertritt oder in denen es offene Teilschritte hat, selbst oder über ein Amt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `role` ist die stärkste zutreffende Rolle (`responsible`, `deputy`, `step`). `ownSteps` enthält die offenen Schritte, für die das Konto selbst zuständig ist, und für Verantwortliche und Vertretung auch Schritte mit Frist, für die sonst niemand zuständig ist. `nextDue` ist die früheste Frist aus `ownSteps` und, außer bei `step`, der Aufgabe; danach und nach Priorität ist sortiert. `dueFrom` und `dueTo` grenzen auf `nextDue` ein, dann entfallen Einträge ohne. `closedSince` nimmt, auch bei `…/tasks`, die seit diesem Tag (deutsche Zeit) erledigten und verworfenen dazu, ohne Schritte. Die Einzelfelder neben `task` bleiben für Browserfenster, die beim Deployment noch offen sind.
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
 
@@ -778,6 +780,9 @@ erDiagram
         uuid task_id FK
         integer position "eindeutig je Aufgabe"
         text title
+        bigint office_id FK "leer: ohne Amt; nie zusammen mit responsible_id"
+        bigint responsible_id FK "leer: ohne eigene Person"
+        date due_date "leer: ohne eigene Frist"
         timestamptz done_at "leer: offen"
         bigint done_by FK "leer: offen"
     }
@@ -890,12 +895,12 @@ erDiagram
 | `surveys.options`, `surveys.answer_options`, `surveys.response_options` | Unbenutzt wie `surveys.surveys.multiple_choice`, entfallen mit einer späteren Migration |
 | `surveys.reminders` | Verschickte Erinnerungen, höchstens zwei je Umfrage. Bei automatischen steht in `sent_by` die verantwortliche Person, die sie beim Start bestätigt hat |
 | `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
-| `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge. Werden gelöscht |
+| `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge, auf Wunsch mit eigenem Amt oder eigener Person und Frist. Werden gelöscht |
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
 | `processes.runs` | Durchgang eines Prozesses. Wird abgeschlossen oder abgebrochen statt gelöscht |
 | `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
 | `user_areas` | Welche Bereiche einem Konto zugeordnet sind. Dort gelten `tasks.read` und `tasks.create`, und dort sind Ämter ohne `areas.manage` sichtbar |
-| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
+| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe und kein Teilschritt darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
