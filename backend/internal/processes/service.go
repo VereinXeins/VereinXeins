@@ -245,7 +245,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		}
 		if inputs == nil {
 			inputs = run.Inputs
-		} else if inputs, err = CheckValues(run.InputFields, inputs, run.Available); err != nil {
+		} else if inputs, err = CheckValues(run.InputFields, inputs, withChosen(run.Available, run.InputFields, run.Inputs)); err != nil {
 			return nil, err
 		}
 		if !reflect.DeepEqual(inputs, run.Inputs) {

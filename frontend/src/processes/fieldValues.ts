@@ -12,7 +12,8 @@ export const list = (value: unknown) => (Array.isArray(value) ? value.filter((it
 
 export function parseNumber(typed: string): number | undefined {
   const cleaned = typed.trim();
-  return /^-?\d+([.,]\d+)?$/.test(cleaned) ? Number(cleaned.replace(",", ".")) : undefined;
+  // The server takes numbers up to a billion with six decimals.
+  return /^-?\d{1,9}([.,]\d{1,6})?$/.test(cleaned) ? Number(cleaned.replace(",", ".")) : undefined;
 }
 
 export function formOf(fields: ProcessField[], values: ProcessValues): FieldForm {
@@ -30,6 +31,12 @@ export function formOf(fields: ProcessField[], values: ProcessValues): FieldForm
     }
   }
   return form;
+}
+
+// A channel that is already chosen stays on offer, even if the club has dropped it since.
+export function channelsFor(fields: ProcessField[], values: ProcessValues, foreseen: Channel[], available: Channel[]): Channel[] {
+  const chosen = fields.filter((field) => field.kind === "channels").flatMap((field) => list(values[field.key]));
+  return foreseen.filter((channel) => available.includes(channel) || chosen.includes(channel));
 }
 
 // Undefined while something required is missing or does not fit.

@@ -121,6 +121,7 @@ function RunContent({ detail }: { detail: ProcessRunDetail }) {
               channels={availableChannels}
               pending={act.isPending}
               error={act.variables?.path.stepId === step.id ? act.error : undefined}
+              onForgetError={act.reset}
               onAction={({ action, result, onSuccess }) => act.mutate({ path: { tenantId, runId: run.id, stepId: step.id }, body: { version: run.version, action, result } }, { onSuccess })}
             />
           ))}

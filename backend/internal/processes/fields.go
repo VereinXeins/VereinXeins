@@ -3,6 +3,7 @@ package processes
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -26,8 +27,13 @@ const (
 )
 
 const (
+	// maxFields is what one request may carry, see ProcessValues in the API description.
+	maxFields     = 50
 	maxTextLength = 2000
-	dayLayout     = "2006-01-02"
+	// Numbers stay in a range that every browser shows without an exponent.
+	maxNumber      = 1e9
+	numberDecimals = 1e6
+	dayLayout      = "2006-01-02"
 )
 
 // Field is one value a person enters, when starting a run or as the result of a step.
@@ -47,6 +53,9 @@ type Option struct {
 }
 
 func validateFields(fields []Field, foreseen []channels.Key) error {
+	if len(fields) > maxFields {
+		return fmt.Errorf("more than %d fields", maxFields)
+	}
 	for i, f := range fields {
 		if f.Key == "" || f.Label == "" {
 			return errors.New("key and label are required")
@@ -113,15 +122,19 @@ func (f Field) check(value any, available []channels.Key) (any, error) {
 		if text = strings.TrimSpace(text); !ok {
 			return nil, invalid
 		}
+		if strings.ContainsRune(text, 0) {
+			return nil, invalid
+		}
 		if utf8.RuneCountInString(text) > maxTextLength {
 			return nil, apperr.Invalid(fmt.Sprintf("„%s“ ist zu lang, höchstens %d Zeichen.", f.Label, maxTextLength))
 		}
 		return emptyAsNil(text), nil
 	case Number:
-		if _, ok := value.(float64); !ok {
+		number, ok := value.(float64)
+		if !ok || math.Abs(number) > maxNumber {
 			return nil, invalid
 		}
-		return value, nil
+		return math.Round(number*numberDecimals) / numberDecimals, nil
 	case Date:
 		day, ok := value.(string)
 		if !ok {
@@ -153,25 +166,23 @@ func (f Field) checkChannels(value any, available []channels.Key, invalid error)
 	if !ok {
 		return nil, invalid
 	}
-	chosen := map[channels.Key]bool{}
+	var chosen []channels.Key
 	for _, item := range list {
 		key, ok := item.(string)
-		if !ok || chosen[channels.Key(key)] {
+		if !ok || slices.Contains(chosen, channels.Key(key)) {
 			return nil, invalid
 		}
 		if !slices.Contains(available, channels.Key(key)) {
 			return nil, apperr.Invalid(fmt.Sprintf("„%s“: Diesen Kanal nutzt euer Verein nicht oder der Prozess sieht ihn nicht vor.", f.Label))
 		}
-		chosen[channels.Key(key)] = true
+		chosen = append(chosen, channels.Key(key))
 	}
 	if len(chosen) == 0 {
 		return nil, nil
 	}
 	out := make([]any, 0, len(chosen))
-	for _, key := range available {
-		if chosen[key] {
-			out = append(out, string(key))
-		}
+	for _, key := range channels.Sorted(chosen) {
+		out = append(out, string(key))
 	}
 	return out, nil
 }
@@ -181,4 +192,19 @@ func emptyAsNil(s string) any {
 		return nil
 	}
 	return s
+}
+
+// withChosen adds the channels the values already name. Whoever corrects something else keeps a channel
+// the club has dropped since, but cannot choose it anew.
+func withChosen(available []channels.Key, fields []Field, values map[string]any) []channels.Key {
+	out := slices.Clone(available)
+	for _, f := range fields {
+		list, _ := values[f.Key].([]any)
+		for _, item := range list {
+			if key, ok := item.(string); ok && f.Kind == Channels && !slices.Contains(out, channels.Key(key)) {
+				out = append(out, channels.Key(key))
+			}
+		}
+	}
+	return out
 }

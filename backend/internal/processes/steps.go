@@ -62,7 +62,8 @@ func stepsFor(p access.Principal, run store.ProcessesRun, rows []store.Processes
 		if err := json.Unmarshal(row.ResultFields, &s.ResultFields); err != nil {
 			return nil, fmt.Errorf("read result fields of step %s: %w", row.ID, err)
 		}
-		if row.Result != nil {
+		// A release that knows no results reopens a step without removing its result.
+		if row.Result != nil && row.State == stepDone {
 			if err := json.Unmarshal(row.Result, &s.Result); err != nil {
 				return nil, fmt.Errorf("read result of step %s: %w", row.ID, err)
 			}

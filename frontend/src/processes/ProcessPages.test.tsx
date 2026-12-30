@@ -3,6 +3,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Channel, Me, Process, ProcessField, ProcessRunDetail, ProcessStep, Tenant } from "../api/gen";
+import { getProcessRunQueryKey } from "../api/gen/@tanstack/react-query.gen";
 import { client } from "../api/gen/client.gen";
 import { Providers } from "../app/Providers";
 import { createAppRouter } from "../app/router";
@@ -58,6 +59,7 @@ function open(at: string, { single = run, startable = [trip], access = {}, faili
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }));
+  clients.set(router, queryClient);
   render(
     <Providers queryClient={queryClient}>
       <RouterProvider router={router} />
@@ -65,6 +67,9 @@ function open(at: string, { single = run, startable = [trip], access = {}, faili
   );
   return router;
 }
+
+const clients = new WeakMap<object, QueryClient>();
+const queryClient = (router: object) => clients.get(router)!;
 
 const requests = (method: string) => vi.mocked(fetch).mock.calls.map(([input]) => input as Request).filter((r) => r.method === method);
 const lastSent = async (method: string) => {
@@ -240,10 +245,49 @@ describe("process run", () => {
     expect(dialog.getByRole("button", { name: "Speichern" })).toBeDisabled();
     fireEvent.change(dialog.getByLabelText(/Wie viele fahren mit/), { target: { value: "35" } });
     fireEvent.mouseDown(dialog.getByRole("combobox", { name: /Mit Übernachtung/ }));
-    fireEvent.click(screen.getByRole("option", { name: "Ja" }));
+    fireEvent.click(screen.getByRole("option", { name: "Nein" }));
     fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(requests("PUT")).toHaveLength(1));
-    expect((await lastSent("PUT")).body).toEqual({ version: 4, title: "Sommerausflug", eventDate: "2027-06-12", inputs: { participants: 35, overnight: true } });
+    expect((await lastSent("PUT")).body).toEqual({ version: 4, title: "Sommerausflug", eventDate: "2027-06-12", inputs: { participants: 35, overnight: false } });
+  });
+
+  it("keeps a chosen channel that the club has dropped since", async () => {
+    open(page, { single: { ...run, inputFields: [via], inputs: { via: ["email"] }, foreseenChannels: ["email", "whatsapp", "signal"], availableChannels: ["whatsapp"] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getAllByRole("checkbox").map((box) => box.getAttribute("name"))).toEqual(["email", "whatsapp"]);
+    expect(dialog.getByRole("checkbox", { name: "E-Mail" })).toBeChecked();
+    fireEvent.change(dialog.getByLabelText(/Titel/), { target: { value: "Herbstausflug" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
+    expect((await lastSent("PUT")).body).toEqual({ version: 4, title: "Herbstausflug", eventDate: "2027-06-12", inputs: { via: ["email"] } });
+  });
+
+  it("does not show the error of another action in the result dialog", async () => {
+    open(page, { single: withSteps(step("Kosten schätzen", { resultFields: [amount] })), failing: "POST /process-runs/r1/steps/Kosten%20sch%C3%A4tzen/actions" });
+    const costs = await card("Kosten schätzen");
+    fireEvent.click(costs.getByRole("button", { name: "Übernehmen" }));
+    expect(await costs.findByText("Jemand war schneller.")).toBeInTheDocument();
+    fireEvent.click(costs.getByRole("button", { name: "Erledigt" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await waitFor(() => expect(screen.queryByText("Jemand war schneller.")).not.toBeInTheDocument());
+    fireEvent.change(dialog.getByLabelText(/Kosten in Euro/), { target: { value: "12" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Erledigt" }));
+    expect(await dialog.findByText("Jemand war schneller.")).toBeInTheDocument();
+    expect(screen.getAllByText("Jemand war schneller.")).toHaveLength(1);
+  });
+
+  it("does not come back with the result dialog after somebody else finished the step", async () => {
+    const open_ = step("Kosten schätzen", { resultFields: [amount] });
+    const router = open(page, { single: withSteps(open_) });
+    fireEvent.click((await card("Kosten schätzen")).getByRole("button", { name: "Erledigt" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    const done: ProcessRunDetail = withSteps({ ...open_, state: "done", closedBy: emil, closedAt: "2026-12-02T10:00:00Z", canReopen: true, result: { amount: 5 } });
+    act(() => void queryClient(router).setQueryData(getProcessRunQueryKey({ path: { tenantId: "t1", runId: "r1" } }), done));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    act(() => void queryClient(router).setQueryData(getProcessRunQueryKey({ path: { tenantId: "t1", runId: "r1" } }), withSteps(open_)));
+    expect((await card("Kosten schätzen")).getByRole("button", { name: "Erledigt" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows who did a step and lets it be reopened", async () => {

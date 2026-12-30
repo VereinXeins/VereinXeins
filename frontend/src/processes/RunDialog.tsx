@@ -21,7 +21,7 @@ import { LatestState } from "../shared/LatestState";
 import { useEditBase } from "../shared/useEditBase";
 import { runsPath } from "./access";
 import { FieldInputs } from "./fields";
-import { formOf, valuesOf, type FieldForm } from "./fieldValues";
+import { channelsFor, formOf, valuesOf, type FieldForm } from "./fieldValues";
 import { useRunUpdates } from "./queries";
 
 export function StartRunDialog({ processes, onClose }: { processes: Process[]; onClose: () => void }) {
@@ -89,11 +89,12 @@ export function EditRunDialog({ detail: current, onClose }: { detail: ProcessRun
   const queryClient = useQueryClient();
   const updates = useRunUpdates();
   // The version sent has to belong to the values the form started with, not to what a refetch has loaded since.
-  const [{ run, inputFields, inputs: saved, availableChannels }] = useState(current);
+  const [{ run, inputFields, inputs: saved, foreseenChannels, availableChannels }] = useState(current);
+  const channels = channelsFor(inputFields, saved, foreseenChannels, availableChannels);
   const [title, setTitle] = useState(run.title);
   const [eventDate, setEventDate] = useState(run.eventDate);
   const [form, setForm] = useState(() => formOf(inputFields, saved));
-  const inputs = valuesOf(inputFields, form, availableChannels);
+  const inputs = valuesOf(inputFields, form, channels);
   const path = { tenantId, runId: run.id };
   const { version, latest, onError } = useEditBase(run, async () => (await queryClient.fetchQuery(getProcessRunOptions({ path }))).run);
   const update = useMutation({
@@ -111,7 +112,7 @@ export function EditRunDialog({ detail: current, onClose }: { detail: ProcessRun
       subtitle={run.processName}
       action={latest ? "Trotzdem speichern" : "Speichern"}
       fields={{ title, setTitle, eventDate, setEventDate }}
-      inputs={{ fields: inputFields, form, setForm, channels: availableChannels }}
+      inputs={{ fields: inputFields, form, setForm, channels }}
       ready={!!inputs}
       dateHint="Die Fristen offener Schritte rücken mit."
       pending={update.isPending}

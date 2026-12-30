@@ -816,6 +816,7 @@ func TestCompletingNeedsTheResult(t *testing.T) {
 		t.Errorf("unexpected fields: %+v", got)
 	}
 	e.eva.expectError(http.StatusBadRequest, "invalid", "POST", actionPath(d, "costs"), action(d, "complete"))
+	e.jo.expectError(http.StatusForbidden, "forbidden", "POST", actionPath(d, "costs"), complete(d, api.ProcessValues{"amount": 1}))
 	e.eva.expectError(http.StatusBadRequest, "invalid", "POST", actionPath(d, "costs"), complete(d, api.ProcessValues{"amount": "viel"}))
 	e.eva.expectError(http.StatusBadRequest, "invalid", "POST", actionPath(d, "costs"), complete(d, api.ProcessValues{"amount": 1, "note": "x"}))
 	claim := complete(d, api.ProcessValues{"amount": 1})
@@ -928,4 +929,53 @@ func TestRunsFromBeforeInputsAndResultsStillWork(t *testing.T) {
 	d = act(e.eva, d, "plan", "complete")
 	e.eva.mustDo(http.StatusOK, "POST", actionPath(d, "costs"), action(d, "complete"), &d)
 	e.eva.mustDo(http.StatusOK, "PUT", runPath(d, ""), updateOfRun(d, "Neu", "2027-06-13"), nil)
+}
+
+// The previous release reopens a step without knowing about results.
+func TestAResultLeftOnAnOpenStepIsIgnored(t *testing.T) {
+	e := newProcessEnv(t)
+	d := act(e.eva, act(e.eva, startRun(e.eva), "plan", "complete"), "costs", "complete")
+	e.exec("UPDATE processes.steps SET state = 'open', closed_by = NULL, closed_at = NULL WHERE key = 'costs'")
+	d = getRun(e.eva, d)
+	if got := step(d, "costs"); got.State != "open" || got.Result != nil {
+		t.Errorf("unexpected step: %+v", got)
+	}
+	e.eva.mustDo(http.StatusOK, "POST", actionPath(d, "costs"), complete(d, api.ProcessValues{"amount": 7}), &d)
+	if got := values(t, step(d, "costs").Result); got != `{"amount":7}` {
+		t.Errorf("result is %s", got)
+	}
+}
+
+func TestInputsKeepChannelsTheClubHasDropped(t *testing.T) {
+	asking := sample.Definition
+	asking.Inputs = append(slices.Clone(asking.Inputs), processes.Field{Key: "via", Label: "Worüber?", Kind: processes.Channels, Required: true})
+	e := newProcessEnv(t)
+	srv := httptest.NewServer(newHandler(t, e.app, processOptions(asking)))
+	t.Cleanup(srv.Close)
+	e.url = srv.URL
+
+	req := startRequest("Ausflug")
+	req.Inputs = &api.ProcessValues{"participants": 40, "via": []string{"email"}}
+	e.eva.expectError(http.StatusBadRequest, "invalid", "POST", "/t/process-runs", req)
+	req.Inputs = &api.ProcessValues{"participants": 40, "via": []string{"whatsapp"}}
+	var d api.ProcessRunDetail
+	e.eva.mustDo(http.StatusCreated, "POST", "/t/process-runs", req, &d)
+
+	useChannel(e.admin, api.ChannelWhatsapp, false)
+	useChannel(e.admin, api.ChannelNoticeBoard, true)
+	update := updateOfRun(d, "Herbstausflug", "2027-06-12")
+	update.Inputs = &api.ProcessValues{"participants": 40, "via": []string{"whatsapp"}}
+	e.eva.mustDo(http.StatusOK, "PUT", runPath(d, ""), update, &d)
+	if got := e.strings("SELECT details->>'changedFields' FROM audit_log WHERE action = 'process.updated'"); !slices.Equal(got, []string{`["title"]`}) {
+		t.Errorf("log says %v", got)
+	}
+	update = updateOfRun(d, "Herbstausflug", "2027-06-12")
+	update.Inputs = &api.ProcessValues{"participants": 40, "via": []string{"notice_board"}}
+	e.eva.mustDo(http.StatusOK, "PUT", runPath(d, ""), update, &d)
+	update = updateOfRun(d, "Herbstausflug", "2027-06-12")
+	update.Inputs = &api.ProcessValues{"participants": 40, "via": []string{"whatsapp"}}
+	e.eva.expectError(http.StatusBadRequest, "invalid", "PUT", runPath(d, ""), update)
+
+	useChannel(e.admin, api.ChannelNoticeBoard, false)
+	e.eva.expectError(http.StatusConflict, "conflict", "POST", "/t/process-runs", startRequest("Ohne Kanal"))
 }

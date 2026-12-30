@@ -2,6 +2,7 @@ package processes_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
@@ -67,6 +68,11 @@ func TestInvalidDefinitionsAreFound(t *testing.T) {
 		"option key twice":        func(d *processes.Definition) { d.Steps[0].Result[0].Options[1].Key = "hall" },
 		"result key twice":        func(d *processes.Definition) { d.Steps[0].Result[1].Key = "place" },
 		"channels without any":    func(d *processes.Definition) { d.Channels = nil },
+		"too many fields": func(d *processes.Definition) {
+			for i := range 51 {
+				d.Inputs = append(d.Inputs, processes.Field{Key: strings.Repeat("k", i+1), Label: "Feld", Kind: processes.Text})
+			}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := validDefinition()
@@ -103,12 +109,23 @@ func TestValuesAreChecked(t *testing.T) {
 	if got, err := processes.CheckValues(fields, map[string]any{"name": "Fest", "count": nil, "via": []any{}, "day": ""}, available); err != nil || !reflect.DeepEqual(got, map[string]any{"name": "Fest"}) {
 		t.Errorf("empty values are not left out: %v, %v", got, err)
 	}
+	longest := strings.Repeat("ä", 2000)
+	if got, err := processes.CheckValues(fields, map[string]any{"name": longest, "count": 0.1234567}, available); err != nil || got["name"] != longest || got["count"] != 0.123457 {
+		t.Errorf("got %v, %v", got["count"], err)
+	}
+	// Whatever order the channels are offered in, they are stored in the order of the club's list.
+	if got, _ := processes.CheckValues(fields, full, []channels.Key{channels.WhatsApp, channels.Email}); !reflect.DeepEqual(got["via"], []any{"email", "whatsapp"}) {
+		t.Errorf("channels are stored as %v", got["via"])
+	}
 	for name, values := range map[string]map[string]any{
 		"required is missing": {},
 		"required is blank":   {"name": "   "},
 		"unknown key":         {"name": "Fest", "other": 1.0},
 		"text is a number":    {"name": 5.0},
-		"text is too long":    {"name": string(make([]byte, 2001))},
+		"text is too long":    {"name": strings.Repeat("ä", 2001)},
+		"text has a NUL":      {"name": "Fe\x00st"},
+		"number is too large": {"name": "Fest", "count": 1e9 + 1},
+		"number is too small": {"name": "Fest", "count": -1e9 - 1},
 		"number is a text":    {"name": "Fest", "count": "12"},
 		"date is no day":      {"name": "Fest", "day": "12.06.2027"},
 		"yes_no is a text":    {"name": "Fest", "ok": "ja"},

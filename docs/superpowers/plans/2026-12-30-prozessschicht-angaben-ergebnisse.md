@@ -29,13 +29,14 @@ Eigene Festlegungen, noch zu bestätigen:
 | Wer Angaben und Ergebnisse sieht | Alle, die den Durchgang sehen. Eine feinere Sichtbarkeit je Feld gibt es nicht. |
 | Ergebnis beim Wiederöffnen | Das Ergebnis wird gelöscht und beim erneuten Erledigen neu eingetragen. |
 | Ergebnis bei „entfällt“ | Kein Ergebnis. |
-| Kanäle | Ein Feld der Art Kanäle bietet an, was der Prozess vorsieht und der Verein nutzt, geprüft bei der Eingabe. Spätere Änderungen der Kanäle ändern gespeicherte Ergebnisse nicht. |
+| Kanäle | Ein Feld der Art Kanäle bietet an, was der Prozess vorsieht und der Verein nutzt, geprüft bei der Eingabe. Spätere Änderungen der Kanäle ändern Gespeichertes nicht: Wer Angaben korrigiert, behält einen schon gewählten Kanal, auch wenn der Verein ihn inzwischen ausgeschaltet hat, kann ihn aber nicht neu wählen. |
 | Kein Kanal verfügbar | Die Seite des Durchgangs weist darauf hin. Ein Schritt, der einen Kanal verlangt, lässt sich nicht erledigen, bis ein Admin einen einschaltet. Er wird nicht stillschweigend ohne Kanal erledigt. |
 | Prozessmodul | Pflicht für jeden Schritt, aus dem Katalog M-01 bis M-24 ohne M-03. Die Namen stehen im Code (`modules.go`) und folgen der Notiz „Bausteine“ im Gedächtnis; ändert sie sich dort, wird der Code angepasst. |
 | Modul in der Oberfläche | Der Name des Moduls steht am Schritt, ohne Nummer. |
 | Keine Wirkung auf den Ablauf | Angaben und Ergebnisse verzweigen nichts und lassen keine Schritte entfallen (ADR-0017: keine Verzweigungen außer „Schritt entfällt“). |
 | Protokoll | Weder Angaben noch Ergebnisse, nur der Schlüssel des Schritts bzw. `inputs` als geändertes Feld (ADR-0016). |
-| Grenzen | Text höchstens 2000 Zeichen, höchstens 50 Werte je Anfrage. |
+| Grenzen | Text höchstens 2000 Zeichen, Zahlen bis eine Milliarde mit sechs Nachkommastellen (mehr wird gerundet), höchstens 50 Felder je Start oder Schritt. |
+| Keine Prüfung in der Datenbank | Dass nur erledigte Schritte ein Ergebnis haben, sichert der Code. Eine Bedingung in der Tabelle bräche „Wieder öffnen“ der vorherigen Version, solange sie während eines Deployments noch läuft. Bleibt dabei ein Ergebnis an einem offenen Schritt stehen, wird es nicht angezeigt und beim Erledigen ersetzt. |
 
 ## Nicht enthalten
 

@@ -21,15 +21,32 @@ const icon = { open: <RadioButtonUncheckedIcon />, done: <CheckCircleIcon />, sk
 
 export type StepAction = { action: ProcessStepActionRequest["action"]; result?: ProcessValues; onSuccess?: () => void };
 
-type Props = { step: ProcessStep; responsible: UserRef; channels: Channel[]; pending: boolean; error: unknown; onAction: (action: StepAction) => void };
+type Props = {
+  step: ProcessStep;
+  responsible: UserRef;
+  channels: Channel[];
+  pending: boolean;
+  error: unknown;
+  onAction: (action: StepAction) => void;
+  // Forgets the error of the last action, so it does not show up where it does not belong.
+  onForgetError: () => void;
+};
 
-export function StepCard({ step, responsible, channels, pending, error, onAction }: Props) {
+export function StepCard({ step, responsible, channels, pending, error, onAction, onForgetError }: Props) {
   const me = useMe();
   const titleId = useId();
   const [asking, setAsking] = useState(false);
   const open = step.state === "open";
   const mine = step.claimedBy?.id === me.user.id;
   const waiting = step.waitingFor.length > 0;
+  const ask = (asking: boolean) => {
+    onForgetError();
+    setAsking(asking);
+  };
+  // Somebody else can close the step while the dialog is open. It must not come back when the step is reopened.
+  if (asking && !open) {
+    setAsking(false);
+  }
 
   return (
     <Card component="li" aria-labelledby={titleId} sx={{ display: "flex", gap: 1.5, p: 2.5 }}>
@@ -62,7 +79,7 @@ export function StepCard({ step, responsible, channels, pending, error, onAction
             {step.canAct && step.checksOwnWork && <Typography variant="body2">Du hast den Schritt davor selbst erledigt. Das muss eine andere Person prüfen.</Typography>}
           </Stack>
         )}
-        {step.result && (
+        {step.result && Object.keys(step.result).length > 0 && (
           <Box sx={{ mt: 1.5 }}>
             <ValueList fields={step.resultFields} values={step.result} />
           </Box>
@@ -70,7 +87,7 @@ export function StepCard({ step, responsible, channels, pending, error, onAction
         {((step.canAct && open) || step.canReopen) && (
           <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap", mt: 1.5 }}>
             {open && !step.checksOwnWork && (
-              <Button size="small" variant="contained" disabled={waiting || pending} onClick={() => (step.resultFields.length > 0 ? setAsking(true) : onAction({ action: "complete" }))}>
+              <Button size="small" variant="contained" disabled={waiting || pending} onClick={() => (step.resultFields.length > 0 ? ask(true) : onAction({ action: "complete" }))}>
                 Erledigt
               </Button>
             )}
@@ -103,7 +120,7 @@ export function StepCard({ step, responsible, channels, pending, error, onAction
             pending={pending}
             error={error}
             onSubmit={(result) => onAction({ action: "complete", result, onSuccess: () => setAsking(false) })}
-            onClose={() => setAsking(false)}
+            onClose={() => ask(false)}
           />
         )}
       </Box>
