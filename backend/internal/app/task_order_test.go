@@ -188,6 +188,25 @@ func TestTwoHundredCardsIntoTheSameGap(t *testing.T) {
 	expectColumn(t, e.zoe, "open", "A", "D", "C", "B")
 }
 
+func TestTwoPlaceCardsAtOnce(t *testing.T) {
+	e := newLabelEnv(t)
+	c := cards(e.taskEnv, "A", "B", "C", "D")
+	send := func(d api.TaskDetail) func() int {
+		return func() int { return e.zoe.do("PUT", taskPath(d, "/status"), placement(d, "open", c[0].Task.Id), nil) }
+	}
+	got := behindLock(e, fmt.Sprintf(`SELECT pg_advisory_xact_lock(hashtextextended('%s', 727102))`, e.tenant), send(c[2]), send(c[3]))
+	if !slices.Equal(got, []int{http.StatusOK, http.StatusOK}) {
+		t.Errorf("answers %v", got)
+	}
+	if n := e.strings(`SELECT 'x' FROM tasks.tasks GROUP BY position HAVING count(*) > 1`); len(n) != 0 {
+		t.Error("two cards share a position")
+	}
+	list := columnTitles(e.zoe, "open")
+	if !slices.Equal(list, []string{"A", "C", "D", "B"}) && !slices.Equal(list, []string{"A", "D", "C", "B"}) {
+		t.Errorf("column is %v", list)
+	}
+}
+
 func TestAfterMustBeACardOfTheColumn(t *testing.T) {
 	e := newTaskEnv(t)
 	c := cards(e, "A", "B", "C")
@@ -233,7 +252,8 @@ func TestCardsOfThePrivateSpaceArePlaced(t *testing.T) {
 
 func TestMigrationKeepsTheOrderOfTasks(t *testing.T) {
 	e := newTaskEnv(t)
-	for _, c := range []struct {
+	var first api.TaskDetail
+	for i, c := range []struct {
 		title, due, priority, status string
 	}{
 		{"Ohne", "", "very_important", "open"},
@@ -248,7 +268,10 @@ func TestMigrationKeepsTheOrderOfTasks(t *testing.T) {
 		if c.due != "" {
 			in.DueDate = day(c.due)
 		}
-		createTask(e.zoe, in)
+		in.ResponsibleId = &e.zoeID
+		if d := createTask(e.zoe, in); i == 0 {
+			first = d
+		}
 	}
 	url := e.owner.Config().ConnString()
 	if err := database.MigrateTo(url, 40); err != nil {
@@ -258,12 +281,19 @@ func TestMigrationKeepsTheOrderOfTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := e.strings(`SELECT status || ' ' || position || ' ' || title FROM tasks.tasks ORDER BY status DESC, position`)
-	want := []string{"open 1 Dringend", "open 2 Normal", "open 3 Auch normal", "open 4 Spät", "open 5 Ohne", "idea 1 Idee"}
+	want := []string{"open 1 Dringend", "open 2 Normal", "open 3 Auch normal", "open 4 Spät", "open 5 Ohne", "idea 6 Idee"}
 	if !slices.Equal(got, want) {
 		t.Errorf("positions %v, want %v", got, want)
 	}
 	createTask(e.zoe, taskInput(e.youth.Id, "Neu"))
 	expectColumn(t, e.zoe, "open", "Dringend", "Normal", "Auch normal", "Spät", "Ohne", "Neu")
+
+	// The previous release changes only the status, so a card takes its number into the other column.
+	e.exec(`UPDATE tasks.tasks SET status = 'open' WHERE title = 'Idee'`)
+	var list []api.Task
+	e.zoe.mustDo(http.StatusOK, "GET", "/t/tasks?order=position", nil, &list)
+	place(e.zoe, first, "open", list[0].Id)
+	expectColumn(t, e.zoe, "open", "Dringend", "Ohne", "Normal", "Auch normal", "Spät", "Idee", "Neu")
 }
 
 func listColumns(c *client) []api.TaskColumn {

@@ -428,15 +428,19 @@ func placeCard(ctx context.Context, q *store.Queries, p access.Principal, id uui
 	if !entered && equal(at.After, &id) {
 		return false, nil
 	}
-	dir, err := loadDirectory(ctx, q, p)
+	readable, err := readableAreas(ctx, q, p)
 	if err != nil {
 		return false, err
+	}
+	areaIDs := make([]int64, 0, len(readable))
+	for _, a := range readable {
+		areaIDs = append(areaIDs, a.ID)
 	}
 	if err := q.LockTaskOrder(ctx, p.TenantID.String()); err != nil {
 		return false, fmt.Errorf("lock order: %w", err)
 	}
 	n, err := q.PlaceTask(ctx, store.PlaceTaskParams{
-		TenantID: p.TenantID, ID: id, Status: string(status), AfterID: at.After, AreaIds: dir.areaIDs(), Moved: entered,
+		TenantID: p.TenantID, ID: id, Status: string(status), AfterID: at.After, AreaIds: areaIDs, Moved: entered,
 	})
 	if err != nil {
 		return false, fmt.Errorf("place task: %w", err)

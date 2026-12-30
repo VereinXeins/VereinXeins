@@ -516,7 +516,7 @@ const listTasks = `-- name: ListTasks :many
 SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at, position FROM tasks.tasks
 WHERE tenant_id = $1 AND area_id = ANY($2::bigint[])
   AND ($3::boolean OR closed_at IS NULL OR closed_at >= ($4::date)::timestamp AT TIME ZONE 'Europe/Berlin')
-ORDER BY CASE WHEN $5::boolean THEN ARRAY[position] END, CASE WHEN $5::boolean THEN id END,
+ORDER BY CASE WHEN $5::boolean THEN position END, CASE WHEN $5::boolean THEN id END,
   due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id
 `
 
@@ -691,8 +691,9 @@ func (q *Queries) OrderTaskSteps(ctx context.Context, arg OrderTaskStepsParams) 
 const placeTask = `-- name: PlaceTask :execrows
 UPDATE tasks.tasks t
 SET position = CASE
-    WHEN COALESCE(a.position, z.position) IS NULL THEN COALESCE(hi.position - 1, extract(epoch FROM clock_timestamp()))
-    ELSE (COALESCE(a.position, z.position) + COALESCE(hi.position, extract(epoch FROM clock_timestamp()))) * 0.5
+    WHEN hi.position IS NULL THEN extract(epoch FROM clock_timestamp())
+    WHEN COALESCE(a.position, z.position) IS NULL THEN hi.position - 1
+    ELSE (COALESCE(a.position, z.position) + hi.position) * 0.5
 END
 FROM tasks.tasks m
 LEFT JOIN tasks.tasks a ON a.tenant_id = m.tenant_id AND a.id = $4 AND a.status = $5 AND a.id <> m.id

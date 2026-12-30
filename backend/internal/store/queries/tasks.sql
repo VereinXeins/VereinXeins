@@ -2,7 +2,7 @@
 SELECT * FROM tasks.tasks
 WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[])
   AND (@include_closed::boolean OR closed_at IS NULL OR closed_at >= (sqlc.narg('closed_since')::date)::timestamp AT TIME ZONE 'Europe/Berlin')
-ORDER BY CASE WHEN sqlc.arg('by_position')::boolean THEN ARRAY[position] END, CASE WHEN sqlc.arg('by_position')::boolean THEN id END,
+ORDER BY CASE WHEN sqlc.arg('by_position')::boolean THEN position END, CASE WHEN sqlc.arg('by_position')::boolean THEN id END,
   due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
 
 -- name: GetTask :one
@@ -127,8 +127,9 @@ SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg('tenant_id')::text, 72710
 -- name: PlaceTask :execrows
 UPDATE tasks.tasks t
 SET position = CASE
-    WHEN COALESCE(a.position, z.position) IS NULL THEN COALESCE(hi.position - 1, extract(epoch FROM clock_timestamp()))
-    ELSE (COALESCE(a.position, z.position) + COALESCE(hi.position, extract(epoch FROM clock_timestamp()))) * 0.5
+    WHEN hi.position IS NULL THEN extract(epoch FROM clock_timestamp())
+    WHEN COALESCE(a.position, z.position) IS NULL THEN hi.position - 1
+    ELSE (COALESCE(a.position, z.position) + hi.position) * 0.5
 END
 FROM tasks.tasks m
 LEFT JOIN tasks.tasks a ON a.tenant_id = m.tenant_id AND a.id = sqlc.narg('after_id') AND a.status = sqlc.arg('status') AND a.id <> m.id
