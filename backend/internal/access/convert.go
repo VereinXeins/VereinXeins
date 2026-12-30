@@ -7,7 +7,7 @@ func MembershipToAPI(m Membership) api.Tenant {
 	for _, key := range m.AppFunctions {
 		appFunctions = append(appFunctions, api.AppFunctionKey(key))
 	}
-	t := api.Tenant{Id: m.TenantID, Name: m.Name, Kind: api.TenantKind(m.Kind), Admin: m.Admin, Departments: DepartmentsToAPI(m.Departments), Grants: grantsToAPI(m.Grants), AppFunctions: appFunctions, Modules: &appFunctions}
+	t := api.Tenant{Id: m.TenantID, Name: m.Name, Kind: api.TenantKind(m.Kind), Admin: m.Admin, Departments: DepartmentsToAPI(m.Departments), Grants: grantsToAPI(m.Grants), AppFunctions: appFunctions}
 	if m.Admin {
 		setup := SetupToAPI(m.Setup)
 		t.Setup = &setup

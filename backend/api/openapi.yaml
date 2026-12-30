@@ -1950,11 +1950,6 @@ components:
           type: array
           description: App functions that are switched on.
           items: { $ref: "#/components/schemas/AppFunctionKey" }
-        modules:
-          type: array
-          deprecated: true
-          description: Same as appFunctions, for tabs that still run the previous release.
-          items: { $ref: "#/components/schemas/AppFunctionKey" }
         setup: { $ref: "#/components/schemas/TenantSetup" }
 
     TenantSetup:
