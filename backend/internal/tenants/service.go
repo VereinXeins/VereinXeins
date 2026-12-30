@@ -64,7 +64,7 @@ func (s *Service) Create(ctx context.Context, a access.Account, in CreateInput) 
 	if err != nil {
 		return Created{}, err
 	}
-	admin, err := users.PrepareMember(ctx, users.CreateInput{Username: in.AdminUsername, DisplayName: in.AdminDisplayName, Role: access.RoleAdmin})
+	admin, err := users.PrepareMember(ctx, users.CreateInput{Username: in.AdminUsername, DisplayName: in.AdminDisplayName, Admin: true})
 	if err != nil {
 		return Created{}, err
 	}
@@ -101,7 +101,7 @@ func (s *Service) Create(ctx context.Context, a access.Account, in CreateInput) 
 		if err := q.SetTenant(ctx, id.String()); err != nil {
 			return fmt.Errorf("set tenant: %w", err)
 		}
-		out.Admin, out.TemporaryPassword, err = admin.In(administration).Add(ctx, q, access.Principal{Account: a, TenantID: id, Role: access.RoleAdmin})
+		out.Admin, out.TemporaryPassword, err = admin.In(administration).Add(ctx, q, access.Principal{Account: a, TenantID: id, Admin: true})
 		return err
 	})
 	if err != nil {

@@ -142,10 +142,10 @@ func sampleRequests(admin *client, area api.Area, task api.TaskDetail, member ap
 		"listUsers":                 fixed("users", nil),
 		"listAssignableAreas":       fixed("assignable-areas", nil),
 		"createUser": fixed("users", api.CreateUserRequest{
-			Username: "neu@example.org", DisplayName: "Neu", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{},
+			Username: "neu@example.org", DisplayName: "Neu", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{},
 		}),
 		"updateUser": fixed("users/999999", api.UpdateUserRequest{
-			Version: 1, DisplayName: "Neu", Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
+			Version: 1, DisplayName: "Neu", Admin: notAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
 		}),
 		"resetUserPassword": fixed("users/999999/password-reset", nil),
 	}

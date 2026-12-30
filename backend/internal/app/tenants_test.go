@@ -37,7 +37,7 @@ func addTenant(e *env, name string, userID int64, role api.Role) uuid.UUID {
 func addMember(e *env, tenant uuid.UUID, userID int64, role api.Role) {
 	e.t.Helper()
 	ctx := context.Background()
-	if _, err := e.owner.Exec(ctx, "INSERT INTO memberships (tenant_id, user_id, role) VALUES ($1, $2, $3)", tenant, userID, role); err != nil {
+	if _, err := e.owner.Exec(ctx, "INSERT INTO memberships (tenant_id, user_id, role, admin) VALUES ($1, $2, $3, $3 = 'admin')", tenant, userID, role); err != nil {
 		e.t.Fatal(err)
 	}
 	if role != api.Admin {
@@ -79,7 +79,7 @@ func signIn(admin *client, username string, role api.Role) (*client, api.User) {
 	}
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: username + "@example.org", DisplayName: username, Role: role, Departments: departments, AreaIds: []int64{},
+		Username: username + "@example.org", DisplayName: username, Admin: adminFlag(role), Departments: departments, AreaIds: []int64{},
 	}, &created)
 	c := admin.env.client()
 	c.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: created.User.Username, Password: *created.TemporaryPassword}, nil)
@@ -118,12 +118,12 @@ func TestTenantsAreSeparated(t *testing.T) {
 	admin.expectError(http.StatusNotFound, "not_found", "POST", area+"/offices", api.OfficeInput{Name: "Neu"})
 	admin.expectError(http.StatusNotFound, "not_found", "PUT", office, api.UpdateOfficeRequest{Name: "Gekapert"})
 	admin.expectError(http.StatusNotFound, "not_found", "DELETE", office, nil)
-	admin.expectError(http.StatusNotFound, "not_found", "PUT", user, api.UpdateUserRequest{Version: 1, DisplayName: "X", Role: api.Admin, Active: true, Departments: []api.Department{}, AreaIds: []int64{}})
+	admin.expectError(http.StatusNotFound, "not_found", "PUT", user, api.UpdateUserRequest{Version: 1, DisplayName: "X", Admin: isAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{}})
 	admin.expectError(http.StatusNotFound, "not_found", "POST", user+"/password-reset", nil)
 
 	admin.expectError(http.StatusBadRequest, "invalid", "POST", fmt.Sprintf("/t/areas/%d/offices", areaB.Id), api.OfficeInput{Name: "Leitung", HolderId: &zoe.Id})
 	admin.expectError(http.StatusBadRequest, "invalid", "POST", "/t/users", api.CreateUserRequest{
-		Username: "neu@example.org", DisplayName: "Neu", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{areaA.Id},
+		Username: "neu@example.org", DisplayName: "Neu", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{areaA.Id},
 	})
 
 	var users []api.User
@@ -201,7 +201,7 @@ func TestExistingAccountJoinsAnotherTenant(t *testing.T) {
 
 	e.tenant = second
 	var added api.UserWithTemporaryPassword
-	req := api.CreateUserRequest{Username: "BERTA@example.org", DisplayName: "Anderer Name", Role: api.Admin, Departments: []api.Department{}, AreaIds: []int64{}}
+	req := api.CreateUserRequest{Username: "BERTA@example.org", DisplayName: "Anderer Name", Admin: isAdmin, Departments: []api.Department{}, AreaIds: []int64{}}
 	berndClient.mustDo(http.StatusCreated, "POST", "/t/users", req, &added)
 	if added.TemporaryPassword != nil || added.User.Id != user.Id || added.User.DisplayName != "berta" || !added.User.Shared {
 		t.Errorf("existing account must keep its name and password: %+v", added)
@@ -211,8 +211,8 @@ func TestExistingAccountJoinsAnotherTenant(t *testing.T) {
 
 	path := fmt.Sprintf("/t/users/%d", user.Id)
 	berndClient.expectError(http.StatusForbidden, "forbidden", "POST", path+"/password-reset", nil)
-	berndClient.expectError(http.StatusForbidden, "forbidden", "PUT", path, api.UpdateUserRequest{Version: 1, DisplayName: "Gekapert", Role: api.Admin, Active: true, Departments: []api.Department{}, AreaIds: []int64{}})
-	berndClient.mustDo(http.StatusOK, "PUT", path, api.UpdateUserRequest{Version: 1, DisplayName: "berta", Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{}}, nil)
+	berndClient.expectError(http.StatusForbidden, "forbidden", "PUT", path, api.UpdateUserRequest{Version: 1, DisplayName: "Gekapert", Admin: isAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{}})
+	berndClient.mustDo(http.StatusOK, "PUT", path, api.UpdateUserRequest{Version: 1, DisplayName: "berta", Admin: notAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{}}, nil)
 }
 
 func TestOperatorAccountIsProtectedFromTenantAdmins(t *testing.T) {
@@ -260,7 +260,7 @@ func TestLastAdminIsProtectedPerTenant(t *testing.T) {
 
 	setActive(admin, getUser(admin, berta.Id), false)
 	admin.expectError(http.StatusConflict, "conflict", "PUT", fmt.Sprintf("/t/users/%d", adminID(admin)), api.UpdateUserRequest{
-		Version: 1, DisplayName: "Ada Admin", Role: api.Contributor, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
+		Version: 1, DisplayName: "Ada Admin", Admin: notAdmin, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
 	})
 }
 
@@ -268,5 +268,12 @@ func TestLoginNameMustBeAnEmailAddress(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	admin.expectError(http.StatusBadRequest, "invalid", "POST", "/t/users",
-		api.CreateUserRequest{Username: "berta", DisplayName: "Berta", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{}})
+		api.CreateUserRequest{Username: "berta", DisplayName: "Berta", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{}})
+}
+
+var isAdmin, notAdmin = adminFlag(api.Admin), adminFlag(api.Contributor)
+
+func adminFlag(role api.Role) *bool {
+	admin := role == api.Admin
+	return &admin
 }

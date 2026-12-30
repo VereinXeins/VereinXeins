@@ -16,7 +16,7 @@ import (
 
 func withDepartments(u api.User, departments ...api.Department) api.UpdateUserRequest {
 	return api.UpdateUserRequest{
-		Version: u.Version, DisplayName: u.DisplayName, Role: u.Role, Active: u.Active, Departments: departments, AreaIds: u.AreaIds,
+		Version: u.Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: u.Active, Departments: departments, AreaIds: u.AreaIds,
 	}
 }
 
@@ -26,7 +26,7 @@ func TestDepartmentsAreAssignedAndRecorded(t *testing.T) {
 
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: "berta@example.org", DisplayName: "Berta", Role: api.Contributor,
+		Username: "berta@example.org", DisplayName: "Berta", Admin: notAdmin,
 		Departments: []api.Department{"youth", "board", "youth"}, AreaIds: []int64{},
 	}, &created)
 	berta := created.User

@@ -7,12 +7,20 @@ func MembershipToAPI(m Membership) api.Tenant {
 	for _, key := range m.Modules {
 		modules = append(modules, api.ModuleKey(key))
 	}
-	t := api.Tenant{Id: m.TenantID, Name: m.Name, Kind: api.TenantKind(m.Kind), Role: api.Role(m.Role), Departments: DepartmentsToAPI(m.Departments), Grants: grantsToAPI(m.Grants), Modules: modules}
-	if m.Role == RoleAdmin {
+	t := api.Tenant{Id: m.TenantID, Name: m.Name, Kind: api.TenantKind(m.Kind), Role: RoleToAPI(m.Admin), Admin: m.Admin, Departments: DepartmentsToAPI(m.Departments), Grants: grantsToAPI(m.Grants), Modules: modules}
+	if m.Admin {
 		setup := SetupToAPI(m.Setup)
 		t.Setup = &setup
 	}
 	return t
+}
+
+// RoleToAPI keeps the field the interface of the previous release reads.
+func RoleToAPI(admin bool) api.Role {
+	if admin {
+		return api.Admin
+	}
+	return api.Contributor
 }
 
 func SetupToAPI(s Setup) api.TenantSetup {

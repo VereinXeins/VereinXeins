@@ -12,7 +12,6 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/app"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 )
 
@@ -227,54 +226,6 @@ func TestMigrationGivesEveryTenantTheStandard(t *testing.T) {
 	if len(mismatch) != 0 {
 		t.Errorf("the column for the previous release differs for accounts %v", mismatch)
 	}
-}
-
-func TestStartKeepsTheTransition(t *testing.T) {
-	e := newEnv(t)
-	admin := setupAdmin(t, e)
-	_, bare := signIn(admin, "ohne", api.Contributor)
-	adminID := adminID(admin)
-	asBeforePermissions(t, e)
-	if err := database.MigrateTo(e.owner.Config().ConnString(), 28); err != nil {
-		t.Fatal(err)
-	}
-	before := e.strings(`SELECT tenant_id::text || user_id || department_key FROM membership_departments ORDER BY 1`)
-	rights := e.strings(`SELECT department_key || permission FROM department_permissions ORDER BY 1`)
-	if len(before) != 2 {
-		t.Fatalf("assignments after the migration: %v", before)
-	}
-
-	if err := departments.Reconcile(t.Context(), e.app, catalog(t)); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.strings(`SELECT tenant_id::text || user_id || department_key FROM membership_departments ORDER BY 1`); !slices.Equal(got, before) {
-		t.Errorf("the start changed the assignments of %d and %d: %v", adminID, bare.Id, got)
-	}
-	if got := e.strings(`SELECT department_key || permission FROM department_permissions ORDER BY 1`); !slices.Equal(got, rights) {
-		t.Errorf("the start changed permissions")
-	}
-}
-
-func TestStartEquipsTenantsOfThePreviousRelease(t *testing.T) {
-	e := newEnv(t)
-	admin := setupAdmin(t, e)
-	late := tenantAsBefore(e, "Spät angelegt")
-	e.exec(fmt.Sprintf(`INSERT INTO memberships (tenant_id, user_id, role) VALUES ('%s', %d, 'admin')`, late, adminID(admin)))
-
-	if err := departments.Reconcile(t.Context(), e.app, catalog(t)); err != nil {
-		t.Fatal(err)
-	}
-	expectStandard(t, e, late)
-	expectAdministration(t, e, late, "Verwaltung", adminID(admin))
-
-	e.exec(fmt.Sprintf(`DELETE FROM department_permissions WHERE tenant_id = '%s' AND department_key = 'board' AND permission = 'audit.read'`, late))
-	if err := departments.Reconcile(t.Context(), e.app, catalog(t)); err != nil {
-		t.Fatal(err)
-	}
-	if slices.Contains(permissionsOf(e, late, "board"), "audit.read") {
-		t.Error("the second start gave back a permission the tenant had removed")
-	}
-	expectAdministration(t, e, late, "Verwaltung", adminID(admin))
 }
 
 func TestMeListsGrants(t *testing.T) {

@@ -73,7 +73,7 @@ func TestTemporaryPasswordExpires(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	var created api.UserWithTemporaryPassword
-	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{Username: "zoe@example.org", DisplayName: "Zoe", Role: api.Contributor, Departments: []api.Department{}, AreaIds: []int64{}}, &created)
+	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{Username: "zoe@example.org", DisplayName: "Zoe", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{}}, &created)
 	login := api.LoginRequest{Username: "zoe@example.org", Password: *created.TemporaryPassword}
 
 	e.exec(`UPDATE users SET password_set_at = now() - interval '6 days' WHERE username = 'zoe@example.org'`)

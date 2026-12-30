@@ -13,21 +13,6 @@ SELECT * FROM departments WHERE tenant_id = $1 AND key = $2 FOR UPDATE;
 -- name: UpdateDepartment :one
 UPDATE departments SET name = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND key = $2 RETURNING *;
 
--- name: AddMissingStandardDepartment :exec
-INSERT INTO departments (tenant_id, key, name, standard)
-SELECT t.id, @key, @name, true FROM tenants t
-ON CONFLICT DO NOTHING;
-
--- name: DropAssignmentsMissingInMemberships :exec
-DELETE FROM membership_departments md
-WHERE NOT EXISTS (SELECT 1 FROM memberships m
-                  WHERE m.tenant_id = md.tenant_id AND m.user_id = md.user_id AND md.department_key = ANY (m.departments));
-
--- name: AddAssignmentsFromMemberships :exec
-INSERT INTO membership_departments (tenant_id, user_id, department_key)
-SELECT m.tenant_id, m.user_id, d FROM memberships m, unnest(m.departments) AS d
-ON CONFLICT DO NOTHING;
-
 -- name: AddDepartmentPermissions :exec
 INSERT INTO department_permissions (tenant_id, department_key, permission)
 SELECT @tenant_id, @department_key, unnest(@permissions::text[])
@@ -35,12 +20,6 @@ ON CONFLICT DO NOTHING;
 
 -- name: MarkPermissionsSeeded :exec
 UPDATE tenants SET permissions_seeded = true WHERE id = $1;
-
--- name: LockTenantsWithoutPermissions :many
-SELECT id FROM tenants WHERE NOT permissions_seeded ORDER BY id FOR UPDATE;
-
--- name: ListAdminIDs :many
-SELECT user_id FROM memberships WHERE tenant_id = $1 AND role = 'admin' ORDER BY user_id;
 
 -- name: AssignDepartment :exec
 INSERT INTO membership_departments (tenant_id, user_id, department_key) VALUES (@tenant_id, @user_id, @department_key)

@@ -21,7 +21,7 @@ SELECT * FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 UPDATE tenants SET name = $2, kind = $3, active = $4, version = version + 1 WHERE id = $1;
 
 -- name: ListAccessibleTenants :many
-SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.role,
+SELECT t.id, t.name, t.kind, t.setup_version, t.setup_skipped_steps, t.setup_finished, m.admin,
        ARRAY(SELECT md.department_key FROM membership_departments md
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id AND d.active
@@ -43,13 +43,16 @@ WHERE m.user_id = $1 AND m.active AND t.active AND d.active
 ORDER BY dp.tenant_id, dp.department_key, dp.permission;
 
 -- name: CreateMembership :exec
-INSERT INTO memberships (tenant_id, user_id, role, departments) VALUES ($1, $2, $3, $4);
+INSERT INTO memberships (tenant_id, user_id, admin, role, departments)
+VALUES (@tenant_id, @user_id, @admin, CASE WHEN @admin::boolean THEN 'admin' ELSE 'contributor' END, @departments);
 
 -- name: LockMembership :one
 SELECT * FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE;
 
 -- name: UpdateMembership :exec
-UPDATE memberships SET role = $3, active = $4, departments = $5, version = version + 1 WHERE tenant_id = $1 AND user_id = $2;
+UPDATE memberships
+SET admin = @admin, role = CASE WHEN @admin::boolean THEN 'admin' ELSE 'contributor' END, active = @active, departments = @departments, version = version + 1
+WHERE tenant_id = @tenant_id AND user_id = @user_id;
 
 -- name: TouchOtherMemberships :exec
 UPDATE memberships SET version = version + 1 WHERE user_id = @user_id AND tenant_id <> @tenant_id;
@@ -61,10 +64,10 @@ UPDATE memberships SET version = version + 1 WHERE user_id = $1;
 SELECT count(*)
 FROM memberships m
 JOIN users u ON u.id = m.user_id
-WHERE m.tenant_id = $1 AND m.role = 'admin' AND m.active AND u.active;
+WHERE m.tenant_id = $1 AND m.admin AND m.active AND u.active;
 
 -- name: ListMembers :many
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
+SELECT sqlc.embed(u), m.admin AS member_admin, m.active AS member_active, m.version AS member_version,
        ARRAY(SELECT md.department_key FROM membership_departments md
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id
@@ -76,7 +79,7 @@ WHERE m.tenant_id = $1
 ORDER BY lower(u.display_name), u.id;
 
 -- name: GetMember :one
-SELECT sqlc.embed(u), m.role AS member_role, m.active AS member_active, m.version AS member_version,
+SELECT sqlc.embed(u), m.admin AS member_admin, m.active AS member_active, m.version AS member_version,
        ARRAY(SELECT md.department_key FROM membership_departments md
              JOIN departments d ON d.tenant_id = md.tenant_id AND d.key = md.department_key
              WHERE md.tenant_id = m.tenant_id AND md.user_id = m.user_id

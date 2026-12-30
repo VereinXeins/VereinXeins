@@ -102,48 +102,6 @@ func Assign(ctx context.Context, q *store.Queries, tenantID uuid.UUID, userID in
 	return nil
 }
 
-// Reconcile runs at every start. The release before departments were data keeps running after the migration
-// when a deployment fails; it creates tenants without departments and writes assignments only to memberships.
-// This release writes both places, so the column always holds the latest state.
-//
-// Tenants the release before permissions created are equipped once. Permissions a tenant already has stay as they are.
-func Reconcile(ctx context.Context, pool *pgxpool.Pool, catalog access.Catalog) error {
-	return database.InTx(ctx, pool, func(q *store.Queries) error {
-		for _, d := range access.StandardDepartments() {
-			err := q.AddMissingStandardDepartment(ctx, store.AddMissingStandardDepartmentParams{Key: string(d), Name: access.StandardName(d)})
-			if err != nil {
-				return fmt.Errorf("add standard department %s: %w", d, err)
-			}
-		}
-		if err := q.DropAssignmentsMissingInMemberships(ctx); err != nil {
-			return fmt.Errorf("drop stale assignments: %w", err)
-		}
-		if err := q.AddAssignmentsFromMemberships(ctx); err != nil {
-			return fmt.Errorf("add missing assignments: %w", err)
-		}
-		bare, err := q.LockTenantsWithoutPermissions(ctx)
-		if err != nil {
-			return fmt.Errorf("list tenants without permissions: %w", err)
-		}
-		for _, tenantID := range bare {
-			administration, err := equip(ctx, q, tenantID, catalog)
-			if err != nil {
-				return err
-			}
-			admins, err := q.ListAdminIDs(ctx, tenantID)
-			if err != nil {
-				return fmt.Errorf("list admins: %w", err)
-			}
-			for _, userID := range admins {
-				if err := Assign(ctx, q, tenantID, userID, administration); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	})
-}
-
 // List returns the standard departments in the order people know them, then the own ones by name.
 func List(ctx context.Context, q *store.Queries, tenantID uuid.UUID) ([]store.Department, error) {
 	rows, err := q.ListDepartments(ctx, tenantID)

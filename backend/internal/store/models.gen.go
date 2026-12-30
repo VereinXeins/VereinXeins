@@ -73,6 +73,7 @@ type Membership struct {
 	CreatedAt   time.Time
 	Version     int64
 	Departments []string
+	Admin       bool
 }
 
 type ProcessesRun struct {

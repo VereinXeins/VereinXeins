@@ -2,7 +2,7 @@ package access
 
 import "slices"
 
-// Department is what a member is responsible for in a tenant. It is independent of Role:
+// Department is what a member is responsible for in a tenant. It is independent of being an admin:
 // being an admin does not include any department.
 type Department string
 

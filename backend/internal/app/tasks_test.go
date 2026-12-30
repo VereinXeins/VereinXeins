@@ -131,7 +131,7 @@ func giveAreas(admin *client, userID int64, areaIDs ...int64) {
 	admin.env.t.Helper()
 	u := getUser(admin, userID)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", userID), api.UpdateUserRequest{
-		Version: u.Version, DisplayName: u.DisplayName, Role: u.Role, Active: true, Departments: u.Departments, AreaIds: append([]int64{}, areaIDs...),
+		Version: u.Version, DisplayName: u.DisplayName, Admin: &u.Admin, Active: true, Departments: u.Departments, AreaIds: append([]int64{}, areaIDs...),
 	}, nil)
 }
 

@@ -161,7 +161,7 @@ func (s *Service) Setup(ctx context.Context, in SetupInput, client Client) (acce
 		if err != nil {
 			return err
 		}
-		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Role: string(access.RoleAdmin), Departments: []string{string(administration)}}); err != nil {
+		if err := q.CreateMembership(ctx, store.CreateMembershipParams{TenantID: tenant.ID, UserID: user.ID, Admin: true, Departments: []string{string(administration)}}); err != nil {
 			return fmt.Errorf("create membership: %w", err)
 		}
 		if err := departments.Assign(ctx, q, tenant.ID, user.ID, administration); err != nil {
