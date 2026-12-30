@@ -50,6 +50,7 @@ Unter „Ressorts & Rechte“ hat jedes Ressort eine Seite mit seinen Rechten, g
 - Eine Änderung gilt ab der nächsten Anfrage der Betroffenen, ohne neue Anmeldung. Sie erhöht die Version des Ressorts und steht mit Vorher und Nachher im Protokoll. Hat inzwischen jemand anderes die Rechte geändert, zeigt die Seite den gespeicherten Stand und überschreibt ihn erst nach Bestätigung.
 - Bei Standardressorts zeigt die Seite, welche Rechte vom Standard abweichen. „Auf Standard zurücksetzen“ hakt den Standard an; gespeichert wird er erst mit „Speichern“.
 - Rechte eines ausgeschalteten Moduls erscheinen nicht und lassen sich nicht vergeben. Was davon gespeichert ist, bleibt und gilt wieder, wenn das Modul eingeschaltet wird.
+- Die Ersteinrichtung des Vereins zeigt im Schritt „Ressorts & Rechte“ alle Ressorts mit dem Hinweis, ob sie unserem Standard entsprechen, und öffnet denselben Editor. Der Schritt gilt als erledigt, sobald ein Standardressort abweicht; sonst überspringt man ihn.
 - Admins können auch dem eigenen Ressort Rechte nehmen. Aussperren können sie sich nicht: Konten, Ressorts und Rechte verwalten sie immer.
 
 Ein deaktiviertes Ressort bleibt zugeordnet, zählt aber nicht: Seine Rechte gelten sofort nicht mehr, und wer nur solche hat, steht da wie ohne Ressort. Es lässt sich niemandem neu zuordnen, bis es wieder aktiv ist. Beim Deaktivieren eines Zugangs bleiben Ressorts wie Bereiche gespeichert.
@@ -139,7 +140,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Namen eines anderen Kontos ändern, Passwort zurücksetzen | Admin, nur bei Konten, die nur zu diesem Verein gehören | – | – |
 | Ressorts des Vereins lesen | Mitglied | – | – |
 | Eigene Ressorts anlegen, umbenennen, (de)aktivieren | Admin | – | – |
-| Katalog der Rechte lesen, ein Ressort mit Rechten und Personen lesen, Rechte eines Ressorts ändern | Admin | – | – |
+| Katalog der Rechte lesen, Rechte aller Ressorts lesen, ein Ressort mit Rechten und Personen lesen, Rechte eines Ressorts ändern | Admin | – | – |
 | Kanäle des Vereins lesen | Mitglied | – | – |
 | Kanäle ein- und ausschalten, Hinweis ändern | `channels.manage` | – | – |
 | Postfach des Vereins sehen, ändern, mit Microsoft verbinden, testen, entfernen | `mailbox.manage`; das Passwort sieht niemand, eine Anmeldung bei Microsoft schließt nur ab, wer sie begonnen hat | – | – |
