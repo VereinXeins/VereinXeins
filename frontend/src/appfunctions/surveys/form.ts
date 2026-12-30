@@ -157,7 +157,7 @@ function nextAfter(item: SurveyItem, value: SurveyValue | undefined): string | u
   return option?.goTo || item.goTo;
 }
 
-// Has the same rules as visited in backend/internal/modules/surveys/answering.go, see visited.testdata.json.
+// Has the same rules as visited in backend/internal/appfunctions/surveys/answering.go, see visited.testdata.json.
 export function visited(items: SurveyItem[], values: Values): SurveyItem[] {
   const out: SurveyItem[] = [];
   let jumped = false;

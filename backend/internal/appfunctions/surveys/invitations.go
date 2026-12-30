@@ -16,7 +16,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 )
 
 // invitation is the occasion of the mails that go out when a survey starts.
@@ -180,7 +180,7 @@ func (s *Service) writeReminder(ctx context.Context, q *store.Queries, tenant, i
 
 // stillOpen returns the survey if the member can still answer it and has not done so.
 func (s *Service) stillOpen(ctx context.Context, q *store.Queries, tenant, id uuid.UUID, m store.Member) (*store.SurveysSurvey, error) {
-	available, err := tenantmodules.Available(ctx, q, tenant, Manifest.Key)
+	available, err := tenantfunctions.Available(ctx, q, tenant, Manifest.Key)
 	if err != nil || !available {
 		return nil, err
 	}

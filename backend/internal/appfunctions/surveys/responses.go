@@ -17,7 +17,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 )
 
 type Recipient struct {
@@ -282,7 +282,7 @@ func (s *Service) Answer(ctx context.Context, tenantID uuid.UUID, token string, 
 
 // read holds a shared lock, so access cannot be withdrawn between the check and reading names and answers.
 func (s *Service) read(ctx context.Context, p access.Principal, id uuid.UUID, fn func(q *store.Queries, survey Survey) error) error {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return err
 	}
 	return database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
@@ -306,7 +306,7 @@ func (s *Service) public(ctx context.Context, tenantID uuid.UUID, token string, 
 		return linkNotFound(pgx.ErrNoRows)
 	}
 	return database.InTenant(ctx, s.pool, tenantID, func(q *store.Queries) error {
-		available, err := tenantmodules.Available(ctx, q, tenantID, Manifest.Key)
+		available, err := tenantfunctions.Available(ctx, q, tenantID, Manifest.Key)
 		if err != nil {
 			return err
 		}

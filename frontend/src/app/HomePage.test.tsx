@@ -9,8 +9,8 @@ import { createAppRouter } from "./router";
 import { granted } from "../test-grants";
 
 const ada = { id: 1, displayName: "Ada" };
-const club: Tenant = { id: "t1", name: "TTV", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], modules: ["tasks", "surveys"] };
-const district: Tenant = { ...club, id: "t2", name: "Bezirk Nord", kind: "district", modules: ["surveys"] };
+const club: Tenant = { id: "t1", name: "TTV", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], appFunctions: ["tasks", "surveys"] };
+const district: Tenant = { ...club, id: "t2", name: "Bezirk Nord", kind: "district", appFunctions: ["surveys"] };
 
 const task = (title: string, dueDate?: string): MyTask => ({
   id: title, tenant: { id: "t1", name: "TTV" }, area: { id: 1, name: "Jugend", active: true }, title, status: "open", priority: "normal", dueDate, deputy: false, stepsDone: 0, stepsTotal: 0,
@@ -61,8 +61,8 @@ describe("HomePage", () => {
     expect(await screen.findByText("In nächster Zeit steht nichts an.")).toBeInTheDocument();
   });
 
-  it("leaves out tasks and calendar without the modules", async () => {
-    open([{ ...club, modules: [] }]);
+  it("leaves out tasks and calendar without the app functions", async () => {
+    open([{ ...club, appFunctions: [] }]);
     expect(await screen.findByRole("heading", { name: "Dein Verein" })).toBeInTheDocument();
     expect(screen.queryByText("Deine Aufgaben")).not.toBeInTheDocument();
     expect(screen.queryByText("Kalender")).not.toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("HomePage", () => {
   });
 
   it("shows process steps between the tasks and in the calendar", async () => {
-    open([{ ...club, modules: ["tasks", "processes"] }], {
+    open([{ ...club, appFunctions: ["tasks", "processes"] }], {
       "/api/my-tasks": [task("Halle", "2026-12-25"), task("Flyer", "2027-02-01")],
       "/api/my-process-steps": [step, { ...step, id: "st2", title: "Fremd", tenant: { id: "gone", name: "Alt" } }],
     });
@@ -93,14 +93,14 @@ describe("HomePage", () => {
     expect(calendar.getByRole("link", { name: /Bus buchen.*Sommerausflug, überfällig/ })).toBeInTheDocument();
   });
 
-  it("asks for process steps only where the module is on", async () => {
+  it("asks for process steps only where the app function is on", async () => {
     open([club]);
     await screen.findByText("Für dich ist gerade nichts zu tun. Schön!");
     expect(requested()).not.toContain("/api/my-process-steps");
   });
 
   it("does not say that nothing is to do when only the steps failed", async () => {
-    open([{ ...club, modules: ["tasks", "processes"] }], { "/api/my-process-steps": { code: "internal", message: "Kaputt." }, "/api/my-tasks": [task("Halle")] }, ["/api/my-process-steps"]);
+    open([{ ...club, appFunctions: ["tasks", "processes"] }], { "/api/my-process-steps": { code: "internal", message: "Kaputt." }, "/api/my-tasks": [task("Halle")] }, ["/api/my-process-steps"]);
     const tasks = await panel("Deine Aufgaben");
     expect(await tasks.findByText("Kaputt.")).toBeInTheDocument();
     expect(tasks.getByRole("link", { name: /Halle/ })).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe("HomePage", () => {
   });
 
   it("hides cached tasks of a club the person has lost access to", async () => {
-    open([club, { ...district, modules: ["tasks"] }], { "/api/my-tasks": [task("Halle", "2026-12-28"), { ...task("Pokale"), tenant: { id: "gone", name: "Alt" } }] });
+    open([club, { ...district, appFunctions: ["tasks"] }], { "/api/my-tasks": [task("Halle", "2026-12-28"), { ...task("Pokale"), tenant: { id: "gone", name: "Alt" } }] });
     const tasks = await panel("Deine Aufgaben");
     expect(await tasks.findByRole("link", { name: /Halle/ })).toBeInTheDocument();
     expect(screen.queryByText("Pokale")).not.toBeInTheDocument();

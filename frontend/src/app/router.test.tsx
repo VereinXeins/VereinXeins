@@ -35,7 +35,7 @@ function renderAt(path: string) {
 }
 
 const unauthenticated = { status: 401, body: { code: "unauthenticated", message: "Bitte melde dich an." } };
-const club = { id: "t1", name: "TTV Musterhausen", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], modules: [] };
+const club = { id: "t1", name: "TTV Musterhausen", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], appFunctions: [] };
 const health = { status: 200, body: { status: "ok", database: "ok" } };
 
 // Node's Request rejects relative URLs; the browser resolves them against the page origin.
@@ -156,7 +156,7 @@ describe("routing", () => {
         status: 200,
         body: {
           user: { id: 1, username: "admin", displayName: "Ada Admin", operator: true, mustChangePassword: false },
-          tenants: [{ ...club, modules: ["surveys"], departments: ["events"], grants: [granted("events")] }],
+          tenants: [{ ...club, appFunctions: ["surveys"], departments: ["events"], grants: [granted("events")] }],
         },
       },
       "/api/tenants/t1/users": { status: 200, body: [] },
@@ -236,7 +236,7 @@ describe("routing", () => {
   });
 
   describe("with several tenants", () => {
-    const district = { id: "t2", name: "Bezirk Nord", kind: "district", admin: false, departments: [], grants: [], modules: [] };
+    const district = { id: "t2", name: "Bezirk Nord", kind: "district", admin: false, departments: [], grants: [], appFunctions: [] };
     const berta = { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false };
     const area = (id: number, name: string) => ({ status: 200, body: [{ id, name, active: true }] });
     const routes: Routes = {

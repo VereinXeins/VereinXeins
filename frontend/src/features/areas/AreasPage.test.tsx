@@ -9,7 +9,7 @@ import { createAppRouter } from "../../app/router";
 import { granted } from "../../test-grants";
 
 function open(access: Partial<Tenant>) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["board"], grants: [], modules: [], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["board"], grants: [], appFunctions: [], ...access };
   const me: Me = { user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false }, tenants: [tenant] };
   const bodies: Record<string, unknown> = {
     "/api/auth/me": me,

@@ -14,8 +14,8 @@ import { canSeeChannelsPage } from "../features/channels/access";
 import { channelsPath } from "../features/channels/channels";
 import { canSeeMembers } from "../features/members/access";
 import { isSetupOpen, setupPath } from "../features/setup/access";
-import { canCreateSurveys, canSeeSurveys } from "../modules/surveys/access";
-import { canSeeTasks } from "../modules/tasks/access";
+import { canCreateSurveys, canSeeSurveys } from "../appfunctions/surveys/access";
+import { canSeeTasks } from "../appfunctions/tasks/access";
 import { canSeeProcesses } from "../processes/access";
 import { can } from "../shared/permissions";
 

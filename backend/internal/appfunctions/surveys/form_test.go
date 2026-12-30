@@ -10,7 +10,7 @@ import (
 )
 
 func TestVisited(t *testing.T) {
-	raw, err := os.ReadFile("../../../../frontend/src/modules/surveys/visited.testdata.json")
+	raw, err := os.ReadFile("../../../../frontend/src/appfunctions/surveys/visited.testdata.json")
 	if err != nil {
 		t.Fatal(err)
 	}

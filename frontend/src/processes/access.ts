@@ -1,6 +1,6 @@
 import type { MyProcessStep, Tenant } from "../api/gen";
 
-export const canSeeProcesses = ({ modules }: Tenant) => modules.includes("processes");
+export const canSeeProcesses = ({ appFunctions }: Tenant) => appFunctions.includes("processes");
 
 export const runsPath = (tenantId: string) => `/vereine/${tenantId}/prozesse`;
 

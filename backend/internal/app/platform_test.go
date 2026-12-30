@@ -51,8 +51,8 @@ func TestPlatformIsForOperatorsOnly(t *testing.T) {
 		{"GET", "/api/platform/tenants", nil},
 		{"POST", "/api/platform/tenants", newTenant("X", "x@example.org")},
 		{"PUT", "/api/platform/tenants/" + e.tenant.String(), api.UpdateTenantRequest{Name: "X", Kind: api.Club, Active: false}},
-		{"GET", modulePath(e.tenant, ""), nil},
-		{"PUT", modulePath(e.tenant, "/surveys"), api.UpdateModuleRequest{Enabled: true}},
+		{"GET", appFunctionPath(e.tenant, ""), nil},
+		{"PUT", appFunctionPath(e.tenant, "/surveys"), api.UpdateAppFunctionRequest{Enabled: true}},
 		{"POST", "/api/platform/password-reset", api.ResetAccountPasswordRequest{Username: "admin@example.org"}},
 		{"GET", "/api/platform/audit", nil},
 	} {

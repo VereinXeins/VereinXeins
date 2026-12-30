@@ -1,7 +1,7 @@
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
-import { DueDate } from "../modules/tasks/DueDate";
+import { DueDate } from "../appfunctions/tasks/DueDate";
 import { ErrorAlert } from "../shared/ErrorAlert";
 import { LinkRow } from "../shared/LinkRow";
 import { Panel } from "../shared/Panel";

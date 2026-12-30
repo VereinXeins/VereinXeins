@@ -124,7 +124,7 @@ export type PermissionInfo = {
      * The subject the permission is listed under.
      */
     group: string;
-    module?: ModuleKey;
+    appFunction?: AppFunctionKey;
     /**
      * The standard departments that have the permission in a new club.
      */
@@ -179,9 +179,15 @@ export type Tenant = {
      */
     grants: Array<Grant>;
     /**
-     * Modules that are switched on.
+     * App functions that are switched on.
      */
-    modules: Array<ModuleKey>;
+    appFunctions: Array<AppFunctionKey>;
+    /**
+     * Same as appFunctions, for tabs that still run the previous release.
+     *
+     * @deprecated
+     */
+    modules?: Array<AppFunctionKey>;
     setup?: TenantSetup;
 };
 
@@ -535,16 +541,16 @@ export type UpdateMemberRequest = {
     active: boolean;
 };
 
-export type ModuleKey = 'surveys' | 'tasks' | 'processes';
+export type AppFunctionKey = 'surveys' | 'tasks' | 'processes';
 
-export type Module = {
-    key: ModuleKey;
+export type AppFunction = {
+    key: AppFunctionKey;
     name: string;
     description: string;
     enabled: boolean;
 };
 
-export type UpdateModuleRequest = {
+export type UpdateAppFunctionRequest = {
     enabled: boolean;
 };
 
@@ -1362,7 +1368,7 @@ export type UserId = number;
 
 export type MemberId = string;
 
-export type ModuleKey2 = ModuleKey;
+export type AppFunctionKey2 = AppFunctionKey;
 
 export type SurveyId = string;
 
@@ -3729,60 +3735,60 @@ export type UpdateTenantResponses = {
 
 export type UpdateTenantResponse = UpdateTenantResponses[keyof UpdateTenantResponses];
 
-export type ListTenantModulesData = {
+export type ListTenantAppFunctionsData = {
     body?: never;
     path: {
         tenantId: string;
     };
     query?: never;
-    url: '/api/platform/tenants/{tenantId}/modules';
+    url: '/api/platform/tenants/{tenantId}/app-functions';
 };
 
-export type ListTenantModulesErrors = {
+export type ListTenantAppFunctionsErrors = {
     /**
      * Error.
      */
     default: Error;
 };
 
-export type ListTenantModulesError = ListTenantModulesErrors[keyof ListTenantModulesErrors];
+export type ListTenantAppFunctionsError = ListTenantAppFunctionsErrors[keyof ListTenantAppFunctionsErrors];
 
-export type ListTenantModulesResponses = {
+export type ListTenantAppFunctionsResponses = {
     /**
-     * All modules, switched on or not.
+     * All app functions, switched on or not.
      */
-    200: Array<Module>;
+    200: Array<AppFunction>;
 };
 
-export type ListTenantModulesResponse = ListTenantModulesResponses[keyof ListTenantModulesResponses];
+export type ListTenantAppFunctionsResponse = ListTenantAppFunctionsResponses[keyof ListTenantAppFunctionsResponses];
 
-export type UpdateTenantModuleData = {
-    body: UpdateModuleRequest;
+export type UpdateTenantAppFunctionData = {
+    body: UpdateAppFunctionRequest;
     path: {
         tenantId: string;
-        moduleKey: ModuleKey;
+        appFunctionKey: AppFunctionKey;
     };
     query?: never;
-    url: '/api/platform/tenants/{tenantId}/modules/{moduleKey}';
+    url: '/api/platform/tenants/{tenantId}/app-functions/{appFunctionKey}';
 };
 
-export type UpdateTenantModuleErrors = {
+export type UpdateTenantAppFunctionErrors = {
     /**
      * Error.
      */
     default: Error;
 };
 
-export type UpdateTenantModuleError = UpdateTenantModuleErrors[keyof UpdateTenantModuleErrors];
+export type UpdateTenantAppFunctionError = UpdateTenantAppFunctionErrors[keyof UpdateTenantAppFunctionErrors];
 
-export type UpdateTenantModuleResponses = {
+export type UpdateTenantAppFunctionResponses = {
     /**
-     * Updated module.
+     * Updated app function.
      */
-    200: Module;
+    200: AppFunction;
 };
 
-export type UpdateTenantModuleResponse = UpdateTenantModuleResponses[keyof UpdateTenantModuleResponses];
+export type UpdateTenantAppFunctionResponse = UpdateTenantAppFunctionResponses[keyof UpdateTenantAppFunctionResponses];
 
 export type ResetAccountPasswordData = {
     body: ResetAccountPasswordRequest;

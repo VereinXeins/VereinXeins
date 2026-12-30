@@ -1,5 +1,5 @@
 // Package processes runs processes that are described in code: who does which step until when.
-// It sits on top of core and modules, see docs/adr/0017-prozessschicht.md.
+// It sits on top of core and app functions, see docs/adr/0017-prozessschicht.md.
 package processes
 
 import (

@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/surveys"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/areas"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/auth"
@@ -16,13 +18,11 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/departments"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/tasks"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/httpapi"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/system"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenants"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantsetup"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
@@ -34,7 +34,7 @@ type Options struct {
 	SetupCode      string
 	SecureCookie   bool
 	TrustedProxies []*net.IPNet
-	// Processes are the ones clubs can run. Without any, operators are not offered the module.
+	// Processes are the ones clubs can run. Without any, operators are not offered the app function.
 	Processes []processes.Definition
 	Mail      mail.Options
 	// PublicURL is the address of the app in the browser.
@@ -43,21 +43,21 @@ type Options struct {
 
 // Aliases give each embedded handler a distinct field name.
 type (
-	systemHandler  = system.Handler
-	authHandler    = auth.Handler
-	usersHandler   = users.Handler
-	areasHandler   = areas.Handler
-	auditHandler   = audit.Handler
-	tenantHandler  = tenants.Handler
-	memberHandler  = members.Handler
-	moduleHandler  = tenantmodules.Handler
-	surveyHandler  = surveys.Handler
-	setupHandler   = tenantsetup.Handler
-	taskHandler    = tasks.Handler
-	runHandler     = processes.Handler
-	channelHandler = channels.Handler
-	deptHandler    = departments.Handler
-	mailHandler    = mail.Handler
+	systemHandler      = system.Handler
+	authHandler        = auth.Handler
+	usersHandler       = users.Handler
+	areasHandler       = areas.Handler
+	auditHandler       = audit.Handler
+	tenantHandler      = tenants.Handler
+	memberHandler      = members.Handler
+	appFunctionHandler = tenantfunctions.Handler
+	surveyHandler      = surveys.Handler
+	setupHandler       = tenantsetup.Handler
+	taskHandler        = tasks.Handler
+	runHandler         = processes.Handler
+	channelHandler     = channels.Handler
+	deptHandler        = departments.Handler
+	mailHandler        = mail.Handler
 )
 
 // server combines the feature handlers into the generated api.StrictServerInterface.
@@ -69,7 +69,7 @@ type server struct {
 	*auditHandler
 	*tenantHandler
 	*memberHandler
-	*moduleHandler
+	*appFunctionHandler
 	*surveyHandler
 	*setupHandler
 	*taskHandler
@@ -102,9 +102,9 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 	if err := surveySvc.Schedule(queue); err != nil {
 		return nil, err
 	}
-	modules := []tenantmodules.Manifest{surveys.Manifest, tasks.Manifest}
+	appFunctions := []tenantfunctions.Manifest{surveys.Manifest, tasks.Manifest}
 	if len(opts.Processes) > 0 {
-		modules = append(modules, processes.Manifest)
+		appFunctions = append(appFunctions, processes.Manifest)
 	}
 
 	return httpapi.New(httpapi.Options{
@@ -117,7 +117,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			audit.NewHandler(audit.NewService(pool)),
 			tenants.NewHandler(tenants.NewService(pool, catalog)),
 			members.NewHandler(members.NewService(pool)),
-			tenantmodules.NewHandler(tenantmodules.NewService(pool, modules...)),
+			tenantfunctions.NewHandler(tenantfunctions.NewService(pool, appFunctions...)),
 			surveys.NewHandler(surveySvc),
 			tenantsetup.NewHandler(tenantsetup.NewService(pool)),
 			tasks.NewHandler(tasks.NewService(pool)),

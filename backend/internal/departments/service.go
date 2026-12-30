@@ -251,13 +251,13 @@ func (s *Service) Catalog(p access.Principal) (access.Catalog, error) {
 	if err := access.RequireAdmin(p); err != nil {
 		return nil, err
 	}
-	return s.catalog.For(p.Modules), nil
+	return s.catalog.For(p.AppFunctions), nil
 }
 
-// selectable returns the permissions once each and sorted. Those of modules that are switched off cannot be
+// selectable returns the permissions once each and sorted. Those of app functions that are switched off cannot be
 // named: nobody sees them, so nobody can have meant them.
 func (s *Service) selectable(p access.Principal, permissions []string) ([]string, error) {
-	visible := s.catalog.For(p.Modules)
+	visible := s.catalog.For(p.AppFunctions)
 	out := []string{}
 	for _, key := range permissions {
 		if _, known := visible.Find(key); !known {
@@ -308,13 +308,13 @@ func (s *Service) detail(ctx context.Context, q *store.Queries, p access.Princip
 	return Detail{Department: d, Permissions: permissions, People: people}, nil
 }
 
-// shown leaves out stored permissions of modules that are switched off. They come back with the module.
+// shown leaves out stored permissions of app functions that are switched off. They come back with the app function.
 func (s *Service) shown(ctx context.Context, q *store.Queries, p access.Principal, key string) ([]string, error) {
 	stored, err := q.ListDepartmentPermissions(ctx, store.ListDepartmentPermissionsParams{TenantID: p.TenantID, DepartmentKey: key})
 	if err != nil {
 		return nil, fmt.Errorf("list permissions of department: %w", err)
 	}
-	visible := s.catalog.For(p.Modules)
+	visible := s.catalog.For(p.AppFunctions)
 	out := []string{}
 	for _, k := range stored {
 		if _, known := visible.Find(k); known {
@@ -389,7 +389,7 @@ func (s *Service) Grants(ctx context.Context, p access.Principal) ([]access.Gran
 	if err := access.RequireAdmin(p); err != nil {
 		return nil, err
 	}
-	visible := s.catalog.For(p.Modules)
+	visible := s.catalog.For(p.AppFunctions)
 	var out []access.Grant
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
 		list, err := List(ctx, q, p.TenantID)

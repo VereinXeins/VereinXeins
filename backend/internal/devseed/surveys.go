@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 )
 
 type demoSurvey struct {

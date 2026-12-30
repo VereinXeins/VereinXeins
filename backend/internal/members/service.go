@@ -58,7 +58,7 @@ func (s *Service) List(ctx context.Context, p access.Principal) ([]store.Member,
 }
 
 // InTargetGroups returns the active members who are in at least one of the groups, each of them once.
-// It takes part in the transaction of the caller, so modules can fix who takes part in a process.
+// It takes part in the transaction of the caller, so app functions can fix who takes part in a process.
 func InTargetGroups(ctx context.Context, q *store.Queries, p access.Principal, groups []TargetGroup) ([]store.Member, error) {
 	if err := requireRead(p); err != nil {
 		return nil, err

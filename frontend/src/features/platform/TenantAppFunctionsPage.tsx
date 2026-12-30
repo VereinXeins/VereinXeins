@@ -13,11 +13,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import type { ManagedTenant } from "../../api/gen";
-import { listTenantModulesOptions, listTenantsOptions, updateTenantModuleMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { listTenantAppFunctionsOptions, listTenantsOptions, updateTenantAppFunctionMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { PageHeader } from "../../shared/PageHeader";
 
-export function TenantModulesPage() {
+export function TenantAppFunctionsPage() {
   const { verein } = useSearch({ from: "/authed/betrieb/app-funktionen" });
   const navigate = useNavigate();
   const tenants = useQuery(listTenantsOptions());
@@ -51,31 +51,31 @@ export function TenantModulesPage() {
             ))}
           </TextField>
         )}
-        {tenant && <ModuleSwitches key={tenant.id} tenant={tenant} />}
+        {tenant && <AppFunctionSwitches key={tenant.id} tenant={tenant} />}
       </Stack>
     </>
   );
 }
 
-function ModuleSwitches({ tenant }: { tenant: ManagedTenant }) {
+function AppFunctionSwitches({ tenant }: { tenant: ManagedTenant }) {
   const path = { tenantId: tenant.id };
   const queryClient = useQueryClient();
-  const modules = useQuery(listTenantModulesOptions({ path }));
+  const appFunctions = useQuery(listTenantAppFunctionsOptions({ path }));
   const update = useMutation({
-    ...updateTenantModuleMutation(),
+    ...updateTenantAppFunctionMutation(),
     // The operator may be a member, so the own session and navigation can change too.
     onSuccess: () => queryClient.invalidateQueries(),
   });
 
   return (
     <Stack spacing={2}>
-      <ErrorAlert error={modules.error ?? update.error} />
-      {modules.isPending && <CircularProgress />}
-      {modules.data && (
+      <ErrorAlert error={appFunctions.error ?? update.error} />
+      {appFunctions.isPending && <CircularProgress />}
+      {appFunctions.data && (
         <>
           <Card>
             <List>
-              {modules.data.map((m) => (
+              {appFunctions.data.map((m) => (
                 <ListItem
                   key={m.key}
                   secondaryAction={
@@ -83,7 +83,7 @@ function ModuleSwitches({ tenant }: { tenant: ManagedTenant }) {
                       edge="end"
                       checked={m.enabled}
                       disabled={update.isPending}
-                      onChange={(e) => update.mutate({ path: { ...path, moduleKey: m.key }, body: { enabled: e.target.checked } })}
+                      onChange={(e) => update.mutate({ path: { ...path, appFunctionKey: m.key }, body: { enabled: e.target.checked } })}
                       slotProps={{ input: { "aria-label": `${m.name} für ${tenant.name}` } }}
                     />
                   }

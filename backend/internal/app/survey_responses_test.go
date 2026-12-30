@@ -422,7 +422,7 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 	s := startSurvey(t, e, nil)
 	visitor := e.client()
 	second := addTenant(e, "Zweitverein", adminID(s.admin), isAdmin)
-	s.admin.mustDo(http.StatusOK, "PUT", modulePath(second, "/surveys"), api.UpdateModuleRequest{Enabled: true}, nil)
+	s.admin.mustDo(http.StatusOK, "PUT", appFunctionPath(second, "/surveys"), api.UpdateAppFunctionRequest{Enabled: true}, nil)
 
 	expectInvalid := func(name string, tenant uuid.UUID, token string) {
 		t.Helper()
@@ -440,7 +440,7 @@ func TestInvalidLinksAllLookTheSame(t *testing.T) {
 	expectInvalid("other tenant", second, s.token)
 	expectInvalid("unknown tenant", uuid.New(), s.token)
 	switchSurveys(s.admin, false)
-	expectInvalid("module off", e.tenant, s.token)
+	expectInvalid("app function off", e.tenant, s.token)
 	switchSurveys(s.admin, true)
 	if _, err := e.owner.Exec(context.Background(), "UPDATE tenants SET active = false WHERE id = $1", e.tenant); err != nil {
 		t.Fatal(err)
@@ -454,10 +454,10 @@ func TestAnswersWaitForASuspensionInProgress(t *testing.T) {
 	visitor := e.client()
 	for name, sql := range map[string]string{
 		"tenant suspended": "UPDATE tenants SET active = false WHERE id = (SELECT tenant_id FROM memberships WHERE user_id = $1)",
-		"module off":       "UPDATE tenant_modules SET enabled = false WHERE tenant_id = (SELECT tenant_id FROM memberships WHERE user_id = $1)",
+		"app function off": "UPDATE tenant_app_functions SET enabled = false WHERE tenant_id = (SELECT tenant_id FROM memberships WHERE user_id = $1)",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := e.owner.Exec(context.Background(), "WITH t AS (UPDATE tenants SET active = true) UPDATE tenant_modules SET enabled = true"); err != nil {
+			if _, err := e.owner.Exec(context.Background(), "WITH t AS (UPDATE tenants SET active = true) UPDATE tenant_app_functions SET enabled = true"); err != nil {
 				t.Fatal(err)
 			}
 			got := inParallel(e, sql, s.Responsible.Id, func() int {

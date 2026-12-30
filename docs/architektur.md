@@ -140,7 +140,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Ersteinrichtung der App | `/api/setup` | `auth` | `tenants`, `users`, `memberships`, `sessions` |
 | Anmelden, Abmelden, Passwort | `/api/auth/*` | `auth` | `users`, `sessions`, `login_failures` |
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
-| Start | `/api/overview`; mit eingeschalteter App-Funktion `/api/my-tasks` und je Verein `…/surveys` | `areas`, `modules/tasks`, `modules/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
+| Start | `/api/overview`; mit eingeschalteter App-Funktion `/api/my-tasks` und je Verein `…/surveys` | `areas`, `appfunctions/tasks`, `appfunctions/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
 | Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder, Kanäle und Ressorts & Rechte | `tenantsetup`, `areas`, `users`, `members`, `channels`, `departments` | `tenants` und die Tabellen dieser Seiten |
 | Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; zum Besetzen zusätzlich `…/office-holders` | `areas` | `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Konten | `…/users`, `…/assignable-areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
@@ -148,17 +148,17 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
 | Kanäle | `…/channels`, `…/channels/{channel}` | `channels` | `tenant_channels` |
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
-| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `modules/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
+| Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `appfunctions/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Prozesse | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
-| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `modules/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
-| Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `modules/surveys`, `tenantmodules` | `surveys.*`, `tenant_modules`, `tenants` |
+| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `appfunctions/surveys`, `tenantfunctions` | `surveys.*`, `tenant_app_functions`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
-| Betrieb: App-Funktionen je Verein | `/api/platform/tenants/{tenantId}/modules`, `/api/platform/tenants/{tenantId}/modules/{moduleKey}` | `tenantmodules` | `tenant_modules`, `tenants` |
+| Betrieb: App-Funktionen je Verein | `/api/platform/tenants/{tenantId}/app-functions`, `/api/platform/tenants/{tenantId}/app-functions/{appFunctionKey}` | `tenantfunctions` | `tenant_app_functions`, `tenants` |
 | Betrieb: Betriebsprotokoll | `/api/platform/audit` | `audit` | `audit_log`, nur Einträge ohne Mandant |
 | Betrieb: Systemstatus | `/api/health` | `system` | – |
 
-`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `membership_departments`, `departments`, `department_permissions`, `tenant_modules` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
+`…` steht für `/api/tenants/{tenantId}`. Jede Anfrage mit Anmeldung liest außerdem `sessions`, `users`, `memberships`, `membership_departments`, `departments`, `department_permissions`, `tenant_app_functions` und `tenants`; jede fachliche Änderung schreibt `audit_log`.
 
 ## Ablauf einer Anfrage
 
@@ -211,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, eine für einen Mandanten eingeschaltete App-Funktion oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_app_functions`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, eine für einen Mandanten eingeschaltete App-Funktion oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -241,10 +241,10 @@ backend/
     channels/               Kanäle, über die ein Verein Menschen erreicht
     departments/            Ressorts eines Vereins: die zehn aus den Prozessen und eigene
     mail/                   Postfach des Vereins und Versand darüber
-    tenantmodules/          App-Funktionen je Verein ein- und ausschalten
+    tenantfunctions/          App-Funktionen je Verein ein- und ausschalten
     tenantsetup/            Stand der Ersteinrichtung eines Vereins
-    modules/surveys/        App-Funktion „Umfragen“ für den Prozess S01 (Prozessmodul M-07)
-    modules/tasks/          App-Funktion „Aufgaben“
+    appfunctions/surveys/        App-Funktion „Umfragen“ für den Prozess S01 (Prozessmodul M-07)
+    appfunctions/tasks/          App-Funktion „Aufgaben“
     processes/              Prozesse: Beschreibung, Durchgänge und Schritte; sample/ ist ein erfundener Prozess
     architecture/           Test für die Grenzen zwischen Kern, App-Funktionen und Prozessen
     system/                 Health-Check
@@ -271,15 +271,15 @@ flowchart TB
         members["members<br/>Mitglieder"]
         channels["channels<br/>Kanäle"]
         mail["mail<br/>Postfach"]
-        tenantmodules["tenantmodules<br/>Freischaltung der App-Funktionen"]
+        tenantfunctions["tenantfunctions<br/>Freischaltung der App-Funktionen"]
         tenantsetup["tenantsetup<br/>Stand der Ersteinrichtung"]
         system["system<br/>Health-Check"]
         tenants --> users --> auth --> areas
     end
 
     subgraph modules["App-Funktionen"]
-        surveys["modules/surveys<br/>Umfragen"]
-        tasks["modules/tasks<br/>Aufgaben"]
+        surveys["appfunctions/surveys<br/>Umfragen"]
+        tasks["appfunctions/tasks<br/>Aufgaben"]
     end
 
     processes["processes<br/>Prozesse"]
@@ -304,11 +304,11 @@ flowchart TB
     app --> processes
     cmd --> jobs
     jobs --> pg
-    processes --> users & tenantmodules
-    surveys --> members & users & tenantmodules & mail
-    tasks --> areas & users & tenantmodules
-    tenants & users & auth & areas & members & channels & tenantmodules & tenantsetup & surveys & tasks & processes --> core
-    tenants & users & auth & areas & members & channels & tenantmodules & tenantsetup & surveys & tasks & processes --> database
+    processes --> users & tenantfunctions
+    surveys --> members & users & tenantfunctions & mail
+    tasks --> areas & users & tenantfunctions
+    tenants & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> core
+    tenants & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -317,7 +317,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,channels,tenantmodules,tenantsetup,surveys,tasks,processes,system navy
+    class tenants,users,auth,areas,members,channels,tenantfunctions,tenantsetup,surveys,tasks,processes,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -397,13 +397,13 @@ sequenceDiagram
 
 ### Kern und App-Funktionen
 
-App-Funktionen sind die Teile der App, die der Betreiber je Verein einschaltet; in Code, API und Tabellen heißen sie `modules`. Das ist nicht das Prozessmodul der Prozess-Schablone: Prozessmodul „Umfrage“ (M-07), Prozess „Umfrage durchführen“ (S01), App-Funktion „Umfragen“.
+App-Funktionen sind die Teile der App, die der Betreiber je Verein einschaltet; in Code, API und Tabellen heißen sie `appFunctions` bzw. `app_functions`. Das ist nicht das Prozessmodul der Prozess-Schablone: Prozessmodul „Umfrage“ (M-07), Prozess „Umfrage durchführen“ (S01), App-Funktion „Umfragen“.
 
-Zuschaltbare App-Funktionen liegen unter `internal/modules/<modul>/` und `frontend/src/modules/<modul>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Darüber liegen die [Prozesse](#prozesse) in `internal/processes/` und `frontend/src/processes/` ([ADR-0017](adr/0017-prozessschicht.md)). Alles andere ist Kern.
+Zuschaltbare App-Funktionen liegen unter `internal/appfunctions/<funktion>/` und `frontend/src/appfunctions/<funktion>/` ([ADR-0014](adr/0014-modularer-monolith.md)), bisher `surveys` und `tasks`. Darüber liegen die [Prozesse](#prozesse) in `internal/processes/` und `frontend/src/processes/` ([ADR-0017](adr/0017-prozessschicht.md)). Alles andere ist Kern.
 
-- **Steckbrief:** Jede App-Funktion hat ein `tenantmodules.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `ModuleKey` in der OpenAPI-Spezifikation.
+- **Steckbrief:** Jede App-Funktion hat ein `tenantfunctions.Manifest` (Schlüssel, Name, Beschreibung) und wird in `internal/app/app.go` angemeldet. Der Schlüssel steht auch als `AppFunctionKey` in der OpenAPI-Spezifikation.
 - **Freischaltung:** Nur Betreiber schalten App-Funktionen je Verein ein und aus (Admin-Bereich, „App-Funktionen“), Standard ist aus. Der Eintrag steht wie jede Änderung durch Betreiber im Betriebsprotokoll, nicht im Protokoll des Vereins. Die eingeschalteten stehen in `access.Principal.Modules` und in der API in `Tenant.modules`; danach richten sich Navigation und Routen.
-- **Prüfung:** Jeder Service-Aufruf einer App-Funktion beginnt mit `access.RequireModule`, erst danach kommen die [Rechte](#rechte). Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
+- **Prüfung:** Jeder Service-Aufruf einer App-Funktion beginnt mit `access.RequireAppFunction`, erst danach kommen die [Rechte](#rechte). Ausgeschaltet antwortet er mit 404, die Daten bleiben erhalten.
 - **Kerndaten in derselben Transaktion:** Funktionen wie `members.InTargetGroups`, `areas.All` und `users.Directory` nehmen die `*store.Queries` der App-Funktion entgegen.
 
 Diese Regeln prüft `make check`:
@@ -411,7 +411,7 @@ Diese Regeln prüft `make check`:
 | Regel | Prüfung |
 | --- | --- |
 | Der Kern importiert keine App-Funktion, App-Funktionen importieren einander nicht. Prozesse dürfen beide importieren, werden aber von keinem importiert. Ausnahme: `app`, `devseed` und `cmd` verdrahten beides | `internal/architecture`, ESLint |
-| `queries/<modul>.sql` nennt nur Tabellen aus dem Schema der App-Funktion, `processes.sql` nur die aus `processes`, Kern-Queries keine davon | `internal/architecture` |
+| `queries/<funktion>.sql` nennt nur Tabellen aus dem Schema der App-Funktion, `processes.sql` nur die aus `processes`, Kern-Queries keine davon | `internal/architecture` |
 | Nur `internal/platform/jobs` importiert River | `internal/architecture` |
 | Eine App-Funktion oder ein Prozess ruft nur Queries aus der eigenen Datei auf und öffnet den `store` nicht selbst. Kerndaten bekommen sie über die Services des Kerns | `internal/architecture` |
 
@@ -440,7 +440,7 @@ Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.m
 1. Endpunkte in `api/openapi.yaml` beschreiben, je Operation mit `x-access`.
 2. Migration in `internal/platform/database/migrations/` und Queries in `internal/store/queries/` ergänzen. Neue Rechte vergibt die Migration an die Standardressorts aller Vereine.
 3. `make gen`.
-4. Paket `internal/<fachgebiet>/` (Kern) oder `internal/modules/<modul>/` mit `service.go` und `handler.go`; Handler in `internal/app/app.go` einbetten. Bearbeitbare Objekte bekommen eine `version`.
+4. Paket `internal/<fachgebiet>/` (Kern) oder `internal/appfunctions/<funktion>/` mit `service.go` und `handler.go`; Handler in `internal/app/app.go` einbetten. Bearbeitbare Objekte bekommen eine `version`.
 5. Rechte anmelden: `permissions.go` im Paket, in `app.Catalog()` aufnehmen, in `sampleRequests` (`internal/app/access_declared_test.go`) je Operation eine Beispielanfrage ergänzen.
 6. Integrationstest in `internal/app/app_test.go` (oder im Paket) gegen die echte Datenbank, inklusive Berechtigungsfällen.
 7. Diese Seite und [berechtigungen.md](berechtigungen.md) aktualisieren.
@@ -482,7 +482,7 @@ Das Binary kennt drei Befehle: `serve` (Standard), `migrate` und `seed`.
 
 ### Formular einer Umfrage
 
-Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als ein JSON-Dokument in `surveys.surveys.form`. Sie wird immer als Ganzes bearbeitet und ist nach dem Start unveränderlich. Antworten stehen genauso in `surveys.answers.content`. Statt Fremdschlüsseln prüft `modules/surveys`: `form.go` das Formular, `answering.go` jede Antwort. Ausgewertet wird beim Lesen (`evaluation.go`).
+Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als ein JSON-Dokument in `surveys.surveys.form`. Sie wird immer als Ganzes bearbeitet und ist nach dem Start unveränderlich. Antworten stehen genauso in `surveys.answers.content`. Statt Fremdschlüsseln prüft `appfunctions/surveys`: `form.go` das Formular, `answering.go` jede Antwort. Ausgewertet wird beim Lesen (`evaluation.go`).
 
 - **Fragetypen:** Auswahl (eine oder mehrere, auf Wunsch mit „Sonstiges“), Text oder Zahl, Bewertung, Datum, Rangfolge, Likert, Net Promoter Score. Dateien hochladen geht nicht.
 - **Abschnitte** fassen die Fragen bis zum nächsten Abschnitt auf einer eigenen Seite zusammen.
@@ -522,7 +522,7 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 
 - `app/HomePage.tsx` setzt die Seite aus Kern und App-Funktionen zusammen. Hat kein eigener Verein die App-Funktion „Aufgaben“ oder „Prozesse“, entfällt „Deine Aufgaben“; ohne Aufgaben, Prozesse und Umfragen entfällt auch der Kalender.
 - Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und Schritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` und `/api/my-process-steps` und je Verein mit der App-Funktion „Umfragen“ einmal `…/surveys` ab.
-- `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jede Quelle übersetzt ihre Daten selbst (`modules/<modul>/calendar.ts`, `processes/todos.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
+- `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jede Quelle übersetzt ihre Daten selbst (`appfunctions/<funktion>/calendar.ts`, `processes/todos.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
 
 ## Datenmodell
 
@@ -536,7 +536,7 @@ erDiagram
     users ||--o{ memberships : "gehört zu"
     tenants ||--o{ areas : "hat"
     tenants ||--o{ members : "hat"
-    tenants ||--o{ tenant_modules : "nutzt"
+    tenants ||--o{ tenant_app_functions : "nutzt"
     tenants ||--o{ tenant_channels : "erreicht Menschen über"
     tenants ||--o| tenant_mailboxes : "verschickt Mails über"
     tenants ||--o{ mail_messages : "verschickt"
@@ -661,9 +661,9 @@ erDiagram
         bigint version
         timestamptz created_at
     }
-    tenant_modules {
+    tenant_app_functions {
         uuid tenant_id PK, FK
-        text module PK "z. B. surveys"
+        text app_function PK "z. B. surveys"
         boolean enabled
     }
     tenant_mailboxes {
@@ -870,7 +870,7 @@ erDiagram
 | `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
 | `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Passwort oder Anmeldung bei Microsoft sind mit `MAIL_KEY` verschlüsselt |
 | `mail_messages` | Mails an Mitglieder und was daraus wurde, je Anlass höchstens eine. „sent“ heißt, dass der Mailserver sie angenommen hat |
-| `tenant_modules` | Welche App-Funktionen ein Mandant eingeschaltet hat. Fehlt die Zeile, ist die App-Funktion aus |
+| `tenant_app_functions` | Welche App-Funktionen ein Mandant eingeschaltet hat. Fehlt die Zeile, ist die App-Funktion aus. Die Sicht `tenant_modules` und das Feld `modules` an `Tenant` bleiben eine Version lang für die vorherige stehen |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich bis auf `automatic_reminders`, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
 | `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. `token` und `responded_at` sind unbenutzt und entfallen mit einer späteren Migration |
@@ -907,7 +907,7 @@ frontend/src/
     gen/                    generiert (hey-api): Typen, SDK, TanStack-Query-Optionen
     errors.ts               Fehlercodes und Meldungen
   features/<feature>/       Seiten, Dialoge, Hooks und Tests eines Fachbereichs
-  modules/<modul>/          dasselbe für zuschaltbare App-Funktionen
+  appfunctions/<funktion>/          dasselbe für zuschaltbare App-Funktionen
   processes/                Prozesse; darf Kern und App-Funktionen nutzen
   shared/                   wirklich geteilte UI-Bausteine und Formatierung
 ```

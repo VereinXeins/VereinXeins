@@ -12,7 +12,7 @@ import { catalog } from "./testdata";
 function open(admin = true) {
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", admin, departments: ["board"], grants: [granted("board")], modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", admin, departments: ["board"], grants: [granted("board")], appFunctions: [] }],
   };
   const departments: DepartmentInfo[] = [
     { key: "board", version: 1, name: "Vorstand", standard: true, active: true },

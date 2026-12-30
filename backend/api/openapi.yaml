@@ -251,7 +251,7 @@ paths:
       operationId: getDepartment
       x-access: { admin: true }
       tags: [departments]
-      description: A department with its permissions and the active accounts in it. Admins only. Permissions of modules that are switched off are left out.
+      description: A department with its permissions and the active accounts in it. Admins only. Permissions of app functions that are switched off are left out.
       responses:
         "200":
           description: Department.
@@ -289,7 +289,7 @@ paths:
       x-access: { admin: true }
       tags: [departments]
       description: >-
-        Replaces the permissions of a department, standard or own. Admins only. Stored permissions of modules that are
+        Replaces the permissions of a department, standard or own. Admins only. Stored permissions of app functions that are
         switched off stay as they are and cannot be named.
       requestBody:
         required: true
@@ -312,7 +312,7 @@ paths:
       x-access: { admin: true }
       tags: [departments]
       description: >-
-        What every department of the club may do, in the order of the departments. Admins only. Permissions of modules
+        What every department of the club may do, in the order of the departments. Admins only. Permissions of app functions
         that are switched off are left out.
       responses:
         "200":
@@ -331,7 +331,7 @@ paths:
       operationId: listPermissions
       x-access: { admin: true }
       tags: [departments]
-      description: The catalogue of permissions a department can have, without those of modules that are switched off. Admins only.
+      description: The catalogue of permissions a department can have, without those of app functions that are switched off. Admins only.
       responses:
         "200":
           description: Permissions in the order they are shown.
@@ -914,7 +914,7 @@ paths:
     get:
       operationId: listMyTasks
       tags: [tasks]
-      description: Open tasks the signed-in account is responsible for or deputises, across all its tenants with the module switched on. Tasks in deactivated areas are left out.
+      description: Open tasks the signed-in account is responsible for or deputises, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
       parameters:
         - name: dueFrom
           in: query
@@ -938,7 +938,7 @@ paths:
     get:
       operationId: listMyProcessSteps
       tags: [processes]
-      description: Steps the signed-in account can do now, across all its tenants with the module switched on. Steps that somebody else has taken over are left out.
+      description: Steps the signed-in account can do now, across all its tenants with the app function switched on. Steps that somebody else has taken over are left out.
       responses:
         "200":
           description: Steps by due date, those without one last.
@@ -1335,7 +1335,7 @@ paths:
       operationId: openPublicSurvey
       tags: [surveys]
       security: []
-      description: For members without an account. Unknown tokens, suspended tenants and switched-off modules all answer the same 404.
+      description: For members without an account. Unknown tokens, suspended tenants and switched-off app functions all answer the same 404.
       requestBody:
         required: true
         content:
@@ -1590,42 +1590,42 @@ paths:
               schema: { $ref: "#/components/schemas/ManagedTenant" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/platform/tenants/{tenantId}/modules:
+  /api/platform/tenants/{tenantId}/app-functions:
     parameters:
       - $ref: "#/components/parameters/TenantId"
     get:
-      operationId: listTenantModules
+      operationId: listTenantAppFunctions
       tags: [platform]
-      description: The modules of any tenant. Operators only.
+      description: The app functions of any tenant. Operators only.
       responses:
         "200":
-          description: All modules, switched on or not.
+          description: All app functions, switched on or not.
           content:
             application/json:
               schema:
                 type: array
-                items: { $ref: "#/components/schemas/Module" }
+                items: { $ref: "#/components/schemas/AppFunction" }
         default: { $ref: "#/components/responses/Error" }
 
-  /api/platform/tenants/{tenantId}/modules/{moduleKey}:
+  /api/platform/tenants/{tenantId}/app-functions/{appFunctionKey}:
     parameters:
       - $ref: "#/components/parameters/TenantId"
-      - $ref: "#/components/parameters/ModuleKey"
+      - $ref: "#/components/parameters/AppFunctionKey"
     put:
-      operationId: updateTenantModule
+      operationId: updateTenantAppFunction
       tags: [platform]
-      description: Endpoints of a module that is switched off answer 404; its data is kept. Operators only.
+      description: Endpoints of an app function that is switched off answer 404; its data is kept. Operators only.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/UpdateModuleRequest" }
+            schema: { $ref: "#/components/schemas/UpdateAppFunctionRequest" }
       responses:
         "200":
-          description: Updated module.
+          description: Updated app function.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Module" }
+              schema: { $ref: "#/components/schemas/AppFunction" }
         default: { $ref: "#/components/responses/Error" }
 
   /api/platform/password-reset:
@@ -1697,11 +1697,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    ModuleKey:
-      name: moduleKey
+    AppFunctionKey:
+      name: appFunctionKey
       in: path
       required: true
-      schema: { $ref: "#/components/schemas/ModuleKey" }
+      schema: { $ref: "#/components/schemas/AppFunctionKey" }
     SurveyId:
       name: surveyId
       in: path
@@ -1890,7 +1890,7 @@ components:
         name: { type: string }
         description: { type: string }
         group: { type: string, description: "The subject the permission is listed under." }
-        module: { $ref: "#/components/schemas/ModuleKey" }
+        appFunction: { $ref: "#/components/schemas/AppFunctionKey" }
         standard:
           type: array
           description: The standard departments that have the permission in a new club.
@@ -1933,7 +1933,7 @@ components:
     Tenant:
       type: object
       description: A tenant the signed-in account belongs to.
-      required: [id, name, kind, admin, departments, grants, modules]
+      required: [id, name, kind, admin, departments, grants, appFunctions]
       properties:
         id: { type: string, format: uuid }
         name: { $ref: "#/components/schemas/TenantName" }
@@ -1946,10 +1946,15 @@ components:
           type: array
           description: What the active departments of the account allow. The interface hides what would be refused.
           items: { $ref: "#/components/schemas/Grant" }
+        appFunctions:
+          type: array
+          description: App functions that are switched on.
+          items: { $ref: "#/components/schemas/AppFunctionKey" }
         modules:
           type: array
-          description: Modules that are switched on.
-          items: { $ref: "#/components/schemas/ModuleKey" }
+          deprecated: true
+          description: Same as appFunctions, for tabs that still run the previous release.
+          items: { $ref: "#/components/schemas/AppFunctionKey" }
         setup: { $ref: "#/components/schemas/TenantSetup" }
 
     TenantSetup:
@@ -2331,18 +2336,18 @@ components:
         preferredChannel: { $ref: "#/components/schemas/MemberChannel" }
         active: { type: boolean }
 
-    ModuleKey:
+    AppFunctionKey:
       type: string
       enum: [surveys, tasks, processes]
-    Module:
+    AppFunction:
       type: object
       required: [key, name, description, enabled]
       properties:
-        key: { $ref: "#/components/schemas/ModuleKey" }
+        key: { $ref: "#/components/schemas/AppFunctionKey" }
         name: { type: string }
         description: { type: string }
         enabled: { type: boolean }
-    UpdateModuleRequest:
+    UpdateAppFunctionRequest:
       type: object
       required: [enabled]
       properties:

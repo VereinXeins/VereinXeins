@@ -15,11 +15,11 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/audit"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/store"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantmodules"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
-var Manifest = tenantmodules.Manifest{
+var Manifest = tenantfunctions.Manifest{
 	Key:         "processes",
 	Name:        "Prozesse",
 	Description: "Wiederkehrende Prozesse mit Schritten für die zuständigen Ressorts.",
@@ -75,7 +75,7 @@ func (d Definition) mayStart(p access.Principal) bool {
 }
 
 func (s *Service) Startable(ctx context.Context, p access.Principal) ([]Startable, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return nil, err
 	}
 	var out []Startable
@@ -110,7 +110,7 @@ type StartInput struct {
 }
 
 func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) (Run, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return Run{}, err
 	}
 	i := slices.IndexFunc(s.definitions, func(d Definition) bool { return d.Key == in.Process })
@@ -183,7 +183,7 @@ func setDueDates(ctx context.Context, q *store.Queries, p access.Principal, runI
 }
 
 func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool) ([]Run, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return nil, err
 	}
 	var out []Run
@@ -195,7 +195,7 @@ func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bo
 }
 
 func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Run, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return Run{}, err
 	}
 	var out Run
@@ -308,7 +308,7 @@ func checkEditable(run Run, version int64) error {
 // locked lets changes to a run happen one after the other, each with one new version and one log entry.
 // Without a change, neither is written.
 func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, run Run) (*change, error)) (Run, error) {
-	if err := access.RequireModule(p, Manifest.Key); err != nil {
+	if err := access.RequireAppFunction(p, Manifest.Key); err != nil {
 		return Run{}, err
 	}
 	var out Run

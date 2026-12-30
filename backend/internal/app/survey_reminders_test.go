@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/appfunctions/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/mail"
-	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/modules/surveys"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 )
 
@@ -210,6 +210,6 @@ func TestRemindersBelongToTheResponsiblePerson(t *testing.T) {
 	switchSurveys(s.admin, false)
 	s.remindAt(9)
 	if s.reminders() != 0 {
-		t.Error("a module that is switched off reminds people")
+		t.Error("an app function that is switched off reminds people")
 	}
 }

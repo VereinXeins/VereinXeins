@@ -89,7 +89,7 @@ func (s *Service) Mine(ctx context.Context, a access.Account) ([]OwnStep, error)
 		if err != nil {
 			return nil, err
 		}
-		if access.RequireModule(p, Manifest.Key) != nil {
+		if access.RequireAppFunction(p, Manifest.Key) != nil {
 			continue
 		}
 		runs, err := s.List(ctx, p, false)
