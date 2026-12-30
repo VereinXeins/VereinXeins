@@ -3,7 +3,6 @@ import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import MuiLink from "@mui/material/Link";
-import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 import { createLink, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
@@ -20,8 +19,8 @@ import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
 import { Board, type BoardItem } from "./Board";
 import { isColumn, type Column } from "./columns";
-import { FilterBar } from "./FilterBar";
-import { filterTasks, isFiltered, knownArea, knownLabels, needsClosed, noFilters, parseTaskFilters, type TaskFilters } from "./filters";
+import { FilterBar, FinishedNote } from "./FilterBar";
+import { finishedDays, filterTasks, isFiltered, knownArea, knownLabels, needsClosed, noFilters, parseTaskFilters, type TaskFilters } from "./filters";
 import { LabelsDialog } from "./LabelsDialog";
 import { QuickAdd } from "./QuickAdd";
 import { useTaskSpace } from "./space";
@@ -31,8 +30,6 @@ import { TaskList } from "./TaskList";
 import { useMoveTask } from "./useMoveTask";
 
 const TextLink = createLink(MuiLink);
-
-const finishedDays = 30;
 
 type Change = (changed: Record<string, unknown>) => void;
 type ViewProps = { tasks: Task[]; filters: TaskFilters; own?: ReadonlySet<string>; onChange: Change };
@@ -131,12 +128,11 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
   const below = (column: Column) => {
     if (column === "done") {
       return (
-        <Typography variant="body2" color="textSecondary" sx={{ px: 1.5, pt: 0.5, pb: 1.25 }}>
-          Zeigt die letzten {finishedDays} Tage.{" "}
+        <FinishedNote>
           <TextLink to="." search={{ ...filters, ansicht: "liste", status: "done" }} color="inherit">
             Ältere in der Liste
           </TextLink>
-        </Typography>
+        </FinishedNote>
       );
     }
     return (

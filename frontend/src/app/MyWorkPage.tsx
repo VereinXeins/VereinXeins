@@ -1,32 +1,25 @@
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
-import FilterListIcon from "@mui/icons-material/FilterList";
-import FilterListOffIcon from "@mui/icons-material/FilterListOff";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import Collapse from "@mui/material/Collapse";
-import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
-import type { Theme } from "@mui/material/styles";
-import TextField from "@mui/material/TextField";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import useMediaQuery from "@mui/material/useMediaQuery";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { dataWhileAllowed } from "../api/errors";
-import type { MyProcessStep, MyTask, TaskPriority, Tenant } from "../api/gen";
+import type { MyProcessStep, MyTask, TaskLabelRef, TaskPriority, Tenant } from "../api/gen";
 import { listAreasOptions, listMyProcessStepsOptions, listMyTasksOptions } from "../api/gen/@tanstack/react-query.gen";
 import { canCreateTasks, canSeeTasks, taskPath } from "../appfunctions/tasks/access";
 import { Board, type BoardItem } from "../appfunctions/tasks/Board";
 import { isColumn, type Column } from "../appfunctions/tasks/columns";
-import { dueFilterLabel, matchesDue } from "../appfunctions/tasks/filters";
+import { FilterFrame, FilterSelect, FinishedNote, LabelSelect } from "../appfunctions/tasks/FilterBar";
+import { dueFilterLabel, finishedDays, matchesDue } from "../appfunctions/tasks/filters";
 import { TaskSpaceProvider, useClubSpace } from "../appfunctions/tasks/space";
 import { DueBadge, Badge, TaskCard } from "../appfunctions/tasks/TaskCard";
 import { TaskDialog } from "../appfunctions/tasks/TaskDialog";
@@ -41,9 +34,6 @@ import { ListPage } from "../shared/ListPage";
 import { byDueDate } from "../shared/todo";
 import { parseMyWorkFilters, type MyWorkFilters } from "./myWork";
 import { useStepTicks } from "./useStepTicks";
-
-const finishedDays = 30;
-const ANY = "";
 
 type Entry = BoardItem & { dueDate?: string; priority: TaskPriority };
 
@@ -72,11 +62,11 @@ export function MyWorkPage() {
   const shown: MyWorkFilters = { ...filters, verein, label: known?.length ? known : undefined };
 
   return (
-    // The long word of the title does not fit next to the icon on phones otherwise.
-    <Box sx={{ "@media (max-width: 599.95px)": { "& h1": { fontSize: "1.75rem" } } }}>
-      <ListPage wide icon={<AssignmentIndOutlinedIcon />} title="Meine Vereinsaufgaben" description="Deine Aufgaben aus allen Vereinen und dem Bezirk." action={<NewTaskButton />}>
+    // On phones the title shares its row with the button.
+    <Box sx={{ "@media (max-width: 599.95px)": { "& h1": { fontSize: "1.375rem" } } }}>
+      <ListPage wide icon={<AssignmentIndOutlinedIcon />} title="Meine Vereinsaufgaben" action={<NewTaskButton />}>
         <ErrorAlert error={sources.find((q) => q.error)?.error} />
-        <Filters clubs={clubs} labels={[...labels]} filters={shown} onChange={change} />
+        <Filters clubs={clubs} labels={[...labels].map(([id, name]) => ({ id, name }))} filters={shown} onChange={change} />
         {sources.some((q) => q.isPending) ? <CircularProgress /> : <WorkBoard tasks={inClub(myTasks)} steps={inClub(mySteps)} showClub={clubs.length > 1} filters={shown} onChange={change} />}
       </ListPage>
     </Box>
@@ -159,11 +149,7 @@ function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, 
           column={spalte ?? "open"}
           onColumn={(next) => onChange({ spalte: next })}
           quickAdd={(column) =>
-            column === "done" && (
-              <Typography variant="body2" color="textSecondary" sx={{ px: 1.5, pt: 0.5, pb: 1.25 }}>
-                Zeigt die letzten {finishedDays} Tage.
-              </Typography>
-            )
+column === "done" && <FinishedNote />
           }
         />
       </Box>
@@ -198,107 +184,19 @@ function StepCard({ step, showClub }: { step: MyProcessStep; showClub: boolean }
   );
 }
 
-type FiltersProps = { clubs: Tenant[]; labels: [string, string][]; filters: MyWorkFilters; onChange: (changed: Record<string, unknown>) => void };
+type FiltersProps = { clubs: Tenant[]; labels: TaskLabelRef[]; filters: MyWorkFilters; onChange: (changed: Record<string, unknown>) => void };
 
 function Filters({ clubs, labels, filters, onChange }: FiltersProps) {
-  const id = useId();
-  const narrow = useMediaQuery((t: Theme) => t.breakpoints.down("md"));
-  const [unfolded, setUnfolded] = useState(false);
   // The only club is no choice.
-  const club = clubs.length > 1 ? filters.verein : undefined;
-  const active = [club, filters.label, filters.frist].filter(Boolean).length;
-  const reset = () => onChange({ verein: undefined, label: undefined, frist: undefined });
+  const several = clubs.length > 1;
+  const active = [several && filters.verein, filters.label, filters.frist].filter(Boolean).length;
 
-  const select = (label: string, name: "verein" | "frist", any: string, options: [string, string][]) => (
-    <TextField
-      select
-      size="small"
-      label={label}
-      value={filters[name] ?? ANY}
-      onChange={(e) => onChange({ [name]: e.target.value === ANY ? undefined : e.target.value })}
-      slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-    >
-      <MenuItem value={ANY}>{any}</MenuItem>
-      {options.map(([key, text]) => (
-        <MenuItem key={key} value={key}>
-          {text}
-        </MenuItem>
-      ))}
-    </TextField>
-  );
-
-  const selects = (
-    <Box
-      sx={{
-        "& .MuiInputBase-root": { height: 40, fontSize: "0.875rem" },
-        display: "grid",
-        flexGrow: 1,
-        columnGap: { xs: 1.5, md: 1 },
-        rowGap: 2,
-        pt: { xs: 2, md: 0 },
-        gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 240px))" },
-      }}
-    >
-      {clubs.length > 1 && select("Verein", "verein", "Alle Vereine", clubs.map((c) => [c.id, c.name]))}
-      {select("Frist", "frist", "Jede Frist", Object.entries(dueFilterLabel))}
-      {labels.length > 0 && (
-        <TextField
-          select
-          size="small"
-          label="Label"
-          value={filters.label ?? []}
-          onChange={(e) => onChange({ label: e.target.value })}
-          slotProps={{
-            inputLabel: { shrink: true },
-            select: {
-              multiple: true,
-              displayEmpty: true,
-              renderValue: (ids) => labels.filter(([key]) => (ids as string[]).includes(key)).map(([, name]) => name).join(", ") || "Jedes Label",
-            },
-          }}
-        >
-          {labels.map(([key, name]) => (
-            <MenuItem key={key} value={key}>
-              {name}
-            </MenuItem>
-          ))}
-        </TextField>
-      )}
-      {narrow && active > 0 && <Button onClick={reset}>Filter zurücksetzen</Button>}
-    </Box>
-  );
-
-  if (narrow) {
-    return (
-      <Box sx={{ flexShrink: 0 }}>
-        <Button
-          color="inherit"
-          startIcon={<FilterListIcon />}
-          aria-label={active > 0 ? `Filter, ${active} aktiv` : "Filter"}
-          aria-expanded={unfolded}
-          aria-controls={unfolded ? id : undefined}
-          onClick={() => setUnfolded(!unfolded)}
-          sx={{ height: 40 }}
-        >
-          Filter{active > 0 && ` (${active})`}
-        </Button>
-        <Collapse in={unfolded} id={id} unmountOnExit>
-          {selects}
-        </Collapse>
-      </Box>
-    );
-  }
   return (
-    <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-      {selects}
-      {active > 0 && (
-        <Tooltip title="Filter zurücksetzen">
-          <IconButton onClick={reset} sx={{ width: 40, height: 40 }}>
-            <FilterListOffIcon />
-          </IconButton>
-        </Tooltip>
-      )}
-    </Stack>
+    <FilterFrame active={active} onReset={() => onChange({ verein: undefined, label: undefined, frist: undefined })} basis={420} max={768}>
+      {several && <FilterSelect label="Verein" value={filters.verein} any="Alle Vereine" options={clubs.map((c) => [c.id, c.name])} onChange={(verein) => onChange({ verein })} />}
+      <FilterSelect label="Frist" value={filters.frist} any="Jede Frist" options={Object.entries(dueFilterLabel)} onChange={(frist) => onChange({ frist })} />
+      <LabelSelect labels={labels} value={filters.label} onChange={(label) => onChange({ label })} />
+    </FilterFrame>
   );
 }
 

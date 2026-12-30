@@ -4,6 +4,9 @@ import { isMine, isUnassigned } from "./access";
 import { isColumn, type Column } from "./columns";
 import { isClosed, isOverdue, statusLabel } from "./labels";
 
+/** How far back the boards show finished tasks. */
+export const finishedDays = 30;
+
 export const statusFilterLabel = { ...statusLabel, all: "Alle, auch abgeschlossene" };
 export const dueFilterLabel = { overdue: "Überfällig", today: "Heute", week: "Nächste 7 Tage", month: "Nächste 31 Tage", none: "Ohne Frist" };
 
