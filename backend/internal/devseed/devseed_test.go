@@ -37,7 +37,7 @@ func TestRun(t *testing.T) {
 		operator                                   bool
 		areas, offices, surveys, running, answered int
 		tasks, ownTasks                            int
-	}{{true, 6, 5, 3, 2, 1, 10, 6}, {false, 2, 2, 3, 2, 1, 2, 2}, {false, 3, 3, 3, 2, 1, 4, 2}}
+	}{{true, 6, 5, 3, 2, 1, 12, 7}, {false, 2, 2, 3, 2, 1, 3, 3}, {false, 3, 3, 3, 2, 1, 5, 2}}
 	for i, acc := range devseed.Accounts {
 		account, _, err := authSvc.Login(ctx, acc.Username, acc.Password, auth.Client{IP: "127.0.0.1"})
 		if err != nil {
@@ -88,6 +88,22 @@ func TestRun(t *testing.T) {
 		if got != want[i] {
 			t.Errorf("%s: got %+v, want %+v", acc.Username, got, want[i])
 		}
+		ownRoles := map[string]tasks.Role{}
+		for _, o := range own {
+			ownRoles[o.Title] = o.Role
+		}
+		switch i {
+		case 0:
+			checkTaskBoard(t, all)
+		case 1:
+			if ownRoles["Turnmatten prüfen"] != tasks.RoleResponsible || ownRoles["Zeltlager der Jugend vorbereiten"] != tasks.RoleStep {
+				t.Errorf("%s: own tasks %v, want the one of the office and the one with a step", acc.Username, ownRoles)
+			}
+		case 2:
+			if ownRoles["Spielplan der Rückrunde aushängen"] != tasks.RoleResponsible {
+				t.Errorf("%s: own tasks %v, want the one of the office", acc.Username, ownRoles)
+			}
+		}
 
 		if slices.Contains(principal.AppFunctions, processes.Manifest.Key) {
 			t.Errorf("%s: processes are switched on although none was given", acc.Username)
@@ -115,6 +131,29 @@ func TestRun(t *testing.T) {
 
 	if err := devseed.Run(ctx, pool, devseed.Accounts); !errors.Is(err, devseed.ErrNotEmpty) {
 		t.Fatalf("second run: got %v, want ErrNotEmpty", err)
+	}
+}
+
+func checkTaskBoard(t *testing.T, all []tasks.Task) {
+	t.Helper()
+	labels := map[string]bool{}
+	viaOffice, ideas, twoLabels := 0, 0, 0
+	for _, task := range all {
+		if task.OfficeInCharge && task.Responsible != nil {
+			viaOffice++
+		}
+		if tasks.Status(task.Status) == tasks.Idea && task.Responsible == nil && task.Deputy == nil {
+			ideas++
+		}
+		if len(task.Labels) > 1 {
+			twoLabels++
+		}
+		for _, l := range task.Labels {
+			labels[l.Name] = true
+		}
+	}
+	if viaOffice != 2 || ideas != 1 || twoLabels == 0 || len(labels) != 3 {
+		t.Errorf("got %d office tasks, %d ideas, %d with two labels, labels %v", viaOffice, ideas, twoLabels, labels)
 	}
 }
 
