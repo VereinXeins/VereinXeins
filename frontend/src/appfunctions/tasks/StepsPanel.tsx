@@ -1,3 +1,4 @@
+import CheckBoxOutlinedIcon from "@mui/icons-material/CheckBoxOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -6,61 +7,76 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { useMutation } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useMutation, useMutationState } from "@tanstack/react-query";
+import { useRef, useState, type FormEvent } from "react";
 
 import type { TaskDetail, TaskStatus, TaskStep, UpdateTaskStepRequest } from "../../api/gen";
 import { addTaskStepMutation, deleteTaskStepMutation, orderTaskStepsMutation, updateTaskStatusMutation, updateTaskStepMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { Meter } from "../../shared/Meter";
-import { Panel } from "../../shared/Panel";
+import { changesOf, useInTurn, useTaskChange } from "./changes";
 import { DueDate } from "./DueDate";
 import { inChargeLabel, isClosed } from "./labels";
-import { useTaskUpdates } from "./queries";
+import { Section } from "./Section";
 import { useTaskSpace } from "./space";
 import { StepEditor } from "./StepEditor";
+
+type Tick = { path: { stepId?: string }; body: { done?: boolean } };
 
 export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) {
   const { tenantId = "" } = useTaskSpace();
   const path = { tenantId, taskId: task.id };
-  const { version } = task;
-  const updates = useTaskUpdates();
-  const add = useMutation({ ...addTaskStepMutation(), ...updates });
-  const update = useMutation({ ...updateTaskStepMutation(), ...updates });
-  const order = useMutation({ ...orderTaskStepsMutation(), ...updates });
-  const remove = useMutation({ ...deleteTaskStepMutation(), ...updates });
-  const finish = useMutation({ ...updateTaskStatusMutation(), ...updates });
+  const saved = (detail: TaskDetail) => detail.steps;
+  const add = useTaskChange(task.id, addTaskStepMutation(), saved);
+  const update = useTaskChange(task.id, updateTaskStepMutation(), saved);
+  const order = useTaskChange(task.id, orderTaskStepsMutation(), saved);
+  const remove = useMutation({ ...deleteTaskStepMutation(), ...useInTurn(task.id) });
+  const finish = useTaskChange(task.id, updateTaskStatusMutation(), (detail) => [detail.task.status, detail.steps]);
   const mutations = [add, update, order, remove, finish];
   const pending = mutations.some((m) => m.isPending);
   const [arranging, setArranging] = useState(false);
   const [title, setTitle] = useState("");
-  const next = isClosed(task.status) ? undefined : steps.find((s) => !s.done);
+  const field = useRef<HTMLInputElement>(null);
+  // Several boxes can be on their way at once. Disabling them meanwhile would lose the focus.
+  const ticks = useMutationState({ filters: { ...changesOf(task.id), status: "pending" }, select: (m) => m.state.variables as Partial<Tick> | undefined });
+  const isDone = (step: TaskStep) => ticks.findLast((t) => t?.path?.stepId === step.id && t.body)?.body?.done ?? step.done;
+  const next = isClosed(task.status) ? undefined : steps.find((s) => !isDone(s));
 
   // An error of an earlier attempt must not stay next to a later success.
-  const start = () => mutations.forEach((m) => m.reset());
+  const start = () => mutations.forEach((m) => m.isError && m.reset());
   // A request without assignment keeps the person and due date of the step.
   const save = (step: TaskStep, change: Partial<Pick<UpdateTaskStepRequest, "title" | "done" | "assignment">>, onSuccess?: () => void) => {
     start();
-    update.mutate({ path: { ...path, stepId: step.id }, body: { version, title: step.title, done: step.done, ...change } }, { onSuccess });
+    update.mutate({ path: { ...path, stepId: step.id }, body: { title: step.title, done: step.done, ...change } }, { onSuccess });
   };
   const move = (index: number, by: 1 | -1) => {
     start();
     const ids = steps.map((s) => s.id);
     ids.splice(index + by, 0, ...ids.splice(index, 1));
-    order.mutate({ path, body: { version, stepIds: ids } });
+    order.mutate({ path, body: { stepIds: ids } });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || pending) {
+    if (!title.trim() || add.isPending) {
       return;
     }
     start();
-    add.mutate({ path, body: { version, title } }, { onSuccess: () => setTitle("") });
+    add.mutate(
+      { path, body: { title } },
+      {
+        onSuccess: () => {
+          setTitle("");
+          // For the next one.
+          field.current?.focus();
+        },
+      },
+    );
   };
 
   return (
-    <Panel
+    <Section
+      icon={<CheckBoxOutlinedIcon />}
       title="Teilschritte"
       action={
         task.canEdit &&
@@ -73,7 +89,7 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
     >
       <Stack spacing={2}>
         <ErrorAlert error={mutations.find((m) => m.error)?.error} />
-        {steps.length === 0 && <Typography color="textSecondary">Noch keine Teilschritte.</Typography>}
+        {steps.length === 0 && !task.canEdit && <Typography color="textSecondary">Noch keine Teilschritte.</Typography>}
         {steps.length > 0 && (
           <div>
             <Typography variant="body2" sx={{ mb: 0.75 }}>
@@ -105,8 +121,8 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
                 ) : (
                   <>
                     <FormControlLabel
-                      disabled={!s.canCheck || pending}
-                      control={<Checkbox checked={s.done} color="secondary" onChange={(e) => save(s, { done: e.target.checked })} />}
+                      disabled={!s.canCheck}
+                      control={<Checkbox checked={isDone(s)} color="secondary" onChange={(e) => save(s, { done: e.target.checked })} />}
                       label={
                         <>
                           <Box component="span" sx={{ overflowWrap: "anywhere", fontWeight: s === next ? 600 : undefined, color: s.done ? "text.secondary" : "text.primary" }}>
@@ -138,7 +154,7 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
               disabled={pending}
               onClick={() => {
                 start();
-                finish.mutate({ path, body: { version, status: "done" } });
+                finish.mutate({ path, body: { status: "done" } });
               }}
             >
               Aufgabe abschließen
@@ -146,15 +162,17 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
           </Stack>
         )}
         {task.canEdit && (
-          <Stack component="form" direction={{ xs: "column", sm: "row" }} spacing={1.5} onSubmit={submit}>
-            <TextField size="small" fullWidth label="Neuer Teilschritt" value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 300, readOnly: add.isPending } }} />
-            <Button type="submit" variant="outlined" loading={add.isPending} disabled={!title.trim() || pending}>
-              Hinzufügen
-            </Button>
+          <Stack component="form" direction="row" spacing={1.5} onSubmit={submit} data-unsaved={title.trim() ? "Neuer Teilschritt" : undefined}>
+            <TextField size="small" fullWidth label="Neuer Teilschritt" inputRef={field} value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 300, readOnly: add.isPending } }} />
+            {title.trim() && (
+              <Button type="submit" variant="contained" loading={add.isPending} sx={{ flexShrink: 0 }}>
+                Hinzufügen
+              </Button>
+            )}
           </Stack>
         )}
       </Stack>
-    </Panel>
+    </Section>
   );
 }
 

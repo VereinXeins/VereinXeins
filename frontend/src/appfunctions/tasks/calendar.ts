@@ -1,6 +1,6 @@
 import type { MyTask } from "../../api/gen";
 import type { CalendarEntry } from "../../shared/MonthCalendar";
-import { myTaskPath } from "./access";
+import { cardLink } from "./cardLink";
 import { isOverdue } from "./labels";
 
 export function taskEntries(tasks: MyTask[], showClub: boolean): CalendarEntry[] {
@@ -10,7 +10,7 @@ export function taskEntries(tasks: MyTask[], showClub: boolean): CalendarEntry[]
       day,
       title,
       text: `${text}${isOverdue({ status: t.status, dueDate: day }) ? ", überfällig" : ""}${showClub && !t.private ? ` · ${t.tenant.name}` : ""}`,
-      to: myTaskPath(t),
+      to: cardLink(t.tenant.id, t.id),
       isPrivate: t.private,
     });
     return [

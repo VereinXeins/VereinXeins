@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 
 import type { MyTask } from "../api/gen";
 import { updateTaskStepMutation } from "../api/gen/@tanstack/react-query.gen";
+import { cardKey, findCardLink } from "../appfunctions/tasks/cardLink";
 import { DueDate } from "../appfunctions/tasks/DueDate";
 import { useTaskUpdates } from "../appfunctions/tasks/queries";
 import { DueBadge } from "../appfunctions/tasks/TaskCard";
@@ -24,7 +25,7 @@ export function useStepTicks(area: () => Element | null | undefined, rest: () =>
   // Returning the promise keeps the boxes disabled until the reload is here.
   const check = useMutation({ ...updateTaskStepMutation(), onSuccess: updates.onSuccess, onError: updates.onError });
 
-  const ticked = useRef<{ box: HTMLInputElement; to: string; neighbours: string[] } | null>(null);
+  const ticked = useRef<{ box: HTMLInputElement; card: string; neighbours: string[] } | null>(null);
 
   // The focus of a ticked box would be lost with it. Waits for the reload, because disabled boxes take no focus.
   useEffect(() => {
@@ -38,10 +39,10 @@ export function useStepTicks(area: () => Element | null | undefined, rest: () =>
     }
     const scope = area();
     const next = last.neighbours.map((id) => scope?.querySelector<HTMLElement>(`input[value="${id}"]`)).find(Boolean);
-    (next ?? scope?.querySelector<HTMLElement>(`a[href="${last.to}"]`) ?? rest())?.focus();
+    (next ?? (scope && findCardLink(scope, last.card)) ?? rest())?.focus();
   });
 
-  const boxes = (task: MyTask, steps: Step[], to: string, onCard = false) =>
+  const boxes = (task: MyTask, steps: Step[], onCard = false) =>
     steps.map((step, index) => (
       <Stack key={step.id} direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", ...(onCard && cardSx) }}>
         <FormControlLabel
@@ -55,7 +56,7 @@ export function useStepTicks(area: () => Element | null | undefined, rest: () =>
                 // Safari does not focus a box clicked with the mouse; then nothing is moved.
                 if (document.activeElement === target) {
                   const ids = steps.map((s) => s.id);
-                  ticked.current = { box: target, to, neighbours: [...ids.slice(index + 1), ...ids.slice(0, index).reverse()] };
+                  ticked.current = { box: target, card: cardKey(task.tenant.id, task.id), neighbours: [...ids.slice(index + 1), ...ids.slice(0, index).reverse()] };
                 }
                 check.mutate(
                   { path: { tenantId: task.tenant.id, taskId: task.id, stepId: step.id }, body: { version: task.task.version, title: step.title, done: true } },

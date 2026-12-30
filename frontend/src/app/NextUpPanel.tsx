@@ -35,7 +35,7 @@ export function NextUpPanel({ now, waiting, tasks, pending, error }: Props) {
         below={
           task &&
           !!todo.steps?.length && (
-            <Box sx={{ px: 1.5, pb: 1 }}>{ticks.boxes(task, todo.steps, todo.to)}</Box>
+            <Box sx={{ px: 1.5, pb: 1 }}>{ticks.boxes(task, todo.steps)}</Box>
           )
         }
       >

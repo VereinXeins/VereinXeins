@@ -6,7 +6,6 @@ import { useState } from "react";
 
 import { parseTaskFilters } from "./filters";
 import { TaskSpaceProvider, usePrivateSpace } from "./space";
-import { TaskPage } from "./TaskPage";
 import { TasksView } from "./TasksPage";
 
 export function PrivatePage() {
@@ -19,14 +18,6 @@ export function PrivatePage() {
         onChange={(changed) => void navigate({ to: "/privat", search: parseTaskFilters({ ...filters, ...changed }), replace: true })}
         page={{ icon: <LockOutlinedIcon />, title: "Privat", notice: <Notice /> }}
       />
-    </TaskSpaceProvider>
-  );
-}
-
-export function PrivateTaskPage() {
-  return (
-    <TaskSpaceProvider value={usePrivateSpace()}>
-      <TaskPage />
     </TaskSpaceProvider>
   );
 }

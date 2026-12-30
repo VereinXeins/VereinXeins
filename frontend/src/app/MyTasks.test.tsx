@@ -310,8 +310,8 @@ describe("own tasks on the overview of a club", () => {
     });
     expect(await screen.findByRole("link", { name: /Netze/ })).toBeInTheDocument();
     const list = within(await screen.findByRole("main"));
-    const hrefs = list.getAllByRole("link").map((l) => l.getAttribute("href")).filter((href) => /(aufgaben|prozesse)\//.test(href!));
-    expect(hrefs).toEqual(["/vereine/t1/aufgaben/Turnier", "/vereine/t1/prozesse/r1", "/vereine/t1/aufgaben/Halle", "/vereine/t1/aufgaben/Netze"]);
+    const hrefs = list.getAllByRole("link").map((l) => l.getAttribute("href")).filter((href) => /karte=|prozesse\//.test(href!));
+    expect(hrefs).toEqual(["/vereine/t1/uebersicht?karte=t1.Turnier", "/vereine/t1/prozesse/r1", "/vereine/t1/uebersicht?karte=t1.Halle", "/vereine/t1/uebersicht?karte=t1.Netze"]);
     expect(list.getByRole("link", { name: /Turnier.*Dein Teilschritt: Bälle holen/ })).toBeInTheDocument();
     expect(list.getByRole("link", { name: /Bus buchen.*Sommerausflug.*von dir übernommen/ })).toBeInTheDocument();
     expect(list.getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", "/meine-aufgaben?verein=t1");

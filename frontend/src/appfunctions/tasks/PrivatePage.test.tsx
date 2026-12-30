@@ -119,7 +119,7 @@ it("creates the space with the first task, once, and keeps the title if the task
 
   server.failing = {};
   fireEvent.click(screen.getByRole("button", { name: "Hinzufügen" }));
-  expect(await screen.findByRole("link", { name: "Schläger kleben" })).toHaveAttribute("href", "/privat/Schl%C3%A4ger%20kleben");
+  expect(await screen.findByRole("link", { name: "Schläger kleben" })).toHaveAttribute("href", "/privat?karte=p1.Schl%C3%A4ger+kleben");
   expect(posted()).toEqual(["/api/private-space", "/api/tenants/p1/tasks", "/api/tenants/p1/tasks"]);
   const body = await calls().filter((r) => r.method === "POST").at(-1)!.clone().json();
   expect(body).not.toHaveProperty("areaId");
@@ -177,25 +177,16 @@ it("leaves out what only makes sense among several people", async () => {
   expect(calls().some((r) => /areas|offices|assignees/.test(r.url))).toBe(false);
 });
 
-it("has a task page without people and areas", async () => {
+it("has a window without people and areas", async () => {
   open({ tasks: [task("Netze")], path: "/privat/Netze" });
-  expect(await screen.findByRole("heading", { level: 1, name: "Netze" })).toBeInTheDocument();
-  expect(screen.queryByText("Zuständig")).not.toBeInTheDocument();
-  expect(screen.queryByText("Vertretung")).not.toBeInTheDocument();
-  expect(screen.queryByText("Intern")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Teilschritte ändern" }));
-  expect(screen.getByLabelText("Fällig am")).toBeInTheDocument();
+  const window = within(await screen.findByRole("dialog", { name: "Netze" }));
+  for (const text of ["Zuständig", "Vertretung", "Bereich", "Intern"]) {
+    expect(window.queryByText(text)).not.toBeInTheDocument();
+  }
+  fireEvent.click(window.getByRole("button", { name: "Teilschritte ändern" }));
+  expect(window.getByLabelText("Fällig am")).toBeInTheDocument();
   absent("Zuständig");
-  fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
-  await screen.findByRole("dialog");
-  absent("Bereich", "Zuständig", "Vertretung");
   expect(calls().some((r) => /areas|offices|assignees/.test(r.url))).toBe(false);
-});
-
-it("says so if the task does not exist", async () => {
-  open({ path: "/privat/weg", failing: { "GET /api/tenants/p1/tasks/weg": { status: 404, code: "not_found" } } });
-  expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
-  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 });
 
 it("leads from a task link to the page while there is no space", async () => {

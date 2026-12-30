@@ -69,7 +69,7 @@ describe("HomePage", () => {
   it("shows what is next and the calendar even without a club that uses tasks", async () => {
     open([{ ...club, appFunctions: [] }], { "/api/my-tasks": [private_("Vorlesen", "2026-12-28")] });
     const next = await panel("Jetzt dran");
-    expect(await next.findByRole("link", { name: /Privat.*Vorlesen.*heute fällig/ })).toHaveAttribute("href", "/privat/Vorlesen");
+    expect(await next.findByRole("link", { name: /Privat.*Vorlesen.*heute fällig/ })).toHaveAttribute("href", "/?karte=p1.Vorlesen");
     expect(await screen.findByRole("heading", { name: "Kalender" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Zu meinem Verein" })).toBeInTheDocument();
     const query = vi.mocked(fetch).mock.calls.map(([input]) => new URL((input as Request).url)).find((url) => url.pathname === "/api/my-tasks")!.search;
@@ -83,7 +83,7 @@ describe("HomePage", () => {
     const next = await panel("Jetzt dran");
     await next.findByRole("link", { name: /Halle/ });
     fireEvent.click(next.getByRole("button", { name: "Alle 6 Aufgaben anzeigen" }));
-    const rows = next.getAllByRole("link").map((l) => l.getAttribute("href")!.split("/").at(-1));
+    const rows = next.getAllByRole("link").map((l) => l.getAttribute("href")!.split(".").at(-1));
     expect(rows).toEqual(["Halle", "Kasse", "Netze", "Vorlesen", "Flyer", "Pokale"]);
     const lock = within(next.getByRole("link", { name: /Vorlesen/ }));
     expect(lock.getByRole("img", { name: "Privat" })).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe("HomePage", () => {
     expect(next.getByRole("link", { name: /Zelt.*wartet auf Gemeinde/ })).toBeInTheDocument();
     expect(next.queryByRole("link", { name: /Zelt.*nachhaken/ })).not.toBeInTheDocument();
     const later = within(next.getByRole("heading", { name: "Wartet auf andere", level: 3 }).parentElement!);
-    expect(later.getAllByRole("link").map((l) => decodeURI(l.getAttribute("href")!).split("/").at(-1))).toEqual(["Antrag", "Schlüssel"]);
+    expect(later.getAllByRole("link").map((l) => decodeURI(l.getAttribute("href")!).split(".").at(-1))).toEqual(["Antrag", "Schlüssel"]);
     expect(later.getByRole("link", { name: /Antrag.*wartet auf Gemeinde/ })).toBeInTheDocument();
     expect(later.queryByRole("link", { name: /Fest/ })).not.toBeInTheDocument();
     expect(next.getByRole("checkbox", { name: "Girlanden" })).toBeInTheDocument();
@@ -216,15 +216,15 @@ describe("HomePage", () => {
       "/api/my-tasks": [{ ...task("Turnier", "2027-01-20"), role: "step", nextDue: "2026-12-29", ownSteps: [own("s1", "Bälle holen", "2026-12-29")] }, private_("Vorlesen", "2026-12-30")],
     });
     const calendar = await panel("Kalender");
-    expect(await calendar.findByRole("link", { name: /Bälle holen.*Morgen.*Teilschritt von „Turnier“/ })).toHaveAttribute("href", "/vereine/t1/aufgaben/Turnier");
-    expect(calendar.getByRole("link", { name: /Privat.*Vorlesen.*Aufgabe/ })).toHaveAttribute("href", "/privat/Vorlesen");
+    expect(await calendar.findByRole("link", { name: /Bälle holen.*Morgen.*Teilschritt von „Turnier“/ })).toHaveAttribute("href", "/?karte=t1.Turnier");
+    expect(calendar.getByRole("link", { name: /Privat.*Vorlesen.*Aufgabe/ })).toHaveAttribute("href", "/?karte=p1.Vorlesen");
     expect(calendar.queryByRole("link", { name: /20\. Januar/ })).not.toBeInTheDocument();
   });
 
   it("says in words which tasks are late and opens the rest in place", async () => {
     open([club], { "/api/my-tasks": [task("Halle", "2026-12-25"), task("Kasse", "2026-12-28"), task("Flyer", "2027-02-01"), task("Pokale"), task("Netze")] });
     const tasks = await panel("Jetzt dran");
-    expect(await tasks.findByRole("link", { name: /Halle.*seit 3 Tagen überfällig/ })).toHaveAttribute("href", "/vereine/t1/aufgaben/Halle");
+    expect(await tasks.findByRole("link", { name: /Halle.*seit 3 Tagen überfällig/ })).toHaveAttribute("href", "/?karte=t1.Halle");
     expect(tasks.getByRole("link", { name: /Kasse.*heute fällig/ })).toBeInTheDocument();
     expect(tasks.queryByRole("link", { name: /Netze/ })).not.toBeInTheDocument();
     fireEvent.click(tasks.getByRole("button", { name: "Alle 5 Aufgaben anzeigen" }));

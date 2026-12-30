@@ -55,7 +55,7 @@ export function StepEditor({ step, areaId, number, disabled, onSave, onUp, onDow
   };
 
   return (
-    <Stack component="form" spacing={1.5} onSubmit={submit} sx={{ py: 1 }}>
+    <Stack component="form" spacing={1.5} onSubmit={submit} data-unsaved={changed ? `Teilschritt ${number}` : undefined} sx={{ py: 1 }}>
       <ErrorAlert error={offices.error ?? assignees.error} />
       <TextField
         size="small"
@@ -96,10 +96,11 @@ export function StepEditor({ step, areaId, number, disabled, onSave, onUp, onDow
             Speichern
           </Button>
         )}
-        <IconButton aria-label={`Teilschritt ${number} nach oben`} disabled={disabled || !onUp} onClick={onUp}>
+        {/* Disabled while saving, the arrows would lose the focus. */}
+        <IconButton aria-label={`Teilschritt ${number} nach oben`} disabled={!onUp} aria-disabled={disabled} onClick={disabled ? undefined : onUp}>
           <ArrowUpwardIcon />
         </IconButton>
-        <IconButton aria-label={`Teilschritt ${number} nach unten`} disabled={disabled || !onDown} onClick={onDown}>
+        <IconButton aria-label={`Teilschritt ${number} nach unten`} disabled={!onDown} aria-disabled={disabled} onClick={disabled ? undefined : onDown}>
           <ArrowDownwardIcon />
         </IconButton>
         <IconButton aria-label={`Teilschritt ${number} entfernen`} disabled={disabled} onClick={onDelete}>

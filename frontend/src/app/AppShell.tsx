@@ -24,6 +24,7 @@ import { useState } from "react";
 
 import { hasErrorCode } from "../api/errors";
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
+import { TaskWindow } from "../appfunctions/tasks/TaskWindow";
 import { AccountChangedDialog } from "../features/auth/AccountChangedDialog";
 import { useMe } from "../features/auth/session";
 import { useOwnPicture } from "../features/profile/useOwnPicture";
@@ -128,6 +129,7 @@ export function AppShell() {
           <Outlet />
         </Container>
       </Box>
+      {!hideNav && <TaskWindow />}
       <AccountChangedDialog />
     </Box>
   );

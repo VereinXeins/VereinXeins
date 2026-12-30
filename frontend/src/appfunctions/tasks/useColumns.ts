@@ -30,7 +30,8 @@ export function useColumns() {
   const tenantId = space?.tenantId ?? "";
   // Every card asks for them, but they hardly ever change.
   const query = useQuery({ ...listTaskColumnsOptions({ path: { tenantId } }), enabled: !!tenantId, staleTime: 60_000, select: toColumns });
-  return { ...(dataWhileAllowed(query) ?? standard), canChange: !!space?.canManageLabels, isLoading: query.isLoading, error: query.error };
+  // Only the first time. Another try after an error must not take away what is on the screen, with texts being written in it.
+  return { ...(dataWhileAllowed(query) ?? standard), canChange: !!space?.canManageLabels, isLoading: query.isLoading && !query.isFetched, error: query.error };
 }
 
 /** For people who canChange. */

@@ -8,6 +8,7 @@ import Typography from "@mui/material/Typography";
 import { Link } from "@tanstack/react-router";
 
 import type { Task } from "../../api/gen";
+import { cardLink } from "./cardLink";
 import { DueDate } from "./DueDate";
 import { LabelChips } from "./LabelChips";
 import { inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
@@ -25,12 +26,12 @@ export function TaskList({ tasks }: { tasks: Task[] }) {
 }
 
 export function TaskRow({ task: t, note }: { task: Task; note?: string }) {
-  const { isPrivate, taskPath } = useTaskSpace();
+  const { tenantId = "", isPrivate } = useTaskSpace();
   return (
     <ListItem disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
       <ListItemButton
         component={Link}
-        to={taskPath(t.id)}
+        {...cardLink(tenantId, t.id)}
         sx={{ display: "block", px: 2.5, py: 2, borderLeft: 4, borderColor: isOverdue(t) ? "secondary.main" : "transparent" }}
       >
         <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5 }}>

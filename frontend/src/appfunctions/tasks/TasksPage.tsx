@@ -107,7 +107,7 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
 }
 
 function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas: Area[] }) {
-  const { tenantId = "", isPrivate, canCreate, taskPath } = useTaskSpace();
+  const { tenantId = "", isPrivate, canCreate } = useTaskSpace();
   const { move, isPending, error, dialog } = useMoveTask();
   // Finishing a task ends the own steps in it, but the card should not vanish right after it was moved.
   const [movedOwn, setMovedOwn] = useState<string[]>([]);
@@ -139,7 +139,7 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
         column: t.status,
         pending,
         onMove: t.canEdit && !pending ? (to, after) => onMove(to, { after }) : undefined,
-        card: <TaskCard task={t} to={taskPath(t.id)} pending={pending} solo={isPrivate} onMove={t.canEdit ? (to) => onMove(to) : undefined} sort={sort} />,
+        card: <TaskCard task={t} tenantId={tenantId} pending={pending} solo={isPrivate} onMove={t.canEdit ? (to) => onMove(to) : undefined} sort={sort} />,
       },
     ];
   });

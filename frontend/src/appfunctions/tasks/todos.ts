@@ -1,6 +1,6 @@
 import type { MyTask, TaskPriority } from "../../api/gen";
 import { byDueDate, type Todo } from "../../shared/todo";
-import { myTaskPath } from "./access";
+import { cardLink } from "./cardLink";
 import { isClosed } from "./labels";
 
 export const priorityRank: Record<TaskPriority, number> = { very_important: 0, important: 1, normal: 2 };
@@ -20,7 +20,7 @@ export function taskTodos(tasks: MyTask[], showClub: boolean, today: string): { 
     const chase = onHold && !!t.nextDue && t.nextDue <= today;
     (onHold && !chase ? waiting : now).push({
       key: t.id,
-      to: myTaskPath(t),
+      to: cardLink(t.tenant.id, t.id),
       title: t.title,
       dueDate: t.nextDue,
       isPrivate: t.private,

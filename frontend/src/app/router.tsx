@@ -32,9 +32,9 @@ import { EditSurveyPage, NewSurveyPage } from "../appfunctions/surveys/SurveyEdi
 import { SurveyPage } from "../appfunctions/surveys/SurveyPage";
 import { SurveysPage } from "../appfunctions/surveys/SurveysPage";
 import { canSeeTasks } from "../appfunctions/tasks/access";
+import { cardKey } from "../appfunctions/tasks/cardLink";
 import { parseTaskFilters } from "../appfunctions/tasks/filters";
-import { PrivatePage, PrivateTaskPage } from "../appfunctions/tasks/PrivatePage";
-import { TaskPage } from "../appfunctions/tasks/TaskPage";
+import { PrivatePage } from "../appfunctions/tasks/PrivatePage";
 import { TasksPage } from "../appfunctions/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
 import { can } from "../shared/permissions";
@@ -50,7 +50,11 @@ import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet });
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+  // The card whose window is open, on whatever page.
+  validateSearch: ({ karte }: Record<string, unknown>): { karte?: string } => ({ karte: typeof karte === "string" ? karte : undefined }),
+});
 
 const setupRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -164,11 +168,8 @@ const routeTree = rootRoute.addChildren([
     createRoute({
       getParentRoute: () => authedRoute,
       path: "/privat/$taskId",
-      component: PrivateTaskPage,
-      beforeLoad: ({ context }) => {
-        if (!context.me.privateTenantId) {
-          throw redirect({ to: "/privat" });
-        }
+      beforeLoad: ({ context: { me }, params }) => {
+        throw redirect({ to: "/privat", search: { karte: me.privateTenantId && cardKey(me.privateTenantId, params.taskId) } });
       },
     }),
     createRoute({ getParentRoute: () => authedRoute, path: "/profil", component: ProfilePage }),
@@ -200,7 +201,13 @@ const routeTree = rootRoute.addChildren([
           throw redirect({ to: "/vereine/$tenantId/aufgaben", params, search: parseTaskFilters({ ...search, ansicht: "liste" }) });
         },
       }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
+      createRoute({
+        getParentRoute: () => tenantRoute,
+        path: "/aufgaben/$taskId",
+        beforeLoad: ({ params: { tenantId, taskId } }) => {
+          throw redirect({ to: "/vereine/$tenantId/aufgaben", params: { tenantId }, search: { karte: cardKey(tenantId, taskId) } });
+        },
+      }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
@@ -226,14 +233,21 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  return createRouter({
+  let closesCard = false;
+  const router = createRouter({
     routeTree,
     history,
     context: { queryClient },
     defaultPreload: "intent",
-    scrollRestoration: true,
+    // The page behind the window of a card has not moved. Restoring would put it to the top if it was scrolled before the router began to watch.
+    scrollRestoration: () => !closesCard,
     defaultErrorComponent: RouteError,
   });
+  router.subscribe("onBeforeLoad", ({ fromLocation: from, toLocation: to }) => {
+    const karte = (search: { karte?: string }) => search.karte;
+    closesCard = from?.pathname === to.pathname && !!karte(from.search) && !karte(to.search);
+  });
+  return router;
 }
 
 declare module "@tanstack/react-router" {

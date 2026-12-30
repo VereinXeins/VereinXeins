@@ -1,7 +1,9 @@
+import type { LinkTarget } from "./linkTarget";
+
 // Something the person has to do, wherever it comes from. Each source translates its own data.
 export type Todo = {
   key: string;
-  to: string;
+  to: LinkTarget;
   title: string;
   dueDate?: string;
   notes: string[];

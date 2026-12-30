@@ -13,11 +13,12 @@ import { flushSync } from "react-dom";
 import { daysLeft, monthOf, shiftMonth, weeksOfMonth } from "./calendarDay";
 import { formatLongDate } from "./format";
 import { LinkRow } from "./LinkRow";
+import type { LinkTarget } from "./linkTarget";
 import { PrivateIcon } from "./PrivateIcon";
 import { ShortList } from "./ShortList";
 import { useToday } from "./useToday";
 
-export type CalendarEntry = { key: string; day: string; title: string; text: string; to: string; isPrivate?: boolean };
+export type CalendarEntry = { key: string; day: string; title: string; text: string; to: LinkTarget; isPrivate?: boolean };
 
 const upcomingShown = 4;
 const weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];

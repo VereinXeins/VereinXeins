@@ -170,7 +170,7 @@ describe("columns", () => {
       expect(full).toHaveTextContent(text);
     }
     expect((await card("Leer")).textContent).toBe("LeerNiemand zuständig");
-    expect(screen.getByRole("link", { name: "Voll" })).toHaveAttribute("href", "/vereine/t1/aufgaben/Voll");
+    expect(screen.getByRole("link", { name: "Voll" })).toHaveAttribute("href", "/vereine/t1/aufgaben?karte=t1.Voll");
   });
 
   it("shortens due dates for the eyes and spells them out for screen readers", async () => {

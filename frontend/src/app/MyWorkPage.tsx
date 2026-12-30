@@ -16,7 +16,7 @@ import { useRef, useState } from "react";
 import { dataWhileAllowed } from "../api/errors";
 import type { MyProcessStep, MyTask, TaskLabelRef, TaskPriority, Tenant } from "../api/gen";
 import { listAreasOptions, listMyProcessStepsOptions, listMyTasksOptions } from "../api/gen/@tanstack/react-query.gen";
-import { canCreateTasks, canSeeTasks, taskPath } from "../appfunctions/tasks/access";
+import { canCreateTasks, canSeeTasks } from "../appfunctions/tasks/access";
 import { Board, type BoardItem } from "../appfunctions/tasks/Board";
 import { isColumn, type Column } from "../appfunctions/tasks/columns";
 import { FilterFrame, FilterSelect, FinishedNote, LabelSelect } from "../appfunctions/tasks/FilterBar";
@@ -94,7 +94,6 @@ function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, 
       if (!column) {
         return [];
       }
-      const to = taskPath(t);
       const pending = isPending(t.id);
       const onMove = !onlySteps && t.task.canEdit ? (next: MyTask["status"]) => move(t.task, t.tenant.id, next) : undefined;
       const own = t.role === "responsible" ? [] : t.ownSteps;
@@ -112,7 +111,7 @@ function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, 
           card: (
             <TaskCard
               task={task}
-              to={to}
+              tenantId={t.tenant.id}
               club={showClub ? t.tenant.name : undefined}
               pending={pending}
               onMove={onMove}
@@ -123,7 +122,7 @@ function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, 
                 </>
               }
             >
-              {own.length > 0 && ticks.boxes(t, own, to, true)}
+              {own.length > 0 && ticks.boxes(t, own, true)}
             </TaskCard>
           ),
         },

@@ -23,13 +23,14 @@ import { formatDate, formatShortDay } from "../../shared/format";
 import { screenReaderOnly } from "../../shared/screenReaderOnly";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { isUnassigned } from "./access";
+import { cardLink } from "./cardLink";
 import { LabelChips } from "./LabelChips";
 import { dueLabel, inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
 import { useColumns } from "./useColumns";
 
 type Props = {
   task: Task;
-  to: string;
+  tenantId: string;
   /** While a move is being saved. */
   pending?: boolean;
   /** Names nobody, because only one person sees the task. */
@@ -46,7 +47,7 @@ type Props = {
   children?: ReactNode;
 };
 
-export function TaskCard({ task: t, to, pending = false, solo = false, onMove, sort, club, badges, children }: Props) {
+export function TaskCard({ task: t, tenantId, pending = false, solo = false, onMove, sort, club, badges, children }: Props) {
   const link = useRef<HTMLAnchorElement>(null);
   const closed = isClosed(t.status);
   // The avatars name the people, so only the office or what is missing has to be written out.
@@ -68,7 +69,7 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove, s
         <Typography
           component={Link}
           ref={link}
-          to={to}
+          {...cardLink(tenantId, t.id)}
           // The card is dragged, not the address of the link.
           draggable={false}
           variant="body2"

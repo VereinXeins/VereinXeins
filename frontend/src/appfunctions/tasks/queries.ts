@@ -83,7 +83,7 @@ export function useTaskUpdates() {
   };
 }
 
-export function useCreateTask({ onSuccess, onError }: { onSuccess?: (created: TaskDetail) => unknown; onError?: () => unknown } = {}) {
+export function useCreateTask({ onSuccess, onError }: { onSuccess?: (created: TaskDetail & { tenantId: string }) => unknown; onError?: () => unknown } = {}) {
   const { ensure } = useTaskSpace();
   const updates = useTaskUpdates();
   return mutationOptions({
@@ -92,7 +92,7 @@ export function useCreateTask({ onSuccess, onError }: { onSuccess?: (created: Ta
       const { data } = await createTask({ path: { tenantId }, body, throwOnError: true });
       // Not awaited, so that the next title can be typed at once.
       void updates.onSuccess(data, { path: { tenantId } });
-      return data;
+      return { ...data, tenantId };
     },
     onSuccess,
     onError,
