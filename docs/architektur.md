@@ -150,7 +150,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `appfunctions/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Prozesse | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
-| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/task-labels`, `…/task-labels/{id}`, `…/task-labels/{id}/merge`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/task-labels`, `…/task-labels/{id}`, `…/task-labels/{id}/merge`, `…/task-columns`, `…/task-columns/{status}`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Privater Raum, Seite „Privat“ | `/api/private-space`, dazu die Endpunkte von Aufgaben | `privatespace`, `appfunctions/tasks` | `tenants`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `areas`, `tenant_app_functions`, `tasks.*` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `appfunctions/surveys`, `tenantfunctions` | `surveys.*`, `tenant_app_functions`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
@@ -510,6 +510,8 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Beim Wechsel des Bereichs darf kein offener Teilschritt an einem Amt eines anderen Bereichs hängen, sonst wird der Wechsel abgelehnt. Bei Personen ohne Zugang zum neuen Bereich fällt der Schritt an die Zuständigen der Aufgabe.
 - Ein Amt, auf das eine Aufgabe oder ein Teilschritt verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
 - Labels gehören dem Verein, Namen sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig. `labelIds` beim Anlegen und Ändern einer Aufgabe ersetzt alle Labels; fehlt es, bleiben sie. Zusammenführen und Löschen erhöhen die `version` jeder betroffenen Aufgabe und protokollieren nur deren Anzahl. Damit sich das nicht mit dem Speichern einer Aufgabe verklemmt, sperren alle zuerst die Labels und dann die Aufgaben. In der Oberfläche steht der Labelfilter als `label` in der Adresse (eine Kennung oder eine Liste, alle müssen zutreffen); unbekannte Kennungen werden übergangen.
+- Die Reihenfolge der Karten steht in `tasks.tasks.position` und gilt für alle. `…/tasks?order=position` sortiert danach, sonst (`due`) nach Frist; die Zahl selbst verlässt den Server nicht. Neue Aufgaben kommen ans Ende (Vorgabewert der Spalte: die Uhrzeit, darum auch mit der vorherigen Version). `place` an `…/status` legt die Karte oben ab oder direkt unter `after`; ist `after` keine lesbare Karte der Zielspalte, ans Ende. Ohne `place` kommt eine Karte mit neuem Status nach oben. Zwischen zwei Karten liegt das exakte Mittel (`numeric`), neu nummeriert wird nie; eine Sperre je Verein verhindert, dass zwei Karten in dieselbe Lücke geraten. Bleiben Status und „Wartet auf“ gleich, wird nur umsortiert: ohne Prüfen und Erhöhen der `version`, mit dem Protokolleintrag `task.reordered`.
+- Spalten lassen sich je Verein umbenennen und in ihrer Reihenfolge verschieben (`tasks.columns`, eine Zeile erst ab der ersten Änderung; ohne Name oder Stelle gilt der Standard). Die Reihenfolge ändert nichts an der Bedeutung des Status. `…/task-columns` liefert immer alle fünf; `version` 0 steht für nie geändert. Neu geordnet wird mit allen fünf und ihren `version`, unter derselben Sperre wie das Umbenennen.
 - `/api/my-tasks` liefert je Aufgabe einen Eintrag für die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist, die es vertritt oder in denen es offene Teilschritte hat, selbst oder über ein Amt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `role` ist die stärkste zutreffende Rolle (`responsible`, `deputy`, `step`). `ownSteps` enthält die offenen Schritte, für die das Konto selbst zuständig ist, und für Verantwortliche und Vertretung auch Schritte mit Frist, für die sonst niemand zuständig ist. `nextDue` ist die früheste Frist aus `ownSteps` und, außer bei `step`, der Aufgabe; danach und nach Priorität ist sortiert. `dueFrom` und `dueTo` grenzen auf `nextDue` ein, dann entfallen Einträge ohne. `closedSince` nimmt, auch bei `…/tasks`, die seit diesem Tag (deutsche Zeit) erledigten und verworfenen dazu, ohne Schritte. Die Einzelfelder neben `task` bleiben für Browserfenster, die beim Deployment noch offen sind.
 - Board, Karte und Dialoge der Aufgaben kennen den Verein nicht aus der Adresse, sondern aus `TaskSpace` (`appfunctions/tasks/space.ts`), den `app/TenantOutlet.tsx` für alle Seiten eines Vereins bereitstellt, unter `/privat` dagegen `PrivatePage.tsx`. Der private Raum entsteht dort erst, wenn `ensure()` vor der ersten Aufgabe oder dem ersten Label aufgerufen wird. `useMoveTask` bekommt den Verein je Aufgabe übergeben und kann deshalb Aufgaben verschiedener Vereine verschieben.
 - „Nur meine“ auf Board und Liste zeigt die Aufgaben, die auch `/api/my-tasks` nennt, abgeglichen über die Kennung. Wer zuständig ist, entscheidet damit auch hier nur das Backend; Aufgaben in deaktivierten Bereichen fehlen.
@@ -793,6 +795,7 @@ erDiagram
         text waiting_what "nur bei waiting, optional"
         bigint created_by FK
         timestamptz closed_at "nur bei done und discarded"
+        numeric position "Reihenfolge der Karte in ihrer Spalte"
         bigint version
         timestamptz created_at
     }
@@ -814,6 +817,13 @@ erDiagram
         text name "eindeutig je Verein, ohne Groß und Klein"
         bigint version
         timestamptz created_at
+    }
+    columns {
+        uuid tenant_id PK, FK
+        text status PK "idea | open | in_progress | waiting | done"
+        text name "leer: Standardname"
+        integer position "leer: Standardreihenfolge"
+        bigint version
     }
     task_labels {
         uuid tenant_id FK
@@ -933,6 +943,7 @@ erDiagram
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
 | `tasks.labels` | Labels eines Vereins für Aufgaben. Werden gelöscht |
 | `tasks.task_labels` | Welche Aufgabe welche Labels trägt |
+| `tasks.columns` | Eigene Namen und Reihenfolge eines Vereins für die Spalten des Boards |
 | `processes.runs` | Durchgang eines Prozesses. Wird abgeschlossen oder abgebrochen statt gelöscht |
 | `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
 | `user_areas` | Welche Bereiche einem Konto zugeordnet sind. Dort gelten `tasks.read` und `tasks.create`, und dort sind Ämter ohne `areas.manage` sichtbar |

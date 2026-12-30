@@ -23,7 +23,7 @@ Der Katalog steht im Code, jedes Fachpaket meldet seine Rechte an ([architektur.
 | `tasks.read` Aufgaben lesen | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
 | `tasks.create` Aufgaben anlegen | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
 | `tasks.manage` Alle Aufgaben verwalten | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstandschaft |
-| `tasks.labels` Labels pflegen | Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, im ganzen Verein | Vorstandschaft |
+| `tasks.labels` Labels pflegen | Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, Spalten des Boards umbenennen und verschieben, im ganzen Verein | Vorstandschaft |
 | `surveys.create` Umfragen anlegen | Umfragen für dieses Ressort anlegen und starten | alle zehn |
 
 Ohne Recht können alle Mitglieder eines Vereins: das eigene Profil, die Übersicht, Kanäle und Ressorts lesen, zugeordnete aktive Bereiche und deren Ämter lesen.
@@ -102,6 +102,7 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
 - Labels gehören dem Verein. Wer eine Aufgabe bearbeiten darf, setzt und entfernt sie; pflegen darf sie nur, wer `tasks.labels` hat. Das Recht öffnet keine Aufgaben: Man sieht die Labels mit der Anzahl ihrer Aufgaben. Zusammenführen und Löschen wirken auch in Bereichen, die man nicht sieht; genannt wird nur die Anzahl.
+- Karten verschieben darf, wer die Aufgabe bearbeiten darf; die Reihenfolge gilt für alle. Spalten benennt um und ordnet, wer `tasks.labels` hat, im privaten Raum der Eigentümer.
 
 ### Prozesse
 
@@ -175,6 +176,9 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Labels lesen | `tasks.read`, `tasks.manage` oder `tasks.labels`; die Anzahl der Aufgaben je Label nur mit `tasks.labels` | – | – |
 | Labels anlegen, umbenennen, zusammenführen, löschen | `tasks.labels` | – | – |
 | Labels einer Aufgabe setzen | wie Aufgaben bearbeiten | – | – |
+| Karten verschieben und umsortieren | wie Aufgaben bearbeiten | – | – |
+| Namen und Reihenfolge der Spalten lesen | `tasks.read` oder `tasks.manage` | – | – |
+| Spalten umbenennen und verschieben | `tasks.labels` | – | – |
 | Eigene Aufgaben über alle Vereine (`/api/my-tasks`; offene, mit `closedSince` auch abgeschlossene) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
 | Privaten Raum anlegen (`/api/private-space`), eigene private Aufgaben (`/api/my-tasks` mit `includePrivate`) | Mitglied | nur Betreiber | – |
 | Aufgaben und Labels im privaten Raum | gehört zu keinem Verein: nur der Eigentümer | – | – |

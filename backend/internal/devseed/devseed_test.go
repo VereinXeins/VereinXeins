@@ -76,7 +76,7 @@ func TestRun(t *testing.T) {
 				got.answered++
 			}
 		}
-		all, err := tasks.NewService(pool).List(ctx, principal, true, nil)
+		all, err := tasks.NewService(pool).List(ctx, principal, true, nil, false)
 		if err != nil {
 			t.Fatal(err)
 		}

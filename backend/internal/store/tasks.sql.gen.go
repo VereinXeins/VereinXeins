@@ -150,7 +150,7 @@ func (q *Queries) CountTaskComments(ctx context.Context, arg CountTaskCommentsPa
 const createTask = `-- name: CreateTask :one
 INSERT INTO tasks.tasks (id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, created_by, status)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at
+RETURNING id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at, position
 `
 
 type CreateTaskParams struct {
@@ -202,6 +202,7 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (TasksTa
 		&i.ClosedAt,
 		&i.Version,
 		&i.CreatedAt,
+		&i.Position,
 	)
 	return i, err
 }
@@ -250,7 +251,7 @@ func (q *Queries) DeleteTaskStep(ctx context.Context, arg DeleteTaskStepParams) 
 }
 
 const getTask = `-- name: GetTask :one
-SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at, position FROM tasks.tasks WHERE tenant_id = $1 AND id = $2
 `
 
 type GetTaskParams struct {
@@ -279,6 +280,7 @@ func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (TasksTask, er
 		&i.ClosedAt,
 		&i.Version,
 		&i.CreatedAt,
+		&i.Position,
 	)
 	return i, err
 }
@@ -342,6 +344,42 @@ func (q *Queries) ListLabelsOfTasks(ctx context.Context, arg ListLabelsOfTasksPa
 	for rows.Next() {
 		var i ListLabelsOfTasksRow
 		if err := rows.Scan(&i.TaskID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTaskColumns = `-- name: ListTaskColumns :many
+SELECT status, name, position, version FROM tasks.columns WHERE tenant_id = $1
+`
+
+type ListTaskColumnsRow struct {
+	Status   string
+	Name     *string
+	Position *int32
+	Version  int64
+}
+
+func (q *Queries) ListTaskColumns(ctx context.Context, tenantID uuid.UUID) ([]ListTaskColumnsRow, error) {
+	rows, err := q.db.Query(ctx, listTaskColumns, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTaskColumnsRow
+	for rows.Next() {
+		var i ListTaskColumnsRow
+		if err := rows.Scan(
+			&i.Status,
+			&i.Name,
+			&i.Position,
+			&i.Version,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -475,10 +513,11 @@ func (q *Queries) ListTaskSteps(ctx context.Context, arg ListTaskStepsParams) ([
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks
+SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at, position FROM tasks.tasks
 WHERE tenant_id = $1 AND area_id = ANY($2::bigint[])
   AND ($3::boolean OR closed_at IS NULL OR closed_at >= ($4::date)::timestamp AT TIME ZONE 'Europe/Berlin')
-ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id
+ORDER BY CASE WHEN $5::boolean THEN ARRAY[position] END, CASE WHEN $5::boolean THEN id END,
+  due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id
 `
 
 type ListTasksParams struct {
@@ -486,6 +525,7 @@ type ListTasksParams struct {
 	AreaIds       []int64
 	IncludeClosed bool
 	ClosedSince   *time.Time
+	ByPosition    bool
 }
 
 func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]TasksTask, error) {
@@ -494,6 +534,7 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]TasksTa
 		arg.AreaIds,
 		arg.IncludeClosed,
 		arg.ClosedSince,
+		arg.ByPosition,
 	)
 	if err != nil {
 		return nil, err
@@ -520,6 +561,7 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]TasksTa
 			&i.ClosedAt,
 			&i.Version,
 			&i.CreatedAt,
+			&i.Position,
 		); err != nil {
 			return nil, err
 		}
@@ -549,7 +591,7 @@ func (q *Queries) LockLabelledTasks(ctx context.Context, arg LockLabelledTasksPa
 }
 
 const lockTask = `-- name: LockTask :one
-SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at, position FROM tasks.tasks WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type LockTaskParams struct {
@@ -578,6 +620,7 @@ func (q *Queries) LockTask(ctx context.Context, arg LockTaskParams) (TasksTask, 
 		&i.ClosedAt,
 		&i.Version,
 		&i.CreatedAt,
+		&i.Position,
 	)
 	return i, err
 }
@@ -618,6 +661,17 @@ func (q *Queries) LockTaskLabels(ctx context.Context, arg LockTaskLabelsParams) 
 	return items, nil
 }
 
+const lockTaskOrder = `-- name: LockTaskOrder :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 727102))
+`
+
+// Held until the end of the transaction, so that two cards cannot be placed into the same gap at once
+// and two changes of the columns cannot mix.
+func (q *Queries) LockTaskOrder(ctx context.Context, tenantID string) error {
+	_, err := q.db.Exec(ctx, lockTaskOrder, tenantID)
+	return err
+}
+
 const orderTaskSteps = `-- name: OrderTaskSteps :exec
 UPDATE tasks.steps SET position = array_position($1::uuid[], id)
 WHERE tenant_id = $2 AND task_id = $3
@@ -632,6 +686,59 @@ type OrderTaskStepsParams struct {
 func (q *Queries) OrderTaskSteps(ctx context.Context, arg OrderTaskStepsParams) error {
 	_, err := q.db.Exec(ctx, orderTaskSteps, arg.StepIds, arg.TenantID, arg.TaskID)
 	return err
+}
+
+const placeTask = `-- name: PlaceTask :execrows
+UPDATE tasks.tasks t
+SET position = CASE
+    WHEN COALESCE(a.position, z.position) IS NULL THEN COALESCE(hi.position - 1, extract(epoch FROM clock_timestamp()))
+    ELSE (COALESCE(a.position, z.position) + COALESCE(hi.position, extract(epoch FROM clock_timestamp()))) * 0.5
+END
+FROM tasks.tasks m
+LEFT JOIN tasks.tasks a ON a.tenant_id = m.tenant_id AND a.id = $4 AND a.status = $5 AND a.id <> m.id
+    AND a.area_id = ANY($6::bigint[])
+LEFT JOIN LATERAL (
+    SELECT e.id, e.position FROM tasks.tasks e
+    WHERE e.tenant_id = m.tenant_id AND e.status = $5 AND e.id <> m.id
+      AND $4::uuid IS NOT NULL AND a.id IS NULL
+    ORDER BY e.position DESC, e.id DESC LIMIT 1
+) z ON true
+LEFT JOIN LATERAL (
+    SELECT n.id, n.position FROM tasks.tasks n
+    WHERE n.tenant_id = m.tenant_id AND n.status = $5 AND n.id <> m.id
+      AND ($4::uuid IS NULL OR (n.position, n.id) > (a.position, a.id))
+    ORDER BY n.position, n.id LIMIT 1
+) hi ON true
+WHERE t.tenant_id = $1 AND t.id = $2 AND m.tenant_id = t.tenant_id AND m.id = t.id
+  AND ($3::boolean OR NOT (
+    COALESCE((t.position, t.id) > (COALESCE(a.position, z.position), COALESCE(a.id, z.id)), true)
+    AND COALESCE((t.position, t.id) < (hi.position, hi.id), true)))
+`
+
+type PlaceTaskParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Moved    bool
+	AfterID  *uuid.UUID
+	Status   string
+	AreaIds  []int64
+}
+
+// Puts the task between lo and hi of its column: on top without after_id, else below that card, or at the end
+// if it is not a readable card of the column. Nothing changes if the task already is there, unless it just moved in.
+func (q *Queries) PlaceTask(ctx context.Context, arg PlaceTaskParams) (int64, error) {
+	result, err := q.db.Exec(ctx, placeTask,
+		arg.TenantID,
+		arg.ID,
+		arg.Moved,
+		arg.AfterID,
+		arg.Status,
+		arg.AreaIds,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeTaskLabel = `-- name: RemoveTaskLabel :exec
@@ -660,6 +767,38 @@ type RenameTaskLabelParams struct {
 
 func (q *Queries) RenameTaskLabel(ctx context.Context, arg RenameTaskLabelParams) error {
 	_, err := q.db.Exec(ctx, renameTaskLabel, arg.TenantID, arg.ID, arg.Name)
+	return err
+}
+
+const saveTaskColumnName = `-- name: SaveTaskColumnName :exec
+INSERT INTO tasks.columns (tenant_id, status, name) VALUES ($1, $2, $3)
+ON CONFLICT (tenant_id, status) DO UPDATE SET name = excluded.name, version = columns.version + 1
+`
+
+type SaveTaskColumnNameParams struct {
+	TenantID uuid.UUID
+	Status   string
+	Name     *string
+}
+
+func (q *Queries) SaveTaskColumnName(ctx context.Context, arg SaveTaskColumnNameParams) error {
+	_, err := q.db.Exec(ctx, saveTaskColumnName, arg.TenantID, arg.Status, arg.Name)
+	return err
+}
+
+const saveTaskColumnPosition = `-- name: SaveTaskColumnPosition :exec
+INSERT INTO tasks.columns (tenant_id, status, position) VALUES ($1, $2, $3)
+ON CONFLICT (tenant_id, status) DO UPDATE SET position = excluded.position, version = columns.version + 1
+`
+
+type SaveTaskColumnPositionParams struct {
+	TenantID uuid.UUID
+	Status   string
+	Position *int32
+}
+
+func (q *Queries) SaveTaskColumnPosition(ctx context.Context, arg SaveTaskColumnPositionParams) error {
+	_, err := q.db.Exec(ctx, saveTaskColumnPosition, arg.TenantID, arg.Status, arg.Position)
 	return err
 }
 

@@ -119,7 +119,7 @@ func (s *Service) UpdateStep(ctx context.Context, p access.Principal, id, stepID
 			return err
 		}
 		if done && !wasDone && before.Status == string(Open) {
-			return setStatus(ctx, q, p, before, InProgress, nil, nil)
+			return setStatus(ctx, q, p, before, InProgress, nil, nil, nil)
 		}
 		return nil
 	})

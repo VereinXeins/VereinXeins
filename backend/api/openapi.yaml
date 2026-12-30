@@ -987,9 +987,13 @@ paths:
           in: query
           description: Also return tasks that were done or discarded on this day or later.
           schema: { type: string, format: date }
+        - name: order
+          in: query
+          description: due sorts by due date, those without one last. position is the order of the cards on the board, the first one on top of its status.
+          schema: { $ref: "#/components/schemas/TaskOrder" }
       responses:
         "200":
-          description: Tasks by due date, those without one last.
+          description: Tasks in the requested order.
           content:
             application/json:
               schema:
@@ -1125,6 +1129,68 @@ paths:
               schema: { $ref: "#/components/schemas/TaskLabel" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/task-columns:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listTaskColumns
+      x-access: { permissions: [tasks.read, tasks.manage] }
+      tags: [tasks]
+      description: The five columns of the board, as the tenant has named and ordered them.
+      responses:
+        "200":
+          description: All columns in the order of the board.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TaskColumn" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: orderTaskColumns
+      x-access: { permissions: [tasks.labels] }
+      tags: [tasks]
+      description: Orders the columns for the whole tenant. Takes all five, each once, with the versions the order is based on. An unchanged order does nothing, otherwise the version of every column rises.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskColumnOrderInput" }
+      responses:
+        "200":
+          description: All columns in the new order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TaskColumn" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/task-columns/{status}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - name: status
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/TaskColumnStatus" }
+    put:
+      operationId: updateTaskColumn
+      x-access: { permissions: [tasks.labels] }
+      tags: [tasks]
+      description: Renames a column for the whole tenant. What the status means stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskColumnInput" }
+      responses:
+        "200":
+          description: Renamed column.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskColumn" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/tasks/{taskId}:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1167,7 +1233,7 @@ paths:
       operationId: updateTaskStatus
       x-access: { permissions: [tasks.read, tasks.manage] }
       tags: [tasks]
-      description: For admins and for whoever is responsible, deputises or created the task.
+      description: For admins and for whoever is responsible, deputises or created the task. Also places the card on the board. A request that changes neither the status nor what the task waits for only reorders; it neither checks nor raises the version.
       requestBody:
         required: true
         content:
@@ -3035,6 +3101,51 @@ components:
       type: string
       enum: [idea, open, in_progress, waiting, done, discarded]
       description: idea is not planned yet. waiting means that somebody else owes something first.
+    TaskOrder:
+      type: string
+      enum: [due, position]
+      default: due
+    TaskColumnStatus:
+      type: string
+      enum: [idea, open, in_progress, waiting, done]
+    TaskColumn:
+      type: object
+      required: [status, version]
+      properties:
+        status: { $ref: "#/components/schemas/TaskColumnStatus" }
+        name: { type: string, description: Missing for the standard name. }
+        version: { type: integer, format: int64, description: 0 for a column that was never changed. }
+    TaskColumnInput:
+      type: object
+      required: [name, version]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40 }
+        version: { $ref: "#/components/schemas/TaskColumnVersion" }
+    TaskColumnVersion:
+      type: integer
+      format: int64
+      minimum: 0
+      description: 0 for a column that was never changed.
+    TaskColumnOrderInput:
+      type: object
+      required: [columns]
+      properties:
+        columns:
+          type: array
+          description: The columns in their new order.
+          minItems: 5
+          maxItems: 5
+          items:
+            type: object
+            required: [status, version]
+            properties:
+              status: { $ref: "#/components/schemas/TaskColumnStatus" }
+              version: { $ref: "#/components/schemas/TaskColumnVersion" }
+    TaskPlace:
+      type: object
+      description: Where the card goes in the column of the status. Without after on top.
+      properties:
+        after: { type: string, format: uuid, description: The card goes right below this one. If it is not a card of that column the caller can read, the card goes to the end. }
     NewTaskStatus:
       type: string
       enum: [idea, open, in_progress]
@@ -3207,6 +3318,9 @@ components:
         status: { $ref: "#/components/schemas/TaskStatus" }
         waitingFor: { type: string, maxLength: 200, description: Required for waiting. Ignored otherwise. }
         waitingWhat: { type: string, maxLength: 1000, description: Ignored unless waiting. }
+        place:
+          allOf: [{ $ref: "#/components/schemas/TaskPlace" }]
+          description: Left out, a new status puts the card on top of its column and the same status leaves it where it is.
     TaskStepAssignment:
       type: object
       description: Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are. The private space only takes the due date.

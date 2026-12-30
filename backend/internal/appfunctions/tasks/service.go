@@ -118,7 +118,8 @@ func require(p access.Principal, permissions ...string) error {
 	return access.Require(p, permissions...)
 }
 
-func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool, closedSince *time.Time) ([]Task, error) {
+// List returns the tasks by due date or, with byPosition, in the order of the cards.
+func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool, closedSince *time.Time, byPosition bool) ([]Task, error) {
 	if err := require(p, PermRead, PermManage); err != nil {
 		return nil, err
 	}
@@ -129,7 +130,7 @@ func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bo
 			return err
 		}
 		rows, err := q.ListTasks(ctx, store.ListTasksParams{
-			TenantID: p.TenantID, AreaIds: dir.areaIDs(), IncludeClosed: includeClosed, ClosedSince: closedSince,
+			TenantID: p.TenantID, AreaIds: dir.areaIDs(), IncludeClosed: includeClosed, ClosedSince: closedSince, ByPosition: byPosition,
 		})
 		if err != nil {
 			return fmt.Errorf("list tasks: %w", err)
@@ -302,7 +303,12 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 type StatusInput struct {
 	Status                  Status
 	WaitingFor, WaitingWhat string
+	// Place nil puts a card with a new status on top and leaves the others where they are.
+	Place *Place
 }
+
+// Place is a spot in the column of a status: on top, or below the card After.
+type Place struct{ After *uuid.UUID }
 
 func (s *Service) SetStatus(ctx context.Context, p access.Principal, id uuid.UUID, version int64, in StatusInput) (Detail, error) {
 	return s.change(ctx, p, id, func(q *store.Queries, before Task) error {
@@ -314,12 +320,20 @@ func (s *Service) SetStatus(ctx context.Context, p access.Principal, id uuid.UUI
 			}
 		}
 		if before.Status == string(in.Status) && equal(before.WaitingFor, waitingFor) && equal(before.WaitingWhat, waitingWhat) {
-			return nil
+			// Reordering leaves the version alone, so it never gets in the way of edits.
+			if in.Place == nil {
+				return nil
+			}
+			moved, err := placeCard(ctx, q, p, before.ID, in.Status, *in.Place, false)
+			if err != nil || !moved {
+				return err
+			}
+			return record(ctx, q, p, before.TasksTask, "task.reordered", "Aufgabe umsortiert", nil)
 		}
 		if err := apperr.CheckVersion(before.Version, version); err != nil {
 			return err
 		}
-		return setStatus(ctx, q, p, before, in.Status, waitingFor, waitingWhat)
+		return setStatus(ctx, q, p, before, in.Status, waitingFor, waitingWhat, in.Place)
 	})
 }
 
@@ -386,7 +400,7 @@ func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, 
 	return out, err
 }
 
-func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before Task, to Status, waitingFor, waitingWhat *string) error {
+func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before Task, to Status, waitingFor, waitingWhat *string, at *Place) error {
 	var closedAt *time.Time
 	if to.closed() {
 		now := time.Now()
@@ -397,7 +411,37 @@ func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before
 	}); err != nil {
 		return fmt.Errorf("set status: %w", err)
 	}
+	entered := before.Status != string(to)
+	if at == nil && entered {
+		at = &Place{}
+	}
+	if at != nil {
+		if _, err := placeCard(ctx, q, p, before.ID, to, *at, entered); err != nil {
+			return err
+		}
+	}
 	return record(ctx, q, p, before.TasksTask, "task.status_changed", "Status einer Aufgabe geändert", map[string]any{"before": before.Status, "after": to})
+}
+
+// placeCard reports whether the card moved. entered says that the card is new in the column.
+func placeCard(ctx context.Context, q *store.Queries, p access.Principal, id uuid.UUID, status Status, at Place, entered bool) (bool, error) {
+	if !entered && equal(at.After, &id) {
+		return false, nil
+	}
+	dir, err := loadDirectory(ctx, q, p)
+	if err != nil {
+		return false, err
+	}
+	if err := q.LockTaskOrder(ctx, p.TenantID.String()); err != nil {
+		return false, fmt.Errorf("lock order: %w", err)
+	}
+	n, err := q.PlaceTask(ctx, store.PlaceTaskParams{
+		TenantID: p.TenantID, ID: id, Status: string(status), AfterID: at.After, AreaIds: dir.areaIDs(), Moved: entered,
+	})
+	if err != nil {
+		return false, fmt.Errorf("place task: %w", err)
+	}
+	return n > 0, nil
 }
 
 // checkReferences leaves alone what an edit does not touch, so a task stays editable after someone has lost access.

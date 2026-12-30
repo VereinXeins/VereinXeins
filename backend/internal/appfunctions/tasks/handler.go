@@ -52,7 +52,8 @@ func (h *Handler) ListTasks(ctx context.Context, req api.ListTasksRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.svc.List(ctx, p, req.Params.IncludeClosed != nil && *req.Params.IncludeClosed, dayFromAPI(req.Params.ClosedSince))
+	list, err := h.svc.List(ctx, p, req.Params.IncludeClosed != nil && *req.Params.IncludeClosed, dayFromAPI(req.Params.ClosedSince),
+		req.Params.Order != nil && *req.Params.Order == api.Position)
 	if err != nil {
 		return nil, err
 	}
@@ -125,6 +126,9 @@ func (h *Handler) UpdateTaskStatus(ctx context.Context, req api.UpdateTaskStatus
 		return nil, err
 	}
 	in := StatusInput{Status: Status(req.Body.Status)}
+	if req.Body.Place != nil {
+		in.Place = &Place{After: req.Body.Place.After}
+	}
 	if req.Body.WaitingFor != nil {
 		in.WaitingFor = *req.Body.WaitingFor
 	}
@@ -260,6 +264,58 @@ func (h *Handler) DeleteTaskLabel(ctx context.Context, req api.DeleteTaskLabelRe
 		return nil, err
 	}
 	return api.DeleteTaskLabel204Response{}, nil
+}
+
+func (h *Handler) ListTaskColumns(ctx context.Context, req api.ListTaskColumnsRequestObject) (api.ListTaskColumnsResponseObject, error) {
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.Columns(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListTaskColumns200JSONResponse(columnsToAPI(list)), nil
+}
+
+func (h *Handler) OrderTaskColumns(ctx context.Context, req api.OrderTaskColumnsRequestObject) (api.OrderTaskColumnsResponseObject, error) {
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	order := make([]ColumnVersion, 0, len(req.Body.Columns))
+	for _, c := range req.Body.Columns {
+		order = append(order, ColumnVersion{Status: Status(c.Status), Version: c.Version})
+	}
+	list, err := h.svc.OrderColumns(ctx, p, order)
+	if err != nil {
+		return nil, err
+	}
+	return api.OrderTaskColumns200JSONResponse(columnsToAPI(list)), nil
+}
+
+func (h *Handler) UpdateTaskColumn(ctx context.Context, req api.UpdateTaskColumnRequestObject) (api.UpdateTaskColumnResponseObject, error) {
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	c, err := h.svc.RenameColumn(ctx, p, Status(req.Status), req.Body.Version, req.Body.Name)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateTaskColumn200JSONResponse(columnToAPI(c)), nil
+}
+
+func columnToAPI(c Column) api.TaskColumn {
+	return api.TaskColumn{Status: api.TaskColumnStatus(c.Status), Name: c.Name, Version: c.Version}
+}
+
+func columnsToAPI(list []Column) []api.TaskColumn {
+	out := make([]api.TaskColumn, 0, len(list))
+	for _, c := range list {
+		out = append(out, columnToAPI(c))
+	}
+	return out
 }
 
 func labelToAPI(p access.Principal, l Label) api.TaskLabel {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Area struct {
@@ -206,6 +207,7 @@ type TasksTask struct {
 	ClosedAt      *time.Time
 	Version       int64
 	CreatedAt     time.Time
+	Position      pgtype.Numeric
 }
 
 type Tenant struct {

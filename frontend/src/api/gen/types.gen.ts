@@ -1179,6 +1179,70 @@ export type TaskTitle = string;
  */
 export type TaskStatus = 'idea' | 'open' | 'in_progress' | 'waiting' | 'done' | 'discarded';
 
+export type TaskOrder = 'due' | 'position';
+
+export type TaskColumnStatus = 'idea' | 'open' | 'in_progress' | 'waiting' | 'done';
+
+export type TaskColumn = {
+    status: TaskColumnStatus;
+    /**
+     * Missing for the standard name.
+     */
+    name?: string;
+    /**
+     * 0 for a column that was never changed.
+     */
+    version: number;
+};
+
+export type TaskColumnInput = {
+    name: string;
+    version: TaskColumnVersion;
+};
+
+/**
+ * 0 for a column that was never changed.
+ */
+export type TaskColumnVersion = number;
+
+export type TaskColumnOrderInput = {
+    /**
+     * The columns in their new order.
+     */
+    columns: [
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        }
+    ];
+};
+
+/**
+ * Where the card goes in the column of the status. Without after on top.
+ */
+export type TaskPlace = {
+    /**
+     * The card goes right below this one. If it is not a card of that column the caller can read
+     */
+    after?: string;
+};
+
 export type NewTaskStatus = 'idea' | 'open' | 'in_progress';
 
 export type TaskPriority = 'normal' | 'important' | 'very_important';
@@ -1385,6 +1449,10 @@ export type UpdateTaskStatusRequest = {
      * Ignored unless waiting.
      */
     waitingWhat?: string;
+    /**
+     * Left out, a new status puts the card on top of its column and the same status leaves it where it is.
+     */
+    place?: TaskPlace;
 };
 
 /**
@@ -3011,6 +3079,10 @@ export type ListTasksData = {
          * Also return tasks that were done or discarded on this day or later.
          */
         closedSince?: string;
+        /**
+         * due sorts by due date, those without one last. position is the order of the cards on the board, the first one on top of its status.
+         */
+        order?: TaskOrder;
     };
     url: '/api/tenants/{tenantId}/tasks';
 };
@@ -3026,7 +3098,7 @@ export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
 
 export type ListTasksResponses = {
     /**
-     * Tasks by due date, those without one last.
+     * Tasks in the requested order.
      */
     200: Array<Task>;
 };
@@ -3226,6 +3298,88 @@ export type MergeTaskLabelResponses = {
 };
 
 export type MergeTaskLabelResponse = MergeTaskLabelResponses[keyof MergeTaskLabelResponses];
+
+export type ListTaskColumnsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-columns';
+};
+
+export type ListTaskColumnsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskColumnsError = ListTaskColumnsErrors[keyof ListTaskColumnsErrors];
+
+export type ListTaskColumnsResponses = {
+    /**
+     * All columns in the order of the board.
+     */
+    200: Array<TaskColumn>;
+};
+
+export type ListTaskColumnsResponse = ListTaskColumnsResponses[keyof ListTaskColumnsResponses];
+
+export type OrderTaskColumnsData = {
+    body: TaskColumnOrderInput;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-columns';
+};
+
+export type OrderTaskColumnsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type OrderTaskColumnsError = OrderTaskColumnsErrors[keyof OrderTaskColumnsErrors];
+
+export type OrderTaskColumnsResponses = {
+    /**
+     * All columns in the new order.
+     */
+    200: Array<TaskColumn>;
+};
+
+export type OrderTaskColumnsResponse = OrderTaskColumnsResponses[keyof OrderTaskColumnsResponses];
+
+export type UpdateTaskColumnData = {
+    body: TaskColumnInput;
+    path: {
+        tenantId: string;
+        status: TaskColumnStatus;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-columns/{status}';
+};
+
+export type UpdateTaskColumnErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskColumnError = UpdateTaskColumnErrors[keyof UpdateTaskColumnErrors];
+
+export type UpdateTaskColumnResponses = {
+    /**
+     * Renamed column.
+     */
+    200: TaskColumn;
+};
+
+export type UpdateTaskColumnResponse = UpdateTaskColumnResponses[keyof UpdateTaskColumnResponses];
 
 export type GetTaskData = {
     body?: never;

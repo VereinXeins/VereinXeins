@@ -30,7 +30,7 @@ var Permissions = []access.Permission{
 	},
 	{
 		Key: PermLabels, Name: "Labels pflegen", Group: "Aufgaben", AppFunction: Manifest.Key,
-		Description: "Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, im ganzen Verein.",
+		Description: "Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, Spalten des Boards umbenennen und verschieben, im ganzen Verein.",
 		Standard:    []access.Department{access.DepartmentBoard},
 	},
 }

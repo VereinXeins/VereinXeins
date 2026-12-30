@@ -2,7 +2,8 @@
 SELECT * FROM tasks.tasks
 WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[])
   AND (@include_closed::boolean OR closed_at IS NULL OR closed_at >= (sqlc.narg('closed_since')::date)::timestamp AT TIME ZONE 'Europe/Berlin')
-ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
+ORDER BY CASE WHEN sqlc.arg('by_position')::boolean THEN ARRAY[position] END, CASE WHEN sqlc.arg('by_position')::boolean THEN id END,
+  due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
 
 -- name: GetTask :one
 SELECT * FROM tasks.tasks WHERE tenant_id = $1 AND id = $2;
@@ -115,3 +116,47 @@ DELETE FROM tasks.task_labels WHERE tenant_id = $1 AND task_id = $2;
 
 -- name: AddLabelsToTask :exec
 INSERT INTO tasks.task_labels (tenant_id, task_id, label_id) SELECT @tenant_id, @task_id, unnest(@label_ids::uuid[]);
+
+-- Held until the end of the transaction, so that two cards cannot be placed into the same gap at once
+-- and two changes of the columns cannot mix.
+-- name: LockTaskOrder :exec
+SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg('tenant_id')::text, 727102));
+
+-- Puts the task between lo and hi of its column: on top without after_id, else below that card, or at the end
+-- if it is not a readable card of the column. Nothing changes if the task already is there, unless it just moved in.
+-- name: PlaceTask :execrows
+UPDATE tasks.tasks t
+SET position = CASE
+    WHEN COALESCE(a.position, z.position) IS NULL THEN COALESCE(hi.position - 1, extract(epoch FROM clock_timestamp()))
+    ELSE (COALESCE(a.position, z.position) + COALESCE(hi.position, extract(epoch FROM clock_timestamp()))) * 0.5
+END
+FROM tasks.tasks m
+LEFT JOIN tasks.tasks a ON a.tenant_id = m.tenant_id AND a.id = sqlc.narg('after_id') AND a.status = sqlc.arg('status') AND a.id <> m.id
+    AND a.area_id = ANY(sqlc.arg('area_ids')::bigint[])
+LEFT JOIN LATERAL (
+    SELECT e.id, e.position FROM tasks.tasks e
+    WHERE e.tenant_id = m.tenant_id AND e.status = sqlc.arg('status') AND e.id <> m.id
+      AND sqlc.narg('after_id')::uuid IS NOT NULL AND a.id IS NULL
+    ORDER BY e.position DESC, e.id DESC LIMIT 1
+) z ON true
+LEFT JOIN LATERAL (
+    SELECT n.id, n.position FROM tasks.tasks n
+    WHERE n.tenant_id = m.tenant_id AND n.status = sqlc.arg('status') AND n.id <> m.id
+      AND (sqlc.narg('after_id')::uuid IS NULL OR (n.position, n.id) > (a.position, a.id))
+    ORDER BY n.position, n.id LIMIT 1
+) hi ON true
+WHERE t.tenant_id = sqlc.arg('tenant_id') AND t.id = sqlc.arg('id') AND m.tenant_id = t.tenant_id AND m.id = t.id
+  AND (sqlc.arg('moved')::boolean OR NOT (
+    COALESCE((t.position, t.id) > (COALESCE(a.position, z.position), COALESCE(a.id, z.id)), true)
+    AND COALESCE((t.position, t.id) < (hi.position, hi.id), true)));
+
+-- name: ListTaskColumns :many
+SELECT status, name, position, version FROM tasks.columns WHERE tenant_id = $1;
+
+-- name: SaveTaskColumnName :exec
+INSERT INTO tasks.columns (tenant_id, status, name) VALUES ($1, $2, $3)
+ON CONFLICT (tenant_id, status) DO UPDATE SET name = excluded.name, version = columns.version + 1;
+
+-- name: SaveTaskColumnPosition :exec
+INSERT INTO tasks.columns (tenant_id, status, position) VALUES ($1, $2, $3)
+ON CONFLICT (tenant_id, status) DO UPDATE SET position = excluded.position, version = columns.version + 1;
