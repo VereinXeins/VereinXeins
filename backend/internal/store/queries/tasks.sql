@@ -57,3 +57,57 @@ SELECT * FROM tasks.comments WHERE tenant_id = $1 AND task_id = $2 ORDER BY crea
 
 -- name: AddTaskComment :exec
 INSERT INTO tasks.comments (id, tenant_id, task_id, author_id, text) VALUES ($1, $2, $3, $4, $5);
+
+-- name: ListTaskLabels :many
+SELECT l.id, l.version, l.name, count(t.task_id) AS tasks
+FROM tasks.labels l
+LEFT JOIN tasks.task_labels t ON t.tenant_id = l.tenant_id AND t.label_id = l.id
+WHERE l.tenant_id = @tenant_id AND (sqlc.narg('id')::uuid IS NULL OR l.id = sqlc.narg('id'))
+GROUP BY l.id
+ORDER BY lower(l.name), l.id;
+
+-- name: CreateTaskLabel :exec
+INSERT INTO tasks.labels (id, tenant_id, name) VALUES ($1, $2, $3);
+
+-- name: RenameTaskLabel :exec
+UPDATE tasks.labels SET name = $3, version = version + 1 WHERE tenant_id = $1 AND id = $2;
+
+-- Whoever sets or removes labels locks them before any task, so that the two cannot deadlock.
+-- name: LockTaskLabels :many
+SELECT * FROM tasks.labels WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) ORDER BY id FOR UPDATE;
+
+-- name: ShareTaskLabels :many
+SELECT id FROM tasks.labels WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]) ORDER BY id FOR KEY SHARE;
+
+-- name: LockLabelledTasks :many
+SELECT t.id FROM tasks.tasks t
+WHERE t.tenant_id = @tenant_id
+  AND EXISTS (SELECT 1 FROM tasks.task_labels l WHERE l.tenant_id = t.tenant_id AND l.task_id = t.id AND l.label_id = @label_id)
+ORDER BY t.id FOR NO KEY UPDATE;
+
+-- name: TouchTasks :exec
+UPDATE tasks.tasks SET version = version + 1 WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
+
+-- name: CopyTaskLabel :exec
+INSERT INTO tasks.task_labels (tenant_id, task_id, label_id)
+SELECT l.tenant_id, l.task_id, @into_id::uuid FROM tasks.task_labels l WHERE l.tenant_id = @tenant_id AND l.label_id = @label_id
+ON CONFLICT DO NOTHING;
+
+-- name: RemoveTaskLabel :exec
+DELETE FROM tasks.task_labels WHERE tenant_id = $1 AND label_id = $2;
+
+-- name: DeleteTaskLabel :exec
+DELETE FROM tasks.labels WHERE tenant_id = $1 AND id = $2;
+
+-- name: ListLabelsOfTasks :many
+SELECT t.task_id, l.id, l.name
+FROM tasks.task_labels t
+JOIN tasks.labels l ON l.tenant_id = t.tenant_id AND l.id = t.label_id
+WHERE t.tenant_id = @tenant_id AND t.task_id = ANY(@task_ids::uuid[])
+ORDER BY lower(l.name), l.id;
+
+-- name: ClearLabelsOfTask :exec
+DELETE FROM tasks.task_labels WHERE tenant_id = $1 AND task_id = $2;
+
+-- name: AddLabelsToTask :exec
+INSERT INTO tasks.task_labels (tenant_id, task_id, label_id) SELECT @tenant_id, @task_id, unnest(@label_ids::uuid[]);

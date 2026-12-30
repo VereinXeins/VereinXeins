@@ -150,7 +150,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `appfunctions/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Prozesse | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
-| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/task-labels`, `…/task-labels/{id}`, `…/task-labels/{id}/merge`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `appfunctions/surveys`, `tenantfunctions` | `surveys.*`, `tenant_app_functions`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
@@ -502,6 +502,7 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Ein Teilschritt kann ein Amt oder eine Person und eine Frist haben (`assignment`; fehlt es in einer Anfrage, bleibt alles, wie es ist). Für die Zuständigen gilt `inCharge` wie bei der Aufgabe. Hat weder Inhaber noch Vertretung Zugang oder ist niemand eingetragen, fällt der Schritt an die Zuständigen der Aufgabe; die API nennt trotzdem, was eingetragen ist. Erledigte und verworfene Aufgaben nennen auch beim Schritt nur das Amt. `canCheck` sagt, ob das Konto den Haken setzen oder entfernen darf.
 - Beim Wechsel des Bereichs darf kein offener Teilschritt an einem Amt eines anderen Bereichs hängen, sonst wird der Wechsel abgelehnt. Bei Personen ohne Zugang zum neuen Bereich fällt der Schritt an die Zuständigen der Aufgabe.
 - Ein Amt, auf das eine Aufgabe oder ein Teilschritt verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
+- Labels gehören dem Verein, Namen sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig. `labelIds` beim Anlegen und Ändern einer Aufgabe ersetzt alle Labels; fehlt es, bleiben sie. Zusammenführen und Löschen erhöhen die `version` jeder betroffenen Aufgabe und protokollieren nur deren Anzahl. Damit sich das nicht mit dem Speichern einer Aufgabe verklemmt, sperren alle zuerst die Labels und dann die Aufgaben.
 - `/api/my-tasks` liefert je Aufgabe einen Eintrag für die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist, die es vertritt oder in denen es offene Teilschritte hat, selbst oder über ein Amt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `role` ist die stärkste zutreffende Rolle (`responsible`, `deputy`, `step`). `ownSteps` enthält die offenen Schritte, für die das Konto selbst zuständig ist, und für Verantwortliche und Vertretung auch Schritte mit Frist, für die sonst niemand zuständig ist. `nextDue` ist die früheste Frist aus `ownSteps` und, außer bei `step`, der Aufgabe; danach und nach Priorität ist sortiert. `dueFrom` und `dueTo` grenzen auf `nextDue` ein, dann entfallen Einträge ohne. `closedSince` nimmt, auch bei `…/tasks`, die seit diesem Tag (deutsche Zeit) erledigten und verworfenen dazu, ohne Schritte. Die Einzelfelder neben `task` bleiben für Browserfenster, die beim Deployment noch offen sind.
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
@@ -564,6 +565,8 @@ erDiagram
     memberships |o--o{ tasks : "verantwortet, vertritt, legt an"
     tasks ||--o{ steps : "hat"
     tasks ||--o{ comments : "hat"
+    tasks ||--o{ task_labels : "trägt"
+    labels ||--o{ task_labels : "steht an"
     memberships ||--o{ runs : "verantwortet"
     runs ||--o{ run_steps : "hat"
     memberships |o--o{ run_steps : "übernimmt, schließt ab"
@@ -786,6 +789,18 @@ erDiagram
         timestamptz done_at "leer: offen"
         bigint done_by FK "leer: offen"
     }
+    labels {
+        uuid id PK
+        uuid tenant_id FK
+        text name "eindeutig je Verein, ohne Groß und Klein"
+        bigint version
+        timestamptz created_at
+    }
+    task_labels {
+        uuid tenant_id FK
+        uuid task_id PK, FK
+        uuid label_id PK, FK
+    }
     comments {
         uuid id PK
         uuid tenant_id FK
@@ -897,6 +912,8 @@ erDiagram
 | `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
 | `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge, auf Wunsch mit eigenem Amt oder eigener Person und Frist. Werden gelöscht |
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
+| `tasks.labels` | Labels eines Vereins für Aufgaben. Werden gelöscht |
+| `tasks.task_labels` | Welche Aufgabe welche Labels trägt |
 | `processes.runs` | Durchgang eines Prozesses. Wird abgeschlossen oder abgebrochen statt gelöscht |
 | `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
 | `user_areas` | Welche Bereiche einem Konto zugeordnet sind. Dort gelten `tasks.read` und `tasks.create`, und dort sind Ämter ohne `areas.manage` sichtbar |

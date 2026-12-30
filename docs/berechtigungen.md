@@ -23,6 +23,7 @@ Der Katalog steht im Code, jedes Fachpaket meldet seine Rechte an ([architektur.
 | `tasks.read` Aufgaben lesen | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
 | `tasks.create` Aufgaben anlegen | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
 | `tasks.manage` Alle Aufgaben verwalten | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstandschaft |
+| `tasks.labels` Labels pflegen | Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, im ganzen Verein | Vorstandschaft |
 | `surveys.create` Umfragen anlegen | Umfragen für dieses Ressort anlegen und starten | alle zehn |
 
 Ohne Recht können alle Mitglieder eines Vereins: das eigene Profil, die Übersicht, Kanäle und Ressorts lesen, zugeordnete aktive Bereiche und deren Ämter lesen.
@@ -100,6 +101,7 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 - Verantwortlich sein oder vertreten kann, wer die Aufgabe auch lesen darf: aktiv, dem Bereich zugeordnet mit `tasks.read`, oder mit `tasks.manage`. Ein Amt verschafft diesen Zugang nicht. Wer Aufgaben eines Bereichs lesen oder anlegen darf, sieht die Namen dieser Personen, sonst nichts über deren Konten.
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
+- Labels gehören dem Verein. Wer eine Aufgabe bearbeiten darf, setzt und entfernt sie; pflegen darf sie nur, wer `tasks.labels` hat. Das Recht öffnet keine Aufgaben: Man sieht die Labels mit der Anzahl ihrer Aufgaben. Zusammenführen und Löschen wirken auch in Bereichen, die man nicht sieht; genannt wird nur die Anzahl.
 
 ### Prozesse
 
@@ -158,6 +160,9 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Namen der möglichen Verantwortlichen lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
 | Eigenen Teilschritt abhaken und den eigenen Haken entfernen | `tasks.read` (oder `tasks.manage`), solange die Aufgabe offen ist | – | – |
+| Labels lesen | `tasks.read`, `tasks.manage` oder `tasks.labels`; die Anzahl der Aufgaben je Label nur mit `tasks.labels` | – | – |
+| Labels anlegen, umbenennen, zusammenführen, löschen | `tasks.labels` | – | – |
+| Labels einer Aufgabe setzen | wie Aufgaben bearbeiten | – | – |
 | Eigene Aufgaben über alle Vereine (`/api/my-tasks`; offene, mit `closedSince` auch abgeschlossene) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
 | Umfragen lesen | Mitglied: eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | mit dem Link der Umfrage |

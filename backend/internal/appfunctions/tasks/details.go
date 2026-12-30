@@ -161,10 +161,20 @@ func withSteps(ctx context.Context, q *store.Queries, p access.Principal, dir di
 		commentsOf[c.TaskID] = c.Comments
 	}
 
+	labels, err := q.ListLabelsOfTasks(ctx, store.ListLabelsOfTasksParams{TenantID: p.TenantID, TaskIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list labels: %w", err)
+	}
+	labelsOf := map[uuid.UUID][]store.ListLabelsOfTasksRow{}
+	for _, l := range labels {
+		labelsOf[l.TaskID] = append(labelsOf[l.TaskID], l)
+	}
+
 	out := make([]Task, 0, len(rows))
 	for _, r := range rows {
 		t := dir.task(p, r)
 		t.CommentCount = commentsOf[r.ID]
+		t.Labels = labelsOf[r.ID]
 		for _, s := range stepsOf[r.ID] {
 			t.Steps = append(t.Steps, dir.step(p, t, s))
 		}

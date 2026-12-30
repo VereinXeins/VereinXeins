@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
@@ -109,7 +110,7 @@ func (h *Handler) UpdateTask(ctx context.Context, req api.UpdateTaskRequestObjec
 	b := req.Body
 	d, err := h.svc.Update(ctx, p, req.TaskId, b.Version, inputFromAPI(api.TaskInput{
 		Title: b.Title, Description: b.Description, AreaId: b.AreaId, OfficeId: b.OfficeId,
-		ResponsibleId: b.ResponsibleId, DeputyId: b.DeputyId, DueDate: b.DueDate, Priority: b.Priority,
+		ResponsibleId: b.ResponsibleId, DeputyId: b.DeputyId, DueDate: b.DueDate, Priority: b.Priority, LabelIds: b.LabelIds,
 	}))
 	if err != nil {
 		return nil, err
@@ -197,14 +198,90 @@ func (h *Handler) AddTaskComment(ctx context.Context, req api.AddTaskCommentRequ
 	return api.AddTaskComment201JSONResponse(detailToAPI(d)), nil
 }
 
+func (h *Handler) ListTaskLabels(ctx context.Context, req api.ListTaskLabelsRequestObject) (api.ListTaskLabelsResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.svc.Labels(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListTaskLabels200JSONResponse, 0, len(list))
+	for _, l := range list {
+		out = append(out, labelToAPI(p, l))
+	}
+	return out, nil
+}
+
+func (h *Handler) CreateTaskLabel(ctx context.Context, req api.CreateTaskLabelRequestObject) (api.CreateTaskLabelResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	l, err := h.svc.CreateLabel(ctx, p, req.Body.Name)
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateTaskLabel201JSONResponse(labelToAPI(p, l)), nil
+}
+
+func (h *Handler) UpdateTaskLabel(ctx context.Context, req api.UpdateTaskLabelRequestObject) (api.UpdateTaskLabelResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	l, err := h.svc.RenameLabel(ctx, p, req.LabelId, req.Body.Version, req.Body.Name)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateTaskLabel200JSONResponse(labelToAPI(p, l)), nil
+}
+
+func (h *Handler) MergeTaskLabel(ctx context.Context, req api.MergeTaskLabelRequestObject) (api.MergeTaskLabelResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	l, err := h.svc.MergeLabel(ctx, p, req.LabelId, req.Body.Version, req.Body.IntoId)
+	if err != nil {
+		return nil, err
+	}
+	return api.MergeTaskLabel200JSONResponse(labelToAPI(p, l)), nil
+}
+
+func (h *Handler) DeleteTaskLabel(ctx context.Context, req api.DeleteTaskLabelRequestObject) (api.DeleteTaskLabelResponseObject, error) {
+	p, err := access.MustPrincipal(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.DeleteLabel(ctx, p, req.LabelId); err != nil {
+		return nil, err
+	}
+	return api.DeleteTaskLabel204Response{}, nil
+}
+
+func labelToAPI(p access.Principal, l Label) api.TaskLabel {
+	out := api.TaskLabel{Id: l.ID, Version: l.Version, Name: l.Name}
+	if p.Has(PermLabels) {
+		out.Tasks = &l.Tasks
+	}
+	return out
+}
+
 func inputFromAPI(b api.TaskInput) Input {
 	var status Status
 	if b.Status != nil {
 		status = Status(*b.Status)
 	}
+	var labels []uuid.UUID
+	if b.LabelIds != nil {
+		labels = *b.LabelIds
+	}
 	return Input{
-		Status: status,
-		Title:  b.Title, Description: b.Description, AreaID: b.AreaId, OfficeID: b.OfficeId,
+		LabelIDs: labels,
+		Status:   status,
+		Title:    b.Title, Description: b.Description, AreaID: b.AreaId, OfficeID: b.OfficeId,
 		ResponsibleID: b.ResponsibleId, DeputyID: b.DeputyId, DueDate: dayFromAPI(b.DueDate), Priority: Priority(b.Priority),
 	}
 }
@@ -216,6 +293,10 @@ func taskToAPI(t Task) api.Task {
 		DueDate: dayToAPI(t.DueDate), Priority: api.TaskPriority(t.Priority), Status: api.TaskStatus(t.Status),
 		WaitingFor: t.WaitingFor, WaitingWhat: t.WaitingWhat, NextStep: next, StepsDone: done, StepsTotal: len(t.Steps),
 		Comments: t.CommentCount, CanEdit: t.CanEdit, OfficeInCharge: t.OfficeInCharge,
+		Labels: make([]api.TaskLabelRef, 0, len(t.Labels)),
+	}
+	for _, l := range t.Labels {
+		out.Labels = append(out.Labels, api.TaskLabelRef{Id: l.ID, Name: l.Name})
 	}
 	out.Office = officeToAPI(t.Office)
 	return out

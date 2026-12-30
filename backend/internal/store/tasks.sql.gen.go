@@ -12,6 +12,21 @@ import (
 	"github.com/google/uuid"
 )
 
+const addLabelsToTask = `-- name: AddLabelsToTask :exec
+INSERT INTO tasks.task_labels (tenant_id, task_id, label_id) SELECT $1, $2, unnest($3::uuid[])
+`
+
+type AddLabelsToTaskParams struct {
+	TenantID uuid.UUID
+	TaskID   uuid.UUID
+	LabelIds []uuid.UUID
+}
+
+func (q *Queries) AddLabelsToTask(ctx context.Context, arg AddLabelsToTaskParams) error {
+	_, err := q.db.Exec(ctx, addLabelsToTask, arg.TenantID, arg.TaskID, arg.LabelIds)
+	return err
+}
+
 const addTaskComment = `-- name: AddTaskComment :exec
 INSERT INTO tasks.comments (id, tenant_id, task_id, author_id, text) VALUES ($1, $2, $3, $4, $5)
 `
@@ -61,6 +76,37 @@ func (q *Queries) AddTaskStep(ctx context.Context, arg AddTaskStepParams) error 
 		arg.ResponsibleID,
 		arg.DueDate,
 	)
+	return err
+}
+
+const clearLabelsOfTask = `-- name: ClearLabelsOfTask :exec
+DELETE FROM tasks.task_labels WHERE tenant_id = $1 AND task_id = $2
+`
+
+type ClearLabelsOfTaskParams struct {
+	TenantID uuid.UUID
+	TaskID   uuid.UUID
+}
+
+func (q *Queries) ClearLabelsOfTask(ctx context.Context, arg ClearLabelsOfTaskParams) error {
+	_, err := q.db.Exec(ctx, clearLabelsOfTask, arg.TenantID, arg.TaskID)
+	return err
+}
+
+const copyTaskLabel = `-- name: CopyTaskLabel :exec
+INSERT INTO tasks.task_labels (tenant_id, task_id, label_id)
+SELECT l.tenant_id, l.task_id, $1::uuid FROM tasks.task_labels l WHERE l.tenant_id = $2 AND l.label_id = $3
+ON CONFLICT DO NOTHING
+`
+
+type CopyTaskLabelParams struct {
+	IntoID   uuid.UUID
+	TenantID uuid.UUID
+	LabelID  uuid.UUID
+}
+
+func (q *Queries) CopyTaskLabel(ctx context.Context, arg CopyTaskLabelParams) error {
+	_, err := q.db.Exec(ctx, copyTaskLabel, arg.IntoID, arg.TenantID, arg.LabelID)
 	return err
 }
 
@@ -160,6 +206,35 @@ func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (TasksTa
 	return i, err
 }
 
+const createTaskLabel = `-- name: CreateTaskLabel :exec
+INSERT INTO tasks.labels (id, tenant_id, name) VALUES ($1, $2, $3)
+`
+
+type CreateTaskLabelParams struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	Name     string
+}
+
+func (q *Queries) CreateTaskLabel(ctx context.Context, arg CreateTaskLabelParams) error {
+	_, err := q.db.Exec(ctx, createTaskLabel, arg.ID, arg.TenantID, arg.Name)
+	return err
+}
+
+const deleteTaskLabel = `-- name: DeleteTaskLabel :exec
+DELETE FROM tasks.labels WHERE tenant_id = $1 AND id = $2
+`
+
+type DeleteTaskLabelParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeleteTaskLabel(ctx context.Context, arg DeleteTaskLabelParams) error {
+	_, err := q.db.Exec(ctx, deleteTaskLabel, arg.TenantID, arg.ID)
+	return err
+}
+
 const deleteTaskStep = `-- name: DeleteTaskStep :exec
 DELETE FROM tasks.steps WHERE tenant_id = $1 AND id = $2
 `
@@ -208,6 +283,45 @@ func (q *Queries) GetTask(ctx context.Context, arg GetTaskParams) (TasksTask, er
 	return i, err
 }
 
+const listLabelsOfTasks = `-- name: ListLabelsOfTasks :many
+SELECT t.task_id, l.id, l.name
+FROM tasks.task_labels t
+JOIN tasks.labels l ON l.tenant_id = t.tenant_id AND l.id = t.label_id
+WHERE t.tenant_id = $1 AND t.task_id = ANY($2::uuid[])
+ORDER BY lower(l.name), l.id
+`
+
+type ListLabelsOfTasksParams struct {
+	TenantID uuid.UUID
+	TaskIds  []uuid.UUID
+}
+
+type ListLabelsOfTasksRow struct {
+	TaskID uuid.UUID
+	ID     uuid.UUID
+	Name   string
+}
+
+func (q *Queries) ListLabelsOfTasks(ctx context.Context, arg ListLabelsOfTasksParams) ([]ListLabelsOfTasksRow, error) {
+	rows, err := q.db.Query(ctx, listLabelsOfTasks, arg.TenantID, arg.TaskIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLabelsOfTasksRow
+	for rows.Next() {
+		var i ListLabelsOfTasksRow
+		if err := rows.Scan(&i.TaskID, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTaskComments = `-- name: ListTaskComments :many
 SELECT id, tenant_id, task_id, author_id, text, created_at FROM tasks.comments WHERE tenant_id = $1 AND task_id = $2 ORDER BY created_at, id
 `
@@ -233,6 +347,52 @@ func (q *Queries) ListTaskComments(ctx context.Context, arg ListTaskCommentsPara
 			&i.AuthorID,
 			&i.Text,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTaskLabels = `-- name: ListTaskLabels :many
+SELECT l.id, l.version, l.name, count(t.task_id) AS tasks
+FROM tasks.labels l
+LEFT JOIN tasks.task_labels t ON t.tenant_id = l.tenant_id AND t.label_id = l.id
+WHERE l.tenant_id = $1 AND ($2::uuid IS NULL OR l.id = $2)
+GROUP BY l.id
+ORDER BY lower(l.name), l.id
+`
+
+type ListTaskLabelsParams struct {
+	TenantID uuid.UUID
+	ID       *uuid.UUID
+}
+
+type ListTaskLabelsRow struct {
+	ID      uuid.UUID
+	Version int64
+	Name    string
+	Tasks   int64
+}
+
+func (q *Queries) ListTaskLabels(ctx context.Context, arg ListTaskLabelsParams) ([]ListTaskLabelsRow, error) {
+	rows, err := q.db.Query(ctx, listTaskLabels, arg.TenantID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTaskLabelsRow
+	for rows.Next() {
+		var i ListTaskLabelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.Name,
+			&i.Tasks,
 		); err != nil {
 			return nil, err
 		}
@@ -341,6 +501,38 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]TasksTa
 	return items, nil
 }
 
+const lockLabelledTasks = `-- name: LockLabelledTasks :many
+SELECT t.id FROM tasks.tasks t
+WHERE t.tenant_id = $1
+  AND EXISTS (SELECT 1 FROM tasks.task_labels l WHERE l.tenant_id = t.tenant_id AND l.task_id = t.id AND l.label_id = $2)
+ORDER BY t.id FOR NO KEY UPDATE
+`
+
+type LockLabelledTasksParams struct {
+	TenantID uuid.UUID
+	LabelID  uuid.UUID
+}
+
+func (q *Queries) LockLabelledTasks(ctx context.Context, arg LockLabelledTasksParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockLabelledTasks, arg.TenantID, arg.LabelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockTask = `-- name: LockTask :one
 SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
@@ -375,6 +567,42 @@ func (q *Queries) LockTask(ctx context.Context, arg LockTaskParams) (TasksTask, 
 	return i, err
 }
 
+const lockTaskLabels = `-- name: LockTaskLabels :many
+SELECT id, tenant_id, name, version, created_at FROM tasks.labels WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE
+`
+
+type LockTaskLabelsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+// Whoever sets or removes labels locks them before any task, so that the two cannot deadlock.
+func (q *Queries) LockTaskLabels(ctx context.Context, arg LockTaskLabelsParams) ([]TasksLabel, error) {
+	rows, err := q.db.Query(ctx, lockTaskLabels, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TasksLabel
+	for rows.Next() {
+		var i TasksLabel
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Name,
+			&i.Version,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const orderTaskSteps = `-- name: OrderTaskSteps :exec
 UPDATE tasks.steps SET position = array_position($1::uuid[], id)
 WHERE tenant_id = $2 AND task_id = $3
@@ -388,6 +616,35 @@ type OrderTaskStepsParams struct {
 
 func (q *Queries) OrderTaskSteps(ctx context.Context, arg OrderTaskStepsParams) error {
 	_, err := q.db.Exec(ctx, orderTaskSteps, arg.StepIds, arg.TenantID, arg.TaskID)
+	return err
+}
+
+const removeTaskLabel = `-- name: RemoveTaskLabel :exec
+DELETE FROM tasks.task_labels WHERE tenant_id = $1 AND label_id = $2
+`
+
+type RemoveTaskLabelParams struct {
+	TenantID uuid.UUID
+	LabelID  uuid.UUID
+}
+
+func (q *Queries) RemoveTaskLabel(ctx context.Context, arg RemoveTaskLabelParams) error {
+	_, err := q.db.Exec(ctx, removeTaskLabel, arg.TenantID, arg.LabelID)
+	return err
+}
+
+const renameTaskLabel = `-- name: RenameTaskLabel :exec
+UPDATE tasks.labels SET name = $3, version = version + 1 WHERE tenant_id = $1 AND id = $2
+`
+
+type RenameTaskLabelParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Name     string
+}
+
+func (q *Queries) RenameTaskLabel(ctx context.Context, arg RenameTaskLabelParams) error {
+	_, err := q.db.Exec(ctx, renameTaskLabel, arg.TenantID, arg.ID, arg.Name)
 	return err
 }
 
@@ -417,6 +674,35 @@ func (q *Queries) SetTaskStatus(ctx context.Context, arg SetTaskStatusParams) er
 	return err
 }
 
+const shareTaskLabels = `-- name: ShareTaskLabels :many
+SELECT id FROM tasks.labels WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR KEY SHARE
+`
+
+type ShareTaskLabelsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) ShareTaskLabels(ctx context.Context, arg ShareTaskLabelsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, shareTaskLabels, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const touchTask = `-- name: TouchTask :exec
 UPDATE tasks.tasks SET version = version + 1 WHERE tenant_id = $1 AND id = $2
 `
@@ -428,6 +714,20 @@ type TouchTaskParams struct {
 
 func (q *Queries) TouchTask(ctx context.Context, arg TouchTaskParams) error {
 	_, err := q.db.Exec(ctx, touchTask, arg.TenantID, arg.ID)
+	return err
+}
+
+const touchTasks = `-- name: TouchTasks :exec
+UPDATE tasks.tasks SET version = version + 1 WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+`
+
+type TouchTasksParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) TouchTasks(ctx context.Context, arg TouchTasksParams) error {
+	_, err := q.db.Exec(ctx, touchTasks, arg.TenantID, arg.Ids)
 	return err
 }
 

@@ -81,6 +81,7 @@ type Task struct {
 	Responsible, Deputy *Person
 	OfficeInCharge      bool
 	Steps               []Step
+	Labels              []store.ListLabelsOfTasksRow
 	CommentCount        int64
 	CanEdit             bool
 }
@@ -193,6 +194,8 @@ type Input struct {
 	Priority           Priority
 	// Status is for creating only and open if left out.
 	Status Status
+	// LabelIDs nil leaves the labels as they are.
+	LabelIDs []uuid.UUID
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Detail, error) {
@@ -203,6 +206,7 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 	if err != nil {
 		return Detail{}, err
 	}
+	in.LabelIDs = uniqueIDs(in.LabelIDs)
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Detail{}, fmt.Errorf("generate id: %w", err)
@@ -212,12 +216,22 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 		if err := checkReferences(ctx, q, p, nil, in); err != nil {
 			return err
 		}
+		labels, err := shareLabels(ctx, q, p, in.LabelIDs)
+		if err != nil {
+			return err
+		}
+		if len(labels) != len(in.LabelIDs) {
+			return errLabelGone
+		}
 		row, err := q.CreateTask(ctx, store.CreateTaskParams{
 			ID: id, TenantID: p.TenantID, AreaID: in.AreaID, OfficeID: in.OfficeID, Title: in.Title, Description: in.Description,
 			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority), CreatedBy: p.ID, Status: string(cmp.Or(in.Status, Open)),
 		})
 		if err != nil {
 			return saveFailed(err)
+		}
+		if err := setLabels(ctx, q, p, row.ID, in.LabelIDs); err != nil {
+			return err
 		}
 		if err := record(ctx, q, p, row, "task.created", "Aufgabe angelegt", nil); err != nil {
 			return err
@@ -229,12 +243,22 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 }
 
 func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, version int64, in Input) (Detail, error) {
+	in.LabelIDs = uniqueIDs(in.LabelIDs)
+	var labels []uuid.UUID
+	lockLabels := func(q *store.Queries) (err error) {
+		labels, err = shareLabels(ctx, q, p, in.LabelIDs)
+		return err
+	}
 	return s.change(ctx, p, id, func(q *store.Queries, before Task) error {
 		in, err := normalize(in)
 		if err != nil {
 			return err
 		}
 		changed := changedFields(before.TasksTask, in)
+		relabel := in.LabelIDs != nil && !sameLabels(before.Labels, in.LabelIDs)
+		if relabel {
+			changed = append(changed, "labelIds")
+		}
 		if len(changed) == 0 {
 			return nil
 		}
@@ -255,10 +279,18 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		}); err != nil {
 			return saveFailed(err)
 		}
+		if relabel {
+			if len(labels) != len(in.LabelIDs) {
+				return errLabelGone
+			}
+			if err := setLabels(ctx, q, p, id, in.LabelIDs); err != nil {
+				return err
+			}
+		}
 		after := before.TasksTask
 		after.AreaID = in.AreaID
 		return record(ctx, q, p, after, "task.updated", "Aufgabe geändert", map[string]any{"changedFields": changed})
-	})
+	}, lockLabels)
 }
 
 type StatusInput struct {
@@ -304,24 +336,30 @@ func (s *Service) AddComment(ctx context.Context, p access.Principal, id uuid.UU
 }
 
 // change is for those who may edit the task.
-func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
+func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error, first ...func(*store.Queries) error) (Detail, error) {
 	return s.locked(ctx, p, id, func(q *store.Queries, before Task) error {
 		if !before.CanEdit {
 			return errNotEditor
 		}
 		return apply(q, before)
-	})
+	}, first...)
 }
 
 var errNotEditor = apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf, bearbeiten. Du kannst sie kommentieren.")
 
 // locked keeps the task in its area until apply is done, so nobody writes to a task that just moved out of reach.
-func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
+// first runs before the task is locked.
+func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error, first ...func(*store.Queries) error) (Detail, error) {
 	if err := require(p, PermRead, PermManage); err != nil {
 		return Detail{}, err
 	}
 	var out Detail
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		for _, f := range first {
+			if err := f(q); err != nil {
+				return err
+			}
+		}
 		row, err := q.LockTask(ctx, store.LockTaskParams{TenantID: p.TenantID, ID: id})
 		if err != nil {
 			return notFound(err)

@@ -11,7 +11,7 @@ import { granted } from "../test-grants";
 const eva = { id: 1, displayName: "Eva", hasAccess: true };
 const area = { id: 1, name: "Jugend", active: true };
 const task = (title: string, change: Partial<Task> = {}): Task => ({
-  id: title, version: 1, title, area, status: "open", priority: "normal", responsible: eva, stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true, officeInCharge: false, ...change,
+  id: title, version: 1, title, area, status: "open", priority: "normal", responsible: eva, stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true, officeInCharge: false, labels: [], ...change,
 });
 const step = (title: string, change: Partial<MyProcessStep> = {}): MyProcessStep => ({
   id: title, tenant: { id: "t1", name: "TTV" }, runId: "r1", runTitle: "Sommerausflug", title, claimed: false, department: "events", ...change,

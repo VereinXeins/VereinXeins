@@ -1226,7 +1226,50 @@ export type Task = {
      * Whether the caller may change the task and its steps.
      */
     canEdit: boolean;
+    /**
+     * By name.
+     */
+    labels: Array<TaskLabelRef>;
 };
+
+export type TaskLabelRef = {
+    id: string;
+    name: string;
+};
+
+export type TaskLabel = {
+    id: string;
+    version: Version;
+    name: string;
+    /**
+     * Open and closed tasks of the tenant with this label. Only for who may manage labels.
+     */
+    tasks?: number;
+};
+
+export type TaskLabelName = string;
+
+export type TaskLabelInput = {
+    name: TaskLabelName;
+};
+
+export type UpdateTaskLabelRequest = {
+    version: Version;
+    name: TaskLabelName;
+};
+
+export type MergeTaskLabelRequest = {
+    /**
+     * Version of the label that goes away.
+     */
+    version: Version;
+    intoId: string;
+};
+
+/**
+ * Labels of the task. Left out, they stay as they are.
+ */
+export type TaskLabelIds = Array<string>;
 
 export type TaskDetail = {
     task: Task;
@@ -1289,6 +1332,7 @@ export type TaskInput = {
      * Left out, the task is open.
      */
     status?: NewTaskStatus;
+    labelIds?: TaskLabelIds;
 };
 
 export type UpdateTaskRequest = {
@@ -1310,6 +1354,7 @@ export type UpdateTaskRequest = {
     deputyId?: number;
     dueDate?: string;
     priority: TaskPriority;
+    labelIds?: TaskLabelIds;
 };
 
 export type UpdateTaskStatusRequest = {
@@ -1487,6 +1532,8 @@ export type AppFunctionKey2 = AppFunctionKey;
 export type SurveyId = string;
 
 export type TaskId = string;
+
+export type TaskLabelId = string;
 
 export type TaskStepId = string;
 
@@ -2991,6 +3038,144 @@ export type ListTaskAssigneesResponses = {
 };
 
 export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
+
+export type ListTaskLabelsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels';
+};
+
+export type ListTaskLabelsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskLabelsError = ListTaskLabelsErrors[keyof ListTaskLabelsErrors];
+
+export type ListTaskLabelsResponses = {
+    /**
+     * Labels by name.
+     */
+    200: Array<TaskLabel>;
+};
+
+export type ListTaskLabelsResponse = ListTaskLabelsResponses[keyof ListTaskLabelsResponses];
+
+export type CreateTaskLabelData = {
+    body: TaskLabelInput;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels';
+};
+
+export type CreateTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateTaskLabelError = CreateTaskLabelErrors[keyof CreateTaskLabelErrors];
+
+export type CreateTaskLabelResponses = {
+    /**
+     * Created label.
+     */
+    201: TaskLabel;
+};
+
+export type CreateTaskLabelResponse = CreateTaskLabelResponses[keyof CreateTaskLabelResponses];
+
+export type DeleteTaskLabelData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        labelId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}';
+};
+
+export type DeleteTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type DeleteTaskLabelError = DeleteTaskLabelErrors[keyof DeleteTaskLabelErrors];
+
+export type DeleteTaskLabelResponses = {
+    /**
+     * Deleted.
+     */
+    204: void;
+};
+
+export type DeleteTaskLabelResponse = DeleteTaskLabelResponses[keyof DeleteTaskLabelResponses];
+
+export type UpdateTaskLabelData = {
+    body: UpdateTaskLabelRequest;
+    path: {
+        tenantId: string;
+        labelId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}';
+};
+
+export type UpdateTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskLabelError = UpdateTaskLabelErrors[keyof UpdateTaskLabelErrors];
+
+export type UpdateTaskLabelResponses = {
+    /**
+     * Renamed label.
+     */
+    200: TaskLabel;
+};
+
+export type UpdateTaskLabelResponse = UpdateTaskLabelResponses[keyof UpdateTaskLabelResponses];
+
+export type MergeTaskLabelData = {
+    body: MergeTaskLabelRequest;
+    path: {
+        tenantId: string;
+        labelId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}/merge';
+};
+
+export type MergeTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type MergeTaskLabelError = MergeTaskLabelErrors[keyof MergeTaskLabelErrors];
+
+export type MergeTaskLabelResponses = {
+    /**
+     * The label that stays.
+     */
+    200: TaskLabel;
+};
+
+export type MergeTaskLabelResponse = MergeTaskLabelResponses[keyof MergeTaskLabelResponses];
 
 export type GetTaskData = {
     body?: never;

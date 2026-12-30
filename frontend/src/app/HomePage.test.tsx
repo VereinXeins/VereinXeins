@@ -14,7 +14,7 @@ const district: Tenant = { ...club, id: "t2", name: "Bezirk Nord", kind: "distri
 
 const task = (title: string, dueDate?: string): MyTask => ({
   id: title, tenant: { id: "t1", name: "TTV" }, area: { id: 1, name: "Jugend", active: true }, title, status: "open", priority: "normal", dueDate, deputy: false, stepsDone: 0, stepsTotal: 0, role: "responsible", ownSteps: [],
-  task: { id: title, version: 1, title, area: { id: 1, name: "Jugend", active: true }, status: "open", priority: "normal", dueDate, officeInCharge: false, stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true },
+  task: { id: title, version: 1, title, area: { id: 1, name: "Jugend", active: true }, status: "open", priority: "normal", dueDate, officeInCharge: false, stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true, labels: [] },
 });
 const step: MyProcessStep = { id: "st1", tenant: { id: "t1", name: "TTV" }, runId: "r1", runTitle: "Sommerausflug", title: "Bus buchen", department: "events", dueDate: "2026-12-27", claimed: false };
 const survey: Survey = {

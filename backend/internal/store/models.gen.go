@@ -167,6 +167,14 @@ type TasksComment struct {
 	CreatedAt time.Time
 }
 
+type TasksLabel struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Version   int64
+	CreatedAt time.Time
+}
+
 type TasksStep struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID

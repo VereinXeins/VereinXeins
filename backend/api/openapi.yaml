@@ -1020,6 +1020,94 @@ paths:
                 items: { $ref: "#/components/schemas/UserRef" }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/tenants/{tenantId}/task-labels:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      operationId: listTaskLabels
+      x-access: { permissions: [tasks.read, tasks.manage, tasks.labels] }
+      tags: [tasks]
+      description: Labels of the tenant. How many tasks carry each is only told to who may manage labels.
+      responses:
+        "200":
+          description: Labels by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/TaskLabel" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createTaskLabel
+      x-access: { permissions: [tasks.labels] }
+      tags: [tasks]
+      description: Names are unique in the tenant without regard to case.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskLabelInput" }
+      responses:
+        "201":
+          description: Created label.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskLabel" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/task-labels/{labelId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/TaskLabelId"
+    put:
+      operationId: updateTaskLabel
+      x-access: { permissions: [tasks.labels] }
+      tags: [tasks]
+      description: Renames the label.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTaskLabelRequest" }
+      responses:
+        "200":
+          description: Renamed label.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskLabel" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteTaskLabel
+      x-access: { permissions: [tasks.labels] }
+      tags: [tasks]
+      description: Takes the label off all tasks, also in areas the caller cannot see.
+      responses:
+        "204":
+          description: Deleted.
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/tenants/{tenantId}/task-labels/{labelId}/merge:
+    parameters:
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/TaskLabelId"
+    post:
+      operationId: mergeTaskLabel
+      x-access: { permissions: [tasks.labels] }
+      tags: [tasks]
+      description: Gives the tasks of the label the other one instead and deletes the label, also in areas the caller cannot see.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MergeTaskLabelRequest" }
+      responses:
+        "200":
+          description: The label that stays.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaskLabel" }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/tenants/{tenantId}/tasks/{taskId}:
     parameters:
       - $ref: "#/components/parameters/TenantId"
@@ -1717,6 +1805,11 @@ components:
       schema: { type: string, format: uuid }
     TaskId:
       name: taskId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    TaskLabelId:
+      name: labelId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -2946,7 +3039,7 @@ components:
         name: { type: string }
     Task:
       type: object
-      required: [id, version, title, area, priority, status, officeInCharge, stepsDone, stepsTotal, comments, canEdit]
+      required: [id, version, title, area, priority, status, officeInCharge, stepsDone, stepsTotal, comments, canEdit, labels]
       properties:
         id: { type: string, format: uuid }
         version: { $ref: "#/components/schemas/Version" }
@@ -2968,6 +3061,52 @@ components:
         stepsTotal: { type: integer }
         comments: { type: integer, format: int64 }
         canEdit: { type: boolean, description: Whether the caller may change the task and its steps. }
+        labels:
+          type: array
+          description: By name.
+          items: { $ref: "#/components/schemas/TaskLabelRef" }
+    TaskLabelRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    TaskLabel:
+      type: object
+      required: [id, version, name]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: "#/components/schemas/Version" }
+        name: { type: string }
+        tasks: { type: integer, format: int64, description: Open and closed tasks of the tenant with this label. Only for who may manage labels. }
+    TaskLabelName:
+      type: string
+      minLength: 1
+      maxLength: 40
+    TaskLabelInput:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/TaskLabelName" }
+    UpdateTaskLabelRequest:
+      type: object
+      required: [version, name]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        name: { $ref: "#/components/schemas/TaskLabelName" }
+    MergeTaskLabelRequest:
+      type: object
+      required: [version, intoId]
+      properties:
+        version:
+          allOf: [{ $ref: "#/components/schemas/Version" }]
+          description: Version of the label that goes away.
+        intoId: { type: string, format: uuid }
+    TaskLabelIds:
+      type: array
+      description: Labels of the task. Left out, they stay as they are.
+      maxItems: 20
+      items: { type: string, format: uuid }
     TaskDetail:
       type: object
       required: [task, description, steps, comments, createdBy, createdAt]
@@ -3021,6 +3160,7 @@ components:
         status:
           allOf: [{ $ref: "#/components/schemas/NewTaskStatus" }]
           description: Left out, the task is open.
+        labelIds: { $ref: "#/components/schemas/TaskLabelIds" }
     UpdateTaskRequest:
       type: object
       required: [version, title, description, areaId, priority]
@@ -3034,6 +3174,7 @@ components:
         deputyId: { type: integer, format: int64, description: A new person needs access to the area and the right to read tasks. }
         dueDate: { type: string, format: date }
         priority: { $ref: "#/components/schemas/TaskPriority" }
+        labelIds: { $ref: "#/components/schemas/TaskLabelIds" }
     UpdateTaskStatusRequest:
       type: object
       required: [version, status]

@@ -5,7 +5,7 @@ import { dueLabel, inChargeLabel, statusLabel } from "./labels";
 
 const task = (change: Partial<Task>): Task => ({
   id: change.title ?? "t", version: 1, title: "Aufgabe", area: { id: 1, name: "Jugend", active: true }, priority: "normal", status: "open",
-  stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true, officeInCharge: false, ...change,
+  stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true, officeInCharge: false, labels: [], ...change,
 });
 const titles = (tasks: Task[]) => tasks.map((t) => t.title);
 
