@@ -13,5 +13,5 @@ export function useEditBase<T extends { version: number }>(item: T | undefined, 
     }
   };
 
-  return { version: (latest ?? item)?.version ?? 0, latest, onError };
+  return { version: (latest ?? item)?.version ?? 0, latest, onError, forget: () => setLatest(undefined) };
 }

@@ -3,22 +3,30 @@ import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
+import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { errorMessage, hasErrorCode } from "../../api/errors";
-import type { DepartmentInfo } from "../../api/gen";
-import { createDepartmentMutation, updateDepartmentMutation } from "../../api/gen/@tanstack/react-query.gen";
+import type { Department, DepartmentInfo, PermissionInfo } from "../../api/gen";
+import { createDepartmentMutation, listPermissionsOptions, updateDepartmentMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { useTenant } from "../auth/session";
+import { PermissionChecklist } from "./PermissionChecklist";
+import { suggestionHint, suggestionLabel, suggestionPermissions, type Suggestion } from "./suggestions";
+import { useDepartments } from "./useDepartments";
 
 export function DepartmentDialog({ department, onClose }: { department?: DepartmentInfo; onClose: () => void }) {
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const [name, setName] = useState(department?.name ?? "");
+  const catalog = useQuery({ ...listPermissionsOptions({ path: { tenantId } }), enabled: !department });
+  const [chosen, setChosen] = useState<string[]>();
+  // Until the admin picks or ticks something, the dialog shows the suggestion new departments start with.
+  const permissions = chosen ?? suggestionPermissions(catalog.data ?? [], "collaboration");
 
   // Names of departments also appear at accounts, surveys and in the own session.
   const onSuccess = async () => {
@@ -35,12 +43,12 @@ export function DepartmentDialog({ department, onClose }: { department?: Departm
     if (department) {
       update.mutate({ path: { tenantId, department: department.key }, body: { version: department.version, name, active: department.active } });
     } else {
-      create.mutate({ path: { tenantId }, body: { name } });
+      create.mutate({ path: { tenantId }, body: { name, permissions } });
     }
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog open onClose={onClose} fullWidth maxWidth={department ? "xs" : "sm"}>
       <form onSubmit={submit} noValidate>
         <DialogHeader
           icon={<BusinessCenterOutlinedIcon />}
@@ -49,7 +57,7 @@ export function DepartmentDialog({ department, onClose }: { department?: Departm
         />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
-            {!nameTaken && <ErrorAlert error={mutation.error} />}
+            {!nameTaken && <ErrorAlert error={mutation.error ?? catalog.error} />}
             <TextField
               label="Name"
               autoFocus
@@ -60,15 +68,51 @@ export function DepartmentDialog({ department, onClose }: { department?: Departm
               onChange={(e) => setName(e.target.value)}
               slotProps={{ htmlInput: { maxLength: 60 } }}
             />
+            {!department && catalog.data && <StartingPermissions catalog={catalog.data} value={permissions} onChange={setChosen} />}
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose}>Abbrechen</Button>
-          <Button type="submit" variant="contained" loading={mutation.isPending} disabled={name.trim() === ""}>
+          <Button type="submit" variant="contained" loading={mutation.isPending} disabled={name.trim() === "" || (!department && !catalog.data)}>
             Speichern
           </Button>
         </DialogActions>
       </form>
     </Dialog>
+  );
+}
+
+function StartingPermissions({ catalog, value, onChange }: { catalog: PermissionInfo[]; value: string[]; onChange: (value: string[]) => void }) {
+  const { id: tenantId } = useTenant();
+  const standard = useDepartments(tenantId).list.filter((d) => d.standard);
+  const [suggestion, setSuggestion] = useState<Suggestion>("collaboration");
+  const [like, setLike] = useState<Department>("");
+
+  const pick = (next: Suggestion, department: Department) => {
+    setSuggestion(next);
+    setLike(department);
+    onChange(suggestionPermissions(catalog, next, department || undefined));
+  };
+
+  return (
+    <>
+      <TextField select label="Rechte zum Start" value={suggestion} helperText={`${suggestionHint[suggestion]} Ein Vorschlag, den ihr unten anpassen könnt.`} onChange={(e) => pick(e.target.value as Suggestion, "")}>
+        {(Object.keys(suggestionLabel) as Suggestion[]).map((s) => (
+          <MenuItem key={s} value={s}>
+            {suggestionLabel[s]}
+          </MenuItem>
+        ))}
+      </TextField>
+      {suggestion === "standard" && (
+        <TextField select label="Standardressort" value={like} onChange={(e) => pick("standard", e.target.value)}>
+          {standard.map((d) => (
+            <MenuItem key={d.key} value={d.key}>
+              {d.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
+      <PermissionChecklist catalog={catalog} value={value} onChange={onChange} />
+    </>
   );
 }

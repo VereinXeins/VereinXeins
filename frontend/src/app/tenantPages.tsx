@@ -62,7 +62,7 @@ export function tenantAdminPages(tenant: Tenant): (TenantPage & { icon: ReactNod
     ...(isAdmin
       ? [
           { path: "konten", label: "Konten", icon: <ManageAccountsOutlinedIcon /> },
-          { path: "ressorts", label: "Ressorts", icon: <BusinessCenterOutlinedIcon /> },
+          { path: "ressorts", label: "Ressorts & Rechte", icon: <BusinessCenterOutlinedIcon /> },
         ]
       : []),
     ...(canSeeChannelsPage(tenant) ? [{ path: channelsPath, label: "Kanäle", icon: <CampaignOutlinedIcon /> }] : []),
