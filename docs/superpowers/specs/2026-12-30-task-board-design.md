@@ -68,9 +68,11 @@ Sommerfest  Halle buchen    Trikots        Zuschuss       Plakat
 + Aufgabe   + Aufgabe       + Aufgabe
 ```
 
-- **Spalten sind der Status und fest (E):** Idee, Offen, In Arbeit, Wartet auf, Erledigt. Eine Karte zu ziehen ändert den Status.
+- **Spalten sind der Status (E):** Idee, Offen, In Arbeit, Wartet auf, Erledigt. Eine Karte zu ziehen ändert den Status. Es kommen keine Spalten dazu und keine fallen weg.
+- **Spalten umbenennen (E, 30.12.2026):** Ein Klick auf den Namen genügt. Der neue Name gilt für alle im Verein und steht überall, wo der Verein seinen Status nennt: Spalte, Reiter, Menü, Liste, Filter und Karte. Die Bedeutung bleibt: Die letzte Spalte schließt Aufgaben ab, „Wartet auf“ fragt nach. Umbenennen darf, wer Labels pflegt; in „Privat“ man selbst. „Meine Vereinsaufgaben“ und die Startseite behalten die Standardnamen, weil dort mehrere Vereine zusammenkommen (A).
 - **Karte:** Titel, zuständiges Amt oder Person, Frist, Priorität, Labels, Fortschritt der Teilschritte. Leeres wird weggelassen, mit einer Ausnahme: „Niemand zuständig“ steht immer da.
-- **Reihenfolge:** nach Frist, dann Priorität, wie heute. Innerhalb einer Spalte lässt sich nicht von Hand sortieren (A).
+- **Reihenfolge frei per Ziehen (E, 30.12.2026):** Karten lassen sich innerhalb einer Spalte und beim Wechsel der Spalte an jede Stelle legen. Die Reihenfolge gilt für alle, die das Board sehen, wie bei Trello. Zu Beginn liegt alles nach Frist und Priorität. Neue Karten kommen ans Ende, über das Menü verschobene an den Anfang der Spalte, damit man sie gleich sieht (A). Im Menü gibt es „Nach oben“ und „Nach unten“ für Handy und Tastatur (A).
+- **Nach Frist sortiert bleiben** die Liste, „Jetzt dran“ und „Meine Vereinsaufgaben“: Dort zählt, was als Nächstes dran ist, und die Karten kommen aus mehreren Boards (A).
 - **Wartet auf:** fragt wie heute nach, auf wen gewartet wird. Bricht man ab, bleibt die Karte, wo sie war.
 - **Erledigt:** zeigt die letzten 30 Tage (A). Älteres findet man in der Liste.
 - **Verworfen** ist keine Spalte, sondern steht im Menü der Karte. In der Liste ist es über den Statusfilter zu finden (A).
@@ -79,6 +81,14 @@ Sommerfest  Halle buchen    Trikots        Zuschuss       Plakat
 - **Verschieben darf,** wer die Aufgabe bearbeiten darf. Bei anderen Karten fehlen Ziehen und Menü.
 
 **Am Handy** steht eine Spalte auf dem Bildschirm, die anderen erreicht man über Reiter mit Anzahl. Statt zu ziehen, wählt man im Menü der Karte „Verschieben nach …“. Dasselbe Menü gibt es am Computer und per Tastatur, Ziehen ist nur die Abkürzung. Eine Drag-and-drop-Bibliothek ist nicht nötig (A).
+
+**Karte öffnen (E, 30.12.2026):** Ein Klick öffnet die Karte als Fenster über der Seite, auf der man gerade ist, am Handy bildschirmfüllend. Alles darin ist sofort bearbeitbar, einen Knopf „Bearbeiten“ gibt es nicht.
+
+- Auswahlfelder, Frist, Labels und Häkchen speichern sofort. Der Titel speichert beim Verlassen des Felds oder mit Enter, die Beschreibung über „Speichern“ (A).
+- Hat jemand anderes inzwischen ein anderes Feld geändert, wird trotzdem gespeichert. Nur bei demselben Feld fragt die App nach (A).
+- Zurück, Escape, das Kreuz und ein Klick daneben schließen das Fenster. Noch nicht gespeicherter Text geht dabei nicht still verloren (A).
+- Der Link auf eine Karte lässt sich weitergeben und öffnet Board und Fenster. Alte Links bleiben gültig.
+- Wer die Aufgabe nicht bearbeiten darf, sieht dasselbe Fenster ohne Eingabefelder und kann kommentieren.
 
 **Aussehen (E, nachgetragen am 30.12.2026):** sehr nah an Trello, mit den Farben von VereinXeins und seiner allgemeinen Gestaltung. Wer Trello kennt, findet sich sofort zurecht. Das gilt auch für „Meine Vereinsaufgaben“ und „Privat“, die Einzelheiten stehen in [gestaltung.md](../../gestaltung.md).
 
