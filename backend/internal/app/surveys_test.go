@@ -423,32 +423,3 @@ func TestParallelStartsCreateOneSetOfParticipants(t *testing.T) {
 		t.Errorf("%d participants, want 1", n)
 	}
 }
-
-func TestPreviousReleaseStillFindsItsModules(t *testing.T) {
-	e := newEnv(t)
-	admin := setupAdmin(t, e)
-	switchSurveys(admin, true)
-	var me api.Me
-	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
-	if old := me.Tenants[0].Modules; old == nil || !slices.Equal(*old, me.Tenants[0].AppFunctions) {
-		t.Fatalf("tabs of the previous release get %v", old)
-	}
-
-	for _, sql := range []string{
-		`INSERT INTO tenant_modules AS tm (tenant_id, module, enabled) VALUES ($1, 'tasks', true)
-		 ON CONFLICT (tenant_id, module) DO UPDATE SET enabled = true WHERE NOT tm.enabled`,
-		`UPDATE tenant_modules SET enabled = false WHERE tenant_id = $1 AND module = 'surveys' AND enabled`,
-	} {
-		if _, err := e.app.Exec(t.Context(), sql, e.tenant); err != nil {
-			t.Fatalf("statement of the previous release: %v", err)
-		}
-	}
-	got := e.strings(`SELECT tm.module FROM tenant_modules tm JOIN tenants t ON t.id = tm.tenant_id
-		WHERE tm.tenant_id = $1 AND tm.enabled AND t.active FOR SHARE`, e.tenant)
-	if !slices.Equal(got, []string{"tasks"}) {
-		t.Fatalf("the previous release sees %v", got)
-	}
-	if now := e.strings(`SELECT app_function FROM tenant_app_functions WHERE tenant_id = $1 AND enabled`, e.tenant); !slices.Equal(now, []string{"tasks"}) {
-		t.Fatalf("this release sees %v", now)
-	}
-}

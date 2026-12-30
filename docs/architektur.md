@@ -870,7 +870,7 @@ erDiagram
 | `tenant_channels` | Welche Kanäle ein Verein nutzt, mit Hinweis. Fehlt die Zeile, ist der Kanal nicht genutzt |
 | `tenant_mailboxes` | Postfach, über das der Verein Mails verschickt. Passwort oder Anmeldung bei Microsoft sind mit `MAIL_KEY` verschlüsselt |
 | `mail_messages` | Mails an Mitglieder und was daraus wurde, je Anlass höchstens eine. „sent“ heißt, dass der Mailserver sie angenommen hat |
-| `tenant_app_functions` | Welche App-Funktionen ein Mandant eingeschaltet hat. Fehlt die Zeile, ist die App-Funktion aus. Die Sicht `tenant_modules` und das Feld `modules` an `Tenant` bleiben eine Version lang für die vorherige stehen |
+| `tenant_app_functions` | Welche App-Funktionen ein Mandant eingeschaltet hat. Fehlt die Zeile, ist die App-Funktion aus |
 | `surveys.surveys` | Umfrage. Nach dem Start unveränderlich bis auf `automatic_reminders`, der Zustand „beendet“ ergibt sich aus der Frist (Kalendertag in `Europe/Berlin`). Das Token des allgemeinen Links steht im Klartext, damit er für Erinnerungen wieder angezeigt werden kann |
 | `surveys.viewers` | Konten, die eine Umfrage zusätzlich zur verantwortlichen Person sehen |
 | `surveys.participants` | Teilnehmerkreis, beim Start festgeschrieben. `token` und `responded_at` sind unbenutzt und entfallen mit einer späteren Migration |

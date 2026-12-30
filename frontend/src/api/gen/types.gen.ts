@@ -182,12 +182,6 @@ export type Tenant = {
      * App functions that are switched on.
      */
     appFunctions: Array<AppFunctionKey>;
-    /**
-     * Same as appFunctions, for tabs that still run the previous release.
-     *
-     * @deprecated
-     */
-    modules?: Array<AppFunctionKey>;
     setup?: TenantSetup;
 };
 
