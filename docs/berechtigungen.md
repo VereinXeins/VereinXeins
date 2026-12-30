@@ -156,7 +156,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Aufgaben anlegen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Namen der möglichen Verantwortlichen lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
-| Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
+| Eigene Aufgaben über alle Vereine (`/api/my-tasks`; offene, mit `closedSince` auch abgeschlossene) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
 | Umfragen lesen | Mitglied: eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen | ein eigenes Ressort mit `surveys.create`, nur für dieses | – | – |

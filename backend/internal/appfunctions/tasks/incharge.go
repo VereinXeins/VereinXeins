@@ -24,7 +24,8 @@ func (d directory) inCharge(officeID, responsibleID, deputyID *int64) inCharge {
 	}
 	if o, ok := d.offices[*officeID]; ok {
 		out.responsible, out.viaOffice = o.HolderID, true
-		if deputyID == nil {
+		// A deputy stored on the task only fills the gap of an office without one.
+		if o.DeputyID != nil {
 			out.deputy = o.DeputyID
 		}
 		if equal(out.responsible, out.deputy) {

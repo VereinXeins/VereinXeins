@@ -39,6 +39,8 @@ func TestTasksFollowTheOffice(t *testing.T) {
 		t.Errorf("the former holder still has %+v", own)
 	}
 	expectOwnTask(t, e.max, api.Responsible)
+	e.zoe.expectError(http.StatusForbidden, "forbidden", "PUT", taskPath(task, "/status"),
+		api.UpdateTaskStatusRequest{Version: task.Task.Version, Status: "done"})
 	if got := getTask(e.admin, task).Task; got.Version != task.Task.Version || got.Responsible == nil || got.Responsible.Id != e.maxID || got.Deputy != nil {
 		t.Errorf("task after the office changed hands: %+v", got)
 	}
@@ -59,6 +61,62 @@ func TestPersonCountsBeforeOffice(t *testing.T) {
 	}
 	if own := myTasks(e.max, ""); len(own) != 1 || own[0].Role != api.Responsible {
 		t.Errorf("the named person has %+v", own)
+	}
+}
+
+func TestOfficeDeputyBeatsStoredDeputy(t *testing.T) {
+	e := newTaskEnv(t)
+	other, user := memberWith(e.admin, "tasks.read")
+	giveAreas(e.admin, user.Id, e.youth.Id)
+	office := createOffice(e.admin, e.youth.Id, api.OfficeInput{Name: "Jugendleitung", HolderId: &e.zoeID, DeputyId: &e.maxID})
+	in := taskInput(e.youth.Id, "Halle buchen")
+	in.OfficeId, in.DeputyId = &office.Id, &user.Id
+	task := createTask(e.admin, in)
+
+	if got := task.Task.Deputy; got == nil || got.Id != e.maxID {
+		t.Errorf("deputy: %+v, want the one of the office", got)
+	}
+	expectOwnTask(t, e.max, api.Deputy)
+	if own := myTasks(other, ""); len(own) != 0 || getTask(other, task).Task.CanEdit {
+		t.Errorf("the stored deputy still counts: %+v", own)
+	}
+}
+
+func TestStoredDeputyCountsWhereTheOfficeHasNone(t *testing.T) {
+	e := newTaskEnv(t)
+	office := createOffice(e.admin, e.youth.Id, api.OfficeInput{Name: "Jugendleitung", HolderId: &e.zoeID})
+	in := taskInput(e.youth.Id, "Halle buchen")
+	in.OfficeId, in.DeputyId = &office.Id, &e.maxID
+	createTask(e.admin, in)
+
+	expectOwnTask(t, e.zoe, api.Responsible)
+	expectOwnTask(t, e.max, api.Deputy)
+}
+
+func TestStoredDeputyWhoHoldsTheOfficeAppearsOnce(t *testing.T) {
+	e := newTaskEnv(t)
+	office := createOffice(e.admin, e.youth.Id, api.OfficeInput{Name: "Jugendleitung", HolderId: &e.zoeID})
+	in := taskInput(e.youth.Id, "Halle buchen")
+	in.OfficeId, in.DeputyId = &office.Id, &e.zoeID
+	task := createTask(e.admin, in)
+
+	if got := task.Task; got.Responsible == nil || got.Responsible.Id != e.zoeID || got.Deputy != nil {
+		t.Errorf("unexpected task: %+v", got)
+	}
+	expectOwnTask(t, e.zoe, api.Responsible)
+}
+
+func TestClosedSinceStartsAtTheGermanDay(t *testing.T) {
+	e := newTaskEnv(t)
+	task := createTask(e.zoe, taskInput(e.youth.Id, "Plakat"))
+	changeTask(e.zoe, "PUT", task, "/status", api.UpdateTaskStatusRequest{Version: task.Task.Version, Status: "done"})
+	if _, err := e.owner.Exec(t.Context(), `UPDATE tasks.tasks SET closed_at = '2026-07-15 00:30 Europe/Berlin' WHERE id = $1`, task.Task.Id); err != nil {
+		t.Fatal(err)
+	}
+	for since, want := range map[string]int{"2026-07-15": 1, "2026-07-16": 0} {
+		if got := taskTitles(e.zoe, "?closedSince="+since); len(got) != want {
+			t.Errorf("closed since %s: %v, want %d", since, got, want)
+		}
 	}
 }
 

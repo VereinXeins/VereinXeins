@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/apperr"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
@@ -79,7 +81,7 @@ func ownTasks(ctx context.Context, q *store.Queries, p access.Principal, opts Mi
 		return nil, fmt.Errorf("list tasks: %w", err)
 	}
 	var own []store.TasksTask
-	var roles []Role
+	roles := map[uuid.UUID]Role{}
 	for _, row := range rows {
 		c := dir.inCharge(row.OfficeID, row.ResponsibleID, row.DeputyID)
 		role := RoleResponsible
@@ -90,7 +92,7 @@ func ownTasks(ctx context.Context, q *store.Queries, p access.Principal, opts Mi
 			role = RoleDeputy
 		}
 		if opts.dueWithin(row.DueDate) {
-			own, roles = append(own, row), append(roles, role)
+			own, roles[row.ID] = append(own, row), role
 		}
 	}
 	list, err := withSteps(ctx, q, p, dir, own)
@@ -98,8 +100,8 @@ func ownTasks(ctx context.Context, q *store.Queries, p access.Principal, opts Mi
 		return nil, err
 	}
 	out := make([]OwnTask, 0, len(list))
-	for i, t := range list {
-		out = append(out, OwnTask{Task: t, Role: roles[i]})
+	for _, t := range list {
+		out = append(out, OwnTask{Task: t, Role: roles[t.ID]})
 	}
 	return out, nil
 }

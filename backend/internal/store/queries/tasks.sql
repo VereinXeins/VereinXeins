@@ -1,7 +1,7 @@
 -- name: ListTasks :many
 SELECT * FROM tasks.tasks
 WHERE tenant_id = @tenant_id AND area_id = ANY(@area_ids::bigint[])
-  AND (@include_closed::boolean OR closed_at IS NULL OR closed_at >= sqlc.narg('closed_since')::date)
+  AND (@include_closed::boolean OR closed_at IS NULL OR closed_at >= (sqlc.narg('closed_since')::date)::timestamp AT TIME ZONE 'Europe/Berlin')
 ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id;
 
 -- name: GetTask :one

@@ -278,7 +278,7 @@ func (q *Queries) ListTaskSteps(ctx context.Context, arg ListTaskStepsParams) ([
 const listTasks = `-- name: ListTasks :many
 SELECT id, tenant_id, area_id, office_id, title, description, responsible_id, deputy_id, due_date, priority, status, waiting_for, waiting_what, created_by, closed_at, version, created_at FROM tasks.tasks
 WHERE tenant_id = $1 AND area_id = ANY($2::bigint[])
-  AND ($3::boolean OR closed_at IS NULL OR closed_at >= $4::date)
+  AND ($3::boolean OR closed_at IS NULL OR closed_at >= ($4::date)::timestamp AT TIME ZONE 'Europe/Berlin')
 ORDER BY due_date NULLS LAST, array_position(ARRAY['very_important', 'important', 'normal'], priority), created_at, id
 `
 
