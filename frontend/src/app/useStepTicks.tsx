@@ -8,8 +8,12 @@ import type { MyTask } from "../api/gen";
 import { updateTaskStepMutation } from "../api/gen/@tanstack/react-query.gen";
 import { DueDate } from "../appfunctions/tasks/DueDate";
 import { useTaskUpdates } from "../appfunctions/tasks/queries";
+import { DueBadge } from "../appfunctions/tasks/TaskCard";
 
 type Step = { id: string; title: string; dueDate?: string };
+
+// On a board card: its small type, and the date under the title of the step.
+const cardSx = { flexDirection: "column", alignItems: "flex-start", gap: 0, "& .MuiFormControlLabel-root": { ml: -1.25 }, "& .MuiFormControlLabel-label": { fontSize: "0.875rem", py: 0.5 }, "& .MuiFormControlLabel-root ~ *": { ml: 3.5, mt: -0.5, mb: 0.5 } };
 
 /**
  * Boxes to tick off own steps in personal lists. When a ticked box is gone, the focus goes to the next one,
@@ -37,9 +41,9 @@ export function useStepTicks(area: () => Element | null | undefined, rest: () =>
     (next ?? scope?.querySelector<HTMLElement>(`a[href="${last.to}"]`) ?? rest())?.focus();
   });
 
-  const boxes = (task: MyTask, steps: Step[], to: string) =>
+  const boxes = (task: MyTask, steps: Step[], to: string, onCard = false) =>
     steps.map((step, index) => (
-      <Stack key={step.id} direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center" }}>
+      <Stack key={step.id} direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", ...(onCard && cardSx) }}>
         <FormControlLabel
           disabled={check.isPending}
           control={
@@ -63,7 +67,7 @@ export function useStepTicks(area: () => Element | null | undefined, rest: () =>
           label={step.title}
           sx={{ minHeight: 48, minWidth: 0, mr: 0, overflowWrap: "anywhere" }}
         />
-        <DueDate task={{ status: "open", dueDate: step.dueDate }} />
+        {onCard ? step.dueDate && <DueBadge status="open" dueDate={step.dueDate} /> : <DueDate task={{ status: "open", dueDate: step.dueDate }} />}
       </Stack>
     ));
 

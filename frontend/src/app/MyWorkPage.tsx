@@ -1,6 +1,7 @@
 import AccountTreeOutlinedIcon from "@mui/icons-material/AccountTreeOutlined";
 import AddIcon from "@mui/icons-material/Add";
 import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
+import SupervisorAccountOutlinedIcon from "@mui/icons-material/SupervisorAccountOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -118,14 +119,11 @@ function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, 
               badges={
                 <>
                   {fromStep && <DueBadge prefix="Teilschritt: " dueDate={fromStep} status={t.status} />}
-                  {t.role === "deputy" && <Badge>Vertretung</Badge>}
+                  {t.role === "deputy" && <Badge icon={<SupervisorAccountOutlinedIcon />}>Vertretung</Badge>}
                 </>
               }
             >
-              {own.length > 0 && (
-                // In the small type of the card, not in that of a list.
-                <Box sx={{ "& .MuiFormControlLabel-root": { ml: -1.25 }, "& .MuiFormControlLabel-label": { fontSize: "0.875rem" }, "& .MuiFormControlLabel-root ~ *": { ml: 3.5, mt: -1, mb: 0.5 } }}>{ticks.boxes(t, own, to)}</Box>
-              )}
+              {own.length > 0 && ticks.boxes(t, own, to, true)}
             </TaskCard>
           ),
         },
