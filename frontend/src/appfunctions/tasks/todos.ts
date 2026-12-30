@@ -23,7 +23,7 @@ export function taskTodos(tasks: MyTask[], showClub: boolean, today: string): { 
       isPrivate: t.private,
       notes: [
         ...(showClub && !t.private ? [t.tenant.name] : []),
-        ...(onHold && t.waitingFor ? [`${chase ? "nachhaken bei" : "wartet auf"} ${t.waitingFor}`] : []),
+        ...(onHold && t.waitingFor ? [`${t.dueDate && t.dueDate <= today ? "nachhaken bei" : "wartet auf"} ${t.waitingFor}`] : []),
         ...(t.role === "deputy" ? ["Vertretung"] : []),
       ],
       steps: t.role === "responsible" ? [] : t.ownSteps,

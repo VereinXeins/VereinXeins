@@ -4,6 +4,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import type { MyTask } from "../api/gen";
 import { getTaskQueryKey, listMyTasksQueryKey, listTasksQueryKey, updateTaskStepMutation } from "../api/gen/@tanstack/react-query.gen";
@@ -32,6 +33,24 @@ export function NextUpPanel({ now, waiting, tasks, pending, error }: Props) {
       ),
   });
 
+  const title = useRef<HTMLHeadingElement>(null);
+  const ticked = useRef<{ box: HTMLInputElement; to: string; neighbours: string[] } | null>(null);
+
+  // The focus of a ticked box would be lost with it. Waits for the reload, because disabled boxes take no focus.
+  useEffect(() => {
+    const last = ticked.current;
+    if (!last || last.box.isConnected || check.isPending) {
+      return;
+    }
+    ticked.current = null;
+    if (document.activeElement !== document.body) {
+      return;
+    }
+    const panel = title.current?.closest("section");
+    const next = last.neighbours.map((id) => panel?.querySelector<HTMLElement>(`input[value="${id}"]`)).find(Boolean);
+    (next ?? panel?.querySelector<HTMLElement>(`a[href="${last.to}"]`) ?? title.current)?.focus();
+  });
+
   const row = (todo: Todo) => {
     const task = tasks.find((t) => t.id === todo.key);
     return (
@@ -44,20 +63,26 @@ export function NextUpPanel({ now, waiting, tasks, pending, error }: Props) {
           task &&
           !!todo.steps?.length && (
             <Box sx={{ px: 1.5, pb: 1 }}>
-              {todo.steps.map((step) => (
+              {todo.steps.map((step, index) => (
                 <Stack key={step.id} direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center" }}>
                   <FormControlLabel
                     disabled={check.isPending}
                     control={
                       <Checkbox
                         color="secondary"
+                        value={step.id}
                         checked={check.isPending && check.variables.path.stepId === step.id}
-                        onChange={() =>
-                          check.mutate({
-                            path: { tenantId: task.tenant.id, taskId: task.id, stepId: step.id },
-                            body: { version: task.task.version, title: step.title, done: true },
-                          })
-                        }
+                        onChange={({ target }) => {
+                          // Safari does not focus a box clicked with the mouse; then nothing is moved.
+                          if (document.activeElement === target) {
+                            const ids = todo.steps!.map((s) => s.id);
+                            ticked.current = { box: target, to: todo.to, neighbours: [...ids.slice(index + 1), ...ids.slice(0, index).reverse()] };
+                          }
+                          check.mutate(
+                            { path: { tenantId: task.tenant.id, taskId: task.id, stepId: step.id }, body: { version: task.task.version, title: step.title, done: true } },
+                            { onError: () => (ticked.current = null) },
+                          );
+                        }}
                       />
                     }
                     label={step.title}
@@ -83,7 +108,7 @@ export function NextUpPanel({ now, waiting, tasks, pending, error }: Props) {
   };
 
   return (
-    <Panel title="Jetzt dran">
+    <Panel title="Jetzt dran" titleRef={title}>
       <ErrorAlert error={error} />
       <ErrorAlert error={check.error} />
       {pending && <Typography color="textSecondary">Wird geladen …</Typography>}

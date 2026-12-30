@@ -91,13 +91,21 @@ describe("HomePage", () => {
   it("leaves out ideas and keeps waiting tasks apart until they are due", async () => {
     const waiting = (title: string, dueDate?: string): MyTask => ({ ...task(title, dueDate), status: "waiting", waitingFor: "Gemeinde" });
     open([club], {
-      "/api/my-tasks": [{ ...task("Traum", "2026-12-01"), status: "idea", role: "step", ownSteps: [own("s1", "Träumen")] }, waiting("Antrag", "2026-12-29"), waiting("Schlüssel"), waiting("Zuschuss", "2026-12-28")],
+      "/api/my-tasks": [
+        { ...task("Traum", "2026-12-01"), status: "idea", role: "step", ownSteps: [own("s1", "Träumen")] }, waiting("Antrag", "2026-12-29"), waiting("Schlüssel"), waiting("Zuschuss", "2026-12-28"),
+        { ...waiting("Zelt", "2027-01-05"), nextDue: "2026-12-27" },
+        { ...waiting("Fest"), role: "step", ownSteps: [own("s2", "Girlanden")] },
+      ],
     });
     const next = await panel("Jetzt dran");
     expect(await next.findByRole("link", { name: /Zuschuss.*nachhaken bei Gemeinde/ })).toBeInTheDocument();
+    expect(next.getByRole("link", { name: /Zelt.*wartet auf Gemeinde/ })).toBeInTheDocument();
+    expect(next.queryByRole("link", { name: /Zelt.*nachhaken/ })).not.toBeInTheDocument();
     const later = within(next.getByRole("heading", { name: "Wartet auf andere", level: 3 }).parentElement!);
     expect(later.getAllByRole("link").map((l) => decodeURI(l.getAttribute("href")!).split("/").at(-1))).toEqual(["Antrag", "Schlüssel"]);
     expect(later.getByRole("link", { name: /Antrag.*wartet auf Gemeinde/ })).toBeInTheDocument();
+    expect(later.queryByRole("link", { name: /Fest/ })).not.toBeInTheDocument();
+    expect(next.getByRole("checkbox", { name: "Girlanden" })).toBeInTheDocument();
     expect(next.queryByText(/Traum|Träumen/)).not.toBeInTheDocument();
   });
 
@@ -135,6 +143,71 @@ describe("HomePage", () => {
     fireEvent.click(await next.findByRole("checkbox", { name: "Bälle holen" }));
     expect(await next.findByText("Inzwischen geändert.")).toBeInTheDocument();
     await vi.waitFor(() => expect(requested().filter((path) => path === "/api/my-tasks")).toHaveLength(2));
+  });
+
+  it("locks all boxes while one step is saved", async () => {
+    open([club], { "/api/my-tasks": [{ ...task("Turnier"), role: "step", ownSteps: [own("s1", "Netz"), own("s2", "Pfosten")] }] });
+    const next = await panel("Jetzt dran");
+    const netz = await next.findByRole("checkbox", { name: "Netz" });
+    // The saving is held back, so that the state in between can be looked at.
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if ((input as Request).url.includes("/steps/")) await held;
+      return answer(input);
+    });
+    fireEvent.click(netz);
+    await vi.waitFor(() => expect(next.getByRole("checkbox", { name: "Pfosten" })).toBeDisabled());
+    release();
+    await vi.waitFor(() => expect(next.getByRole("checkbox", { name: "Pfosten" })).toBeEnabled());
+  });
+
+  it("moves the keyboard focus to a neighbour when a ticked step disappears", async () => {
+    const turnier: MyTask = { ...task("Turnier"), role: "step", ownSteps: [own("s1", "Netz"), own("s2", "Pfosten"), own("s3", "Netzkante")] };
+    const list = [turnier];
+    open([club], { "/api/my-tasks": list });
+    const next = await panel("Jetzt dran");
+    const tick = async (name: string, then: () => void) => {
+      const box = await next.findByRole("checkbox", { name });
+      await vi.waitFor(() => expect(box).toBeEnabled());
+      box.focus();
+      fireEvent.click(box);
+      then();
+    };
+
+    await tick("Pfosten", () => (turnier.ownSteps = [own("s1", "Netz"), own("s3", "Netzkante")]));
+    await vi.waitFor(() => expect(next.getByRole("checkbox", { name: "Netzkante" })).toHaveFocus());
+    await tick("Netzkante", () => (turnier.ownSteps = [own("s1", "Netz")]));
+    await vi.waitFor(() => expect(next.getByRole("checkbox", { name: "Netz" })).toHaveFocus());
+    await tick("Netz", () => (turnier.ownSteps = []));
+    await vi.waitFor(() => expect(next.getByRole("link", { name: /Turnier/ })).toHaveFocus());
+  });
+
+  it("moves the focus to the heading when the whole entry disappears", async () => {
+    const list = [{ ...task("Turnier"), role: "step" as const, ownSteps: [own("s1", "Netz")] }];
+    open([club], { "/api/my-tasks": list });
+    const next = await panel("Jetzt dran");
+    const box = await next.findByRole("checkbox", { name: "Netz" });
+    box.focus();
+    fireEvent.click(box);
+    list.pop();
+    await vi.waitFor(() => expect(next.getByRole("heading", { name: "Jetzt dran" })).toHaveFocus());
+  });
+
+  it("leaves the focus alone when the person has moved on", async () => {
+    const list = [{ ...task("Turnier"), role: "step" as const, ownSteps: [own("s1", "Netz"), own("s2", "Pfosten")] }];
+    open([club], { "/api/my-tasks": list });
+    const next = await panel("Jetzt dran");
+    const box = await next.findByRole("checkbox", { name: "Netz" });
+    box.focus();
+    fireEvent.click(box);
+    list[0]!.ownSteps = [own("s2", "Pfosten")];
+    const elsewhere = screen.getByRole("link", { name: "Zu meinem Verein" });
+    elsewhere.focus();
+    await vi.waitFor(() => expect(next.queryByRole("checkbox", { name: "Netz" })).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(next.getByRole("checkbox", { name: "Pfosten" })).toBeEnabled());
+    expect(elsewhere).toHaveFocus();
   });
 
   it("puts own step deadlines and private tasks into the calendar", async () => {
@@ -207,9 +280,10 @@ describe("HomePage", () => {
   });
 
   it("hides cached tasks of a club the person has lost access to", async () => {
-    open([club, { ...district, appFunctions: ["tasks"] }], { "/api/my-tasks": [task("Halle", "2026-12-28"), { ...task("Pokale"), tenant: { id: "gone", name: "Alt" } }] });
+    open([club, { ...district, appFunctions: ["tasks"] }], { "/api/my-tasks": [task("Halle", "2026-12-28"), { ...task("Pokale"), tenant: { id: "gone", name: "Alt" } }, private_("Vorlesen")] });
     const tasks = await panel("Jetzt dran");
     expect(await tasks.findByRole("link", { name: /Halle/ })).toBeInTheDocument();
+    expect(tasks.getByRole("link", { name: /Vorlesen/ })).toBeInTheDocument();
     expect(screen.queryByText("Pokale")).not.toBeInTheDocument();
   });
 
