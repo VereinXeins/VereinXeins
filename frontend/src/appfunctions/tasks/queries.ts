@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../../api/errors";
 import type { TaskDetail, UserRef } from "../../api/gen";
-import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
+import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTaskLabelsQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 
 // Who can be chosen for a task or step of the area.
@@ -17,6 +17,18 @@ export function useAssigneeOptions(areaId: number | undefined) {
 // Whoever was already chosen stays selectable without access, so that other fields can still be edited.
 export function withFormer(people: UserRef[], before: UserRef | undefined): UserRef[] {
   return before && !people.some((p) => p.id === before.id) ? [...people, { id: before.id, displayName: `${before.displayName} (kein Zugang mehr)` }] : people;
+}
+
+// A label shows up on every task that carries it.
+export function useReloadLabels() {
+  const { id: tenantId } = useTenant();
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all(
+      [listTaskLabelsQueryKey({ path: { tenantId } }), listTasksQueryKey({ path: { tenantId } }), [{ _id: "getTask" }], listMyTasksQueryKey()].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
 }
 
 // Callbacks for every mutation that answers with the changed task.

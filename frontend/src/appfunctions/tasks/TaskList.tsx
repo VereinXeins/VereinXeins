@@ -10,6 +10,7 @@ import { Link } from "@tanstack/react-router";
 import type { Task } from "../../api/gen";
 import { useTenant } from "../../features/auth/session";
 import { DueDate } from "./DueDate";
+import { LabelChips } from "./LabelChips";
 import { inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
 import { StatusChip } from "./StatusChip";
 
@@ -36,6 +37,7 @@ export function TaskRow({ task: t }: { task: Task }) {
           <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere", mr: 0.5 }}>{t.title}</Typography>
           {t.priority !== "normal" && !isClosed(t.status) && <Chip size="small" variant="outlined" color="warning" label={priorityLabel[t.priority]} />}
           <StatusChip status={t.status} />
+          <LabelChips labels={t.labels} max={3} />
         </Stack>
         <Stack direction="row" sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 2.5, rowGap: 0.75, mt: 1, color: "text.secondary", "& svg": { fontSize: 18 } }}>
           <DueDate task={t} />

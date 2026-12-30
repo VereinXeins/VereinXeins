@@ -5,6 +5,8 @@ export const canSeeTasks = (tenant: Tenant) => tenant.appFunctions.includes("tas
 
 export const canCreateTasks = (tenant: Tenant) => can(tenant, "tasks.create", "tasks.manage");
 
+export const canManageLabels = (tenant: Tenant) => can(tenant, "tasks.labels");
+
 export const isUnassigned = ({ responsible, deputy }: Task) => !responsible?.hasAccess && !deputy?.hasAccess;
 
 // Tasks in deactivated areas rest, so they are nobody's current work.

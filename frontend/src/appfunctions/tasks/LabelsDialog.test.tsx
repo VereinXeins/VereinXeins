@@ -1,0 +1,106 @@
+import { QueryClient } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import type { Me, TaskLabel, Tenant } from "../../api/gen";
+import { client } from "../../api/gen/client.gen";
+import { Providers } from "../../app/Providers";
+import { createAppRouter } from "../../app/router";
+import { granted } from "../../test-grants";
+
+const labels: TaskLabel[] = [
+  { id: "l1", version: 2, name: "Turnier", tasks: 1 },
+  { id: "l2", version: 3, name: "Turniere", tasks: 7 },
+  { id: "l3", version: 1, name: "Alt", tasks: 0 },
+];
+const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.labels")], appFunctions: ["tasks"] };
+const me: Me = { user: { id: 1, displayName: "Ada", version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
+
+async function open(failure?: { status: number; code: string }) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: Request) => {
+      const path = new URL(input.url).pathname;
+      const failed = input.method !== "GET" && failure;
+      const body = failed ? { code: failed.code, message: "Das ging nicht." } : path === "/api/auth/me" ? me : path.includes("/task-labels") ? labels : [];
+      return Promise.resolve(new Response(JSON.stringify(body), { status: failed ? failed.status : 200, headers: { "Content-Type": "application/json" } }));
+    }),
+  );
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <Providers queryClient={queryClient}>
+      <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/vereine/t1/aufgaben"] }))} />
+    </Providers>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Labels" }));
+  await screen.findByRole("button", { name: "„Turniere“ löschen" });
+}
+
+const requests = (method: string) => vi.mocked(fetch).mock.calls.map(([input]) => input as Request).filter((r) => r.method === method);
+const listLoads = () => requests("GET").filter((r) => r.url.endsWith("/task-labels")).length;
+const change = async (method: string) => {
+  await waitFor(() => expect(requests(method)).toHaveLength(1));
+  const request = requests(method)[0]!;
+  const text = await request.clone().text();
+  return { path: new URL(request.url).pathname.replace("/api/tenants/t1", ""), body: text ? (JSON.parse(text) as unknown) : undefined };
+};
+const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+
+beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
+afterAll(() => client.setConfig({ baseUrl: undefined }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("LabelsDialog", () => {
+  it("creates a label and reloads the list", async () => {
+    await open();
+    const before = listLoads();
+    fireEvent.change(screen.getByLabelText("Neues Label"), { target: { value: " Presse " } });
+    click("Anlegen");
+    expect(await change("POST")).toEqual({ path: "/task-labels", body: { name: "Presse" } });
+    await waitFor(() => expect(listLoads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByLabelText("Neues Label")).toHaveValue(""));
+  });
+
+  it("renames in place with the version", async () => {
+    await open();
+    click("„Turnier“ umbenennen");
+    fireEvent.change(screen.getByLabelText("Neuer Name"), { target: { value: "Cup" } });
+    click("Speichern");
+    expect(await change("PUT")).toEqual({ path: "/task-labels/l1", body: { version: 2, name: "Cup" } });
+  });
+
+  it("asks with the number of tasks before merging", async () => {
+    await open();
+    click("„Turniere“ zusammenführen");
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Zusammenführen in" }));
+    fireEvent.click(screen.getByRole("option", { name: "Turnier" }));
+    expect(screen.getByText("„Turniere“ in „Turnier“ überführen? Das betrifft 7 Aufgaben im ganzen Verein.")).toBeInTheDocument();
+    expect(requests("POST")).toHaveLength(0);
+    click("Überführen");
+    expect(await change("POST")).toEqual({ path: "/task-labels/l2/merge", body: { version: 3, intoId: "l1" } });
+  });
+
+  it.each([
+    ["Turniere", "Das betrifft 7 Aufgaben im ganzen Verein.", "l2"],
+    ["Turnier", "Das betrifft 1 Aufgabe im ganzen Verein.", "l1"],
+    ["Alt", "Keine Aufgabe trägt es.", "l3"],
+  ])("asks before deleting %s", async (name, count, id) => {
+    await open();
+    click(`„${name}“ löschen`);
+    expect(screen.getByText(`„${name}“ löschen? ${count}`)).toBeInTheDocument();
+    expect(requests("DELETE")).toHaveLength(0);
+    click("Löschen");
+    expect((await change("DELETE")).path).toBe(`/task-labels/${id}`);
+  });
+
+  it("shows a conflict and reloads the labels", async () => {
+    await open({ status: 409, code: "outdated" });
+    const before = listLoads();
+    click("„Turnier“ umbenennen");
+    fireEvent.change(screen.getByLabelText("Neuer Name"), { target: { value: "Cup" } });
+    click("Speichern");
+    expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+    await waitFor(() => expect(listLoads()).toBeGreaterThan(before));
+    expect(screen.queryByLabelText("Neuer Name")).not.toBeInTheDocument();
+  });
+});

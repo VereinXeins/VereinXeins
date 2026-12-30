@@ -1,5 +1,6 @@
 import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import Alert from "@mui/material/Alert";
+import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -16,6 +17,7 @@ import {
   createTaskMutation,
   getTaskOptions,
   listAreasOptions,
+  listTaskLabelsOptions,
   updateTaskMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
@@ -24,6 +26,7 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
+import { canManageLabels } from "./access";
 import { AssigneeSelect, type Assignee } from "./AssigneeSelect";
 import { inChargeLabel, priorityLabel } from "./labels";
 import { useAssigneeOptions, useTaskUpdates, withFormer } from "./queries";
@@ -36,7 +39,8 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   // The version sent has to belong to the values the form started with, not to what a refetch has loaded since.
   const [detail] = useState(current);
   const me = useMe();
-  const { id: tenantId } = useTenant();
+  const tenant = useTenant();
+  const tenantId = tenant.id;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const task = detail?.task;
@@ -56,6 +60,8 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   const [chosenDeputy, setChosenDeputy] = useState<number | undefined>(stored?.deputy?.id);
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "normal");
+
+  const [labelIds, setLabelIds] = useState(task?.labels.map((l) => l.id) ?? []);
 
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
   const areaOptions = areas.data?.filter((a) => a.active || a.id === task?.area.id) ?? [];
@@ -105,6 +111,10 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     },
   });
   const mutation = task ? update : create;
+  const labels = useQuery(listTaskLabelsOptions({ path: { tenantId } }));
+  // The task's own labels stay, even if the loaded list is older than the task.
+  const labelOptions = [...new Map([...(labels.data ?? []), ...((latest?.task ?? task)?.labels ?? [])].map((l) => [l.id, l.name]))].map(([id, name]) => ({ id, name }));
+  const chosenLabels = labelOptions.filter((l) => labelIds.includes(l.id));
   const ready = !!title.trim() && areaId !== undefined && offices.isSuccess && assignees.isSuccess && !samePerson;
 
   const submit = (e: FormEvent) => {
@@ -112,7 +122,16 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     if (!ready) {
       return;
     }
-    const body = { title, description, areaId, ...people(), dueDate: dueDate || undefined, priority };
+    const body = {
+      title,
+      description,
+      areaId,
+      ...people(),
+      dueDate: dueDate || undefined,
+      priority,
+      // Without the list the field is missing, and then the stored labels must stay.
+      labelIds: labels.data && chosenLabels.map((l) => l.id),
+    };
     if (task) {
       update.mutate({ path: { tenantId, taskId: task.id }, body: { ...body, version } });
     } else {
@@ -126,7 +145,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
         <DialogHeader icon={<TaskAltOutlinedIcon />} title={task ? "Aufgabe bearbeiten" : "Aufgabe anlegen"} subtitle="Was ist zu tun, wer kümmert sich und bis wann?" />
         <DialogContent inert={mutation.isPending}>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
-            <ErrorAlert error={mutation.error ?? areas.error ?? offices.error ?? assignees.error} />
+            <ErrorAlert error={mutation.error ?? areas.error ?? offices.error ?? assignees.error ?? labels.error} />
             {latest && (
               <LatestState
                 fields={{
@@ -137,6 +156,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
                   "Fällig am": latest.task.dueDate && formatDate(latest.task.dueDate),
                   Priorität: priorityLabel[latest.task.priority],
                   Beschreibung: latest.description,
+                  Labels: latest.task.labels.map((l) => l.name).join(", "),
                 }}
               />
             )}
@@ -196,6 +216,21 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
                 </MenuItem>
               ))}
             </TextField>
+            {labels.data && (labelOptions.length > 0 || canManageLabels(tenant)) && (
+              <Autocomplete
+                multiple
+                disableCloseOnSelect
+                options={labelOptions}
+                getOptionLabel={(l) => l.name}
+                getOptionKey={(l) => l.id}
+                isOptionEqualToValue={(a, b) => a.id === b.id}
+                getOptionDisabled={(l) => labelIds.length >= 20 && !labelIds.includes(l.id)}
+                noOptionsText="Noch keine Labels. Anlegen über „Labels“ in der Aufgabenliste."
+                value={chosenLabels}
+                onChange={(_, chosen) => setLabelIds(chosen.map((l) => l.id))}
+                renderInput={(params) => <TextField {...params} label="Labels" />}
+              />
+            )}
             <TextField
               label="Beschreibung"
               placeholder="Details, Hintergrund, Links …"

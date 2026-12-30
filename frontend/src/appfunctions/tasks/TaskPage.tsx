@@ -21,6 +21,7 @@ import { PageHeader } from "../../shared/PageHeader";
 import { Panel } from "../../shared/Panel";
 import { CommentsPanel } from "./CommentsPanel";
 import { DueDate } from "./DueDate";
+import { LabelChips } from "./LabelChips";
 import { inChargeLabel, isClosed, isOverdue, priorityLabel, statusLabel } from "./labels";
 import { StatusPanel } from "./StatusPanel";
 import { StepsPanel } from "./StepsPanel";
@@ -110,6 +111,13 @@ function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: T
           </Fact>
         )}
         <Fact label="Priorität">{priorityLabel[task.priority]}</Fact>
+        {task.labels.length > 0 && (
+          <Fact label="Labels">
+            <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: "wrap", mt: 0.5 }}>
+              <LabelChips labels={task.labels} />
+            </Stack>
+          </Fact>
+        )}
         <Fact label="Angelegt">
           {createdBy.displayName}, {formatDateTime(createdAt)}
         </Fact>
