@@ -211,7 +211,7 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
-- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Solange `memberships.departments` noch mitgeschrieben wird, gleicht das Backend bei jedem Start ab (`departments.Reconcile`): Vereine ohne Standardressorts bekommen sie, und die Zuordnungen folgen der Spalte. Vereine, die noch keine Rechte bekommen haben (`tenants.permissions_seeded = false`), bekommen dabei einmal den Standard und „Verwaltung“ mit ihren Admins. Das fängt ab, was die vorherige Version nach der Migration noch geschrieben hat, etwa nach einem gescheiterten Deployment; gespeicherte Rechte ändert der Start nie. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
+- **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_modules`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. `memberships.role` und `memberships.departments` schreibt das Backend nur noch für die vorherige Version mit; gelesen werden `memberships.admin` und `membership_departments`. Einen Abgleich beim Start gibt es nicht mehr. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, ein für einen Mandanten eingeschaltetes Modul oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
 
@@ -231,7 +231,7 @@ backend/
       jobs/                 Hintergrundaufträge mit River; kein anderes Paket kennt River
       httpapi/              Echo, Middleware-Kette, Validator, Fehlerformat
     apperr/                 Fehler mit stabilem Code und deutscher Meldung
-    access/                 Principal, Rollen, Bereichssichtbarkeit
+    access/                 Principal, Rechte, Bereichssichtbarkeit
     audit/                  Protokoll schreiben (in der Transaktion) und lesen
     auth/                   Passwörter, Sessions, Login, Ersteinrichtung, Middleware
     users/                  Kontoverwaltung (Admins)
@@ -286,7 +286,7 @@ flowchart TB
 
     subgraph core["Gemeinsamer Kern"]
         audit["audit<br/>Protokoll"]
-        access["access<br/>Principal · Rollen · Bereiche"]
+        access["access<br/>Principal · Rechte · Bereiche"]
         audit --> access
     end
 
@@ -611,7 +611,8 @@ erDiagram
     memberships {
         uuid tenant_id PK, FK
         bigint user_id PK, FK
-        text role "admin | contributor"
+        boolean admin "verwaltet Konten, Ressorts und Rechte"
+        text role "nur noch für die vorherige Version mitgeschrieben"
         text[] departments "nur noch für die vorherige Version mitgeschrieben"
         boolean active
         bigint version
@@ -858,7 +859,7 @@ erDiagram
 | --- | --- |
 | `tenants` | Verein oder Bezirk |
 | `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
-| `memberships` | Zugang eines Kontos zu einem Mandanten mit Rolle. Wird deaktiviert statt gelöscht |
+| `memberships` | Zugang eines Kontos zu einem Mandanten, mit dem Schalter `admin`. Wird deaktiviert statt gelöscht |
 | `departments` | Ressorts eines Mandanten: die zehn Standardressorts, die Prozesse nennen, und eigene. Eigene werden deaktiviert statt gelöscht; ein inaktives Ressort bleibt zugeordnet, zählt aber nicht |
 | `membership_departments` | Welche Ressorts ein Konto in einem Mandanten hat |
 | `department_permissions` | Welche Rechte ein Ressort in einem Mandanten hat. Die Schlüssel kommen aus dem Katalog im Code; einen unbekannten fragt keine Prüfung ab |
@@ -915,11 +916,11 @@ frontend/src/
 | --- | --- | --- |
 | `/einrichtung` | Ersteinrichtung der App | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
-| `/` | Start: eigene Ämter und Vereine mit Rolle und Bereichen | angemeldet |
+| `/` | Start: eigene Ämter und Vereine mit Bereichen | angemeldet |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, eigene Aufgaben, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in sechs Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: `areas.manage`) |
-| `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Rolle, Ressorts und Ämtern, Passwort | angemeldet |
+| `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Ressorts und Ämtern, bei Admins mit Hinweis, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | `members.read` oder `members.manage` (Bearbeiten: `members.manage`) |
 | `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | `tasks.read` oder `tasks.manage`, wenn das Modul eingeschaltet ist (Anlegen: `tasks.create` oder `tasks.manage`) |
@@ -948,7 +949,7 @@ Regeln:
 - Gestaltung: Farben, Logos und Hell/Dunkel sind verbindlich in [gestaltung.md](gestaltung.md) festgelegt. Gemeinsame Bausteine in `shared/` (`BrandMark`, `ColorModeToggle`, `UserAvatar`, `TenantIcon` und die [wiederkehrenden Bausteine](gestaltung.md#wiederkehrende-bausteine)).
 - Serverzustand über die generierten TanStack-Query-Optionen (`listAreasOptions({ path: { tenantId } })`, `createAreaMutation()` …). Nach Mutationen die betroffenen Query-Keys invalidieren.
 - Das eigene Konto liegt unter dem Query-Key `["me"]`, das eigene Profilbild liefert `useOwnPicture`. `["me"]` wird bei Anmeldung, Abmeldung und Kontoänderungen aktualisiert. Den Verein der aktuellen Seite liefert `useTenant()`.
-- Wer in mehreren Vereinen ist, wechselt in der Seitenleiste und bleibt dabei auf derselben Seite, sofern die Rolle sie dort erlaubt. Seiten ohne Verein in der URL zeigen den zuletzt geöffneten; gemerkt wird er je Browser-Tab (`sessionStorage`).
+- Wer in mehreren Vereinen ist, wechselt in der Seitenleiste und bleibt dabei auf derselben Seite, sofern sie dort erlaubt ist. Seiten ohne Verein in der URL zeigen den zuletzt geöffneten; gemerkt wird er je Browser-Tab (`sessionStorage`).
 
 ## Offene Architekturthemen
 

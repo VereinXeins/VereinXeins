@@ -34,7 +34,7 @@ Eine Person kann je Verein beliebig viele Ressorts haben. Jeder Verein hat die z
 Zwei eigene Ressorts legt die App selbst an; der Verein kann sie wie jedes eigene umbenennen oder deaktivieren, und sie kommen in keinem Prozess vor:
 
 - **Verwaltung** hat jeder Verein. Es hat alle verwaltenden Rechte: `members.read`, `members.manage`, `areas.manage`, `channels.manage`, `mailbox.manage`, `audit.read`, `tasks.read`, `tasks.manage`. Das erste Admin-Konto eines neuen Vereins ist darin, ebenso alle Admins, die es beim Umstieg auf Rechte schon gab.
-- **Mitarbeit** entstand beim Umstieg nur in Vereinen, in denen Zuarbeitende kein aktives Ressort hatten, und nur für sie. Es hat `tasks.read` und `tasks.create`.
+- **Mitarbeit** entstand beim Umstieg nur in Vereinen, in denen Konten ohne Admin-Schalter kein aktives Ressort hatten, und nur für sie. Es hat `tasks.read` und `tasks.create`.
 
 Beim Anlegen eines eigenen Ressorts bietet die App Vorschläge an, die nur die Häkchen vorbelegen; gespeichert wird, was der Admin bestätigt:
 
@@ -59,7 +59,7 @@ Ressorts regeln außerdem, wer einen Prozess anstoßen darf und wem dessen Schri
 
 ### Admins
 
-Admin ist ein fester Schalter am Konto (`admin`, sonst `contributor`), kein Recht. Admins verwalten Konten und Ressorts, öffnen die Ersteinrichtung des Vereins, überspringen ihre Schritte und schließen sie ab; das können sie nicht verlieren. Was in den Schritten angelegt wird (Bereiche, Ämter, Mitglieder, Kanäle), braucht das jeweilige Recht. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts & Rechte“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
+Admin ist ein fester Schalter am Konto (`admin`), kein Recht. Eine Rolle daneben gibt es nicht: Wer kein Admin ist, ist ein Konto mit seinen Ressorts. Admins verwalten Konten und Ressorts, öffnen die Ersteinrichtung des Vereins, überspringen ihre Schritte und schließen sie ab; das können sie nicht verlieren. Was in den Schritten angelegt wird (Bereiche, Ämter, Mitglieder, Kanäle), braucht das jeweilige Recht. **Alles andere dürfen auch Admins nur über ihre Ressorts.** Ein Admin ohne Ressort sieht im Menü nur „Konten“ und „Ressorts & Rechte“ und kann sich dort selbst ein Ressort geben; das steht im Protokoll.
 
 Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nicht von selbst in „Verwaltung“. Wer das Konto anlegt, ordnet das Ressort zu. Der „zweite Admin“ aus der Ersteinrichtung ist mit den eigenen Ressorts des Vereins vorbelegt, die die anlegende Person selbst hat.
 
@@ -136,7 +136,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Eigenen Namen ändern (`/api/auth/display-name`), eigenes Profilbild ansehen, ersetzen, entfernen (`/api/auth/picture`) | Mitglied | nur Betreiber | – |
 | Eigenes Konto mit Ressorts und Rechten je Verein (`/api/auth/me`), Übersicht über alle eigenen Vereine (`/api/overview`) | Mitglied | leer | – |
 | Ersteinrichtung des Vereins: Stand sehen, Schritte überspringen, abschließen (`/api/tenants/{tenantId}/setup`) | Admin | – | – |
-| Konten auflisten, anlegen, aufnehmen, Rolle, Ressorts, Bereiche und Zugang ändern | Admin | – | – |
+| Konten auflisten, anlegen, aufnehmen, Admin-Schalter, Ressorts, Bereiche und Zugang ändern | Admin | – | – |
 | Namen eines anderen Kontos ändern, Passwort zurücksetzen | Admin, nur bei Konten, die nur zu diesem Verein gehören | – | – |
 | Ressorts des Vereins lesen | Mitglied | – | – |
 | Eigene Ressorts anlegen, umbenennen, (de)aktivieren | Admin | – | – |
@@ -183,6 +183,6 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 
 Aus dem Pilot zu übernehmen und vor der Umsetzung zu bestätigen:
 
-- **Dateien an Aufgaben:** Zuarbeitende dürfen sie wie Kommentare auch zu fremden Aufgaben ihrer Bereiche beisteuern.
+- **Dateien an Aufgaben:** Wer Aufgaben lesen darf, darf sie wie Kommentare auch zu fremden Aufgaben ihrer Bereiche beisteuern.
 - **Bereichsübergreifende Inhalte:** Vorlagen und Wissensbasis ohne Bereich sind für alle sichtbar, aber nur von Admins änderbar.
 - **Verlauf:** Der Verlauf einer Aufgabe (Ausschnitt aus dem Protokoll) ist für alle sichtbar, die die Aufgabe sehen.
