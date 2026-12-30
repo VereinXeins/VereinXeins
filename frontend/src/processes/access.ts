@@ -2,7 +2,7 @@ import type { MyProcessStep, Tenant } from "../api/gen";
 
 export const canSeeProcesses = ({ modules }: Tenant) => modules.includes("processes");
 
-export const runsPath = (tenantId: string) => `/vereine/${tenantId}/ablaeufe`;
+export const runsPath = (tenantId: string) => `/vereine/${tenantId}/prozesse`;
 
 export const runPath = ({ tenant, runId }: Pick<MyProcessStep, "tenant" | "runId">) => `${runsPath(tenant.id)}/${runId}`;
 

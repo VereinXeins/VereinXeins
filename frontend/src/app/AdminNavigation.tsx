@@ -12,7 +12,7 @@ import { TopItem } from "./Navigation";
 
 const pages = [
   { to: "/betrieb/vereine", label: "Vereine", icon: <DomainOutlinedIcon /> },
-  { to: "/betrieb/module", label: "Module", icon: <ExtensionOutlinedIcon /> },
+  { to: "/betrieb/app-funktionen", label: "App-Funktionen", icon: <ExtensionOutlinedIcon /> },
   { to: "/betrieb/protokoll", label: "Betriebsprotokoll", icon: <HistoryIcon /> },
   { to: "/betrieb/status", label: "Systemstatus", icon: <MonitorHeartOutlinedIcon /> },
 ];

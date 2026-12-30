@@ -99,7 +99,7 @@ describe("routing", () => {
     expect(await screen.findByRole("heading", { name: "Hallo Ada Admin" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Verwaltung" })).getByRole("link", { name: "Konten" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Verein" })).getByRole("button", { name: "Mitglieder & Ämter" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Module" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "App-Funktionen" })).not.toBeInTheDocument();
     expect(screen.getAllByText("TTV Musterhausen").length).toBeGreaterThan(0);
   });
 

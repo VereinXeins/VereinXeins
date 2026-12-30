@@ -440,7 +440,7 @@ export type Area = {
     active: boolean;
 };
 
-export type TargetGroup = 'hobby_player' | 'active_youth' | 'active_adult' | 'passive';
+export type TargetGroup = 'active_child' | 'active_youth' | 'active_adult' | 'hobby_player' | 'passive';
 
 export type PersonName = string;
 

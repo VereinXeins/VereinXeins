@@ -108,7 +108,7 @@ func standardDepartments(e *env, tenant uuid.UUID) []string {
 // In byte order, as slices.Sort leaves them.
 var standardDepartmentNames = []string{
 	"Arbeitseinsätze", "Finanzen", "Infrastruktur & Material", "Jugend", "Mitgliederverwaltung",
-	"Sponsoring", "Sport", "Veranstaltungen", "Vorstand", "Öffentlichkeitsarbeit",
+	"Sponsoring", "Sport", "Veranstaltungen", "Vorstandschaft", "Öffentlichkeitsarbeit",
 }
 
 func TestNewTenantsGetTheStandardDepartments(t *testing.T) {
@@ -124,6 +124,28 @@ func TestNewTenantsGetTheStandardDepartments(t *testing.T) {
 	}, &created)
 	if got := standardDepartments(e, created.Tenant.Id); !slices.Equal(got, standardDepartmentNames) {
 		t.Fatalf("second tenant has %v", got)
+	}
+}
+
+func TestMigrationRenamesTheBoard(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	second := addTenant(e, "Zweitverein", adminID(admin), isAdmin)
+	url := e.owner.Config().ConnString()
+	if err := database.MigrateTo(url, 32); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.strings(`SELECT DISTINCT name FROM departments WHERE key = 'board'`); !slices.Equal(got, []string{"Vorstand"}) {
+		t.Fatalf("going back names the board %v", got)
+	}
+	e.exec(fmt.Sprintf(`INSERT INTO departments (tenant_id, key, name) VALUES ('%s', 'own', 'vorstandschaft')`, second))
+	if err := database.Migrate(url); err != nil {
+		t.Fatal(err)
+	}
+	got := e.strings(`SELECT t.name || ': ' || d.name FROM departments d JOIN tenants t ON t.id = d.tenant_id WHERE d.key IN ('board', 'own') ORDER BY 1`)
+	want := []string{"TTV Musterhausen: Vorstandschaft", "Zweitverein: Vorstandschaft", "Zweitverein: vorstandschaft 2"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("departments after the migration: %v, want %v", got, want)
 	}
 }
 
@@ -150,7 +172,9 @@ func TestMigrationKeepsAssignments(t *testing.T) {
 	if !slices.Equal(keys, []string{"board", "youth"}) {
 		t.Fatalf("assignments after the migration: %v", keys)
 	}
-	if got := standardDepartments(e, e.tenant); !slices.Equal(got, standardDepartmentNames) {
+	before := slices.Clone(standardDepartmentNames)
+	before[slices.Index(before, "Vorstandschaft")] = "Vorstand"
+	if got := standardDepartments(e, e.tenant); !slices.Equal(got, before) {
 		t.Fatalf("departments after the migration: %v", got)
 	}
 }

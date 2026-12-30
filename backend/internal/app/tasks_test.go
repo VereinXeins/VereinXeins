@@ -482,7 +482,7 @@ func TestMyTasksCoverAllTenants(t *testing.T) {
 	switchTasks(e.admin, true)
 	area := createArea(e.admin, "Spielbetrieb")
 	addStep(e.admin, create(area.Id, "Als Vertretung", "2027-02-01", nil, &me), "Anrufen")
-	third := addTenant(e.env, "Ohne Modul", me, isAdmin)
+	third := addTenant(e.env, "Ohne App-Funktion", me, isAdmin)
 
 	titles := func(query string) []string {
 		out := []string{}

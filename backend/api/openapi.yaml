@@ -2223,7 +2223,7 @@ components:
 
     TargetGroup:
       type: string
-      enum: [hobby_player, active_youth, active_adult, passive]
+      enum: [active_child, active_youth, active_adult, hobby_player, passive]
     PersonName:
       type: string
       minLength: 1

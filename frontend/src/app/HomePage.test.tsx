@@ -86,7 +86,7 @@ describe("HomePage", () => {
     });
     const tasks = await panel("Deine Aufgaben");
     const bus = await tasks.findByRole("link", { name: /Bus buchen.*seit gestern überfällig.*Sommerausflug.*für das Ressort Veranstaltungen/ });
-    expect(bus).toHaveAttribute("href", "/vereine/t1/ablaeufe/r1");
+    expect(bus).toHaveAttribute("href", "/vereine/t1/prozesse/r1");
     expect(tasks.getAllByRole("link").map((l) => l.textContent?.slice(0, 5))).toEqual(["Halle", "Bus b", "Flyer"]);
     const calendar = await panel("Kalender");
     fireEvent.click(calendar.getByRole("button", { name: "Sonntag, 27. Dezember: 1 Eintrag" }));

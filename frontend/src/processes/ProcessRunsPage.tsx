@@ -36,7 +36,7 @@ import { StartRunDialog } from "./RunDialog";
 export function ProcessRunsPage() {
   useToday();
   const { id: tenantId } = useTenant();
-  const { beendet: includeClosed = false } = useSearch({ from: "/authed/vereine/$tenantId/ablaeufe" });
+  const { beendet: includeClosed = false } = useSearch({ from: "/authed/vereine/$tenantId/prozesse" });
   const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
   const startable = useQuery(listProcessesOptions({ path: { tenantId } }));
@@ -47,12 +47,12 @@ export function ProcessRunsPage() {
   return (
     <ListPage
       icon={<AccountTreeOutlinedIcon />}
-      title="Abläufe"
+      title="Prozesse"
       description="Was läuft gerade, und wer ist dran?"
       action={
         canStart && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setStarting(true)}>
-            Ablauf starten
+            Prozess starten
           </Button>
         )
       }
@@ -62,7 +62,7 @@ export function ProcessRunsPage() {
           <Switch
             color="secondary"
             checked={includeClosed}
-            onChange={(e) => navigate({ to: "/vereine/$tenantId/ablaeufe", params: { tenantId }, search: parseRunFilters({ beendet: e.target.checked }), replace: true })}
+            onChange={(e) => navigate({ to: "/vereine/$tenantId/prozesse", params: { tenantId }, search: parseRunFilters({ beendet: e.target.checked }), replace: true })}
           />
         }
         label="Beendete zeigen"
@@ -73,8 +73,8 @@ export function ProcessRunsPage() {
       {runs?.length === 0 && (
         <EmptyState
           icon={<AccountTreeOutlinedIcon />}
-          title={includeClosed ? "Noch keine Abläufe" : "Gerade läuft nichts"}
-          text={canStart ? "Starte einen Ablauf, dann sehen alle beteiligten Ressorts ihre Schritte." : "Hier stehen Abläufe, an denen eines deiner Ressorts beteiligt ist."}
+          title={includeClosed ? "Noch keine Durchgänge" : "Gerade läuft nichts"}
+          text={canStart ? "Starte einen Prozess, dann sehen alle beteiligten Ressorts ihre Schritte." : "Hier stehen Durchgänge, an denen eines deiner Ressorts beteiligt ist."}
         />
       )}
       {runs && runs.length > 0 && <PagedRuns key={String(includeClosed)} runs={runs} scrollKey={includeClosed ? "all" : "running"} />}
@@ -87,7 +87,7 @@ function PagedRuns({ runs, scrollKey }: { runs: ProcessRun[]; scrollKey: string 
   const { id: tenantId } = useTenant();
   const pages = usePages(runs);
   return (
-    <PagedList label="Abläufe" pager={pages.pager} scrollKey={scrollKey}>
+    <PagedList label="Durchgänge" pager={pages.pager} scrollKey={scrollKey}>
       <List disablePadding>
         {pages.rows.map((r) => (
           <ListItem key={r.id} disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>

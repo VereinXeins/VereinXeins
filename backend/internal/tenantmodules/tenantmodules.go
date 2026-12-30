@@ -92,7 +92,7 @@ func (s *Service) SetEnabled(ctx context.Context, a access.Account, tenantID uui
 	}
 	i := slices.IndexFunc(s.manifests, func(m Manifest) bool { return m.Key == key })
 	if i < 0 {
-		return Module{}, apperr.NotFound("Modul nicht gefunden.")
+		return Module{}, apperr.NotFound("App-Funktion nicht gefunden.")
 	}
 	module := Module{Manifest: s.manifests[i], Enabled: enabled}
 
@@ -119,7 +119,7 @@ func (s *Service) SetEnabled(ctx context.Context, a access.Account, tenantID uui
 			Action:     action,
 			EntityType: "module",
 			EntityID:   key,
-			Summary:    fmt.Sprintf("Modul %q für %q %s", module.Name, tenant.Name, state),
+			Summary:    fmt.Sprintf("App-Funktion %q für %q %s", module.Name, tenant.Name, state),
 			Details:    map[string]any{"tenantId": tenantID},
 		})
 	})

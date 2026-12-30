@@ -41,7 +41,7 @@ export function StartRunDialog({ processes, onClose }: { processes: Process[]; o
 
   return (
     <RunForm
-      heading="Ablauf starten"
+      heading="Prozess starten"
       subtitle="Du bist danach für ihn verantwortlich"
       action="Starten"
       fields={{ title, setTitle, eventDate, setEventDate }}
@@ -50,7 +50,7 @@ export function StartRunDialog({ processes, onClose }: { processes: Process[]; o
       onSubmit={() => start.mutate({ path: { tenantId }, body: { process: key, title, eventDate } })}
       onClose={onClose}
     >
-      <TextField select label="Welcher Ablauf?" value={key} onChange={(e) => setKey(e.target.value)} helperText={process?.description}>
+      <TextField select label="Welcher Prozess?" value={key} onChange={(e) => setKey(e.target.value)} helperText={process?.description}>
         {processes.map((p) => (
           <MenuItem key={p.key} value={p.key}>
             {p.name}
@@ -87,7 +87,7 @@ export function EditRunDialog({ run: current, onClose }: { run: ProcessRun; onCl
 
   return (
     <RunForm
-      heading="Ablauf bearbeiten"
+      heading="Durchgang bearbeiten"
       subtitle={run.processName}
       action={latest ? "Trotzdem speichern" : "Speichern"}
       fields={{ title, setTitle, eventDate, setEventDate }}

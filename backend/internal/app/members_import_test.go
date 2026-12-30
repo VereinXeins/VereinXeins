@@ -70,7 +70,7 @@ func TestImportAddsOnlyNewValidMembers(t *testing.T) {
 		0: "Gibt es schon als inaktives Mitglied.",
 		2: "Steht schon in Zeile 3 der Datei.",
 		3: "E-Mail-Adresse ist ungültig. Vorname fehlt. Nachname ist zu lang (höchstens 120 Zeichen). Die Zielgruppe „Trainer“ ist unbekannt.",
-		4: "Bitte bei aktiven Jugendlichen ein Elternteil angeben. E-Mail und Telefon gehören dann dieser Person.",
+		4: "Bitte bei aktiven Kindern und Jugendlichen ein Elternteil angeben. E-Mail und Telefon gehören dann dieser Person.",
 		7: "Steht schon in Zeile 8 der Datei.",
 	} {
 		if got := preview[i].Reason; got == nil || *got != reason {

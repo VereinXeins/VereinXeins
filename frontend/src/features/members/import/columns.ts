@@ -47,9 +47,10 @@ export function findHeadings(rows: Row[]): number | undefined {
 }
 
 const groupPatterns: Record<TargetGroup, RegExp> = {
-  hobby_player: /^hobby(spieler(in|innen)?)?$/,
+  active_child: /^((aktive[rs]?)?kind(er)?(unter14)?)$/,
   active_youth: /^(jugend(liche[rn]?|spieler(in|innen)?)?|aktive[rn]?jugend(liche[rn]?)?)$/,
   active_adult: /^((aktive[rn]?)?erwachsene[rn]?)$/,
+  hobby_player: /^hobby(spieler(in|innen)?)?$/,
   passive: /^passiv(e[rs]?)?(mitglied(er)?)?$/,
 };
 

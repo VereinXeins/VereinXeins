@@ -154,7 +154,7 @@ func TestOperatorsSwitchModulesOfForeignTenants(t *testing.T) {
 
 	var page api.AuditPage
 	operator.mustDo(http.StatusOK, "GET", "/api/platform/audit", nil, &page)
-	if len(page.Entries) == 0 || page.Entries[0].Summary != `Modul "Umfragen" für "Zweitverein" eingeschaltet` {
+	if len(page.Entries) == 0 || page.Entries[0].Summary != `App-Funktion "Umfragen" für "Zweitverein" eingeschaltet` {
 		t.Errorf("platform log = %+v", page.Entries)
 	}
 	berta.mustDo(http.StatusOK, "GET", tenantPath(foreign, "audit"), nil, &page)

@@ -66,7 +66,7 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
         task.canEdit &&
         steps.length > 0 && (
           <Button size="small" onClick={() => setArranging(!arranging)}>
-            {arranging ? "Fertig" : "Schritte ändern"}
+            {arranging ? "Fertig" : "Teilschritte ändern"}
           </Button>
         )
       }
@@ -163,7 +163,7 @@ function StepEditor({ step, number, disabled, onRename, onUp, onDown, onDelete }
     <Stack component="form" direction="row" onSubmit={submit} sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.5, py: 0.5 }}>
       <TextField
         size="small"
-        label={`Schritt ${number}`}
+        label={`Teilschritt ${number}`}
         value={title}
         onChange={(e) => setDraft({ title: e.target.value, from: draft?.from ?? step.title })}
         helperText={changed && draft && draft.from !== step.title && `Jetzt gespeichert: „${step.title}“. „Speichern“ ersetzt das.`}
@@ -175,13 +175,13 @@ function StepEditor({ step, number, disabled, onRename, onUp, onDown, onDelete }
           Speichern
         </Button>
       )}
-      <IconButton aria-label={`Schritt ${number} nach oben`} disabled={disabled || !onUp} onClick={onUp}>
+      <IconButton aria-label={`Teilschritt ${number} nach oben`} disabled={disabled || !onUp} onClick={onUp}>
         <ArrowUpwardIcon />
       </IconButton>
-      <IconButton aria-label={`Schritt ${number} nach unten`} disabled={disabled || !onDown} onClick={onDown}>
+      <IconButton aria-label={`Teilschritt ${number} nach unten`} disabled={disabled || !onDown} onClick={onDown}>
         <ArrowDownwardIcon />
       </IconButton>
-      <IconButton aria-label={`Schritt ${number} entfernen`} disabled={disabled} onClick={onDelete}>
+      <IconButton aria-label={`Teilschritt ${number} entfernen`} disabled={disabled} onClick={onDelete}>
         <DeleteOutlineOutlinedIcon />
       </IconButton>
     </Stack>

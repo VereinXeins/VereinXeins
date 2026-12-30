@@ -2,7 +2,7 @@ import type { MemberChannel, TargetGroup, Tenant, TenantKind } from "../api/gen"
 
 // Names of the departments every tenant has. Own departments are named by the tenant, see useDepartments.
 export const standardDepartmentLabel: Record<string, string | undefined> = {
-  board: "Vorstand",
+  board: "Vorstandschaft",
   finance: "Finanzen",
   sports: "Sport",
   youth: "Jugend",
@@ -15,9 +15,10 @@ export const standardDepartmentLabel: Record<string, string | undefined> = {
 };
 
 export const targetGroupLabel: Record<TargetGroup, string> = {
-  hobby_player: "Hobbyspieler",
+  active_child: "Aktive Kinder unter 14",
   active_youth: "Aktive Jugendliche",
   active_adult: "Aktive Erwachsene",
+  hobby_player: "Hobbyspieler",
   passive: "Passive Mitglieder",
 };
 

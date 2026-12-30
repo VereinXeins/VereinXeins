@@ -18,7 +18,7 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { PageHeader } from "../../shared/PageHeader";
 
 export function TenantModulesPage() {
-  const { verein } = useSearch({ from: "/authed/betrieb/module" });
+  const { verein } = useSearch({ from: "/authed/betrieb/app-funktionen" });
   const navigate = useNavigate();
   const tenants = useQuery(listTenantsOptions());
   const only = tenants.data?.length === 1 ? tenants.data[0] : undefined;
@@ -29,8 +29,8 @@ export function TenantModulesPage() {
     <>
       <PageHeader
         icon={<ExtensionOutlinedIcon />}
-        title="Module"
-        description="Module sind Zusatzfunktionen, zum Beispiel Umfragen. Lege hier fest, welche ein Verein nutzen kann."
+        title="App-Funktionen"
+        description="App-Funktionen sind größere Teile der App, zum Beispiel Umfragen. Lege hier fest, welche ein Verein nutzen kann."
       />
       <Stack spacing={3}>
         <ErrorAlert error={tenants.error} />
@@ -40,7 +40,7 @@ export function TenantModulesPage() {
             select
             label="Verein"
             value={tenant?.id ?? ""}
-            onChange={(e) => void navigate({ to: "/betrieb/module", search: { verein: e.target.value } })}
+            onChange={(e) => void navigate({ to: "/betrieb/app-funktionen", search: { verein: e.target.value } })}
             helperText={tenant ? undefined : hint}
             sx={{ maxWidth: 480 }}
           >

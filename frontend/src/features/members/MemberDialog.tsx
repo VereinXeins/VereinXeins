@@ -68,7 +68,7 @@ export function MemberDialog({ member, onClose }: { member?: Member; onClose: ()
     }
   };
 
-  const youth = targetGroups.includes("active_youth");
+  const youth = targetGroups.includes("active_child") || targetGroups.includes("active_youth");
   const valid = firstName.trim() !== "" && lastName.trim() !== "" && (!youth || guardianName.trim() !== "");
   const contactOf = guardianName.trim() ? "Gehört zum Elternteil." : undefined;
 

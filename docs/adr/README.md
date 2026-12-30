@@ -17,10 +17,10 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0011](0011-tanstack-router.md) | Frontend-Routing mit TanStack Router | angenommen |
 | [0012](0012-protokoll.md) | Unveränderliches Protokoll in derselben Transaktion | angenommen, teilweise ersetzt durch 0016 |
 | [0013](0013-mandantenfaehigkeit.md) | Mandantenfähigkeit mit gemeinsamer Datenbank und Row-Level Security | angenommen |
-| [0014](0014-modularer-monolith.md) | Modularer Monolith mit Kern und zuschaltbaren Modulen | angenommen |
+| [0014](0014-modularer-monolith.md) | Modularer Monolith mit Kern und zuschaltbaren App-Funktionen | angenommen |
 | [0015](0015-deployment-auf-eine-vm.md) | Deployment auf eine Azure-VM mit Docker Compose | angenommen |
 | [0016](0016-lebenszyklus-und-loeschung.md) | Lebenszyklus, Löschung und personenbezogene Daten im Protokoll | angenommen, teilweise umgesetzt |
-| [0017](0017-prozessschicht.md) | Gemeinsame Schicht für Prozesse über Kern und Modulen | angenommen, teilweise umgesetzt |
+| [0017](0017-prozessschicht.md) | Gemeinsame Schicht für Prozesse über Kern und App-Funktionen | angenommen, teilweise umgesetzt |
 | [0018](0018-hintergrundauftraege-und-mails.md) | Hintergrundaufträge mit River und E-Mail-Versand | angenommen |
 | [0019](0019-rechte-je-ressort.md) | Rechte je Ressort statt fester Rollen | angenommen, umgesetzt |
 

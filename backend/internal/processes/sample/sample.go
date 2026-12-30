@@ -11,7 +11,7 @@ func days(n int) *int { return &n }
 var Definition = processes.Definition{
 	Key: "sample", Version: 1,
 	Name:        "Vereinsausflug (Beispiel)",
-	Description: "Ein erfundener Ablauf zum Ausprobieren: vom Ziel über die Freigabe der Kosten bis zur Abrechnung.",
+	Description: "Ein erfundener Prozess zum Ausprobieren: vom Ziel über die Freigabe der Kosten bis zur Abrechnung.",
 	Owner:       access.DepartmentEvents,
 	StartedBy:   []access.Department{access.DepartmentEvents, access.DepartmentBoard},
 	Steps: []processes.Step{

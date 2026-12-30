@@ -21,8 +21,8 @@ import (
 
 var Manifest = tenantmodules.Manifest{
 	Key:         "processes",
-	Name:        "Abläufe",
-	Description: "Wiederkehrende Abläufe mit Schritten für die zuständigen Ressorts.",
+	Name:        "Prozesse",
+	Description: "Wiederkehrende Prozesse mit Schritten für die zuständigen Ressorts.",
 }
 
 type State string
@@ -115,11 +115,11 @@ func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) 
 	}
 	i := slices.IndexFunc(s.definitions, func(d Definition) bool { return d.Key == in.Process })
 	if i < 0 {
-		return Run{}, apperr.NotFound("Ablauf nicht gefunden.")
+		return Run{}, apperr.NotFound("Prozess nicht gefunden.")
 	}
 	d := s.definitions[i]
 	if !d.mayStart(p) {
-		return Run{}, apperr.Forbidden("Diesen Ablauf kann nur ein dafür vorgesehenes Ressort starten.")
+		return Run{}, apperr.Forbidden("Diesen Prozess kann nur ein dafür vorgesehenes Ressort starten.")
 	}
 	title, err := validTitle(in.Title)
 	if err != nil {
@@ -146,7 +146,7 @@ func (s *Service) Start(ctx context.Context, p access.Principal, in StartInput) 
 		if err := setDueDates(ctx, q, p, id); err != nil {
 			return err
 		}
-		if err := record(ctx, q, p, id, "process.started", "Ablauf gestartet", map[string]any{"process": d.Key, "version": d.Version}); err != nil {
+		if err := record(ctx, q, p, id, "process.started", "Durchgang gestartet", map[string]any{"process": d.Key, "version": d.Version}); err != nil {
 			return err
 		}
 		out, err = load(ctx, q, p, id)
@@ -232,7 +232,7 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if err := setDueDates(ctx, q, p, id); err != nil {
 			return nil, err
 		}
-		return &change{"process.updated", "Ablauf geändert", map[string]any{"changedFields": changed}}, nil
+		return &change{"process.updated", "Durchgang geändert", map[string]any{"changedFields": changed}}, nil
 	})
 }
 
@@ -254,7 +254,7 @@ func (s *Service) TakeOver(ctx context.Context, p access.Principal, id uuid.UUID
 		if err := q.ReleaseStepsOfResponsible(ctx, store.ReleaseStepsOfResponsibleParams{TenantID: p.TenantID, RunID: id}); err != nil {
 			return nil, fmt.Errorf("release steps: %w", err)
 		}
-		return &change{"process.taken_over", "Verantwortung für Ablauf übernommen", nil}, nil
+		return &change{"process.taken_over", "Verantwortung für Durchgang übernommen", nil}, nil
 	})
 }
 
@@ -264,9 +264,9 @@ func (s *Service) Close(ctx context.Context, p access.Principal, id uuid.UUID, v
 		if err := checkEditable(run, version); err != nil {
 			return nil, err
 		}
-		done := change{"process.completed", "Ablauf abgeschlossen", nil}
+		done := change{"process.completed", "Durchgang abgeschlossen", nil}
 		if state == Cancelled {
-			done = change{"process.cancelled", "Ablauf abgebrochen", nil}
+			done = change{"process.cancelled", "Durchgang abgebrochen", nil}
 			if err := q.SkipOpenProcessSteps(ctx, store.SkipOpenProcessStepsParams{TenantID: p.TenantID, RunID: id, ClosedBy: p.ID}); err != nil {
 				return nil, fmt.Errorf("skip open steps: %w", err)
 			}
@@ -300,7 +300,7 @@ func checkEditable(run Run, version int64) error {
 		return err
 	}
 	if run.State != string(Running) {
-		return apperr.Conflict("Der Ablauf ist beendet.")
+		return apperr.Conflict("Der Durchgang ist beendet.")
 	}
 	return nil
 }
@@ -346,7 +346,7 @@ func load(ctx context.Context, q *store.Queries, p access.Principal, id uuid.UUI
 		return Run{}, err
 	}
 	if len(runs) == 0 {
-		return Run{}, apperr.NotFound("Ablauf nicht gefunden.")
+		return Run{}, apperr.NotFound("Durchgang nicht gefunden.")
 	}
 	return runs[0], nil
 }

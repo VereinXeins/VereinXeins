@@ -44,23 +44,23 @@ Ressorts werden Daten des Vereins (Kern, Paket `internal/departments`):
 
 ### Katalog der Rechte
 
-Der Katalog steht im Code. Kern, Module und Prozessschicht melden ihre Rechte an wie heute ihr Manifest: Schlüssel, deutscher Name, Beschreibung, Gruppe und die Standardressorts, die es nach unserem Standard haben. Ein Recht ohne Eintrag im Katalog gibt es nicht; ein Test prüft, dass jeder Endpunkt für Vereine entweder ein Recht verlangt, Admins vorbehalten ist oder ausdrücklich als „für alle Mitglieder“ markiert ist.
+Der Katalog steht im Code. Kern, App-Funktionen und Prozessschicht melden ihre Rechte an wie heute ihr Manifest: Schlüssel, deutscher Name, Beschreibung, Gruppe und die Standardressorts, die es nach unserem Standard haben. Ein Recht ohne Eintrag im Katalog gibt es nicht; ein Test prüft, dass jeder Endpunkt für Vereine entweder ein Recht verlangt, Admins vorbehalten ist oder ausdrücklich als „für alle Mitglieder“ markiert ist.
 
-Rechte eines ausgeschalteten Moduls zeigt die Oberfläche nicht an; sie bleiben gespeichert.
+Rechte einer ausgeschalteten App-Funktion zeigt die Oberfläche nicht an; sie bleiben gespeichert.
 
 Startkatalog, abgeleitet aus der heutigen Matrix:
 
 | Recht | Bedeutung | Standard |
 | --- | --- | --- |
 | `members.read` | Mitglieder lesen | alle zehn |
-| `members.manage` | Mitglieder anlegen, importieren, ändern, (de)aktivieren | Mitgliederverwaltung, Vorstand |
-| `areas.manage` | Bereiche und Ämter verwalten, auch inaktive sehen | Vorstand |
-| `channels.manage` | Kanäle ein- und ausschalten, Hinweis ändern | Vorstand, Öffentlichkeitsarbeit |
+| `members.manage` | Mitglieder anlegen, importieren, ändern, (de)aktivieren | Mitgliederverwaltung, Vorstandschaft |
+| `areas.manage` | Bereiche und Ämter verwalten, auch inaktive sehen | Vorstandschaft |
+| `channels.manage` | Kanäle ein- und ausschalten, Hinweis ändern | Vorstandschaft, Öffentlichkeitsarbeit |
 | `mailbox.manage` | Postfach des Vereins einrichten, verbinden, testen, entfernen | keines der zehn; nur „Verwaltung“ |
-| `audit.read` | Protokoll des Vereins lesen | Vorstand |
+| `audit.read` | Protokoll des Vereins lesen | Vorstandschaft |
 | `tasks.read` | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
 | `tasks.create` | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
-| `tasks.manage` | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstand |
+| `tasks.manage` | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstandschaft |
 | `surveys.create` | Umfragen für dieses Ressort anlegen und starten | alle zehn |
 
 Ohne Recht für alle Mitglieder des Vereins: eigenes Profil, Übersicht, Kanäle lesen, Bereiche und Ämter lesen, soweit zugeordnet.
@@ -71,14 +71,14 @@ Ein verwaltendes Recht schließt das Lesen ein: `members.manage` genügt, wo `me
 
 ### Ressort „Verwaltung“
 
-Admins brauchen zum Einrichten Rechte, sollen aber nicht in den Vorstand rutschen: Der Vorstand hat Schritte in Prozessen und eigene Umfragen, und Admins sehen beides heute bewusst nicht. Jeder Verein bekommt deshalb zusätzlich ein eigenes Ressort „Verwaltung“ mit allen verwaltenden Rechten (`members.manage`, `areas.manage`, `channels.manage`, `mailbox.manage`, `audit.read`, `tasks.manage`, dazu die lesenden). Das erste Admin-Konto eines neuen Vereins und alle heutigen Admins sind darin. Es ist ein eigenes Ressort wie jedes andere: Der Verein kann es umbenennen, ändern oder deaktivieren, und es kommt in keinem Prozess vor.
+Admins brauchen zum Einrichten Rechte, sollen aber nicht in die Vorstandschaft rutschen: Die Vorstandschaft hat Schritte in Prozessen und eigene Umfragen, und Admins sehen beides heute bewusst nicht. Jeder Verein bekommt deshalb zusätzlich ein eigenes Ressort „Verwaltung“ mit allen verwaltenden Rechten (`members.manage`, `areas.manage`, `channels.manage`, `mailbox.manage`, `audit.read`, `tasks.manage`, dazu die lesenden). Das erste Admin-Konto eines neuen Vereins und alle heutigen Admins sind darin. Es ist ein eigenes Ressort wie jedes andere: Der Verein kann es umbenennen, ändern oder deaktivieren, und es kommt in keinem Prozess vor.
 
 ### Was Rechte nicht ändern
 
 - **Eigentum:** Eine Umfrage sehen nur die verantwortliche Person und wer Zugriff bekommen hat. Das Recht `surveys.create` sagt nur, wer eine anlegen darf.
 - **Bereiche:** `tasks.read` und `tasks.create` gelten in den zugeordneten Bereichen. Nur `tasks.manage` gilt im ganzen Verein.
-- **Prozesse:** Wer einen Ablauf startet, sieht und welche Schritte erledigt, legt die Vorgabe über die Ressorts fest ([ADR-0017](0017-prozessschicht.md)). Dafür gibt es keine einstellbaren Rechte.
-- **Module:** Ein ausgeschaltetes Modul antwortet weiter mit 404, vor jeder Rechteprüfung.
+- **Prozesse:** Wer einen Prozess startet, sieht und welche Schritte erledigt, legt die Vorgabe über die Ressorts fest ([ADR-0017](0017-prozessschicht.md)). Dafür gibt es keine einstellbaren Rechte.
+- **App-Funktionen:** Eine ausgeschaltete App-Funktion antwortet weiter mit 404, vor jeder Rechteprüfung.
 - **Betreiber** bleiben, wie sie sind.
 
 ### Standard und Vorschläge
@@ -107,7 +107,7 @@ Bestehende Vereine sollen nach dem Wechsel dasselbe dürfen wie vorher, soweit d
 
 - Jeder Verein bekommt die zehn Standardressorts mit dem Standard.
 - Heutige Admins bleiben Admin und kommen in das Ressort „Verwaltung“, weil sie sonst Mitglieder, Bereiche, Aufgaben und Protokoll verlören.
-- Wer heute als Zuarbeit im Vorstand oder in der Öffentlichkeitsarbeit ist, bekommt mit dem Standard mehr als bisher (etwa Protokoll und alle Aufgaben). Das nehmen wir hin, solange nur Demodaten betroffen sind; vor dem ersten echten Verein ist es erneut zu prüfen.
+- Wer heute als Zuarbeit in der Vorstandschaft oder in der Öffentlichkeitsarbeit ist, bekommt mit dem Standard mehr als bisher (etwa Protokoll und alle Aufgaben). Das nehmen wir hin, solange nur Demodaten betroffen sind; vor dem ersten echten Verein ist es erneut zu prüfen.
 - Heutige Zuarbeitende ohne Ressort verlieren Aufgaben. Sie bekommen deshalb ein eigenes Ressort „Mitarbeit“ mit `tasks.read` und `tasks.create`, das der Verein umbenennen oder auflösen kann.
 - Hat ein Verein schon ein eigenes Ressort „Verwaltung“ oder „Mitarbeit“, heißt das neue „Verwaltung 2“ bzw. „Mitarbeit 2“.
 - Der Start fasst gespeicherte Ressorts und Rechte nicht an. Der Abgleich für Vereine, die eine Version vor den Rechten noch angelegt hatte, ist entfallen; `tenants.permissions_seeded` bleibt als ungenutzte Spalte stehen.
@@ -130,14 +130,14 @@ Alle fünf Punkte sind umgesetzt: `memberships.admin` entscheidet, die Oberfläc
 - Ein neues Fachpaket muss seine Rechte und deren Standard anmelden; ohne das besteht der Test nicht.
 - Wer mehr darf, braucht ein Ressort, das es darf. Für „Kassenprüfer darf nur das Protokoll lesen“ legt der Verein ein eigenes Ressort an.
 - Admins haben nicht mehr automatisch alles. Das ist gewollt, muss aber in der Oberfläche erklärt sein, sonst wirkt es wie ein Fehler.
-- Gibt ein Verein dem Vorstand ein Recht, sind auch dessen Schritte in Prozessen betroffen: Rechte und Zuständigkeit lassen sich nicht getrennt vergeben.
+- Gibt ein Verein der Vorstandschaft ein Recht, sind auch deren Schritte in Prozessen betroffen: Rechte und Zuständigkeit lassen sich nicht getrennt vergeben.
 - Unser Standard erreicht bestehende Vereine nur für neue Rechte. Ändern wir ihn, bleibt bei ihnen der alte Stand, bis sie zurücksetzen.
 - Jede Anfrage lädt die Rechte mit; sie kommen in der Abfrage mit, die schon die Mitgliedschaften lädt.
 
 ## Verworfene Alternativen
 
-- **Rollen neben Ressorts** – Rechte und Zuständigkeit getrennt vergebbar, aber zwei Listen je Person, und „Vorstand“ gäbe es zweimal.
-- **Admin als Recht** – einheitlicher, aber die App müsste jede Änderung ablehnen, die niemanden mit diesem Recht übrig lässt, und der ganze Vorstand würde automatisch Admin.
+- **Rollen neben Ressorts** – Rechte und Zuständigkeit getrennt vergebbar, aber zwei Listen je Person, und „Vorstandschaft“ gäbe es zweimal.
+- **Admin als Recht** – einheitlicher, aber die App müsste jede Änderung ablehnen, die niemanden mit diesem Recht übrig lässt, und die ganze Vorstandschaft würde automatisch Admin.
 - **Nur Abweichungen vom Standard speichern** – ein geänderter Standard käme sofort bei allen an, änderte aber Rechte in Vereinen, ohne dass dort jemand etwas getan hat.
 - **Bibliothek für Regeln (Casbin, OPA)** – mächtiger, als wir brauchen: Unsere Frage ist „hat eines der Ressorts dieses Recht“. Eigentum und Bereiche müssten trotzdem im Code bleiben.
 - **Rechte je Person** – feiner, aber niemand überblickt mehr, wer was darf.

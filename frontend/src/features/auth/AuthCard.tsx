@@ -47,7 +47,7 @@ export function AuthCard({ title, intro, onSubmit, children }: { title: string; 
             </Box>
           </Typography>
           <Typography color="textSecondary" sx={{ mb: 4, fontSize: "1.05rem" }}>
-            Aufgaben, Abläufe und Ablage für Ehrenamtliche in Vereinen und Bezirk.
+            Aufgaben, Prozesse und Ablage für Ehrenamtliche in Vereinen und Bezirk.
           </Typography>
           <Stack spacing={1.5}>
             {highlights.map((h) => (

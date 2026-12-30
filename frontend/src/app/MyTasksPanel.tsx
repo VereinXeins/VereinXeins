@@ -23,7 +23,7 @@ export function MyTasksPanel() {
       title="Meine Aufgaben"
       action={
         <Button size="small" component={Link} to={hasPage ? `/vereine/${tenant.id}/aufgaben` : runsPath(tenant.id)}>
-          {!hasPage ? "Abläufe öffnen" : rows.length > shown ? `Alle ${rows.length}` : "Öffnen"}
+          {!hasPage ? "Prozesse öffnen" : rows.length > shown ? `Alle ${rows.length}` : "Öffnen"}
         </Button>
       }
     >
