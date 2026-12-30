@@ -80,6 +80,8 @@ Sommerfest  Halle buchen    Trikots        Zuschuss       Plakat
 
 **Am Handy** steht eine Spalte auf dem Bildschirm, die anderen erreicht man über Reiter mit Anzahl. Statt zu ziehen, wählt man im Menü der Karte „Verschieben nach …“. Dasselbe Menü gibt es am Computer und per Tastatur, Ziehen ist nur die Abkürzung. Eine Drag-and-drop-Bibliothek ist nicht nötig (A).
 
+**Aussehen (E, nachgetragen am 30.12.2026):** sehr nah an Trello, mit den Farben von VereinXeins und seiner allgemeinen Gestaltung. Wer Trello kennt, findet sich sofort zurecht. Das gilt auch für „Meine Vereinsaufgaben“ und „Privat“, die Einzelheiten stehen in [gestaltung.md](../../gestaltung.md).
+
 ### Zuständig: Amt oder Person
 
 - Beim Anlegen wählt man ein **Amt** oder eine **Person**. Eine eigene Vertretung trägt man nur bei einer Person ein; beim Amt gilt dessen Vertretung.
