@@ -9,9 +9,6 @@ export const canManageLabels = (tenant: Tenant) => can(tenant, "tasks.labels");
 
 export const isUnassigned = ({ responsible, deputy }: Task) => !responsible?.hasAccess && !deputy?.hasAccess;
 
-// Tasks in deactivated areas rest, so they are nobody's current work.
-export const isMine = ({ area, responsible, deputy }: Task, userId: number) => area.active && (responsible?.id === userId || deputy?.id === userId);
-
 export const taskPath = ({ id, tenant }: Pick<MyTask, "id" | "tenant">) => `/vereine/${tenant.id}/aufgaben/${id}`;
 
 export const privateTaskPath = (id: string) => `/privat/${id}`;

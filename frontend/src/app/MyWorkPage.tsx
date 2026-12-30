@@ -16,13 +16,13 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useId, useRef, useState } from "react";
 
 import { dataWhileAllowed } from "../api/errors";
 import type { MyProcessStep, MyTask, TaskPriority, Tenant } from "../api/gen";
-import { listMyProcessStepsOptions, listMyTasksOptions } from "../api/gen/@tanstack/react-query.gen";
+import { listAreasOptions, listMyProcessStepsOptions, listMyTasksOptions } from "../api/gen/@tanstack/react-query.gen";
 import { canCreateTasks, canSeeTasks, taskPath } from "../appfunctions/tasks/access";
 import { Board, type BoardItem } from "../appfunctions/tasks/Board";
 import { isColumn, type Column } from "../appfunctions/tasks/columns";
@@ -30,7 +30,7 @@ import { dueFilterLabel, matchesDue } from "../appfunctions/tasks/filters";
 import { TaskSpaceProvider, useClubSpace } from "../appfunctions/tasks/space";
 import { DueBadge, Badge, TaskCard } from "../appfunctions/tasks/TaskCard";
 import { TaskDialog } from "../appfunctions/tasks/TaskDialog";
-import { priorityRank, shownDue } from "../appfunctions/tasks/todos";
+import { priorityRank, stepDue } from "../appfunctions/tasks/todos";
 import { useMoveTask } from "../appfunctions/tasks/useMoveTask";
 import { useMe } from "../features/auth/session";
 import { canSeeProcesses, runPath } from "../processes/access";
@@ -77,15 +77,15 @@ export function MyWorkPage() {
       <ListPage wide icon={<AssignmentIndOutlinedIcon />} title="Meine Vereinsaufgaben" description="Deine Aufgaben aus allen Vereinen und dem Bezirk." action={<NewTaskButton />}>
         <ErrorAlert error={sources.find((q) => q.error)?.error} />
         <Filters clubs={clubs} labels={[...labels]} filters={shown} onChange={change} />
-        {sources.some((q) => q.isPending) ? <CircularProgress /> : <WorkBoard tasks={inClub(myTasks)} steps={inClub(mySteps)} filters={shown} onChange={change} />}
+        {sources.some((q) => q.isPending) ? <CircularProgress /> : <WorkBoard tasks={inClub(myTasks)} steps={inClub(mySteps)} showClub={clubs.length > 1} filters={shown} onChange={change} />}
       </ListPage>
     </Box>
   );
 }
 
-type BoardProps = { tasks: MyTask[]; steps: MyProcessStep[]; filters: MyWorkFilters; onChange: (changed: Record<string, unknown>) => void };
+type BoardProps = { tasks: MyTask[]; steps: MyProcessStep[]; showClub: boolean; filters: MyWorkFilters; onChange: (changed: Record<string, unknown>) => void };
 
-function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }: BoardProps) {
+function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, onChange }: BoardProps) {
   const { move, isPending, error, dialog } = useMoveTask();
   const area = useRef<HTMLDivElement>(null);
   const ticks = useStepTicks(
@@ -95,7 +95,7 @@ function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }
   const due = (dueDate: string | undefined, status: MyTask["status"]) => !frist || matchesDue({ dueDate, status }, frist);
 
   const taskEntries = tasks
-    .filter((t) => (label ?? []).every((id) => t.task.labels.some((l) => l.id === id)) && due(shownDue(t), t.status))
+    .filter((t) => (label ?? []).every((id) => t.task.labels.some((l) => l.id === id)) && due(t.nextDue, t.status))
     .flatMap((t): Entry[] => {
       // Who only has steps of a task has something to do, whatever the task is up to.
       const onlySteps = t.role === "step";
@@ -107,17 +107,31 @@ function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }
       const pending = isPending(t.id);
       const onMove = !onlySteps && t.task.canEdit ? (next: MyTask["status"]) => move(t.task, t.tenant.id, next) : undefined;
       const own = t.role === "responsible" ? [] : t.ownSteps;
+      // Who only has steps sees their dates at the boxes.
+      const fromStep = onlySteps ? undefined : stepDue(t);
       const task = onlySteps ? { ...t.task, dueDate: undefined, waitingFor: undefined } : t.task;
       return [
         {
           key: t.id,
           title: t.title,
           column,
-          dueDate: shownDue(t),
+          dueDate: t.nextDue,
           priority: t.priority,
           onMove: pending ? undefined : onMove,
           card: (
-            <TaskCard task={task} to={to} club={t.tenant.name} pending={pending} onMove={onMove}>
+            <TaskCard
+              task={task}
+              to={to}
+              club={showClub ? t.tenant.name : undefined}
+              pending={pending}
+              onMove={onMove}
+              badges={
+                <>
+                  {fromStep && <DueBadge prefix="Teilschritt: " dueDate={fromStep} status={t.status} />}
+                  {t.role === "deputy" && <Badge>Vertretung</Badge>}
+                </>
+              }
+            >
               {own.length > 0 && (
                 // In the small type of the card, not in that of a list.
                 <Box sx={{ "& .MuiFormControlLabel-root": { ml: -1.25 }, "& .MuiFormControlLabel-label": { fontSize: "0.875rem" }, "& .MuiFormControlLabel-root ~ *": { ml: 3.5, mt: -1, mb: 0.5 } }}>{ticks.boxes(t, own, to)}</Box>
@@ -131,13 +145,14 @@ function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }
   // Process steps carry no labels.
   const stepItems = steps
     .filter((s) => !label && due(s.dueDate, "open"))
-    .map((s): Entry => ({ key: s.id, title: s.title, column: "open", dueDate: s.dueDate, priority: "normal", card: <StepCard step={s} /> }));
+    .map((s): Entry => ({ key: s.id, title: s.title, column: "open", dueDate: s.dueDate, priority: "normal", card: <StepCard step={s} showClub={showClub} /> }));
 
   const items = [...taskEntries, ...stepItems].sort((a, b) => byDueDate(a, b) || priorityRank[a.priority] - priorityRank[b.priority]);
 
   return (
     <>
-      <ErrorAlert error={error ?? ticks.error} />
+      <ErrorAlert error={error} />
+      <ErrorAlert error={ticks.error} />
       <Box ref={area} tabIndex={-1} sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minHeight: 0, outline: 0 }}>
         <Board
           items={items}
@@ -157,12 +172,14 @@ function WorkBoard({ tasks, steps, filters: { label, frist, spalte }, onChange }
   );
 }
 
-function StepCard({ step }: { step: MyProcessStep }) {
+function StepCard({ step, showClub }: { step: MyProcessStep; showClub: boolean }) {
   return (
     <Box sx={{ px: 1.5, py: 1 }}>
-      <Typography variant="caption" color="textSecondary" component="div" sx={{ overflowWrap: "anywhere" }}>
-        {step.tenant.name}
-      </Typography>
+      {showClub && (
+        <Typography variant="caption" color="textSecondary" component="div" sx={{ overflowWrap: "anywhere" }}>
+          {step.tenant.name}
+        </Typography>
+      )}
       <Typography
         component={Link}
         to={runPath(step)}
@@ -286,7 +303,10 @@ function Filters({ clubs, labels, filters, onChange }: FiltersProps) {
 }
 
 function NewTaskButton() {
-  const clubs = useMe().tenants.filter((t) => canSeeTasks(t) && canCreateTasks(t));
+  const allowed = useMe().tenants.filter((t) => canSeeTasks(t) && canCreateTasks(t));
+  // A task needs an active area of one's own, as on the board of the club.
+  const areas = useQueries({ queries: allowed.map((t) => listAreasOptions({ path: { tenantId: t.id } })) });
+  const clubs = areas.some((q) => q.isPending) ? [] : allowed.filter((_, i) => areas[i]?.data?.some((a) => a.active));
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [chosen, setChosen] = useState<string>();
   const tenant = clubs.find((c) => c.id === chosen);

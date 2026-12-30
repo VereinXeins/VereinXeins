@@ -32,11 +32,29 @@ const step = (title: string, change: Partial<MyProcessStep> = {}): MyProcessStep
   id: title, tenant: { id: "t1", name: "TTV" }, runId: "r1", runTitle: "Sommerausflug", title, claimed: false, department: "events", ...change,
 });
 
-type Data = { tasks?: MyTask[]; steps?: MyProcessStep[]; tenants?: Tenant[] };
+type Data = {
+  tasks?: MyTask[];
+  steps?: MyProcessStep[];
+  tenants?: Tenant[];
+  areas?: Area[];
+  /** Every change is answered with a conflict. */
+  conflict?: boolean;
+  /** The list is answered once, a reload never arrives. */
+  noReload?: boolean;
+};
 
-function open(page: string, { tasks = [], steps = [], tenants = [ttv, district] }: Data) {
+function open(page: string, { tasks = [], steps = [], tenants = [ttv, district], areas = [area], conflict, noReload }: Data) {
+  let listed = 0;
   const me: Me = { user: { id: eva.id, displayName: eva.displayName, version: 1, username: "eva@example.org", operator: false, mustChangePassword: false }, tenants };
   const answer = async (request: Request, path: string): Promise<unknown> => {
+    if (noReload && path === "/api/my-tasks" && listed++ > 0) {
+      return new Promise(() => {});
+    }
+    if (request.method === "PUT" && path.includes("/steps/")) {
+      const [taskId, stepId] = [path.split("/")[5], path.split("/")[7]];
+      const ticked = tasks.find((t) => t.id === taskId)!;
+      return { task: { ...ticked.task, version: ticked.task.version + 1 }, comments: [], steps: ticked.ownSteps.map((s) => ({ ...s, done: s.id === stepId })) };
+    }
     if (request.method === "PUT" && path.endsWith("/status")) {
       const { status } = (await request.clone().json()) as UpdateTaskStatusRequest;
       const id = decodeURIComponent(path.split("/")[5]!);
@@ -44,11 +62,15 @@ function open(page: string, { tasks = [], steps = [], tenants = [ttv, district] 
       return { task: tasks.find((t) => t.id === id)!.task, comments: [], steps: [] };
     }
     const bodies: Record<string, unknown> = { "/api/auth/me": me, "/api/my-tasks": tasks, "/api/my-process-steps": steps };
-    return bodies[path] ?? (path.endsWith("/areas") ? [area] : []);
+    return bodies[path] ?? (path.endsWith("/areas") ? areas : []);
   };
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (request: Request) => new Response(JSON.stringify(await answer(request, new URL(request.url).pathname)), { status: 200, headers: { "Content-Type": "application/json" } })),
+    vi.fn(async (request: Request) => {
+      const failed = conflict && request.method === "PUT";
+      const body = failed ? { code: "outdated", message: `Inzwischen geändert (${new URL(request.url).pathname.split("/").at(-1)}).` } : await answer(request, new URL(request.url).pathname);
+      return new Response(JSON.stringify(body), { status: failed ? 409 : 200, headers: { "Content-Type": "application/json" } });
+    }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [page] }));
@@ -114,7 +136,7 @@ describe("own work across all clubs", () => {
   const heimspiel = (id: string) => ({ labels: [{ id, name: "Heimspiel" }] });
   const twoClubs = [own("Halle", {}, heimspiel("l1")), own("Kreistag", inDistrict, heimspiel("l2"))];
 
-  it("filters by the club in the address and ignores one that was left", async () => {
+  it("filters by the club in the address", async () => {
     open("/meine-aufgaben?verein=t2", { tasks: twoClubs, steps: [step("Bus buchen")] });
     await screen.findByRole("link", { name: "Kreistag" });
     expect(titlesIn("Offen")).toEqual(["Kreistag"]);
@@ -124,6 +146,84 @@ describe("own work across all clubs", () => {
     open("/meine-aufgaben?verein=gone", { tasks: twoClubs });
     await screen.findByRole("link", { name: "Kreistag" });
     expect(titlesIn("Offen")).toEqual(["Halle", "Kreistag"]);
+  });
+
+  it("ignores an unknown label in the address", async () => {
+    open("/meine-aufgaben?label=weg", { tasks: twoClubs });
+    await screen.findByRole("link", { name: "Kreistag" });
+    expect(titlesIn("Offen")).toEqual(["Halle", "Kreistag"]);
+  });
+
+  const late = dayFromToday(-3);
+  const withSteps = [
+    own("Halle", {}, { dueDate: dayFromToday(5) }),
+    own("Turnier", { ownSteps: [ownStep("s1", "Netz holen", late)], nextDue: late }),
+    own("Fest", { role: "deputy", ownSteps: [ownStep("s2", "Zelt holen", dayFromToday(1))], dueDate: dayFromToday(9), nextDue: dayFromToday(1) }, { dueDate: dayFromToday(9) }),
+  ];
+
+  it("sorts and filters by the next step and says where the date comes from", async () => {
+    open("/meine-aufgaben", { tasks: withSteps });
+    const turnier = await card("Turnier");
+    expect(titlesIn("Offen")).toEqual(["Turnier", "Fest", "Halle"]);
+    expect(turnier).toHaveTextContent("Teilschritt: seit 3 Tagen überfällig");
+    expect(within(turnier).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(turnier).not.toHaveTextContent("Vertretung");
+    const fest = await card("Fest");
+    expect(fest).toHaveTextContent("Teilschritt: morgen fällig");
+    expect(within(fest).getByText("Vertretung")).toBeVisible();
+    expect(within(fest).getByRole("checkbox", { name: "Zelt holen" })).toBeInTheDocument();
+    expect(await card("Halle")).not.toHaveTextContent("Teilschritt");
+  });
+
+  it("finds an overdue step of a task without a date", async () => {
+    open("/meine-aufgaben?frist=overdue", { tasks: withSteps });
+    await screen.findByRole("link", { name: "Turnier" });
+    expect(titlesIn("Offen")).toEqual(["Turnier"]);
+  });
+
+  it("takes over the answer to a tick, so that a move right after it fits", async () => {
+    open("/meine-aufgaben", { tasks: [own("Fest", { role: "deputy", ownSteps: [ownStep("s2", "Zelt holen")] })], noReload: true });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Zelt holen" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: "Zelt holen" })).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "„Fest“ verschieben" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Verschieben nach In Arbeit" }));
+    await waitFor(() => expect(requests("PUT")).toHaveLength(2));
+    expect(await requests("PUT")[1]!.json()).toMatchObject({ version: 4 });
+  });
+
+  it("shows the conflict of a move and of a tick", async () => {
+    open("/meine-aufgaben", { tasks: [own("Fest", { role: "deputy", ownSteps: [ownStep("s2", "Zelt holen")] })], conflict: true });
+    await card("Fest");
+    fireEvent.click(screen.getByRole("button", { name: "„Fest“ verschieben" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Verschieben nach In Arbeit" }));
+    expect(await screen.findByText(/Inzwischen geändert \(status\)/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Zelt holen" }));
+    expect(await screen.findByText(/Inzwischen geändert \(s2\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Inzwischen geändert \(status\)/)).toBeInTheDocument();
+  });
+
+  it("takes tasks and process steps only from the clubs that have them", async () => {
+    open("/meine-aufgaben", {
+      tenants: [club("t1", "TTV", { appFunctions: ["processes"] }), club("t2", "Bezirk Nord", { appFunctions: ["tasks"] })],
+      tasks: [own("Halle"), own("Kreistag", inDistrict)],
+      steps: [step("Bus buchen"), step("Anderswo", { tenant: { id: "t2", name: "Bezirk Nord" } })],
+    });
+    await screen.findByRole("link", { name: "Kreistag" });
+    await screen.findByRole("link", { name: "Bus buchen" });
+    expect(titlesIn("Offen")).toEqual(["Kreistag", "Bus buchen"]);
+  });
+
+  it("leaves the name of the only club off the cards", async () => {
+    open("/meine-aufgaben", { tenants: [ttv], tasks: [own("Halle")], steps: [step("Bus buchen")] });
+    expect(await card("Halle")).not.toHaveTextContent("TTV");
+    expect(await card("Bus buchen")).not.toHaveTextContent("TTV");
+  });
+
+  it("offers no new task without an active area", async () => {
+    open("/meine-aufgaben", { areas: [{ ...area, active: false }] });
+    await waitFor(() => expect(requests("GET").map((r) => new URL(r.url).pathname)).toContain("/api/tenants/t2/areas"));
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Aufgabe" })).not.toBeInTheDocument();
   });
 
   it("names the club of every label in the filter", async () => {
@@ -186,6 +286,20 @@ describe("own tasks on the overview of a club", () => {
     expect(list.getByRole("link", { name: /Turnier.*Dein Teilschritt: Bälle holen/ })).toBeInTheDocument();
     expect(list.getByRole("link", { name: /Bus buchen.*Sommerausflug.*von dir übernommen/ })).toBeInTheDocument();
     expect(list.getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", "/meine-aufgaben?verein=t1");
+  });
+
+  it("names the deputy and a date that comes from a step", async () => {
+    const soon = dayFromToday(1);
+    open("/vereine/t1/uebersicht", {
+      tasks: [
+        own("Halle", {}, { dueDate: dayFromToday(5) }),
+        own("Turnier", { ownSteps: [ownStep("s1", "Netz holen", soon)], nextDue: soon }),
+        own("Fest", { role: "deputy" }),
+      ],
+    });
+    expect(await screen.findByRole("link", { name: /Turnier.*morgen fällig.*Frist aus einem Teilschritt/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Fest.*Vertretung$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Halle/ })).not.toHaveAccessibleName(/Teilschritt|Vertretung/);
   });
 
   it("says so when there is nothing to do", async () => {

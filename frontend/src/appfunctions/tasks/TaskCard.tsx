@@ -38,11 +38,13 @@ type Props = {
   onMove?: (to: TaskStatus) => void;
   /** Where cards of several clubs share a board. */
   club?: string;
+  /** Further badges, next to the due date. */
+  badges?: ReactNode;
   /** Controls below the card, which must not open the task. */
   children?: ReactNode;
 };
 
-export function TaskCard({ task: t, to, pending = false, solo = false, onMove, club, children }: Props) {
+export function TaskCard({ task: t, to, pending = false, solo = false, onMove, club, badges, children }: Props) {
   const link = useRef<HTMLAnchorElement>(null);
   const closed = isClosed(t.status);
   // The avatars name the people, so only the office or what is missing has to be written out.
@@ -84,6 +86,7 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove, c
       {onMove && <MoveMenu task={t} disabled={pending} onMove={onMove} />}
       <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", alignItems: "center", columnGap: 1, rowGap: 0.5, mt: 0.75 }}>
         {t.dueDate && <DueBadge dueDate={t.dueDate} status={t.status} />}
+        {badges}
         {t.priority !== "normal" && !closed && <Badge icon={<PriorityHighIcon />}>{priorityLabel[t.priority]}</Badge>}
         {t.waitingFor && <Badge icon={<HourglassEmptyIcon />}>wartet auf {t.waitingFor}</Badge>}
         {t.stepsTotal > 0 && (
@@ -110,11 +113,12 @@ export function TaskCard({ task: t, to, pending = false, solo = false, onMove, c
   );
 }
 
-export function DueBadge({ dueDate, status }: { dueDate: string; status: TaskStatus }) {
+export function DueBadge({ dueDate, status, prefix }: { dueDate: string; status: TaskStatus; prefix?: string }) {
   const closed = isClosed(status);
   const days = daysLeft(dueDate);
   return (
     <Badge icon={<AccessTimeIcon />} filled={isOverdue({ dueDate, status }) ? "gold" : !closed && days === 0 ? "navy" : undefined}>
+      {prefix}
       {closed || days > 1 ? (
         <span data-due>
           <span aria-hidden>{formatShortDay(dueDate, Math.abs(days) > 182)}</span>

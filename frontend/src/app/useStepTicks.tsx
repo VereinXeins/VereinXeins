@@ -1,13 +1,13 @@
-import Box from "@mui/material/Box";
 import Checkbox from "@mui/material/Checkbox";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import type { MyTask } from "../api/gen";
-import { getTaskQueryKey, listMyTasksQueryKey, listTasksQueryKey, updateTaskStepMutation } from "../api/gen/@tanstack/react-query.gen";
+import { updateTaskStepMutation } from "../api/gen/@tanstack/react-query.gen";
 import { DueDate } from "../appfunctions/tasks/DueDate";
+import { useTaskUpdates } from "../appfunctions/tasks/queries";
 
 type Step = { id: string; title: string; dueDate?: string };
 
@@ -16,17 +16,9 @@ type Step = { id: string; title: string; dueDate?: string };
  * else to the link of its entry, else to `rest`. All of these are looked for inside `area`.
  */
 export function useStepTicks(area: () => Element | null | undefined, rest: () => HTMLElement | null) {
-  const queryClient = useQueryClient();
-  // Returning the promise keeps the boxes disabled until the new version of the task is here.
-  const check = useMutation({
-    ...updateTaskStepMutation(),
-    onSettled: (_data, _error, { path: { tenantId, taskId } }) =>
-      Promise.all(
-        [listMyTasksQueryKey(), listTasksQueryKey({ path: { tenantId } }), getTaskQueryKey({ path: { tenantId, taskId } })].map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
-      ),
-  });
+  const updates = useTaskUpdates();
+  // Returning the promise keeps the boxes disabled until the reload is here.
+  const check = useMutation({ ...updateTaskStepMutation(), onSuccess: updates.onSuccess, onError: updates.onError });
 
   const ticked = useRef<{ box: HTMLInputElement; to: string; neighbours: string[] } | null>(null);
 
@@ -68,7 +60,7 @@ export function useStepTicks(area: () => Element | null | undefined, rest: () =>
               }}
             />
           }
-          label={<Box component="span">{step.title}</Box>}
+          label={step.title}
           sx={{ minHeight: 48, minWidth: 0, mr: 0, overflowWrap: "anywhere" }}
         />
         <DueDate task={{ status: "open", dueDate: step.dueDate }} />

@@ -6,7 +6,7 @@ import { listMyProcessStepsOptions, listMyTasksOptions } from "../api/gen/@tanst
 import { useTenant } from "../features/auth/session";
 import { canSeeTasks } from "../appfunctions/tasks/access";
 import { TaskRow } from "../appfunctions/tasks/TaskList";
-import { shownDue } from "../appfunctions/tasks/todos";
+import { stepDue } from "../appfunctions/tasks/todos";
 import { canSeeProcesses } from "../processes/access";
 import { StepRow } from "../processes/StepRow";
 import { byDueDate } from "../shared/todo";
@@ -25,16 +25,15 @@ export function useOwnWork() {
   const ownTasks = (seesTasks && dataWhileAllowed(tasks)?.filter((t) => t.tenant.id === tenant.id)) || [];
   const ownSteps = (seesSteps && dataWhileAllowed(steps)?.filter((s) => s.tenant.id === tenant.id)) || [];
   const work: OwnWork[] = [
-    ...ownTasks.map((t) => ({
-      dueDate: shownDue(t),
-      row: (
-        <TaskRow
-          key={t.id}
-          task={{ ...t.task, dueDate: shownDue(t) }}
-          note={t.role === "step" ? `${t.ownSteps.length === 1 ? "Dein Teilschritt" : "Deine Teilschritte"}: ${t.ownSteps.map((s) => s.title).join(", ")}` : undefined}
-        />
-      ),
-    })),
+    ...ownTasks.map((t) => {
+      const notes = [
+        t.role === "deputy" && "Vertretung",
+        t.role === "step"
+          ? `${t.ownSteps.length === 1 ? "Dein Teilschritt" : "Deine Teilschritte"}: ${t.ownSteps.map((s) => s.title).join(", ")}`
+          : stepDue(t) && "Frist aus einem Teilschritt",
+      ].filter(Boolean);
+      return { dueDate: t.nextDue, row: <TaskRow key={t.id} task={{ ...t.task, dueDate: t.nextDue }} note={notes.join(" · ") || undefined} /> };
+    }),
     ...ownSteps.map((s) => ({ dueDate: s.dueDate, row: <StepRow key={s.id} step={s} /> })),
   ];
 

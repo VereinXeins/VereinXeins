@@ -52,7 +52,11 @@ export function useTaskUpdates() {
       );
       // Otherwise a board of personal tasks would show the card in its old column until the reload is here.
       queryClient.setQueriesData<MyTask[]>({ queryKey: listMyTasksQueryKey() }, (tasks) =>
-        tasks?.map((t) => (t.id === detail.task.id && t.task.version <= detail.task.version ? { ...t, status: detail.task.status, task: detail.task } : t)),
+        tasks?.map((t) =>
+          t.id === detail.task.id && t.task.version <= detail.task.version
+            ? { ...t, status: detail.task.status, task: detail.task, ownSteps: t.ownSteps.filter((s) => !detail.steps.some((d) => d.id === s.id && d.done)) }
+            : t,
+        ),
       );
       await reload(tenantId, detail.task.id);
     },

@@ -5,8 +5,8 @@ import { isClosed } from "./labels";
 
 export const priorityRank: Record<TaskPriority, number> = { very_important: 0, important: 1, normal: 2 };
 
-// The next due date can be that of a step, which lists only show to people who do not have the whole task.
-export const shownDue = (t: MyTask) => (t.role === "responsible" ? t.dueDate : t.nextDue);
+/** The next due date, if it is not that of the task itself but of a step. */
+export const stepDue = (t: MyTask) => (t.nextDue !== t.dueDate ? t.nextDue : undefined);
 
 export function taskTodos(tasks: MyTask[], showClub: boolean, today: string): { now: Todo[]; waiting: Todo[] } {
   const now: Todo[] = [];

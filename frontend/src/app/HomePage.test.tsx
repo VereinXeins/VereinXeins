@@ -31,7 +31,9 @@ function open(tenants: Tenant[], data: Record<string, unknown> = {}, failing: st
     "fetch",
     vi.fn((input: Request) => {
       const { pathname } = new URL(input.url);
-      return Promise.resolve(new Response(JSON.stringify(bodies[pathname] ?? []), { status: failing.includes(pathname) ? 500 : 200, headers: { "Content-Type": "application/json" } }));
+      // A tick is answered with the changed task.
+      const ticked = input.method === "PUT" ? { task: task(pathname.split("/")[5]!).task, comments: [], steps: [] } : [];
+      return Promise.resolve(new Response(JSON.stringify(bodies[pathname] ?? ticked), { status: failing.includes(pathname) ? 500 : 200, headers: { "Content-Type": "application/json" } }));
     }),
   );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -117,7 +119,6 @@ describe("HomePage", () => {
         { ...task("Turnier"), role: "step", nextDue: "2026-12-29", ownSteps: steps },
         { ...task("Feier", "2027-01-05"), role: "deputy", deputy: true, ownSteps: [own("s3", "Kuchen")] },
       ],
-      "/api/tenants/t1/tasks/Turnier/steps/s1": {},
     });
     const next = await panel("Jetzt dran");
     const halle = await next.findByRole("link", { name: /Halle.*seit 2 Tagen überfällig/ });
