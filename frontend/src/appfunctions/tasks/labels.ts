@@ -18,7 +18,7 @@ export const isClosed = (status: TaskStatus) => status === "done" || status === 
 export const isOverdue = ({ status, dueDate }: Pick<Task, "status" | "dueDate">) => !isClosed(status) && !!dueDate && daysLeft(dueDate) < 0;
 
 // Finished tasks of an office name nobody, so that the past is not credited to whoever holds it today.
-export function inChargeLabel({ office, officeInCharge, responsible, deputy, status }: Task): string {
+export function inChargeLabel({ office, officeInCharge, responsible, deputy, status }: Pick<Task, "office" | "officeInCharge" | "responsible" | "deputy" | "status">): string {
   if (office && officeInCharge && isClosed(status)) {
     return office.name;
   }

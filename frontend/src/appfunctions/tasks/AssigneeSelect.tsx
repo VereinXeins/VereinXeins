@@ -14,6 +14,7 @@ type Props = {
   none: string;
   onChange: (value: Assignee) => void;
   helperText?: string;
+  size?: "small";
 };
 
 const NONE = "";
@@ -24,7 +25,7 @@ function parse(value: string): Assignee {
   return value === NONE ? undefined : { kind: kind as "office" | "person", id: Number(id) };
 }
 
-export function AssigneeSelect({ label, value, offices, people, none, onChange, helperText }: Props) {
+export function AssigneeSelect({ label, value, offices, people, none, onChange, helperText, size }: Props) {
   // Select only takes its items as direct children, so each group is a flat list behind its heading.
   const group = (heading: string, kind: "office" | "person", entries: { id: number; name: string }[]) =>
     entries.length > 0 && [
@@ -39,6 +40,7 @@ export function AssigneeSelect({ label, value, offices, people, none, onChange, 
     <TextField
       select
       fullWidth
+      size={size}
       label={label}
       value={value ? key(value) : NONE}
       helperText={helperText}

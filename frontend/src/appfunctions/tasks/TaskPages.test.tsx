@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { Me, Task, TaskDetail, Tenant } from "../../api/gen";
+import type { Me, Task, TaskDetail, TaskStep, Tenant } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { getTaskQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { Providers } from "../../app/Providers";
@@ -304,7 +304,7 @@ describe("TaskPage", () => {
   });
 
   it("only offers comments to people who may not edit", async () => {
-    open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, canEdit: false } } });
+    open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, canEdit: false }, steps: detail.steps.map((s) => ({ ...s, canCheck: false })) } });
     expect(await screen.findByText(/Du kannst unten einen Kommentar schreiben/)).toBeInTheDocument();
     for (const name of ["Bearbeiten", "Aufgabe erledigt", "Teilschritte ändern", "Hinzufügen"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
@@ -314,5 +314,95 @@ describe("TaskPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kommentar senden" }));
     await waitFor(async () => expect(await sent("POST")).toEqual({ text: "Ich helfe." }));
     await waitFor(() => expect(screen.getByLabelText("Dein Kommentar")).toHaveValue(""));
+  });
+
+  const arrange = async (single: TaskDetail = detail) => {
+    open("/vereine/t1/aufgaben/a1", { single });
+    fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
+    const row = within(screen.getByLabelText("Teilschritt 2").closest("li")!);
+    await row.findByRole("combobox", { name: "Zuständig" });
+    return row;
+  };
+  const withStep = (change: Partial<TaskStep>): TaskDetail => ({ ...detail, steps: [detail.steps[0]!, { ...detail.steps[1]!, ...change }] });
+  const saveStep = async (row: ReturnType<typeof within>) => {
+    fireEvent.click(row.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
+    return sent("PUT");
+  };
+
+  it("assigns a step to an office with a due date", async () => {
+    const row = await arrange();
+    expect(row.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("wie die Aufgabe");
+    expect(row.queryByRole("button", { name: "Speichern" })).not.toBeInTheDocument();
+    fireEvent.mouseDown(row.getByRole("combobox", { name: "Zuständig" }));
+    fireEvent.click(screen.getByRole("option", { name: "Jugendwart" }));
+    fireEvent.change(row.getByLabelText("Fällig am"), { target: { value: "2027-01-15" } });
+    expect(await saveStep(row)).toEqual({ version: 3, title: "Anrufen", done: false, assignment: { officeId: 7, dueDate: "2027-01-15" } });
+  });
+
+  it("sends the stored assignment along with a new title", async () => {
+    const row = await arrange(withStep({ office: { id: 7, name: "Jugendwart" }, responsible: { ...zoe, hasAccess: true }, dueDate: "2027-01-15" }));
+    fireEvent.change(row.getByLabelText("Teilschritt 2"), { target: { value: "Mailen" } });
+    expect(await saveStep(row)).toEqual({ version: 3, title: "Mailen", done: false, assignment: { officeId: 7, dueDate: "2027-01-15" } });
+  });
+
+  it("clears person and date with an empty assignment", async () => {
+    const row = await arrange(withStep({ responsible: { ...zoe, hasAccess: true }, dueDate: "2027-01-15" }));
+    fireEvent.mouseDown(row.getByRole("combobox", { name: "Zuständig" }));
+    fireEvent.click(screen.getByRole("option", { name: "wie die Aufgabe" }));
+    fireEvent.change(row.getByLabelText("Fällig am"), { target: { value: "" } });
+    expect(await saveStep(row)).toEqual({ version: 3, title: "Anrufen", done: false, assignment: {} });
+  });
+
+  it("keeps a stored person without access selectable", async () => {
+    const row = await arrange(withStep({ responsible: { id: 3, displayName: "Max", hasAccess: false } }));
+    expect(row.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("Max (kein Zugang mehr)");
+    fireEvent.change(row.getByLabelText("Fällig am"), { target: { value: "2027-01-15" } });
+    expect(await saveStep(row)).toMatchObject({ assignment: { responsibleId: 3, dueDate: "2027-01-15" } });
+  });
+
+  it("shows who and until when next to a step", async () => {
+    open("/vereine/t1/aufgaben/a1", {
+      single: {
+        ...detail,
+        steps: [
+          { id: "s1", title: "Termin klären", done: false, canCheck: true, office: { id: 7, name: "Jugendwart" }, responsible: { ...zoe, hasAccess: true }, dueDate: dayFromToday(1) },
+          { id: "s2", title: "Anrufen", done: false, canCheck: true, responsible: { id: 3, displayName: "Max", hasAccess: false } },
+        ],
+      },
+    });
+    const first = (await screen.findByRole("checkbox", { name: /Termin klären/ })).closest("li");
+    expect(first).toHaveTextContent("Jugendwart · Zoe");
+    expect(first).toHaveTextContent("morgen fällig");
+    expect(screen.getByRole("checkbox", { name: /Anrufen/ }).closest("li")).toHaveTextContent("Max (kein Zugang)");
+  });
+
+  it("lets someone tick off only their own step", async () => {
+    open("/vereine/t1/aufgaben/a1", {
+      single: { ...detail, task: { ...task, canEdit: false }, steps: [{ ...detail.steps[0]!, canCheck: false }, detail.steps[1]!] },
+    });
+    const own = await screen.findByRole("checkbox", { name: /Anrufen/ });
+    expect(screen.getByRole("checkbox", { name: /Termin klären/ })).toBeDisabled();
+    expect(own).toBeEnabled();
+    fireEvent.click(own);
+    await waitFor(async () => expect(await sent("PUT")).toEqual({ version: 3, title: "Anrufen", done: true }));
+  });
+
+  it("offers finishing the task once all steps are done", async () => {
+    open("/vereine/t1/aufgaben/a1", { single: { ...detail, steps: [detail.steps[0]!] } });
+    expect(await screen.findByText("Alle Teilschritte sind erledigt.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Aufgabe abschließen" }));
+    await waitFor(async () => expect(await sent("PUT")).toEqual({ version: 3, status: "done" }));
+    expect(requests("PUT")[0]!.url).toContain("/tasks/a1/status");
+  });
+
+  it.each<[string, Partial<Task>, number]>([
+    ["a step is open", {}, 2],
+    ["the task is closed", { status: "done" }, 1],
+    ["the task may not be edited", { canEdit: false }, 1],
+  ])("does not offer finishing while %s", async (_, change, count) => {
+    open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, ...change }, steps: detail.steps.slice(0, count) } });
+    await screen.findByRole("checkbox", { name: /Termin klären/ });
+    expect(screen.queryByRole("button", { name: "Aufgabe abschließen" })).not.toBeInTheDocument();
   });
 });

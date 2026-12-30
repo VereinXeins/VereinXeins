@@ -1,27 +1,25 @@
-import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
-import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
-import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import type { TaskDetail, TaskStep } from "../../api/gen";
-import { addTaskStepMutation, deleteTaskStepMutation, orderTaskStepsMutation, updateTaskStepMutation } from "../../api/gen/@tanstack/react-query.gen";
+import type { TaskDetail, TaskStatus, TaskStep, UpdateTaskStepRequest } from "../../api/gen";
+import { addTaskStepMutation, deleteTaskStepMutation, orderTaskStepsMutation, updateTaskStatusMutation, updateTaskStepMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
 import { Meter } from "../../shared/Meter";
 import { Panel } from "../../shared/Panel";
-import { isClosed } from "./labels";
+import { DueDate } from "./DueDate";
+import { inChargeLabel, isClosed } from "./labels";
 import { useTaskUpdates } from "./queries";
+import { StepEditor } from "./StepEditor";
 
 export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) {
   const { id: tenantId } = useTenant();
@@ -32,7 +30,8 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
   const update = useMutation({ ...updateTaskStepMutation(), ...updates });
   const order = useMutation({ ...orderTaskStepsMutation(), ...updates });
   const remove = useMutation({ ...deleteTaskStepMutation(), ...updates });
-  const mutations = [add, update, order, remove];
+  const finish = useMutation({ ...updateTaskStatusMutation(), ...updates });
+  const mutations = [add, update, order, remove, finish];
   const pending = mutations.some((m) => m.isPending);
   const [arranging, setArranging] = useState(false);
   const [title, setTitle] = useState("");
@@ -40,7 +39,8 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
 
   // An error of an earlier attempt must not stay next to a later success.
   const start = () => mutations.forEach((m) => m.reset());
-  const save = (step: TaskStep, change: Partial<Pick<TaskStep, "title" | "done">>, onSuccess?: () => void) => {
+  // A request without assignment keeps the person and due date of the step.
+  const save = (step: TaskStep, change: Partial<Pick<UpdateTaskStepRequest, "title" | "done" | "assignment">>, onSuccess?: () => void) => {
     start();
     update.mutate({ path: { ...path, stepId: step.id }, body: { version, title: step.title, done: step.done, ...change } }, { onSuccess });
   };
@@ -89,9 +89,10 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
                 {arranging && task.canEdit ? (
                   <StepEditor
                     step={s}
+                    areaId={task.area.id}
                     number={i + 1}
                     disabled={pending}
-                    onRename={(renamed, onSaved) => save(s, { title: renamed }, onSaved)}
+                    onSave={(change, onSaved) => save(s, change, onSaved)}
                     onUp={i > 0 ? () => move(i, -1) : undefined}
                     onDown={i < steps.length - 1 ? () => move(i, 1) : undefined}
                     onDelete={() => {
@@ -102,28 +103,47 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
                     }}
                   />
                 ) : (
-                  <FormControlLabel
-                    disabled={!task.canEdit || pending}
-                    control={<Checkbox checked={s.done} color="secondary" onChange={(e) => save(s, { done: e.target.checked })} />}
-                    label={
-                      <>
-                        <Box component="span" sx={{ overflowWrap: "anywhere", fontWeight: s === next ? 600 : undefined, color: s.done ? "text.secondary" : "text.primary" }}>
-                          {s.title}
-                        </Box>
-                        {s === next && <Chip size="small" variant="outlined" color="warning" label="Als Nächstes" sx={{ ml: 1 }} />}
-                        {s.done && (
-                          <Typography component="span" variant="body2" color="textSecondary" sx={{ display: "block" }}>
-                            erledigt von {s.doneBy?.displayName} am {formatDateTime(s.doneAt)}
-                          </Typography>
-                        )}
+                  <>
+                    <FormControlLabel
+                      disabled={!s.canCheck || pending}
+                      control={<Checkbox checked={s.done} color="secondary" onChange={(e) => save(s, { done: e.target.checked })} />}
+                      label={
+                        <>
+                          <Box component="span" sx={{ overflowWrap: "anywhere", fontWeight: s === next ? 600 : undefined, color: s.done ? "text.secondary" : "text.primary" }}>
+                            {s.title}
+                          </Box>
+                          {s === next && <Chip size="small" variant="outlined" color="warning" label="Als Nächstes" sx={{ ml: 1 }} />}
+                          {s.done && (
+                            <Typography component="span" variant="body2" color="textSecondary" sx={{ display: "block" }}>
+                              erledigt von {s.doneBy?.displayName} am {formatDateTime(s.doneAt)}
+                            </Typography>
+                          )}
                       </>
                     }
                     sx={{ display: "flex", mr: 0 }}
                   />
+                  <StepFacts step={s} status={task.status} />
+                  </>
                 )}
               </Box>
             ))}
           </Box>
+        )}
+        {task.canEdit && !isClosed(task.status) && steps.length > 0 && steps.every((s) => s.done) && (
+          <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+            <Typography>Alle Teilschritte sind erledigt.</Typography>
+            <Button
+              variant="contained"
+              loading={finish.isPending}
+              disabled={pending}
+              onClick={() => {
+                start();
+                finish.mutate({ path, body: { version, status: "done" } });
+              }}
+            >
+              Aufgabe abschließen
+            </Button>
+          </Stack>
         )}
         {task.canEdit && (
           <Stack component="form" direction={{ xs: "column", sm: "row" }} spacing={1.5} onSubmit={submit}>
@@ -138,52 +158,16 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
   );
 }
 
-type StepEditorProps = {
-  step: TaskStep;
-  number: number;
-  disabled: boolean;
-  onRename: (title: string, onSaved: () => void) => void;
-  onUp?: () => void;
-  onDown?: () => void;
-  onDelete: () => void;
-};
-
-function StepEditor({ step, number, disabled, onRename, onUp, onDown, onDelete }: StepEditorProps) {
-  // Remembers the title the edit started from, so a rename by someone else in the meantime is not overwritten unnoticed.
-  const [draft, setDraft] = useState<{ title: string; from: string }>();
-  const title = draft?.title ?? step.title;
-  const changed = title.trim() !== step.title && !!title.trim();
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (changed) {
-      onRename(title, () => setDraft(undefined));
-    }
-  };
+function StepFacts({ step: { office, responsible, deputy, dueDate, done }, status }: { step: TaskStep; status: TaskStatus }) {
+  const who = (office || responsible || deputy) && inChargeLabel({ office, officeInCharge: !!office, responsible, deputy, status });
+  if (!who && !dueDate) {
+    return null;
+  }
+  // Indented to the title, and outside the label so that it is not greyed out for who may not tick.
   return (
-    <Stack component="form" direction="row" onSubmit={submit} sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.5, py: 0.5 }}>
-      <TextField
-        size="small"
-        label={`Teilschritt ${number}`}
-        value={title}
-        onChange={(e) => setDraft({ title: e.target.value, from: draft?.from ?? step.title })}
-        helperText={changed && draft && draft.from !== step.title && `Jetzt gespeichert: „${step.title}“. „Speichern“ ersetzt das.`}
-        sx={{ flex: "1 1 220px" }}
-        slotProps={{ htmlInput: { maxLength: 300, readOnly: disabled } }}
-      />
-      {changed && (
-        <Button type="submit" disabled={disabled}>
-          Speichern
-        </Button>
-      )}
-      <IconButton aria-label={`Teilschritt ${number} nach oben`} disabled={disabled || !onUp} onClick={onUp}>
-        <ArrowUpwardIcon />
-      </IconButton>
-      <IconButton aria-label={`Teilschritt ${number} nach unten`} disabled={disabled || !onDown} onClick={onDown}>
-        <ArrowDownwardIcon />
-      </IconButton>
-      <IconButton aria-label={`Teilschritt ${number} entfernen`} disabled={disabled} onClick={onDelete}>
-        <DeleteOutlineOutlinedIcon />
-      </IconButton>
+    <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", pl: "31px", color: "text.secondary", overflowWrap: "anywhere" }}>
+      {who && <Typography variant="body2">{who}</Typography>}
+      <DueDate task={{ status: done ? "done" : status, dueDate }} />
     </Stack>
   );
 }

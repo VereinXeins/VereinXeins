@@ -16,8 +16,6 @@ import {
   createTaskMutation,
   getTaskOptions,
   listAreasOptions,
-  listOfficesOptions,
-  listTaskAssigneesOptions,
   updateTaskMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
@@ -28,7 +26,7 @@ import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
 import { AssigneeSelect, type Assignee } from "./AssigneeSelect";
 import { inChargeLabel, priorityLabel } from "./labels";
-import { useTaskUpdates } from "./queries";
+import { useAssigneeOptions, useTaskUpdates, withFormer } from "./queries";
 
 const NONE = "";
 
@@ -62,15 +60,8 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
   const areaOptions = areas.data?.filter((a) => a.active || a.id === task?.area.id) ?? [];
   const areaId = chosenArea ?? (areaOptions.length === 1 ? areaOptions[0]?.id : undefined);
-  const offices = useQuery({ ...listOfficesOptions({ path: { tenantId, areaId: areaId ?? 0 } }), enabled: areaId !== undefined });
-  const assignees = useQuery({ ...listTaskAssigneesOptions({ path: { tenantId }, query: { areaId: areaId ?? 0 } }), enabled: areaId !== undefined });
-
-  // Whoever was already chosen stays selectable without access, so that other fields can still be edited.
-  const selectable = (before: UserRef | undefined): UserRef[] => {
-    const people = assignees.data ?? [];
-    const former = before && areaId === task?.area.id && !people.some((p) => p.id === before.id);
-    return former ? [...people, { id: before.id, displayName: `${before.displayName} (kein Zugang mehr)` }] : people;
-  };
+  const { offices, assignees } = useAssigneeOptions(areaId);
+  const selectable = (before: UserRef | undefined) => withFormer(assignees.data ?? [], areaId === task?.area.id ? before : undefined);
   const responsibleOptions = selectable(stored?.responsible);
   const deputyOptions = selectable(stored?.deputy);
   const offered = (a: Assignee) => !!a && !!(a.kind === "office" ? offices.data : assignees.data && responsibleOptions)?.some((o) => o.id === a.id);

@@ -1,9 +1,23 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { hasErrorCode } from "../../api/errors";
-import type { TaskDetail } from "../../api/gen";
-import { getTaskQueryKey, listMyTasksQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
+import type { TaskDetail, UserRef } from "../../api/gen";
+import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { useTenant } from "../../features/auth/session";
+
+// Who can be chosen for a task or step of the area.
+export function useAssigneeOptions(areaId: number | undefined) {
+  const { id: tenantId } = useTenant();
+  const enabled = areaId !== undefined;
+  const offices = useQuery({ ...listOfficesOptions({ path: { tenantId, areaId: areaId ?? 0 } }), enabled });
+  const assignees = useQuery({ ...listTaskAssigneesOptions({ path: { tenantId }, query: { areaId: areaId ?? 0 } }), enabled });
+  return { offices, assignees };
+}
+
+// Whoever was already chosen stays selectable without access, so that other fields can still be edited.
+export function withFormer(people: UserRef[], before: UserRef | undefined): UserRef[] {
+  return before && !people.some((p) => p.id === before.id) ? [...people, { id: before.id, displayName: `${before.displayName} (kein Zugang mehr)` }] : people;
+}
 
 // Callbacks for every mutation that answers with the changed task.
 export function useTaskUpdates() {
