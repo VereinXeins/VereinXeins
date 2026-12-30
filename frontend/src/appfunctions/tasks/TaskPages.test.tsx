@@ -37,7 +37,10 @@ function open(at: string, { tasks = [task], single = detail, access = {}, failin
       const bodies: Record<string, unknown> = {
         "/api/auth/me": me,
         "/areas": [{ ...jugend, version: 1 }, { id: 2, version: 1, name: "Senioren", active: true }],
-        "/areas/1/offices": [{ id: 7, version: 1, areaId: 1, name: "Jugendwart", holder: zoe, deputy: { id: 3, displayName: "Max" } }],
+        "/areas/1/offices": [
+          { id: 7, version: 1, areaId: 1, name: "Jugendwart", holder: zoe, deputy: { id: 3, displayName: "Max" } },
+          { id: 8, version: 1, areaId: 1, name: "Kasse" },
+        ],
         "/task-assignees": [ada, zoe],
         "/tasks": input.method === "GET" ? tasks : single,
       };
@@ -131,29 +134,82 @@ describe("task lists", () => {
 });
 
 describe("TaskDialog", () => {
-  it("suggests the holder of the office and leaves out people without access", async () => {
+  const jugendwart = { id: 7, name: "Jugendwart" };
+  const officeTask: Task = { ...task, office: jugendwart, officeInCharge: true, responsible: { ...zoe, hasAccess: true }, deputy: { id: 3, displayName: "Max", hasAccess: false } };
+  const mixedTask: Task = { ...task, office: jugendwart, deputy: { ...zoe, hasAccess: true } };
+  const openNew = async () => {
     const router = open("/vereine/t1/aufgaben", { tasks: [] });
     fireEvent.click(await screen.findByRole("button", { name: "Aufgabe anlegen" }));
-    const save = screen.getByRole("button", { name: "Anlegen" });
     fireEvent.change(screen.getByLabelText(/Was ist zu tun/), { target: { value: "Turnier" } });
-    expect(save).toBeDisabled();
     choose(/Bereich/, "Jugend");
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Verantwortlich" })).toHaveTextContent("Ada"));
-    await waitFor(() => expect(save).toBeEnabled());
-    choose("Amt", "Jugendwart");
-    expect(screen.getByRole("combobox", { name: "Verantwortlich" })).toHaveTextContent("Zoe");
-    expect(screen.getByText(/nicht auswählbar: Max/)).toBeInTheDocument();
-    fireEvent.click(save);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("Ada"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Anlegen" })).toBeEnabled());
+    return router;
+  };
+  const openEdit = async (single: Task) => {
+    open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: single } });
+    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Speichern" })).toBeEnabled());
+  };
+  const save = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(requests("PUT")).toHaveLength(1));
+    const { officeId, responsibleId, deputyId } = await sent("PUT");
+    return { officeId, responsibleId, deputyId };
+  };
+
+  it("sends only the office when an office is chosen", async () => {
+    const router = await openNew();
+    choose("Zuständig", "Jugendwart");
+    expect(screen.queryByRole("combobox", { name: "Vertretung" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Ohne Zugang zum Bereich: Max/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/vereine/t1/aufgaben/a1"));
-    expect(await sent("POST")).toEqual({ title: "Turnier", description: "", areaId: 1, officeId: 7, responsibleId: 2, priority: "normal" });
+    expect(await sent("POST")).toEqual({ title: "Turnier", description: "", areaId: 1, officeId: 7, priority: "normal" });
   });
 
-  it("does not replace people who were already chosen", async () => {
-    open("/vereine/t1/aufgaben/a1");
-    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Verantwortlich" })).toHaveTextContent("Ada"));
-    choose("Amt", "Jugendwart");
-    expect(screen.getByRole("combobox", { name: "Verantwortlich" })).toHaveTextContent("Ada");
+  it("sends no office when a person is chosen", async () => {
+    await openNew();
+    choose("Zuständig", "Zoe");
+    fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+    await waitFor(async () => expect(await sent("POST")).toEqual({ title: "Turnier", description: "", areaId: 1, responsibleId: 2, priority: "normal" }));
+  });
+
+  it("does not pin the office's people, but keeps a deputy the office cannot replace", async () => {
+    // The office of the mock has a deputy, so nothing but the office is sent.
+    await openEdit(officeTask);
+    expect(screen.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("Jugendwart");
+    expect(await save()).toEqual({ officeId: 7 });
+  });
+
+  it("keeps a stored deputy of an office task whose office has none", async () => {
+    await openEdit({ ...officeTask, office: { id: 8, name: "Kasse" } });
+    expect(await save()).toEqual({ officeId: 8, deputyId: 3 });
+  });
+
+  it("does not take over the office's people when switching to a person", async () => {
+    await openEdit(officeTask);
+    choose("Zuständig", "Ada");
+    expect(screen.getByRole("combobox", { name: "Vertretung" })).toHaveTextContent("niemand");
+    expect(await save()).toEqual({ responsibleId: 1 });
+  });
+
+  it("points out a person who counts before the office and leaves both unchanged", async () => {
+    await openEdit(mixedTask);
+    expect(screen.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("Ada");
+    expect(screen.getByText("Zuständig ist Ada, nicht das Amt. Bei einem Amtswechsel bleibt die Aufgabe bei Ada.")).toBeInTheDocument();
+    expect(await save()).toEqual({ officeId: 7, responsibleId: 1, deputyId: 2 });
+  });
+
+  it("switches a task with both over to the office", async () => {
+    await openEdit(mixedTask);
+    fireEvent.click(screen.getByRole("button", { name: "Auf das Amt umstellen" }));
+    expect(screen.queryByText(/nicht das Amt/)).not.toBeInTheDocument();
+    expect(await save()).toEqual({ officeId: 7 });
+  });
+
+  it("refuses the same person as deputy", async () => {
+    await openEdit(task);
     choose("Vertretung", "Ada");
     expect(screen.getByText(/eine andere Person/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Speichern" })).toBeDisabled();
@@ -175,7 +231,7 @@ describe("TaskDialog", () => {
     open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, deputy: { id: 3, displayName: "Max", hasAccess: false } } } });
     fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Vertretung" })).toHaveTextContent("Max (kein Zugang mehr)"));
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Verantwortlich" }));
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Zuständig" }));
     expect(screen.getByRole("option", { name: "Zoe" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Max/ })).not.toBeInTheDocument();
   });
@@ -239,7 +295,7 @@ describe("TaskPage", () => {
   it("asks who owes something before waiting", async () => {
     open("/vereine/t1/aufgaben/a1");
     await screen.findByRole("button", { name: "Aufgabe erledigt" });
-    choose("Status", "Wartet auf Zulieferung");
+    choose("Status", "Wartet auf");
     const save = await screen.findByRole("button", { name: "Speichern" });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Auf wen wartest du/), { target: { value: "Staffelleitung" } });

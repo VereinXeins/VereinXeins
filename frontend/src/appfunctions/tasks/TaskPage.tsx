@@ -21,7 +21,7 @@ import { PageHeader } from "../../shared/PageHeader";
 import { Panel } from "../../shared/Panel";
 import { CommentsPanel } from "./CommentsPanel";
 import { DueDate } from "./DueDate";
-import { isOverdue, priorityLabel, statusLabel } from "./labels";
+import { inChargeLabel, isClosed, isOverdue, priorityLabel, statusLabel } from "./labels";
 import { StatusPanel } from "./StatusPanel";
 import { StepsPanel } from "./StepsPanel";
 import { TaskDialog } from "./TaskDialog";
@@ -55,7 +55,7 @@ export function TaskPage() {
           <Stack spacing={2.5}>
             {!detail.task.area.active && <Alert severity="info">Der Bereich ist deaktiviert. Nur Admins sehen diese Aufgabe noch.</Alert>}
             {!detail.task.canEdit && (
-              <Alert severity="info">Bearbeiten können diese Aufgabe die Verantwortlichen, die Person, die sie angelegt hat, und Admins. Du kannst unten einen Kommentar schreiben.</Alert>
+              <Alert severity="info">Bearbeiten können diese Aufgabe die Zuständigen, die Person, die sie angelegt hat, und Admins. Du kannst unten einen Kommentar schreiben.</Alert>
             )}
             <Box sx={{ display: "grid", gap: 2.5, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" } }}>
               <Stack spacing={2.5}>
@@ -103,12 +103,12 @@ function Facts({ detail: { task, createdBy, createdAt, closedAt } }: { detail: T
             {isOverdue(task) && <DueDate task={task} />}
           </Stack>
         </Fact>
-        <Fact label="Verantwortlich">
-          <PersonName person={task.responsible} />
-        </Fact>
-        <Fact label="Vertretung">
-          <PersonName person={task.deputy} />
-        </Fact>
+        <Fact label="Zuständig">{inChargeLabel(task)}</Fact>
+        {!(task.officeInCharge && isClosed(task.status)) && (
+          <Fact label="Vertretung">
+            <PersonName person={task.deputy} />
+          </Fact>
+        )}
         <Fact label="Priorität">{priorityLabel[task.priority]}</Fact>
         <Fact label="Angelegt">
           {createdBy.displayName}, {formatDateTime(createdAt)}

@@ -1,5 +1,6 @@
 import type { Task, TaskStatus } from "../../api/gen";
 import { daysLeft } from "../../shared/calendarDay";
+import { isUnassigned } from "./access";
 import { isClosed, isOverdue, statusLabel } from "./labels";
 
 export const statusFilterLabel = { ...statusLabel, all: "Alle, auch abgeschlossene" };
@@ -37,7 +38,7 @@ export function filterTasks(tasks: Task[], { bereich, person, status, frist }: T
   return tasks.filter(
     (t) =>
       (!bereich || t.area.id === bereich) &&
-      (!person || (person === "niemand" ? !t.responsible : t.responsible?.id === person || t.deputy?.id === person)) &&
+      (!person || (person === "niemand" ? isUnassigned(t) && !(t.officeInCharge && isClosed(t.status)) : t.responsible?.id === person || t.deputy?.id === person)) &&
       (status === "all" || (status ? t.status === status : !isClosed(t.status))) &&
       (!frist || matchesDue(t, frist)),
   );

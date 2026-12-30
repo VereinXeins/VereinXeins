@@ -26,7 +26,8 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
-import { priorityLabel } from "./labels";
+import { AssigneeSelect, type Assignee } from "./AssigneeSelect";
+import { inChargeLabel, priorityLabel } from "./labels";
 import { useTaskUpdates } from "./queries";
 
 const NONE = "";
@@ -45,11 +46,16 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(detail?.description ?? "");
   const [chosenArea, setChosenArea] = useState<number | undefined>(task?.area.id);
-  const [chosenOffice, setChosenOffice] = useState<number | undefined>(task?.office?.id);
-  const [chosenResponsible, setChosenResponsible] = useState<number | undefined>(task ? task.responsible?.id : me.user.id);
-  const [chosenDeputy, setChosenDeputy] = useState<number | undefined>(task?.deputy?.id);
-  // An office only suggests people as long as nobody was chosen by hand.
-  const [peopleChosen, setPeopleChosen] = useState(!!(task?.responsible || task?.deputy));
+  // What the office decides must not be sent back as stored people, or the task would stop following the office.
+  const stored = task?.officeInCharge ? undefined : task;
+  const initial: Assignee = !task
+    ? { kind: "person", id: me.user.id }
+    : task.office && task.officeInCharge
+      ? { kind: "office", id: task.office.id }
+      : stored?.responsible && { kind: "person", id: stored.responsible.id };
+  // Left undefined until someone chooses, so that a task with office and person is saved as it was.
+  const [choice, setChoice] = useState<{ assignee: Assignee }>();
+  const [chosenDeputy, setChosenDeputy] = useState<number | undefined>(stored?.deputy?.id);
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "normal");
 
@@ -65,27 +71,26 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     const former = before && areaId === task?.area.id && !people.some((p) => p.id === before.id);
     return former ? [...people, { id: before.id, displayName: `${before.displayName} (kein Zugang mehr)` }] : people;
   };
-  const responsibleOptions = selectable(task?.responsible);
-  const deputyOptions = selectable(task?.deputy);
-  const available = (id: number | undefined, list: { id: number }[] | undefined) => (list?.some((entry) => entry.id === id) ? id : undefined);
-  const officeId = available(chosenOffice, offices.data);
-  const responsibleId = assignees.data && available(chosenResponsible, responsibleOptions);
-  const deputyId = assignees.data && available(chosenDeputy, deputyOptions);
-  const samePerson = responsibleId !== undefined && responsibleId === deputyId;
+  const responsibleOptions = selectable(stored?.responsible);
+  const deputyOptions = selectable(stored?.deputy);
+  const offered = (a: Assignee) => !!a && !!(a.kind === "office" ? offices.data : assignees.data && responsibleOptions)?.some((o) => o.id === a.id);
+  const wanted = choice ? choice.assignee : initial;
+  const assignee = offered(wanted) ? wanted : undefined;
 
-  const office = offices.data?.find((o) => o.id === officeId);
+  const office = assignee?.kind === "office" ? offices.data?.find((o) => o.id === assignee.id) : undefined;
   const withoutAccess = [office?.holder, office?.deputy].filter((p): p is UserRef => !!p && !!assignees.data && !assignees.data.some((a) => a.id === p.id));
+  const deputyId = office || !assignees.data ? undefined : deputyOptions.find((p) => p.id === chosenDeputy)?.id;
+  const samePerson = assignee?.kind === "person" && assignee.id === deputyId;
+  // Older tasks carry both, and then the person counts.
+  const pinned = !choice && assignee?.kind === "person" && offices.data?.some((o) => o.id === task?.office?.id) && areaId === task?.area.id ? task?.office : undefined;
 
-  const chooseOffice = (id: number | undefined) => {
-    setChosenOffice(id);
-    const chosen = offices.data?.find((o) => o.id === id);
-    if (!chosen || peopleChosen) {
-      return;
+  const people = () => {
+    if (office) {
+      // A deputy stored on an older task fills the gap of an office without one and must not get lost.
+      const kept = office.id === task?.office?.id && !office.deputy ? task.deputy?.id : undefined;
+      return { officeId: office.id, deputyId: kept };
     }
-    const responsible = available(chosen.holder?.id, assignees.data) ?? responsibleId;
-    const deputy = available(chosen.deputy?.id, assignees.data);
-    setChosenResponsible(responsible);
-    setChosenDeputy(deputy === responsible ? undefined : deputy);
+    return { officeId: pinned?.id, responsibleId: assignee?.id, deputyId };
   };
 
   const updates = useTaskUpdates();
@@ -116,39 +121,13 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
     if (!ready) {
       return;
     }
-    const body = { title, description, areaId, officeId, responsibleId, deputyId, dueDate: dueDate || undefined, priority };
+    const body = { title, description, areaId, ...people(), dueDate: dueDate || undefined, priority };
     if (task) {
       update.mutate({ path: { tenantId, taskId: task.id }, body: { ...body, version } });
     } else {
       create.mutate({ path: { tenantId }, body });
     }
   };
-
-  const optionalSelect = (label: string, value: number | undefined, none: string, options: { id: number; name: string }[], onChange: (id: number | undefined) => void, helperText?: string, error = false) => (
-    <TextField
-      select
-      fullWidth
-      label={label}
-      value={value ?? NONE}
-      disabled={areaId === undefined}
-      error={error}
-      helperText={helperText}
-      onChange={(e) => onChange(e.target.value === NONE ? undefined : Number(e.target.value))}
-      slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-    >
-      <MenuItem value={NONE}>{none}</MenuItem>
-      {options.map((o) => (
-        <MenuItem key={o.id} value={o.id}>
-          {o.name}
-        </MenuItem>
-      ))}
-    </TextField>
-  );
-  const personSelect = (label: string, people: UserRef[], value: number | undefined, onChange: (id: number | undefined) => void, helperText?: string, error?: boolean) =>
-    optionalSelect(label, value, "niemand", people.map((p) => ({ id: p.id, name: p.displayName })), (id) => {
-      setPeopleChosen(true);
-      onChange(id);
-    }, helperText, error);
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -162,8 +141,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
                 fields={{
                   Titel: latest.task.title,
                   Bereich: latest.task.area.name,
-                  Amt: latest.task.office?.name,
-                  Verantwortlich: latest.task.responsible?.displayName,
+                  Zuständig: inChargeLabel(latest.task),
                   Vertretung: latest.task.deputy?.displayName,
                   "Fällig am": latest.task.dueDate && formatDate(latest.task.dueDate),
                   Priorität: priorityLabel[latest.task.priority],
@@ -180,12 +158,46 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
               ))}
             </TextField>
             <TextField label="Fällig am" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-            {optionalSelect("Amt", officeId, "kein Amt", offices.data ?? [], chooseOffice, "Freiwillig. Schlägt Inhaber und Vertretung des Amts vor.")}
-            {withoutAccess.length > 0 && (
-              <Alert severity="info">Ohne Zugang zum Bereich und deshalb nicht auswählbar: {withoutAccess.map((p) => p.displayName).join(", ")}. Admins können den Zugang unter „Konten“ geben.</Alert>
+            <AssigneeSelect
+              label="Zuständig"
+              value={assignee}
+              offices={offices.data ?? []}
+              people={assignees.data ? responsibleOptions : []}
+              none="niemand"
+              onChange={(chosen) => setChoice({ assignee: chosen })}
+              helperText={office && "Es gelten Inhaber und Vertretung des Amts, auch nach einem Amtswechsel."}
+            />
+            {pinned && (
+              <Alert severity="info">
+                Zuständig ist {task?.responsible?.displayName}, nicht das Amt. Bei einem Amtswechsel bleibt die Aufgabe bei {task?.responsible?.displayName}.
+                <Button color="inherit" size="small" onClick={() => setChoice({ assignee: { kind: "office", id: pinned.id } })} sx={{ display: "block", mt: 0.5 }}>
+                  Auf das Amt umstellen
+                </Button>
+              </Alert>
             )}
-            {personSelect("Verantwortlich", responsibleOptions, responsibleId, setChosenResponsible)}
-            {personSelect("Vertretung", deputyOptions, deputyId, setChosenDeputy, samePerson ? "Bitte eine andere Person als die verantwortliche wählen." : undefined, samePerson)}
+            {withoutAccess.length > 0 && (
+              <Alert severity="info">Ohne Zugang zum Bereich: {withoutAccess.map((p) => p.displayName).join(", ")}. Admins können den Zugang unter „Konten“ geben.</Alert>
+            )}
+            {!office && (
+              <TextField
+                select
+                fullWidth
+                label="Vertretung"
+                value={deputyId ?? NONE}
+                disabled={areaId === undefined}
+                error={samePerson}
+                helperText={samePerson ? "Bitte eine andere Person als die zuständige wählen." : undefined}
+                onChange={(e) => setChosenDeputy(e.target.value === NONE ? undefined : Number(e.target.value))}
+                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+              >
+                <MenuItem value={NONE}>niemand</MenuItem>
+                {(assignees.data ? deputyOptions : []).map((p) => (
+                  <MenuItem key={p.id} value={p.id}>
+                    {p.displayName}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
             <TextField select label="Priorität" value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
               {Object.entries(priorityLabel).map(([value, label]) => (
                 <MenuItem key={value} value={value}>

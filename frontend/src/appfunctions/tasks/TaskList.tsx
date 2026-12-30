@@ -10,7 +10,7 @@ import { Link } from "@tanstack/react-router";
 import type { Task } from "../../api/gen";
 import { useTenant } from "../../features/auth/session";
 import { DueDate } from "./DueDate";
-import { isClosed, isOverdue, priorityLabel } from "./labels";
+import { inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
 import { StatusChip } from "./StatusChip";
 
 export function TaskList({ tasks }: { tasks: Task[] }) {
@@ -41,7 +41,7 @@ export function TaskRow({ task: t }: { task: Task }) {
           <DueDate task={t} />
           <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
             <PersonOutlinedIcon />
-            <Typography variant="body2">{t.responsible?.displayName ?? (t.deputy ? `${t.deputy.displayName} (Vertretung)` : "Niemand zuständig")}</Typography>
+            <Typography variant="body2">{inChargeLabel(t)}</Typography>
           </Stack>
           <Typography variant="body2">{t.area.active ? t.area.name : `${t.area.name} (deaktiviert)`}</Typography>
           {t.stepsTotal > 0 && (

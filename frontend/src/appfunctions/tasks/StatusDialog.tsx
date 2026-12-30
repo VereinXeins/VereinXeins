@@ -23,7 +23,7 @@ import { useTaskUpdates } from "./queries";
 export type AskedStatus = "waiting" | "done" | "discarded";
 
 const texts = {
-  waiting: { title: "Wartet auf Zulieferung", subtitle: "Wer muss zuerst etwas liefern?", action: "Speichern" },
+  waiting: { title: "Wartet auf", subtitle: "Wer muss zuerst etwas liefern?", action: "Speichern" },
   done: { title: "Aufgabe abschließen?", subtitle: undefined, action: "Trotzdem abschließen" },
   discarded: { title: "Aufgabe verwerfen?", subtitle: undefined, action: "Verwerfen" },
 };

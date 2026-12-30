@@ -6,7 +6,7 @@ export const statusLabel: Record<TaskStatus, string> = {
   idea: "Idee",
   open: "Offen",
   in_progress: "In Arbeit",
-  waiting: "Wartet auf Zulieferung",
+  waiting: "Wartet auf",
   done: "Erledigt",
   discarded: "Verworfen",
 };
@@ -16,6 +16,21 @@ export const priorityLabel: Record<TaskPriority, string> = { normal: "Normal", i
 export const isClosed = (status: TaskStatus) => status === "done" || status === "discarded";
 
 export const isOverdue = ({ status, dueDate }: Pick<Task, "status" | "dueDate">) => !isClosed(status) && !!dueDate && daysLeft(dueDate) < 0;
+
+// Finished tasks of an office name nobody, so that the past is not credited to whoever holds it today.
+export function inChargeLabel({ office, officeInCharge, responsible, deputy, status }: Task): string {
+  if (office && officeInCharge && isClosed(status)) {
+    return office.name;
+  }
+  const noAccess = (responsible ?? deputy)?.hasAccess === false;
+  const person = responsible
+    ? `${responsible.displayName}${noAccess ? " (kein Zugang)" : ""}`
+    : deputy && `${deputy.displayName} (Vertretung${noAccess ? ", kein Zugang" : ""})`;
+  if (office) {
+    return `${office.name} · ${person ?? "Amt unbesetzt"}`;
+  }
+  return person ?? "Niemand zuständig";
+}
 
 export function dueLabel(dueDate: string, now = new Date()): string {
   const days = daysLeft(dueDate, now);

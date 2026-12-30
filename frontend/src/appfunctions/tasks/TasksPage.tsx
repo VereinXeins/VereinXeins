@@ -160,7 +160,7 @@ function Filters({ tasks, filters, onChange }: { tasks: Task[]; filters: TaskFil
   return (
     <Box sx={{ display: "grid", gap: { xs: 1.5, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" } }}>
       {select("Bereich", "bereich", "Alle Bereiche", areaOptions)}
-      {select("Person", "person", "Alle Personen", [["niemand", "Ohne verantwortliche Person"], ...people])}
+      {select("Person", "person", "Alle Personen", [["niemand", "Niemand zuständig"], ...people])}
       {select("Status", "status", "Nicht abgeschlossen", Object.entries(statusFilterLabel))}
       {select("Frist", "frist", "Jede Frist", Object.entries(dueFilterLabel))}
     </Box>
