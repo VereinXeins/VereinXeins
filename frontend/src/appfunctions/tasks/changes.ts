@@ -1,13 +1,14 @@
-import { notifyManager, useMutation, useQueryClient, type MutationFunctionContext, type QueryClient, type UseMutationOptions } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { notifyManager, useMutation, useQueryClient, type FetchQueryOptions, type Mutation, type MutationFunctionContext, type QueryClient, type QueryKey, type UseMutationOptions } from "@tanstack/react-query";
+import { useRef, useState, type SyntheticEvent } from "react";
 
 import { hasErrorCode } from "../../api/errors";
 import { updateTask, type Office, type Task, type TaskDetail, type TaskPriority, type TaskStatus, type UpdateTaskRequest } from "../../api/gen";
-import { getTaskOptions, listOfficesOptions, listTaskLabelsQueryKey, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { getTaskOptions, getTaskQueryKey, listOfficesOptions, listTaskLabelsQueryKey, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { asksFirst, type AskedStatus } from "./columns";
 import { storedPeople, type People } from "./people";
 import { useTaskUpdates } from "./queries";
 import { useTaskSpace } from "./space";
+import type { StepChange } from "./steps";
 
 type TaskPath = { tenantId: string; taskId: string };
 
@@ -22,11 +23,11 @@ export function useInTurn(taskId: string, onFailed?: (error: unknown) => void) {
     scope: { id: `task-${taskId}` },
     // Without a connection a change fails at once, instead of waiting unnoticed and holding up those behind it.
     networkMode: "always" as const,
-    // Not awaited, so that the next change does not have to wait for the lists.
+    // Neither waits for the reload. The next change would have to wait as well, without a connection for good.
     onSuccess: (detail: TaskDetail, variables: { path: TaskPath }) => void onSuccess(detail, variables),
-    onError: async (error: unknown, variables: { path: TaskPath }) => {
+    onError: (error: unknown, variables: { path: TaskPath }) => {
       onFailed?.(error);
-      await onError(error, variables);
+      void onError(error, variables);
     },
   };
 }
@@ -45,16 +46,18 @@ export async function settled(queryClient: QueryClient, taskId: string, patience
   }
 }
 
-// The key of the query is its whole path, so a step in it would lead to an entry of its own that nobody updates.
-const taskQuery = ({ tenantId, taskId }: TaskPath) => getTaskOptions({ path: { tenantId, taskId } });
-
-/** The task as it is saved right now. */
-export async function loadTask(queryClient: QueryClient, path: TaskPath) {
-  const query = taskQuery(path);
+/** Loads what is saved right now, for a change that is on its way. */
+async function load<T, E, K extends QueryKey>(queryClient: QueryClient, query: FetchQueryOptions<T, E, T, K>) {
   // A request that is on its way already could have been answered before the latest change.
-  await queryClient.cancelQueries(query);
-  return queryClient.fetchQuery({ ...query, staleTime: 0 });
+  await queryClient.cancelQueries({ queryKey: query.queryKey });
+  // Without a connection it fails like the change itself. Paused queries only go on after all changes, so both would wait forever.
+  return queryClient.fetchQuery({ ...query, staleTime: 0, networkMode: "always", retry: false });
 }
+
+export const loadTask = (queryClient: QueryClient, { tenantId, taskId }: TaskPath) => load(queryClient, getTaskOptions({ path: { tenantId, taskId } }));
+
+// The key is the whole path, so a step in it would lead to an entry of its own that nobody updates.
+const knownTask = (queryClient: QueryClient, { tenantId, taskId }: TaskPath) => queryClient.getQueryData<TaskDetail>(getTaskQueryKey({ path: { tenantId, taskId } }));
 
 /** Someone else has changed the same thing since the person began. */
 export class Overtaken extends Error {
@@ -67,13 +70,11 @@ export class Overtaken extends Error {
 }
 
 // Sends a change built from the newest known state. If someone else has saved meanwhile, it loads that state and builds it again.
-// `known` is the state of the first attempt.
-async function sendOnNewest(queryClient: QueryClient, path: TaskPath, send: (now: TaskDetail, known: TaskDetail) => Promise<TaskDetail>) {
-  const known = await queryClient.ensureQueryData(taskQuery(path));
-  let now = known;
+async function sendOnNewest(queryClient: QueryClient, path: TaskPath, send: (now: TaskDetail) => Promise<TaskDetail>) {
+  let now = knownTask(queryClient, path) ?? (await loadTask(queryClient, path));
   for (let attempt = 1; ; attempt++) {
     try {
-      return await send(now, known);
+      return await send(now);
     } catch (error) {
       // Who may only tick off a step is refused because of its old title before the server looks at the version.
       if (!["outdated", "forbidden"].some((code) => hasErrorCode(error, code)) || attempt === 3) {
@@ -90,18 +91,21 @@ async function sendOnNewest(queryClient: QueryClient, path: TaskPath, send: (now
 
 type Versioned = { path: TaskPath; body: { version: number } };
 
-/** A change of the steps or the status. `bodyOf` builds it when it is its turn, because until then the task can have changed. */
+/** A change of the steps or the status. `bodyOf` builds it when it is its turn, because until then the task can have changed. Without a body everything is saved already. */
 export function useTaskChange<V extends Versioned, E, Change>(
   taskId: string,
   { mutationFn }: UseMutationOptions<TaskDetail, E, V>,
-  bodyOf: (change: Change, now: TaskDetail, known: TaskDetail) => Omit<V["body"], "version">,
+  bodyOf: (change: Change, now: TaskDetail) => Omit<V["body"], "version"> | undefined,
   onFailed?: (error: unknown) => void,
 ) {
   const queryClient = useQueryClient();
   return useMutation<TaskDetail, unknown, Change & { path: V["path"] }>({
     ...useInTurn(taskId, onFailed),
     mutationFn: (change, context: MutationFunctionContext) =>
-      sendOnNewest(queryClient, change.path, (now, known) => mutationFn!({ path: change.path, body: { ...bodyOf(change, now, known), version: now.task.version } } as V, context)),
+      sendOnNewest(queryClient, change.path, async (now) => {
+        const body = bodyOf(change, now);
+        return body ? mutationFn!({ path: change.path, body: { ...body, version: now.task.version } } as V, context) : now;
+      }),
   });
 }
 
@@ -117,14 +121,37 @@ export class AsksFirst extends Error {
   }
 }
 
-const statusOf = ({ task: { status, waitingFor, waitingWhat } }: TaskDetail) => [status, waitingFor, waitingWhat];
+type StatusChange = {
+  status: TaskStatus;
+  /** What the person saw when choosing. */
+  shown: Task;
+  /** Own changes that were still on their way then. */
+  ahead: Mutation[];
+};
 
-export const useStatusChange = (taskId: string, onFailed?: (error: unknown) => void) =>
-  useTaskChange(
-    taskId,
+const statusOf = ({ status, waitingFor, waitingWhat }: Task) => [status, waitingFor, waitingWhat];
+
+// Own changes move the status on: other choices, and the first tick, with which the server starts an open task.
+const expected = ({ shown, ahead }: StatusChange) =>
+  ahead.reduce((before, { state }) => {
+    const { status, change } = (state.variables ?? {}) as Partial<StatusChange & StepChange>;
+    const now = (state.data as TaskDetail | undefined)?.task;
+    return now && (status || (change?.done && before.status === "open" && now.status === "in_progress")) ? now : before;
+  }, shown);
+
+export function useStatusChange(task: Task, onFailed?: (error: unknown) => void) {
+  const { tenantId = "" } = useTaskSpace();
+  const queryClient = useQueryClient();
+  const path = { tenantId, taskId: task.id };
+  const mutation = useTaskChange(
+    task.id,
     updateTaskStatusMutation(),
-    ({ status }: { status: TaskStatus }, now, known) => {
-      if (!same(statusOf(now), statusOf(known))) {
+    (change: StatusChange, now) => {
+      const { status } = change;
+      if (status === now.task.status && status !== "waiting") {
+        return undefined;
+      }
+      if (!same(statusOf(now.task), statusOf(expected(change)))) {
         throw new Overtaken(now);
       }
       // A step ticked off just before counts.
@@ -135,6 +162,21 @@ export const useStatusChange = (taskId: string, onFailed?: (error: unknown) => v
     },
     onFailed,
   );
+  const look = () => ({ shown: knownTask(queryClient, path)?.task ?? task, ahead: queryClient.getMutationCache().findAll({ ...changesOf(task.id), status: "pending" }) });
+  const seen = useRef<ReturnType<typeof look>>(undefined);
+  // The press counts and not the click. It also leaves the field before, and saving that can load a newer status until the button is released.
+  const press = ({ currentTarget, target }: SyntheticEvent) => {
+    // Not in the menu or dialog that opens from there.
+    if (currentTarget.contains(target as Node)) {
+      seen.current = look();
+    }
+  };
+  const choose = (status: TaskStatus) => {
+    mutation.mutate({ path, status, ...(seen.current ?? look()) });
+    seen.current = undefined;
+  };
+  return { ...mutation, choose, pressed: { onPointerDownCapture: press, onKeyDownCapture: press } };
+}
 
 /** What can be changed in the window, in the units that are compared with changes by others. */
 export type Parts = {
@@ -180,7 +222,7 @@ export function useField<K extends keyof Parts>(detail: TaskDetail, keys: K[], o
         if (newest.task.officeInCharge && newest.task.deputy) {
           // Whether the deputy belongs to the office or to the task shows only in both together, and a change of the office leaves the version as it is.
           const { area } = newest.task;
-          [current, known] = await Promise.all([loadTask(queryClient, path), queryClient.fetchQuery({ ...listOfficesOptions({ path: { tenantId, areaId: area.id } }), staleTime: 0 })]);
+          [current, known] = await Promise.all([loadTask(queryClient, path), load(queryClient, listOfficesOptions({ path: { tenantId, areaId: area.id } }))]);
         }
         const { task } = current;
         const now = partsOf(current, known);
@@ -211,12 +253,12 @@ export function useField<K extends keyof Parts>(detail: TaskDetail, keys: K[], o
         notifyManager.schedule(() => setDraft((d) => (same(d, value) ? undefined : d)));
       });
     },
-    onError: async (error) => {
+    onError: (error) => {
       if (keys.some((k) => k === "labelIds")) {
         // A label can have been merged or deleted meanwhile.
         void queryClient.invalidateQueries({ queryKey: listTaskLabelsQueryKey({ path: { tenantId } }) });
       }
-      await inTurn.onError(error, { path });
+      inTurn.onError(error, { path });
     },
   });
 

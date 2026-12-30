@@ -18,15 +18,15 @@ import { useColumns } from "./useColumns";
 export function StatusPanel({ task }: { task: Task }) {
   const { tenantId = "" } = useTaskSpace();
   const { names } = useColumns();
-  const change = useStatusChange(task.id);
+  const change = useStatusChange(task);
   const asked = change.error instanceof AsksFirst ? change.error : undefined;
-  const choose = (status: TaskStatus) => change.mutate({ path: { tenantId, taskId: task.id }, status });
+  const { choose } = change;
 
   if (!task.canEdit && !task.waitingFor && !change.isPending && !change.error) {
     return null;
   }
   return (
-    <Stack spacing={1.5} data-unsaved={change.isPending || change.error ? "Status" : undefined} sx={{ gridColumn: "1 / -1" }}>
+    <Stack {...change.pressed} spacing={1.5} data-unsaved={change.isPending || change.error ? "Status" : undefined} sx={{ gridColumn: "1 / -1" }}>
       {task.canEdit && (
         <Stack direction={{ xs: "row", md: "column" }} spacing={1.5}>
           <TextField select fullWidth size="small" label="Status" value={change.isPending ? change.variables.status : task.status} onChange={(e) => choose(e.target.value as TaskStatus)}>

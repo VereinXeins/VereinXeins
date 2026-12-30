@@ -331,6 +331,8 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
               slotProps={{ content: { role: "presentation" } }}
               sx={{
                 pointerEvents: "none",
+                // On a phone it would cover the bar of an open card.
+                zIndex: (t) => t.zIndex.modal - 1,
                 top: { xs: 8, md: 16 },
                 left: { sm: "calc(50% + var(--nav-width) / 2)" },
                 "& .MuiSnackbarContent-root": { flexWrap: "nowrap", minWidth: 0 },

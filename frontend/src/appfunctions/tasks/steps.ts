@@ -14,7 +14,7 @@ export const stepParts = ({ title, office, responsible, dueDate }: TaskStep): St
   dueDate: dueDate ?? "",
 });
 
-/** The request for a change of a step that was shown as `from`. Whatever the person has not touched stays as it is saved by now. */
+/** The request for a change of a step that was shown as `from`. Whatever the person has not touched stays as it is saved by now. None if somebody else was faster with the same. */
 export function stepBody({ from, change: { done, ...change } }: StepChange, now: TaskDetail) {
   // For a deleted one the server has its own message.
   const step = now.steps.find((s) => s.id === from.id) ?? from;
@@ -23,6 +23,9 @@ export function stepBody({ from, change: { done, ...change } }: StepChange, now:
   const touched = Object.keys(change) as (keyof StepParts)[];
   if (touched.some((k) => !same(saved[k], shown[k]) && !same(saved[k], change[k]))) {
     throw new Overtaken(now);
+  }
+  if (touched.every((k) => same(saved[k], change[k])) && (done ?? step.done) === step.done) {
+    return undefined;
   }
   const { title, assignee, dueDate } = { ...saved, ...change };
   const assignment: TaskStepAssignment = {

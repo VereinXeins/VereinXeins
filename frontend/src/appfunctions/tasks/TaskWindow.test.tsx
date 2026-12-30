@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { createBrowserHistory, createMemoryHistory, RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
@@ -33,11 +33,11 @@ const withSteps = (...steps: TaskStep[]) => detailOf({ stepsDone: steps.filter((
 const stored = { title: "Halle buchen", description: "Für das Turnier.", areaId: 1, responsibleId: 1, priority: "normal" };
 
 type Failure = { status: number; code: string };
-type Options = { detail?: TaskDetail; access?: Partial<Tenant>; assignees?: Record<number, UserRef[]>; failing?: Record<string, Failure>; columns?: TaskColumn[]; /** Ada may only edit while she is in charge. */ onlyInCharge?: boolean; history?: RouterHistory };
+type Options = { detail?: TaskDetail; access?: Partial<Tenant>; assignees?: Record<number, UserRef[]>; failing?: Record<string, Failure>; columns?: TaskColumn[]; /** Ada may only edit while she is in charge. */ onlyInCharge?: boolean; /** Failed requests are repeated, as in the app. */ retry?: number; history?: RouterHistory };
 
 // Keeps one task the way the server does: every change needs the current version and raises it.
-function open(address: string, { detail = detailOf(), access = {}, assignees = { 1: [ada, zoe], 2: [ada] }, failing = {}, columns = [], onlyInCharge = false, history }: Options = {}) {
-  const server = { detail, failing, offices: [jugendwart, kasse], running: 0, atOnce: 0, delay: 0 };
+function open(address: string, { detail = detailOf(), access = {}, assignees = { 1: [ada, zoe], 2: [ada] }, failing = {}, columns = [], onlyInCharge = false, retry = 0, history }: Options = {}) {
+  const server = { detail, failing, offices: [jugendwart, kasse], running: 0, atOnce: 0, delay: 0, offline: false };
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], appFunctions: ["tasks"], ...access };
   const district: Tenant = { ...tenant, id: "t2", name: "Bezirk Nord", kind: "district" };
   const me: Me = { user: { ...ada, version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant, district], privateTenantId: "p1" };
@@ -54,6 +54,9 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
     const withSteps = (next: TaskStep[]) => change({ stepsDone: next.filter((s) => s.done).length, stepsTotal: next.length }, { steps: next });
     if (request.method === "PUT" && path.includes("/steps/")) {
       const { title, done, assignment } = body as UpdateTaskStepRequest;
+      if (done && server.detail.task.status === "open") {
+        change({ status: "in_progress" });
+      }
       const assigned = assignment && { responsible: people(assignment.responsibleId), office: undefined, dueDate: assignment.dueDate };
       return withSteps(steps.map((s) => (path.endsWith(s.id) ? { ...s, title, done, ...assigned } : s)));
     }
@@ -95,6 +98,9 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
       const path = url.pathname.replace(/\/api\/tenants\/(t1|p1)/, "");
       const writes = request.method !== "GET";
       const body: unknown = writes && request.method !== "DELETE" ? await request.clone().json() : undefined;
+      if (server.offline) {
+        throw new TypeError("Failed to fetch");
+      }
       if (writes) {
         server.atOnce = Math.max(server.atOnce, ++server.running);
         await new Promise((resolve) => setTimeout(resolve, server.delay));
@@ -107,14 +113,14 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
       const { version, title } = (body ?? {}) as Partial<UpdateTaskStepRequest>;
       const outdated = version !== undefined && version !== server.detail.task.version;
       // Before the version, like the real one: who may not edit may only tick, and the title has to be the stored one.
-      const onlyTicks = path.includes("/steps/") && server.detail.steps.some((s) => path.endsWith(s.id) && s.title === title);
+      const onlyTicks = path.includes("/steps/") && server.detail.steps.some((s) => path.endsWith(s.id) && s.title === title && s.canCheck);
       const forbidden = writes && !path.endsWith("/comments") && !server.detail.task.canEdit && !onlyTicks;
       const failure = server.failing[`${request.method} ${path}`] ?? (forbidden ? { status: 403, code: "forbidden" } : outdated ? { status: 409, code: "outdated" } : undefined);
       const reply = failure ? { code: failure.code, message: "Das ging nicht." } : answer(request, path, url, body);
       return new Response(JSON.stringify(reply), { status: failure?.status ?? 200, headers: { "Content-Type": "application/json" } });
     }),
   );
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 0 } } });
   const router = createAppRouter(queryClient, history ?? createMemoryHistory({ initialEntries: [address] }));
   render(
     <Providers queryClient={queryClient}>
@@ -760,7 +766,8 @@ describe("steps while others work on them", () => {
     await saved();
     fireEvent.click(box(/Anrufen/));
     await waitFor(() => expect(server.detail.steps[0]!.done).toBe(false));
-    expect((await sent()).map((b) => b.version)).toEqual([3, 4]);
+    // The first tick has also started the task.
+    expect((await sent()).map((b) => b.version)).toEqual([3, 5]);
     // And without waiting for the first one.
     server.delay = 30;
     fireEvent.click(box(/Mailen/));
@@ -882,6 +889,39 @@ describe("steps while others work on them", () => {
 });
 
 describe("a changed step", () => {
+  it("is locked while it is saved, so that nothing chosen then gets lost", async () => {
+    const { server } = open(card, { detail: withSteps(step("s1", "Anrufen")) });
+    server.delay = 100;
+    await window_();
+    press("Teilschritte ändern");
+    type(screen.getByLabelText("Teilschritt 1"), "Vermieter anrufen");
+    const people = () => within(screen.getByLabelText("Teilschritt 1").closest("li")!).findByRole("combobox", { name: "Zuständig" });
+    await people();
+    press("Speichern");
+    await screen.findByText("Wird gespeichert …");
+    fireEvent.mouseDown(await people());
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    await saved();
+    fireEvent.mouseDown(await people());
+    expect(screen.getByRole("option", { name: "Zoe" })).toBeInTheDocument();
+  });
+
+  it("counts as ticked if somebody else in charge was a moment faster", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    const detail = withSteps(step("s1", "Anrufen"), step("s2", "Mailen"));
+    const opened = open(card, { detail: { ...detail, task: { ...detail.task, canEdit: false } } });
+    await window_();
+    // From then on only that person may take the tick back.
+    meanwhile(opened, { stepsDone: 1 }, { steps: [step("s1", "Anrufen", { done: true, canCheck: false }), step("s2", "Mailen")] });
+    fireEvent.click(box(/Anrufen/));
+    await saved();
+    expect(box(/Anrufen/)).toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    press("Schließen");
+    await closed();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it("stays open after „Fertig“ until it is saved or discarded", async () => {
     const { server } = open(card, { detail: withSteps(step("s1", "Anrufen"), step("s2", "Mailen")) });
     await window_();
@@ -964,6 +1004,136 @@ describe("closing right after a change", () => {
     press("Schließen");
     await closed();
     expect(server.detail.task).toMatchObject({ title: "Halle mieten", status: "done" });
+  });
+});
+
+describe("without a connection", () => {
+  const connect = (server: ReturnType<typeof open>["server"], online: boolean) => {
+    server.offline = !online;
+    act(() => onlineManager.setOnline(online));
+  };
+  afterEach(() => onlineManager.setOnline(true));
+  const settled = () => waitFor(() => expect(screen.queryByText("Wird gespeichert …")).not.toBeInTheDocument());
+  const steps = [step("s1", "Anrufen"), step("s2", "Mailen")];
+
+  it("does not get stuck with two changes of a task whose office has a deputy", async () => {
+    const { server } = open(card, { detail: detailOf({ office: { id: 7, name: "Jugendwart" }, officeInCharge: true, responsible: { ...zoe, hasAccess: true }, deputy: { ...max, hasAccess: true }, stepsTotal: 2 }, { steps }) });
+    await window_();
+    await combobox("Zuständig");
+    connect(server, false);
+    await choose("Priorität", "Wichtig");
+    fireEvent.click(box(/Anrufen/));
+    expect(await screen.findAllByText(/nicht erreichbar/)).not.toHaveLength(0);
+    await settled();
+    expect(await combobox("Priorität")).toHaveTextContent("Wichtig");
+
+    connect(server, true);
+    press("Noch einmal versuchen");
+    fireEvent.click(box(/Anrufen/));
+    await waitFor(() => expect(server.detail).toMatchObject({ task: { priority: "important" }, steps: [{ done: true }, {}] }));
+  });
+
+  it("does not get stuck with a removed step and another change", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { server } = open(card, { detail: withSteps(...steps) });
+    await window_();
+    press("Teilschritte ändern");
+    connect(server, false);
+    press("Teilschritt 1 entfernen");
+    type(title(), "Halle mieten");
+    fireEvent.blur(title());
+    expect(await screen.findAllByText(/nicht erreichbar/)).not.toHaveLength(0);
+    await settled();
+    expect(title()).toHaveValue("Halle mieten");
+
+    connect(server, true);
+    press("Noch einmal versuchen");
+    press("Teilschritt 1 entfernen");
+    await waitFor(() => expect(server.detail).toMatchObject({ task: { title: "Halle mieten" }, steps: [{ id: "s2" }] }));
+  });
+
+  it("does not get stuck when the connection goes while the state is loaded after a refusal", async () => {
+    const { server } = open(card, { retry: 2, failing: { "PUT /tasks/a1/status": { status: 404, code: "not_found" } } });
+    await window_();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (request, init) => {
+      const response = await answer(request, init);
+      if ((request as Request).url.endsWith("/status")) {
+        // The reload still starts with a connection, and loses it.
+        setTimeout(() => onlineManager.setOnline(false));
+        server.offline = true;
+      }
+      return response;
+    });
+    await choose("Status", "In Arbeit");
+    type(title(), "Halle mieten");
+    fireEvent.blur(title());
+    expect(await screen.findByRole("button", { name: "Noch einmal versuchen" })).toBeInTheDocument();
+    await settled();
+    connect(server, true);
+    press("Noch einmal versuchen");
+    await waitFor(() => expect(server.detail.task.title).toBe("Halle mieten"));
+  });
+});
+
+describe("a status that waits behind another change", () => {
+  const renameAndFinish = () => {
+    type(title(), "Halle mieten");
+    fireEvent.blur(title());
+    press("Aufgabe erledigt");
+  };
+
+  it("does not replace the one somebody else has set meanwhile", async () => {
+    const opened = open(card);
+    await window_();
+    meanwhile(opened, { status: "waiting", waitingFor: "Staffelleitung" });
+    renameAndFinish();
+    expect(await screen.findByText(/inzwischen jemand anderes geändert/)).toBeInTheDocument();
+    expect(opened.server.detail.task).toMatchObject({ title: "Halle mieten", status: "waiting", waitingFor: "Staffelleitung" });
+    // Now that it is on the screen, the same button counts.
+    press("Aufgabe erledigt");
+    await waitFor(() => expect(opened.server.detail.task.status).toBe("done"));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("counts from the press on, even if the newer status is there before the button is released", async () => {
+    const opened = open(card);
+    await window_();
+    meanwhile(opened, { status: "waiting", waitingFor: "Staffelleitung" });
+    type(title(), "Halle mieten");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Aufgabe erledigt" }));
+    fireEvent.blur(title());
+    await screen.findByText("Staffelleitung");
+    press("Aufgabe erledigt");
+    expect(await screen.findByText(/inzwischen jemand anderes geändert/)).toBeInTheDocument();
+    expect(opened.server.detail.task.status).toBe("waiting");
+    // The first press is used up, also for a click without one.
+    press("Aufgabe erledigt");
+    await waitFor(() => expect(opened.server.detail.task.status).toBe("done"));
+  });
+
+  it("is content if somebody else has set the same one", async () => {
+    const opened = open(card);
+    await window_();
+    meanwhile(opened, { status: "done" });
+    renameAndFinish();
+    await waitFor(() => expect(opened.server.detail.task).toMatchObject({ title: "Halle mieten", status: "done" }));
+    await saved();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("follows the own choices and ticks in front of it", async () => {
+    const { server } = open(card, { detail: withSteps(step("s1", "Anrufen")) });
+    server.delay = 30;
+    await window_();
+    await choose("Status", "Idee");
+    await choose("Status", "Offen");
+    fireEvent.click(box(/Anrufen/));
+    press("Aufgabe erledigt");
+    await waitFor(() => expect(server.detail.task.status).toBe("done"));
+    await saved();
+    expect(requests("PUT")).toHaveLength(4);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 

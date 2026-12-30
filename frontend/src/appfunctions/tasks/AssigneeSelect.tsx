@@ -15,6 +15,7 @@ type Props = {
   onChange: (value: Assignee) => void;
   helperText?: string | false;
   size?: "small";
+  readOnly?: boolean;
 };
 
 const NONE = "";
@@ -25,7 +26,7 @@ function parse(value: string): Assignee {
   return value === NONE ? undefined : { kind: kind as "office" | "person", id: Number(id) };
 }
 
-export function AssigneeSelect({ label, value, offices, people, none, onChange, helperText, size }: Props) {
+export function AssigneeSelect({ label, value, offices, people, none, onChange, helperText, size, readOnly }: Props) {
   // Select only takes its items as direct children, so each group is a flat list behind its heading.
   const group = (heading: string, kind: "office" | "person", entries: { id: number; name: string }[]) =>
     entries.length > 0 && [
@@ -45,7 +46,7 @@ export function AssigneeSelect({ label, value, offices, people, none, onChange, 
       value={value ? key(value) : NONE}
       helperText={helperText}
       onChange={(e) => onChange(parse(e.target.value))}
-      slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+      slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true, readOnly } }}
     >
       <MenuItem value={NONE}>{none}</MenuItem>
       {group("Ämter", "office", offices.map((o) => ({ id: o.id, name: o.holder || o.deputy ? o.name : `${o.name} (unbesetzt)` })))}

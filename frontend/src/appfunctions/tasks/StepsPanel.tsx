@@ -55,7 +55,7 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
       return data;
     },
   });
-  const finish = useStatusChange(task.id, setFailed);
+  const finish = useStatusChange(task, setFailed);
   const pending = [add, update, order, remove, finish].some((m) => m.isPending);
   const [arranging, setArranging] = useState(false);
   const [title, setTitle] = useState("");
@@ -176,12 +176,13 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
           <Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
             <Typography>Alle Teilschritte sind erledigt.</Typography>
             <Button
+              {...finish.pressed}
               variant="contained"
               loading={finish.isPending}
               disabled={pending}
               onClick={() => {
                 start();
-                finish.mutate({ path, status: "done" });
+                finish.choose("done");
               }}
             >
               Aufgabe abschließen

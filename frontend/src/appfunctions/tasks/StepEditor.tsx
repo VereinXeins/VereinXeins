@@ -77,10 +77,11 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
         helperText={replaces("title", `„${now.title}“`)}
         slotProps={{ htmlInput: { maxLength: 300, readOnly } }}
       />
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} inert={!canEdit} sx={{ alignItems: "flex-start" }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: "flex-start" }}>
         {offices.data && assignees.data && (
           <AssigneeSelect
             size="small"
+            readOnly={readOnly}
             label="Zuständig"
             value={assignee}
             offices={offices.data}

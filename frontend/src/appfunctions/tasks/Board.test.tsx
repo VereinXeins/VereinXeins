@@ -1,3 +1,4 @@
+import { createTheme } from "@mui/material/styles";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -249,6 +250,8 @@ describe("moving", () => {
     const message = shownMessage();
     expect(message).toBeVisible();
     expect(message).toHaveTextContent(/^„Halle buchen“ ist jetzt in „In Arbeit“\.$/);
+    // Never over the window of a card.
+    expect(Number(getComputedStyle(message).zIndex)).toBeLessThan(createTheme().zIndex.modal);
     // Where the card went is not in the part that a narrow window cuts.
     expect(within(message).getByText("„Halle buchen“")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
