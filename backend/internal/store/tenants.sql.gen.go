@@ -27,6 +27,18 @@ func (q *Queries) AddMembershipDepartments(ctx context.Context, arg AddMembershi
 	return err
 }
 
+const adoptRolesOfPreviousRelease = `-- name: AdoptRolesOfPreviousRelease :exec
+UPDATE memberships SET admin = (role = 'admin'), version = version + 1
+WHERE admin <> (role = 'admin')
+  AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = current_schema() AND table_name = 'memberships' AND column_name = 'role' AND column_default IS NOT NULL)
+`
+
+func (q *Queries) AdoptRolesOfPreviousRelease(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, adoptRolesOfPreviousRelease)
+	return err
+}
+
 const clearMembershipDepartments = `-- name: ClearMembershipDepartments :exec
 DELETE FROM membership_departments WHERE tenant_id = $1 AND user_id = $2
 `

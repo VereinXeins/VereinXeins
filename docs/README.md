@@ -6,7 +6,7 @@ Einstieg für Menschen und Agents. Regeln für die Arbeit im Repository stehen i
 | --- | --- |
 | [architektur.md](architektur.md) | Systemüberblick, Diagramme (Produktion, Frontend und Backend, Schichten, Datenmodell), neues Fachpaket anlegen |
 | [gestaltung.md](gestaltung.md) | Verbindliche Farben, Logos, Hell/Dunkel |
-| [berechtigungen.md](berechtigungen.md) | Rollen, Berechtigungsmatrix, Schutzregeln |
+| [berechtigungen.md](berechtigungen.md) | Rechte, Ressorts, Admins, Berechtigungsmatrix, Schutzregeln |
 | [../backend/api/openapi.yaml](../backend/api/openapi.yaml) | API-Vertrag |
 | [lokale-entwicklung.md](lokale-entwicklung.md) | Starten, erste Anmeldung, Befehle, Codegenerierung, Tests, Fehlersuche |
 | [deployment.md](deployment.md) | Pipeline, Einrichtung von VM und GitHub, Domain wechseln, Sicherung |

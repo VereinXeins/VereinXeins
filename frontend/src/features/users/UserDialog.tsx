@@ -84,7 +84,7 @@ export function UserDialog({ user, initialAdmin = false, initialDepartments = []
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogHeader icon={<PersonOutlinedIcon />} title={user ? `${user.displayName} bearbeiten` : "Konto anlegen"} subtitle="Zugang, Rolle und Ressorts" />
+        <DialogHeader icon={<PersonOutlinedIcon />} title={user ? `${user.displayName} bearbeiten` : "Konto anlegen"} subtitle="Zugang, Admin und Ressorts" />
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={mutation.error} />
@@ -147,7 +147,11 @@ export function UserDialog({ user, initialAdmin = false, initialDepartments = []
             />
             <div>
               <FormControlLabel control={<Switch checked={admin} onChange={(e) => setAdmin(e.target.checked)} />} label="Admin" />
-              <FormHelperText>Admins verwalten Konten, Ressorts und Rechte. Alles andere dürfen auch sie nur über ihre Ressorts.</FormHelperText>
+              <FormHelperText>
+                {user?.id === me.user.id && user.admin && !admin
+                  ? "Du nimmst dir selbst den Admin-Schalter. Danach kannst du Konten, Ressorts und Rechte nicht mehr verwalten."
+                  : "Admins verwalten Konten, Ressorts und Rechte. Alles andere dürfen auch sie nur über ihre Ressorts."}
+              </FormHelperText>
             </div>
             {user && (
               <div>

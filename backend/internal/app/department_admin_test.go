@@ -276,7 +276,6 @@ func TestOwnDepartmentsTakeNoPartInProcesses(t *testing.T) {
 	fritz.expectError(http.StatusForbidden, "forbidden", "POST", "/t/process-runs", startRequest("Ausflug"))
 }
 
-// A release from before departments were data may still run after the migration, for example when a deployment fails.
 func TestDatabaseRejectsDepartmentsOfOtherTenants(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)

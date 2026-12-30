@@ -112,3 +112,9 @@ DELETE FROM membership_departments WHERE tenant_id = $1 AND user_id = $2;
 -- name: AddMembershipDepartments :exec
 INSERT INTO membership_departments (tenant_id, user_id, department_key)
 SELECT @tenant_id, @user_id, unnest(@keys::text[]);
+
+-- name: AdoptRolesOfPreviousRelease :exec
+UPDATE memberships SET admin = (role = 'admin'), version = version + 1
+WHERE admin <> (role = 'admin')
+  AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = current_schema() AND table_name = 'memberships' AND column_name = 'role' AND column_default IS NOT NULL);

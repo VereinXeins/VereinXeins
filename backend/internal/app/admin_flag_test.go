@@ -9,6 +9,7 @@ import (
 
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/database"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
 func storedAdmin(e *env, userID int64) []string {
@@ -72,6 +73,14 @@ func TestInterfaceOfThePreviousReleaseStillSendsARole(t *testing.T) {
 	if changed.Admin {
 		t.Fatalf("role contributor left an admin: %+v", changed)
 	}
+	var both api.User
+	admin.mustDo(http.StatusOK, "PUT", path, api.UpdateUserRequest{
+		Version: changed.Version, DisplayName: "Carl", Admin: isAdmin, Role: &other, Active: true, Departments: []api.Department{}, AreaIds: []int64{},
+	}, &both)
+	if !both.Admin {
+		t.Fatalf("admin does not win over role: %+v", both)
+	}
+	changed = both
 	admin.expectError(http.StatusBadRequest, "invalid", "PUT", path, api.UpdateUserRequest{
 		Version: changed.Version, DisplayName: "Carl", Active: true, Departments: []api.Department{}, AreaIds: []int64{},
 	})
@@ -102,5 +111,31 @@ func TestMigrationTakesAdminsFromTheRole(t *testing.T) {
 	want := []string{"admin@example.org true", "berta@example.org true", "carl@example.org false"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("admins after the migration: %v, want %v", got, want)
+	}
+}
+
+func TestStartAdoptsRolesThePreviousReleaseWrote(t *testing.T) {
+	e := newEnv(t)
+	admin := setupAdmin(t, e)
+	_, berta := signIn(admin, "berta", api.Contributor)
+	_, carl := signIn(admin, "carl", api.Admin)
+	e.exec(fmt.Sprintf(`UPDATE memberships SET role = 'admin' WHERE user_id = %d`, berta.Id))
+	e.exec(fmt.Sprintf(`UPDATE memberships SET role = 'contributor' WHERE user_id = %d`, carl.Id))
+
+	if err := users.AdoptRoles(t.Context(), e.app); err != nil {
+		t.Fatal(err)
+	}
+	if b, c := getUser(admin, berta.Id), getUser(admin, carl.Id); !b.Admin || c.Admin || b.Version == berta.Version {
+		t.Fatalf("after the start berta is %+v and carl %+v", b, c)
+	}
+
+	// The next release marks the role as no longer written by giving it a default.
+	e.exec(`ALTER TABLE memberships ALTER COLUMN role SET DEFAULT 'contributor'`)
+	e.exec(fmt.Sprintf(`UPDATE memberships SET role = 'contributor' WHERE user_id = %d`, berta.Id))
+	if err := users.AdoptRoles(t.Context(), e.app); err != nil {
+		t.Fatal(err)
+	}
+	if !getUser(admin, berta.Id).Admin {
+		t.Fatal("a role nobody writes any more took the admin flag away")
 	}
 }

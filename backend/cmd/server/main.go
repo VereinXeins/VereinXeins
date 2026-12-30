@@ -19,6 +19,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes/sample"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/users"
 )
 
 func main() {
@@ -86,6 +87,9 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
+	if err := users.AdoptRoles(ctx, pool); err != nil {
+		return err
+	}
 
 	var offered []processes.Definition
 	if cfg.SampleProcess {

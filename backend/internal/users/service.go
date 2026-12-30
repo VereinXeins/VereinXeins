@@ -570,3 +570,17 @@ func nonNil(ids []int64) []int64 {
 	}
 	return ids
 }
+
+// AdoptRoles runs at every start. The release before admin was a flag writes only the role, and it keeps
+// running after the migration when a deployment fails. This release writes both, so the role is never older.
+//
+// The next release stops writing the role and gives the column a default; from then on nothing is adopted,
+// so that falling back to this release cannot bring old roles back.
+func AdoptRoles(ctx context.Context, pool *pgxpool.Pool) error {
+	return database.InTx(ctx, pool, func(q *store.Queries) error {
+		if err := q.AdoptRolesOfPreviousRelease(ctx); err != nil {
+			return fmt.Errorf("adopt roles of the previous release: %w", err)
+		}
+		return nil
+	})
+}

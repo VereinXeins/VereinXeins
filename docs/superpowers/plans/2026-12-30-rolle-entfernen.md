@@ -13,7 +13,7 @@ Merges gehen automatisch live, und während eines Deployments läuft kurz noch d
 | Version | Schema | Code |
 | --- | --- | --- |
 | A | `memberships.admin` kommt dazu und wird aus `role` gefüllt | liest `admin`, schreibt `admin` und `role`, schreibt `memberships.departments` weiter mit. Der Abgleich beim Start (`departments.Reconcile`) entfällt. API: `admin` neben `role`; Anfragen dürfen noch `role` schicken. Oberfläche: Schalter „Admin“ |
-| B | `role` bekommt den Standardwert `contributor`; die Migration gleicht `admin` ein letztes Mal an `role` an | schreibt `role` und `memberships.departments` nicht mehr. API ohne `role` |
+| B | `role` bekommt den Standardwert `contributor` (das schaltet `users.AdoptRoles` von A ab) | schreibt `role` und `memberships.departments` nicht mehr. API ohne `role` |
 | C | `memberships.role` und `memberships.departments` fallen, ebenso `tenants.permissions_seeded` | keine Änderung außer generiertem Code |
 
 ## Entscheidungen
@@ -22,7 +22,7 @@ Eigene Festlegungen, noch zu bestätigen:
 
 | Thema | Festlegung |
 | --- | --- |
-| Fenster beim Deployment von A | Ändert die vorherige Version zwischen Migration und Umschalten die Rolle eines Kontos, steht das nur in `role`. A gleicht nicht beim Start ab, weil derselbe Abgleich nach einem Rückfall von B auf A veraltete Werte aus `role` zurückholen würde. Die Migration von B gleicht einmal an, solange A noch beide Spalten gleich schreibt. Bis dahin ordnet ein Admin das Konto unter „Konten“ neu zu. |
+| Vorherige Version neben A | Scheitert das Deployment von A, läuft die vorherige Version auf dem neuen Schema weiter und schreibt nur `role`. A übernimmt deshalb bei jedem Start `admin` aus `role` (`users.AdoptRoles`); das stimmt immer, weil A selbst beide Spalten gleich schreibt. Sobald `role` einen Standardwert hat, also ab der Migration von B, übernimmt A nichts mehr: Sonst holte ein Rückfall von B auf A veraltete Rollen zurück. |
 | Abgleich beim Start | Entfällt ganz, auch für Vereine ohne Ressorts oder Rechte: Die vorherige Version legt Vereine schon vollständig an. |
 | Anfragen in A | `admin` gewinnt vor `role`. Fehlt beim Ändern beides, 400; beim Anlegen ist das Konto dann kein Admin. |
 | Protokoll | Einträge zu Konten nennen `admin: true/false` statt `role`. Alte Einträge bleiben, wie sie sind. |
@@ -35,13 +35,15 @@ Eigene Festlegungen, noch zu bestätigen:
 
 - [x] Tests: `TestAdminIsAFlagOfTheAccount`, `TestInterfaceOfThePreviousReleaseStillSendsARole`, `TestMigrationTakesAdminsFromTheRole`; Oberfläche: Schalter „Admin“ sendet `admin` und kein `role`
 - [x] Migration `000030`, Queries, `access.Principal.Admin`, Konten-Service und -Handler, Spezifikation
-- [x] `departments.Reconcile` samt Queries und Tests entfernen
+- [x] `departments.Reconcile` samt Queries und Tests entfernen; `users.AdoptRoles` beim Start
 - [x] Oberfläche auf `admin` umstellen
 - [x] Doku
 
 ### Version B
 
-- [ ] Migration: `role` mit Standardwert, einmaliger Angleich
+- [ ] Migration: `role` mit Standardwert
+- [ ] `users.AdoptRoles` entfernen
+- [ ] Alle Queries auf `memberships` und `tenants` mit ausdrücklichen Spalten statt `*`, `sqlc.embed` und `RETURNING *`, damit B die Spalten nicht mehr nennt, die C löscht; `MarkPermissionsSeeded` entfernen
 - [ ] `role` aus Queries, Spezifikation, Handlern und Tests entfernen; `memberships.departments` nicht mehr schreiben (`NameDepartmentForPreviousRelease`, `Assign`)
 - [ ] Doku
 
