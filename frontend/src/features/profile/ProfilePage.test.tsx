@@ -13,7 +13,7 @@ import { squarePicture } from "./squarePicture";
 vi.mock("./squarePicture", () => ({ squarePicture: vi.fn() }));
 
 const club: TenantOverview = {
-  tenant: { id: "t1", name: "TTV Musterhausen", kind: "club", role: "contributor", admin: false, departments: ["finance", "youth"], grants: [], modules: [] },
+  tenant: { id: "t1", name: "TTV Musterhausen", kind: "club", admin: false, departments: ["finance", "youth"], grants: [], modules: [] },
   areas: [],
   offices: [{ id: 1, name: "Kasse", areaName: "Jugend", deputy: true }],
 };

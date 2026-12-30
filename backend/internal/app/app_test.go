@@ -173,7 +173,7 @@ func TestSetup(t *testing.T) {
 
 	var me api.Me
 	admin.mustDo(http.StatusOK, "GET", "/api/auth/me", nil, &me)
-	if me.User.Username != "admin@example.org" || !me.User.Operator || len(me.Tenants) != 1 || me.Tenants[0].Role != api.Admin {
+	if me.User.Username != "admin@example.org" || !me.User.Operator || len(me.Tenants) != 1 || !me.Tenants[0].Admin {
 		t.Fatalf("unexpected me: %+v", me.User)
 	}
 
@@ -581,7 +581,7 @@ func TestLoginReturnsCurrentRole(t *testing.T) {
 	if _, err := tx.Exec(ctx, "SELECT 1 FROM users WHERE username = 'admin@example.org' FOR UPDATE"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, "UPDATE memberships SET role = 'contributor', admin = false"); err != nil {
+	if _, err := tx.Exec(ctx, "UPDATE memberships SET admin = false"); err != nil {
 		t.Fatal(err)
 	}
 	login := loginWaitingForLock(t, e)
@@ -589,7 +589,7 @@ func TestLoginReturnsCurrentRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := <-login
-	if got.status != http.StatusOK || len(got.me.Tenants) != 1 || got.me.Tenants[0].Role != api.Contributor {
+	if got.status != http.StatusOK || len(got.me.Tenants) != 1 || got.me.Tenants[0].Admin {
 		t.Fatalf("login: status %d, tenants %+v, want 200 and contributor", got.status, got.me.Tenants)
 	}
 }

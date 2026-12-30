@@ -38,7 +38,7 @@ func listMembers(c *client) []api.Member {
 // signInWith creates an account with departments and signs it in.
 func signInWith(admin *client, username string, departments ...api.Department) *client {
 	admin.env.t.Helper()
-	c, user := signIn(admin, username, api.Contributor)
+	c, user := signIn(admin, username, notAdmin)
 	admin.mustDo(http.StatusOK, "PUT", fmt.Sprintf("/t/users/%d", user.Id), withDepartments(user, departments...), nil)
 	return c
 }
@@ -69,7 +69,7 @@ func TestMembersAreManagedByAdminsAndTheirDepartment(t *testing.T) {
 	sports.expectError(http.StatusForbidden, "forbidden", "POST", "/t/members", input)
 	sports.expectError(http.StatusForbidden, "forbidden", "PUT", path, updateOf(member))
 
-	contributor, _ := signIn(admin, "zoe", api.Contributor)
+	contributor, _ := signIn(admin, "zoe", notAdmin)
 	contributor.expectError(http.StatusForbidden, "forbidden", "GET", "/t/members", nil)
 	contributor.expectError(http.StatusForbidden, "forbidden", "POST", "/t/members", input)
 }
@@ -78,10 +78,10 @@ func TestMembersOfOtherTenantsAreHidden(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	member := createMember(admin, "Mia")
-	outsider, user := signIn(admin, "olaf", api.Contributor)
+	outsider, user := signIn(admin, "olaf", notAdmin)
 	first := e.tenant
-	e.tenant = addTenant(e, "Anderer Verein", user.Id, api.Admin)
-	addMember(e, e.tenant, adminID(admin), api.Admin)
+	e.tenant = addTenant(e, "Anderer Verein", user.Id, isAdmin)
+	addMember(e, e.tenant, adminID(admin), isAdmin)
 
 	if n := len(listMembers(outsider)); n != 0 {
 		t.Errorf("%d members of another tenant are visible", n)

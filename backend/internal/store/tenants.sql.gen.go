@@ -27,18 +27,6 @@ func (q *Queries) AddMembershipDepartments(ctx context.Context, arg AddMembershi
 	return err
 }
 
-const adoptRolesOfPreviousRelease = `-- name: AdoptRolesOfPreviousRelease :exec
-UPDATE memberships SET admin = (role = 'admin'), version = version + 1
-WHERE admin <> (role = 'admin')
-  AND NOT EXISTS (SELECT 1 FROM information_schema.columns
-                  WHERE table_schema = current_schema() AND table_name = 'memberships' AND column_name = 'role' AND column_default IS NOT NULL)
-`
-
-func (q *Queries) AdoptRolesOfPreviousRelease(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, adoptRolesOfPreviousRelease)
-	return err
-}
-
 const clearMembershipDepartments = `-- name: ClearMembershipDepartments :exec
 DELETE FROM membership_departments WHERE tenant_id = $1 AND user_id = $2
 `
@@ -68,24 +56,17 @@ func (q *Queries) CountActiveAdmins(ctx context.Context, tenantID uuid.UUID) (in
 }
 
 const createMembership = `-- name: CreateMembership :exec
-INSERT INTO memberships (tenant_id, user_id, admin, role, departments)
-VALUES ($1, $2, $3, CASE WHEN $3::boolean THEN 'admin' ELSE 'contributor' END, $4)
+INSERT INTO memberships (tenant_id, user_id, admin) VALUES ($1, $2, $3)
 `
 
 type CreateMembershipParams struct {
-	TenantID    uuid.UUID
-	UserID      int64
-	Admin       bool
-	Departments []string
+	TenantID uuid.UUID
+	UserID   int64
+	Admin    bool
 }
 
 func (q *Queries) CreateMembership(ctx context.Context, arg CreateMembershipParams) error {
-	_, err := q.db.Exec(ctx, createMembership,
-		arg.TenantID,
-		arg.UserID,
-		arg.Admin,
-		arg.Departments,
-	)
+	_, err := q.db.Exec(ctx, createMembership, arg.TenantID, arg.UserID, arg.Admin)
 	return err
 }
 
@@ -442,7 +423,7 @@ func (q *Queries) ListTenants(ctx context.Context) ([]ListTenantsRow, error) {
 }
 
 const lockMembership = `-- name: LockMembership :one
-SELECT tenant_id, user_id, role, active, created_at, version, departments, admin FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE
+SELECT active FROM memberships WHERE tenant_id = $1 AND user_id = $2 FOR NO KEY UPDATE
 `
 
 type LockMembershipParams struct {
@@ -450,20 +431,11 @@ type LockMembershipParams struct {
 	UserID   int64
 }
 
-func (q *Queries) LockMembership(ctx context.Context, arg LockMembershipParams) (Membership, error) {
+func (q *Queries) LockMembership(ctx context.Context, arg LockMembershipParams) (bool, error) {
 	row := q.db.QueryRow(ctx, lockMembership, arg.TenantID, arg.UserID)
-	var i Membership
-	err := row.Scan(
-		&i.TenantID,
-		&i.UserID,
-		&i.Role,
-		&i.Active,
-		&i.CreatedAt,
-		&i.Version,
-		&i.Departments,
-		&i.Admin,
-	)
-	return i, err
+	var active bool
+	err := row.Scan(&active)
+	return active, err
 }
 
 const lockTenant = `-- name: LockTenant :one
@@ -521,24 +493,20 @@ func (q *Queries) TouchOtherMemberships(ctx context.Context, arg TouchOtherMembe
 }
 
 const updateMembership = `-- name: UpdateMembership :exec
-UPDATE memberships
-SET admin = $1, role = CASE WHEN $1::boolean THEN 'admin' ELSE 'contributor' END, active = $2, departments = $3, version = version + 1
-WHERE tenant_id = $4 AND user_id = $5
+UPDATE memberships SET admin = $1, active = $2, version = version + 1 WHERE tenant_id = $3 AND user_id = $4
 `
 
 type UpdateMembershipParams struct {
-	Admin       bool
-	Active      bool
-	Departments []string
-	TenantID    uuid.UUID
-	UserID      int64
+	Admin    bool
+	Active   bool
+	TenantID uuid.UUID
+	UserID   int64
 }
 
 func (q *Queries) UpdateMembership(ctx context.Context, arg UpdateMembershipParams) error {
 	_, err := q.db.Exec(ctx, updateMembership,
 		arg.Admin,
 		arg.Active,
-		arg.Departments,
 		arg.TenantID,
 		arg.UserID,
 	)

@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { Me, Role, TenantChannel, UpdateTenantChannelRequest } from "../../api/gen";
+import type { Me, TenantChannel, UpdateTenantChannelRequest } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
@@ -10,11 +10,11 @@ import { granted } from "../../test-grants";
 
 const keys = ["email", "whatsapp", "signal", "website", "notice_board", "in_person"] as const;
 
-function open(role: Role = "admin", ...permissions: string[]) {
-  const grants = role === "admin" || permissions.length > 0 ? [granted("board", ...permissions)] : [];
+function open(admin = true, ...permissions: string[]) {
+  const grants = admin || permissions.length > 0 ? [granted("board", ...permissions)] : [];
   const me: Me = {
     user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role, admin: role === "admin", departments: grants.map((g) => g.department), grants, modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", admin, departments: grants.map((g) => g.department), grants, modules: [] }],
   };
   const channels: TenantChannel[] = keys.map((channel) => ({ channel, version: 1, used: false, note: "" }));
   const sent: { channel: string; body: UpdateTenantChannelRequest }[] = [];
@@ -57,7 +57,7 @@ const requested = () => vi.mocked(fetch).mock.calls.map(([input]) => new URL((in
 
 describe("ChannelsPage", () => {
   it("lets who manages channels switch them, without asking for the mailbox", async () => {
-    const { channels } = open("contributor", "channels.manage");
+    const { channels } = open(false, "channels.manage");
     channels[0]!.used = true;
     expect(await screen.findByRole("switch", { name: "E-Mail nutzen" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Hinweis zu E-Mail ändern" })).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe("ChannelsPage", () => {
   });
 
   it("offers who manages the mailbox only the mailbox", async () => {
-    const { channels } = open("contributor", "mailbox.manage");
+    const { channels } = open(false, "mailbox.manage");
     channels[0]!.used = true;
     expect(await screen.findByRole("button", { name: "Postfach einrichten" })).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
@@ -74,7 +74,7 @@ describe("ChannelsPage", () => {
   });
 
   it("is closed to who has neither permission, admin or not", async () => {
-    const { router } = open("admin", "audit.read");
+    const { router } = open(true, "audit.read");
     await waitFor(() => expect(router.state.location.pathname).not.toContain("kanaele"));
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
@@ -105,7 +105,7 @@ describe("ChannelsPage", () => {
   });
 
   it("is closed to contributors", async () => {
-    const { router } = open("contributor");
+    const { router } = open(false);
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 });

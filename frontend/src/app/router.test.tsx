@@ -35,7 +35,7 @@ function renderAt(path: string) {
 }
 
 const unauthenticated = { status: 401, body: { code: "unauthenticated", message: "Bitte melde dich an." } };
-const club = { id: "t1", name: "TTV Musterhausen", kind: "club", role: "admin", admin: true, departments: ["board"], grants: [granted("board")], modules: [] };
+const club = { id: "t1", name: "TTV Musterhausen", kind: "club", admin: true, departments: ["board"], grants: [granted("board")], modules: [] };
 const health = { status: 200, body: { status: "ok", database: "ok" } };
 
 // Node's Request rejects relative URLs; the browser resolves them against the page origin.
@@ -107,7 +107,7 @@ describe("routing", () => {
     mockApi({
       "/api/auth/me": {
         status: 200,
-        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [{ ...club, role: "contributor", admin: false, departments: [], grants: [] }] },
+        body: { user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false }, tenants: [{ ...club, admin: false, departments: [], grants: [] }] },
       },
       "/api/health": health,
     });
@@ -118,7 +118,7 @@ describe("routing", () => {
   });
 
   it("offers contributors the pages their permissions open, but not those of admins", async () => {
-    const tenant = { ...club, role: "contributor", admin: false, departments: ["press"], grants: [granted("press", "audit.read")] };
+    const tenant = { ...club, admin: false, departments: ["press"], grants: [granted("press", "audit.read")] };
     mockApi({
       "/api/auth/me": {
         status: 200,
@@ -236,7 +236,7 @@ describe("routing", () => {
   });
 
   describe("with several tenants", () => {
-    const district = { id: "t2", name: "Bezirk Nord", kind: "district", role: "contributor", admin: false, departments: [], grants: [], modules: [] };
+    const district = { id: "t2", name: "Bezirk Nord", kind: "district", admin: false, departments: [], grants: [], modules: [] };
     const berta = { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false };
     const area = (id: number, name: string) => ({ status: 200, body: [{ id, name, active: true }] });
     const routes: Routes = {

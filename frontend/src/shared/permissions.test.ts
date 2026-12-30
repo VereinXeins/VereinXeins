@@ -7,7 +7,7 @@ const tenant: Tenant = {
   id: "t1",
   name: "TTV",
   kind: "club",
-  role: "contributor", admin: false,
+  admin: false,
   departments: ["youth", "d1"],
   grants: [
     { department: "youth", permissions: ["members.read", "surveys.create"] },
@@ -34,7 +34,7 @@ describe("permissions", () => {
   });
 
   it("allows nothing without departments, also for admins", () => {
-    const admin: Tenant = { ...tenant, role: "admin", admin: true, departments: [], grants: [] };
+    const admin: Tenant = { ...tenant, admin: true, departments: [], grants: [] };
     expect(can(admin, "members.read")).toBe(false);
     expect(departmentsWith(admin, "surveys.create")).toEqual([]);
   });

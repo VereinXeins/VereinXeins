@@ -114,7 +114,7 @@ func newProcessEnv(t *testing.T) processEnv {
 	switchProcesses(admin, true)
 	pe := processEnv{env: e, admin: admin}
 	add := func(name string, departments ...api.Department) (*client, api.User) {
-		c, user := signIn(admin, name, api.Contributor)
+		c, user := signIn(admin, name, notAdmin)
 		giveDepartments(admin, user.Id, departments...)
 		return c, getUser(admin, user.Id)
 	}
@@ -272,7 +272,7 @@ func TestRunsBelongToOneTenant(t *testing.T) {
 	e := newProcessEnv(t)
 	run := startRun(e.eva)
 	first := e.tenant
-	second := addTenant(e.env, "Zweitverein", e.evaID, api.Contributor)
+	second := addTenant(e.env, "Zweitverein", e.evaID, notAdmin)
 	if _, err := e.owner.Exec(context.Background(), "INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", second); err != nil {
 		t.Fatal(err)
 	}
@@ -658,7 +658,7 @@ func TestMyStepsCoverAllMyTenants(t *testing.T) {
 	e := newProcessEnv(t)
 	startRun(e.eva)
 	first := e.tenant
-	second := addTenant(e.env, "Zweitverein", e.evaID, api.Contributor)
+	second := addTenant(e.env, "Zweitverein", e.evaID, notAdmin)
 	for _, sql := range []string{"INSERT INTO membership_departments (tenant_id, user_id, department_key) SELECT tenant_id, user_id, 'events' FROM memberships WHERE tenant_id = $1", "INSERT INTO tenant_modules (tenant_id, module, enabled) VALUES ($1, 'processes', true)"} {
 		if _, err := e.owner.Exec(context.Background(), sql, second); err != nil {
 			t.Fatal(err)

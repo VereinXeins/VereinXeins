@@ -29,7 +29,7 @@ const trip: Process = { key: "trip", name: "Vereinsausflug", description: "Vom Z
 type Options = { single?: ProcessRunDetail; startable?: Process[]; access?: Partial<Tenant>; failing?: string };
 
 function open(at: string, { single = run, startable = [trip], access = {}, failing }: Options = {}) {
-  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", role: "contributor", admin: false, departments: ["events"], grants: [], modules: ["processes"], ...access };
+  const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["events"], grants: [], modules: ["processes"], ...access };
   const me: Me = { user: { ...eva, version: 1, username: "eva@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
   vi.stubGlobal(
     "fetch",

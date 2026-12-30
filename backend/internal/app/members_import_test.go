@@ -128,7 +128,7 @@ func TestImportNeedsTheRightToAddMembers(t *testing.T) {
 	for _, dryRun := range []bool{true, false} {
 		body := api.ImportMembersRequest{DryRun: dryRun, Rows: []api.MemberImportRow{row}}
 		signInWith(admin, fmt.Sprintf("sven%t", dryRun), "sports").expectError(http.StatusForbidden, "forbidden", "POST", importPath, body)
-		contributor, _ := signIn(admin, fmt.Sprintf("zoe%t", dryRun), api.Contributor)
+		contributor, _ := signIn(admin, fmt.Sprintf("zoe%t", dryRun), notAdmin)
 		contributor.expectError(http.StatusForbidden, "forbidden", "POST", importPath, body)
 		e.client().expectError(http.StatusUnauthorized, "unauthenticated", "POST", importPath, body)
 	}
@@ -145,9 +145,9 @@ func TestImportStaysInItsTenant(t *testing.T) {
 	admin := setupAdmin(t, e)
 	row := importRow(2, "Mia", "Fantasie", "mia@example.org")
 	importRows(admin, false, row)
-	outsider, user := signIn(admin, "olaf", api.Contributor)
+	outsider, user := signIn(admin, "olaf", notAdmin)
 	first := e.tenant
-	e.tenant = addTenant(e, "Anderer Verein", user.Id, api.Admin)
+	e.tenant = addTenant(e, "Anderer Verein", user.Id, isAdmin)
 
 	outsider.expectError(http.StatusForbidden, "forbidden", "POST", tenantPath(first, "members/import"),
 		api.ImportMembersRequest{Rows: []api.MemberImportRow{row}})

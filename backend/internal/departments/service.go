@@ -76,9 +76,6 @@ func equip(ctx context.Context, q *store.Queries, tenantID uuid.UUID, catalog ac
 	if err := permit(ctx, q, tenantID, key.String(), catalog.Administration()); err != nil {
 		return "", err
 	}
-	if err := q.MarkPermissionsSeeded(ctx, tenantID); err != nil {
-		return "", fmt.Errorf("mark tenant as equipped: %w", err)
-	}
 	return access.Department(key.String()), nil
 }
 
@@ -90,14 +87,10 @@ func permit(ctx context.Context, q *store.Queries, tenantID uuid.UUID, key strin
 	return nil
 }
 
-// Assign puts an account into a department in both places the assignment is kept.
+// Assign puts an account into a department.
 func Assign(ctx context.Context, q *store.Queries, tenantID uuid.UUID, userID int64, d access.Department) error {
 	if err := q.AssignDepartment(ctx, store.AssignDepartmentParams{TenantID: tenantID, UserID: userID, DepartmentKey: string(d)}); err != nil {
 		return fmt.Errorf("assign department: %w", err)
-	}
-	err := q.NameDepartmentForPreviousRelease(ctx, store.NameDepartmentForPreviousReleaseParams{TenantID: tenantID, UserID: userID, DepartmentKey: string(d)})
-	if err != nil {
-		return fmt.Errorf("assign department for the previous release: %w", err)
 	}
 	return nil
 }

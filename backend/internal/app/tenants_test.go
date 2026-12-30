@@ -11,8 +11,8 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 )
 
-// addTenant creates a second tenant as the app would, and gives an existing account a role in it.
-func addTenant(e *env, name string, userID int64, role api.Role) uuid.UUID {
+// addTenant creates a second tenant as the app would, and puts an existing account into it.
+func addTenant(e *env, name string, userID int64, asAdmin bool) uuid.UUID {
 	e.t.Helper()
 	id := uuid.New()
 	exec := func(sql string, args ...any) {
@@ -21,7 +21,7 @@ func addTenant(e *env, name string, userID int64, role api.Role) uuid.UUID {
 			e.t.Fatal(err)
 		}
 	}
-	exec("INSERT INTO tenants (id, name, kind, permissions_seeded) VALUES ($1, $2, 'club', true)", id, name)
+	exec("INSERT INTO tenants (id, name, kind) VALUES ($1, $2, 'club')", id, name)
 	exec(`INSERT INTO departments (tenant_id, key, name, standard) SELECT $1, key, name, true FROM departments WHERE standard AND tenant_id = $2`, id, e.tenant)
 	exec(`INSERT INTO department_permissions (tenant_id, department_key, permission)
 		SELECT $1, dp.department_key, dp.permission FROM department_permissions dp
@@ -29,29 +29,23 @@ func addTenant(e *env, name string, userID int64, role api.Role) uuid.UUID {
 		WHERE dp.tenant_id = $2`, id, e.tenant)
 	exec("INSERT INTO departments (tenant_id, key, name) VALUES ($1, 'administration', 'Verwaltung')", id)
 	exec("INSERT INTO department_permissions (tenant_id, department_key, permission) SELECT $1, 'administration', unnest($2::text[])", id, administration)
-	addMember(e, id, userID, role)
+	addMember(e, id, userID, asAdmin)
 	return id
 }
 
 // addMember puts admins into the department for admins, if the tenant came from addTenant.
-func addMember(e *env, tenant uuid.UUID, userID int64, role api.Role) {
+func addMember(e *env, tenant uuid.UUID, userID int64, asAdmin bool) {
 	e.t.Helper()
 	ctx := context.Background()
-	if _, err := e.owner.Exec(ctx, "INSERT INTO memberships (tenant_id, user_id, role, admin) VALUES ($1, $2, $3, $3 = 'admin')", tenant, userID, role); err != nil {
+	if _, err := e.owner.Exec(ctx, "INSERT INTO memberships (tenant_id, user_id, admin) VALUES ($1, $2, $3)", tenant, userID, asAdmin); err != nil {
 		e.t.Fatal(err)
 	}
-	if role != api.Admin {
+	if !asAdmin {
 		return
 	}
-	for _, sql := range []string{
-		`INSERT INTO membership_departments (tenant_id, user_id, department_key)
-		 SELECT tenant_id, $2, key FROM departments WHERE tenant_id = $1 AND key = 'administration'`,
-		`UPDATE memberships SET departments = '{administration}'
-		 WHERE tenant_id = $1 AND user_id = $2 AND EXISTS (SELECT 1 FROM departments WHERE tenant_id = $1 AND key = 'administration')`,
-	} {
-		if _, err := e.owner.Exec(ctx, sql, tenant, userID); err != nil {
-			e.t.Fatal(err)
-		}
+	if _, err := e.owner.Exec(ctx, `INSERT INTO membership_departments (tenant_id, user_id, department_key)
+		SELECT tenant_id, $2, key FROM departments WHERE tenant_id = $1 AND key = 'administration'`, tenant, userID); err != nil {
+		e.t.Fatal(err)
 	}
 }
 
@@ -71,15 +65,15 @@ func administrationOf(admin *client) api.Department {
 
 // signIn creates an account in the first tenant and signs it in with its own password. Admins join the
 // department for admins, as the first one does.
-func signIn(admin *client, username string, role api.Role) (*client, api.User) {
+func signIn(admin *client, username string, asAdmin bool) (*client, api.User) {
 	admin.env.t.Helper()
 	departments := []api.Department{}
-	if role == api.Admin {
+	if asAdmin {
 		departments = append(departments, administrationOf(admin))
 	}
 	var created api.UserWithTemporaryPassword
 	admin.mustDo(http.StatusCreated, "POST", "/t/users", api.CreateUserRequest{
-		Username: username + "@example.org", DisplayName: username, Admin: adminFlag(role), Departments: departments, AreaIds: []int64{},
+		Username: username + "@example.org", DisplayName: username, Admin: asAdmin, Departments: departments, AreaIds: []int64{},
 	}, &created)
 	c := admin.env.client()
 	c.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: created.User.Username, Password: *created.TemporaryPassword}, nil)
@@ -103,7 +97,7 @@ func TestTenantsAreSeparated(t *testing.T) {
 	officeA := createOffice(admin, areaA.Id, api.OfficeInput{Name: "Leitung"})
 	zoe := createUser(admin, "zoe", areaA.Id)
 
-	second := addTenant(e, "SV Beispiel", adminID(admin), api.Admin)
+	second := addTenant(e, "SV Beispiel", adminID(admin), isAdmin)
 	e.tenant = second
 
 	if len(listAreas(admin)) != 0 {
@@ -153,8 +147,8 @@ func listAreas(c *client) []api.Area {
 func TestTenantRequiresMembership(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, user := signIn(admin, "berta", api.Admin)
-	foreign := addTenant(e, "Fremd", adminID(admin), api.Admin)
+	berta, user := signIn(admin, "berta", isAdmin)
+	foreign := addTenant(e, "Fremd", adminID(admin), isAdmin)
 
 	for _, tenant := range []uuid.UUID{foreign, uuid.New()} {
 		for _, path := range []string{"areas", "users", "audit"} {
@@ -163,7 +157,7 @@ func TestTenantRequiresMembership(t *testing.T) {
 		berta.expectError(http.StatusForbidden, "forbidden", "POST", tenantPath(tenant, "areas"), api.AreaInput{Name: "X"})
 	}
 
-	addMember(e, foreign, user.Id, api.Contributor)
+	addMember(e, foreign, user.Id, notAdmin)
 	berta.mustDo(http.StatusOK, "GET", tenantPath(foreign, "areas"), nil, nil)
 	berta.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(foreign, "users"), nil)
 	berta.mustDo(http.StatusOK, "GET", "/t/users", nil, nil)
@@ -178,13 +172,13 @@ func TestOverviewSpansAllTenants(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	createArea(admin, "Jugend")
-	berta, user := signIn(admin, "berta", api.Admin)
-	second := addTenant(e, "Zweitverein", user.Id, api.Contributor)
+	berta, user := signIn(admin, "berta", isAdmin)
+	second := addTenant(e, "Zweitverein", user.Id, notAdmin)
 
 	var overview []api.TenantOverview
 	berta.mustDo(http.StatusOK, "GET", "/api/overview", nil, &overview)
 	if len(overview) != 2 || len(overview[0].Areas) != 1 || overview[1].Tenant.Id != second ||
-		overview[1].Tenant.Role != api.Contributor || len(overview[1].Areas) != 0 {
+		overview[1].Tenant.Admin || len(overview[1].Areas) != 0 {
 		t.Errorf("unexpected overview: %+v", overview)
 	}
 	e.client().expectError(http.StatusUnauthorized, "unauthenticated", "GET", "/api/overview", nil)
@@ -193,9 +187,9 @@ func TestOverviewSpansAllTenants(t *testing.T) {
 func TestExistingAccountJoinsAnotherTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	_, bernd := signIn(admin, "bernd", api.Admin)
-	second := addTenant(e, "Zweitverein", bernd.Id, api.Admin)
-	berta, user := signIn(admin, "berta", api.Contributor)
+	_, bernd := signIn(admin, "bernd", isAdmin)
+	second := addTenant(e, "Zweitverein", bernd.Id, isAdmin)
+	berta, user := signIn(admin, "berta", notAdmin)
 	berndClient := e.client()
 	berndClient.mustDo(http.StatusOK, "POST", "/api/auth/login", api.LoginRequest{Username: bernd.Username, Password: memberPassword}, nil)
 
@@ -218,7 +212,7 @@ func TestExistingAccountJoinsAnotherTenant(t *testing.T) {
 func TestOperatorAccountIsProtectedFromTenantAdmins(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, _ := signIn(admin, "berta", api.Admin)
+	berta, _ := signIn(admin, "berta", isAdmin)
 	berta.expectError(http.StatusForbidden, "forbidden", "POST", fmt.Sprintf("/t/users/%d/password-reset", adminID(admin)), nil)
 }
 
@@ -226,9 +220,9 @@ func TestLeavingOneTenantKeepsTheOther(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
 	first := e.tenant
-	berta, user := signIn(admin, "berta", api.Contributor)
-	second := addTenant(e, "Zweitverein", adminID(admin), api.Admin)
-	addMember(e, second, user.Id, api.Contributor)
+	berta, user := signIn(admin, "berta", notAdmin)
+	second := addTenant(e, "Zweitverein", adminID(admin), isAdmin)
+	addMember(e, second, user.Id, notAdmin)
 	e.tenant = second
 	area := createArea(admin, "Jugend")
 	office := createOffice(admin, area.Id, api.OfficeInput{Name: "Leitung", HolderId: &user.Id})
@@ -253,9 +247,9 @@ func TestLeavingOneTenantKeepsTheOther(t *testing.T) {
 func TestLastAdminIsProtectedPerTenant(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	_, berta := signIn(admin, "berta", api.Admin)
-	second := addTenant(e, "Zweitverein", berta.Id, api.Admin)
-	addMember(e, second, adminID(admin), api.Admin)
+	_, berta := signIn(admin, "berta", isAdmin)
+	second := addTenant(e, "Zweitverein", berta.Id, isAdmin)
+	addMember(e, second, adminID(admin), isAdmin)
 	e.tenant = second
 
 	setActive(admin, getUser(admin, berta.Id), false)
@@ -271,9 +265,7 @@ func TestLoginNameMustBeAnEmailAddress(t *testing.T) {
 		api.CreateUserRequest{Username: "berta", DisplayName: "Berta", Admin: notAdmin, Departments: []api.Department{}, AreaIds: []int64{}})
 }
 
-var isAdmin, notAdmin = adminFlag(api.Admin), adminFlag(api.Contributor)
-
-func adminFlag(role api.Role) *bool {
-	admin := role == api.Admin
-	return &admin
-}
+const (
+	isAdmin  = true
+	notAdmin = false
+)

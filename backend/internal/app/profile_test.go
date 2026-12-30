@@ -138,7 +138,7 @@ func TestPictureInputIsValidated(t *testing.T) {
 func TestPicturesOfOthersAreNotReadable(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, _ := signIn(admin, "berta", api.Contributor)
+	berta, _ := signIn(admin, "berta", notAdmin)
 	berta.mustSavePicture(pngPicture)
 
 	admin.expectError(http.StatusNotFound, "not_found", "GET", picturePath, nil)
@@ -180,7 +180,7 @@ func TestOwnDisplayNameIsChanged(t *testing.T) {
 	const path = "/api/auth/display-name"
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, user := signIn(admin, "berta", api.Contributor)
+	berta, user := signIn(admin, "berta", notAdmin)
 	version := getMe(berta).Version
 
 	berta.expectError(http.StatusBadRequest, "invalid", "PUT", path, api.ChangeDisplayNameRequest{Version: version, DisplayName: "  "})
@@ -212,7 +212,7 @@ func TestOwnDisplayNameIsChanged(t *testing.T) {
 func TestRenamingByAnAdminMakesTheOwnEditOutdated(t *testing.T) {
 	e := newEnv(t)
 	admin := setupAdmin(t, e)
-	berta, user := signIn(admin, "berta", api.Contributor)
+	berta, user := signIn(admin, "berta", notAdmin)
 	version := getMe(berta).Version
 
 	user.DisplayName = "Berta vom Admin"

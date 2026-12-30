@@ -242,8 +242,8 @@ func TestInvitationsWaitForTheMailbox(t *testing.T) {
 func TestSurveyMailsBelongToTheResponsiblePerson(t *testing.T) {
 	s := newSurveyMails(t)
 	s.prepareMailbox()
-	berta, _ := signIn(s.admin, "berta", api.Contributor)
-	foreign := addTenant(s.env, "Fremd", adminID(s.admin), api.Admin)
+	berta, _ := signIn(s.admin, "berta", notAdmin)
+	foreign := addTenant(s.env, "Fremd", adminID(s.admin), isAdmin)
 	preview, path := "/invitation?deadline=2027-03-15", "/mails/repeat"
 	body := api.RepeatSurveyMailsRequest{MailIds: []uuid.UUID{uuid.New()}}
 	for _, c := range []*client{s.admin, berta} {

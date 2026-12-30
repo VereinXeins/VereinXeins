@@ -75,12 +75,7 @@ export type ChangeDisplayNameRequest = {
 };
 
 /**
- * Whether the account is an admin of the tenant, as the previous release spelled it. Replaced by admin.
- */
-export type Role = 'admin' | 'contributor';
-
-/**
- * Key of a department of the tenant: what an account is responsible for there, independent of Role. The standard departments are board, finance, sports, youth, events, work_duties, public_relations, membership, facilities and sponsoring; own departments have a generated key.
+ * Key of a department of the tenant: what an account is responsible for there, independent of being an admin. The standard departments are board, finance, sports, youth, events, work_duties, public_relations, membership, facilities and sponsoring; own departments have a generated key.
  */
 export type Department = string;
 
@@ -174,12 +169,6 @@ export type Tenant = {
     id: string;
     name: TenantName;
     kind: TenantKind;
-    /**
-     * Only for the interface of the previous release, which does not know admin yet.
-     *
-     * @deprecated
-     */
-    role: Role;
     /**
      * Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
      */
@@ -395,12 +384,6 @@ export type User = {
     username: string;
     displayName: string;
     /**
-     * Only for the interface of the previous release, which does not know admin yet.
-     *
-     * @deprecated
-     */
-    role: Role;
-    /**
      * Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
      */
     admin: boolean;
@@ -423,15 +406,9 @@ export type CreateUserRequest = {
     username: LoginName;
     displayName: DisplayName;
     /**
-     * Only for the interface of the previous release, which does not know admin yet.
-     *
-     * @deprecated
+     * Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
      */
-    role?: Role;
-    /**
-     * Defaults to what role says, and to false without either. Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
-     */
-    admin?: boolean;
+    admin: boolean;
     departments: Array<Department>;
     areaIds: Array<number>;
 };
@@ -440,15 +417,9 @@ export type UpdateUserRequest = {
     version: Version;
     displayName: DisplayName;
     /**
-     * Only for the interface of the previous release, which does not know admin yet.
-     *
-     * @deprecated
+     * Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
      */
-    role?: Role;
-    /**
-     * Required unless role is sent. Manages accounts, departments and permissions of the tenant. Everything else comes from the departments.
-     */
-    admin?: boolean;
+    admin: boolean;
     active: boolean;
     departments: Array<Department>;
     areaIds: Array<number>;
