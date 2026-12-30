@@ -7,10 +7,10 @@ import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import type { Area, Office, Role, UserWithTemporaryPassword } from "../../api/gen";
+import type { Area, Office, UserWithTemporaryPassword } from "../../api/gen";
 import { listAreasOptions, listAssignableAreasOptions, listOfficesOptions, listUsersOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
-import { roleLabel, standardDepartmentLabel } from "../../shared/format";
+import { standardDepartmentLabel } from "../../shared/format";
 import { OfficeDialog } from "../areas/OfficeDialog";
 import { useTenant } from "../auth/session";
 import { TemporaryPasswordDialog } from "../users/TemporaryPasswordDialog";
@@ -25,12 +25,12 @@ export function PeopleStep({ open, onAreas }: { open: boolean; onAreas: () => vo
   const ownDepartments = tenant.departments.filter((d) => !(d in standardDepartmentLabel));
   const users = useQuery(listUsersOptions({ path: { tenantId } }));
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
-  const [creating, setCreating] = useState<Role | null>(null);
+  const [creating, setCreating] = useState<"admin" | "account" | null>(null);
   const [issued, setIssued] = useState<UserWithTemporaryPassword | null>(null);
 
   const accounts = users.data?.filter((u) => u.active) ?? [];
   const activeAreas = areas.data?.filter((a) => a.active) ?? [];
-  const needsSecondAdmin = users.isSuccess && accounts.filter((u) => u.role === "admin").length < 2;
+  const needsSecondAdmin = users.isSuccess && accounts.filter((u) => u.admin).length < 2;
 
   return (
     <Stack spacing={4}>
@@ -45,8 +45,8 @@ export function PeopleStep({ open, onAreas }: { open: boolean; onAreas: () => vo
         </div>
         <ErrorAlert error={users.error} />
         {users.isPending && <CircularProgress />}
-        <EntryList label="Konten" entries={accounts.map((u) => ({ key: u.id, title: u.displayName, text: roleLabel[u.role] }))} />
-        <Button variant={open ? "contained" : "outlined"} size="large" startIcon={<AddIcon />} onClick={() => setCreating("contributor")} sx={{ alignSelf: "flex-start" }}>
+        <EntryList label="Konten" entries={accounts.map((u) => ({ key: u.id, title: u.displayName, text: u.admin ? "Admin" : undefined }))} />
+        <Button variant={open ? "contained" : "outlined"} size="large" startIcon={<AddIcon />} onClick={() => setCreating("account")} sx={{ alignSelf: "flex-start" }}>
           Konto anlegen
         </Button>
         {needsSecondAdmin && (
@@ -80,7 +80,7 @@ export function PeopleStep({ open, onAreas }: { open: boolean; onAreas: () => vo
         ))}
       </Stack>
 
-      {creating && <UserDialog initialRole={creating} initialDepartments={creating === "admin" ? ownDepartments : []} areas={assignable.data ?? []} onClose={() => setCreating(null)} onCreated={setIssued} />}
+      {creating && <UserDialog initialAdmin={creating === "admin"} initialDepartments={creating === "admin" ? ownDepartments : []} areas={assignable.data ?? []} onClose={() => setCreating(null)} onCreated={setIssued} />}
       {issued && <TemporaryPasswordDialog issued={{ ...issued.user, temporaryPassword: issued.temporaryPassword }} onClose={() => setIssued(null)} />}
     </Stack>
   );

@@ -13,7 +13,7 @@ import { squarePicture } from "./squarePicture";
 vi.mock("./squarePicture", () => ({ squarePicture: vi.fn() }));
 
 const club: TenantOverview = {
-  tenant: { id: "t1", name: "TTV Musterhausen", kind: "club", role: "contributor", departments: ["finance", "youth"], grants: [], modules: [] },
+  tenant: { id: "t1", name: "TTV Musterhausen", kind: "club", role: "contributor", admin: false, departments: ["finance", "youth"], grants: [], modules: [] },
   areas: [],
   offices: [{ id: 1, name: "Kasse", areaName: "Jugend", deputy: true }],
 };
@@ -111,8 +111,9 @@ describe("ProfilePage", () => {
     openProfile().show();
     expect(await screen.findByText(/Damit meldest du dich an/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /E-Mail/ })).not.toBeInTheDocument();
-    expect(await screen.findByText("Rolle: Zuarbeit")).toBeInTheDocument();
-    expect(screen.getByText("Ressorts: Finanzen, Jugend")).toBeInTheDocument();
+    expect(await screen.findByText("Ressorts: Finanzen, Jugend")).toBeInTheDocument();
+    expect(screen.queryByText(/^Admin:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Zuarbeit/)).not.toBeInTheDocument();
     expect(screen.getByText("Ämter: Kasse (Vertretung, Jugend)")).toBeInTheDocument();
   });
 

@@ -6,40 +6,38 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormHelperText from "@mui/material/FormHelperText";
-import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import type { Area, Department, Role, User, UserWithTemporaryPassword } from "../../api/gen";
+import type { Area, Department, User, UserWithTemporaryPassword } from "../../api/gen";
 import { createUserMutation, listUsersOptions, updateUserMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useDepartments } from "../departments/useDepartments";
-import { roleLabel } from "../../shared/format";
 import { useEditBase } from "../../shared/useEditBase";
 import { useMe, useTenant } from "../auth/session";
 import { canControl, sharedAccountHint } from "./control";
 
 type Props = {
   user?: User;
-  initialRole?: Role;
+  initialAdmin?: boolean;
   initialDepartments?: Department[];
   areas: Area[];
   onClose: () => void;
   onCreated: (result: UserWithTemporaryPassword) => void;
 };
 
-export function UserDialog({ user, initialRole = "contributor", initialDepartments = [], areas, onClose, onCreated }: Props) {
+export function UserDialog({ user, initialAdmin = false, initialDepartments = [], areas, onClose, onCreated }: Props) {
   const me = useMe();
   const { id: tenantId } = useTenant();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState(user?.username ?? "");
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
-  const [role, setRole] = useState<Role>(user?.role ?? initialRole);
+  const [admin, setAdmin] = useState(user?.admin ?? initialAdmin);
   const [departments, setDepartments] = useState<Department[]>(user?.departments ?? initialDepartments);
   const [active, setActive] = useState(user?.active ?? true);
   const [areaIds, setAreaIds] = useState<number[]>(user?.areaIds ?? []);
@@ -75,9 +73,9 @@ export function UserDialog({ user, initialRole = "contributor", initialDepartmen
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (user) {
-      update.mutate({ path: { tenantId, userId: user.id }, body: { version, displayName, role, active, departments, areaIds } });
+      update.mutate({ path: { tenantId, userId: user.id }, body: { version, displayName, admin, active, departments, areaIds } });
     } else {
-      create.mutate({ path: { tenantId }, body: { username, displayName, role, departments, areaIds } });
+      create.mutate({ path: { tenantId }, body: { username, displayName, admin, departments, areaIds } });
     }
   };
 
@@ -94,7 +92,7 @@ export function UserDialog({ user, initialRole = "contributor", initialDepartmen
               <LatestState
                 fields={{
                   Name: latest.displayName,
-                  Rolle: roleLabel[latest.role],
+                  Admin: latest.admin ? "ja" : "nein",
                   Ressorts: latest.departments.map(known.nameOf).join(", "),
                   Bereiche: areas.filter((a) => latest.areaIds.includes(a.id)).map((a) => a.name).join(", "),
                   "Zugang aktiv": latest.active ? "ja" : "nein",
@@ -119,13 +117,6 @@ export function UserDialog({ user, initialRole = "contributor", initialDepartmen
               onChange={(e) => setUsername(e.target.value)}
               helperText={user ? "Der Anmeldename lässt sich nicht ändern." : "Damit meldet sich die Person an. Gibt es dazu schon ein Konto, wird es in diesen Verein aufgenommen."}
             />
-            <TextField select label="Rolle" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {Object.entries(roleLabel).map(([value, label]) => (
-                <MenuItem key={value} value={value}>
-                  {label}
-                </MenuItem>
-              ))}
-            </TextField>
             <Autocomplete
               multiple
               options={offered}
@@ -154,6 +145,10 @@ export function UserDialog({ user, initialRole = "contributor", initialDepartmen
                 <TextField {...params} label="Bereiche" helperText="Aufgaben und Ämter dieser Bereiche sind sichtbar." />
               )}
             />
+            <div>
+              <FormControlLabel control={<Switch checked={admin} onChange={(e) => setAdmin(e.target.checked)} />} label="Admin" />
+              <FormHelperText>Admins verwalten Konten, Ressorts und Rechte. Alles andere dürfen auch sie nur über ihre Ressorts.</FormHelperText>
+            </div>
             {user && (
               <div>
                 <FormControlLabel control={<Switch checked={active} onChange={(e) => setActive(e.target.checked)} />} label="Zugang aktiv" />

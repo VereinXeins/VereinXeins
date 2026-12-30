@@ -56,7 +56,7 @@ export function tenantCategories(tenant: Tenant): TenantCategory[] {
 }
 
 export function tenantAdminPages(tenant: Tenant): (TenantPage & { icon: ReactNode })[] {
-  const isAdmin = tenant.role === "admin";
+  const isAdmin = tenant.admin;
   return [
     ...(isAdmin && isSetupOpen(tenant) ? [{ path: setupPath, label: "Ersteinrichtung", icon: <ChecklistOutlinedIcon /> }] : []),
     ...(isAdmin

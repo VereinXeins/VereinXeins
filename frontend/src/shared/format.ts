@@ -1,9 +1,4 @@
-import type { MemberChannel, Role, TargetGroup, TenantKind } from "../api/gen";
-
-export const roleLabel: Record<Role, string> = {
-  admin: "Admin",
-  contributor: "Zuarbeit",
-};
+import type { MemberChannel, TargetGroup, Tenant, TenantKind } from "../api/gen";
 
 // Names of the departments every tenant has. Own departments are named by the tenant, see useDepartments.
 export const standardDepartmentLabel: Record<string, string | undefined> = {
@@ -64,3 +59,6 @@ export function formatLongDate(day: string, today: string): string {
 export function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+/** What kind of tenant it is and, for admins, that they are one. Everything else an account may do comes from its departments. */
+export const membershipLabel = ({ kind, admin }: Pick<Tenant, "kind" | "admin">) => (admin ? `${tenantKindLabel[kind]} · Admin` : tenantKindLabel[kind]);

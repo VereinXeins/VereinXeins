@@ -27,7 +27,7 @@ import { RunningSurveysPanel } from "../modules/surveys/RunningSurveysPanel";
 import { canSeeTasks } from "../modules/tasks/access";
 import { canSeeProcesses } from "../processes/access";
 import { ErrorAlert } from "../shared/ErrorAlert";
-import { roleLabel, tenantKindLabel } from "../shared/format";
+import { membershipLabel } from "../shared/format";
 import { HeroBanner } from "../shared/HeroBanner";
 import { can } from "../shared/permissions";
 import { StatTile } from "../shared/StatTile";
@@ -38,7 +38,7 @@ export function DashboardPage() {
   const tenant = useTenant();
   const path = { tenantId: tenant.id };
   const base = `/vereine/${tenant.id}`;
-  const isAdmin = tenant.role === "admin";
+  const isAdmin = tenant.admin;
   const managesAreas = can(tenant, "areas.manage");
   const seesMembers = canSeeMembers(tenant);
   const seesSurveys = canSeeSurveys(tenant);
@@ -78,7 +78,7 @@ export function DashboardPage() {
 
   return (
     <Stack spacing={3}>
-      <HeroBanner overline={`${tenantKindLabel[tenant.kind]} · ${roleLabel[tenant.role]}`} title={tenant.name}>
+      <HeroBanner overline={membershipLabel(tenant)} title={tenant.name}>
         {seesSurveys && canCreateSurveys(tenant) && (
           <Button variant={setupOpen ? "outlined" : "contained"} startIcon={<AddIcon />} component={Link} to={`${base}/umfragen/neu`}>
             Umfrage anlegen

@@ -9,7 +9,6 @@ import type { OwnOffice, TenantOverview } from "../../api/gen";
 import { getOverviewOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { useDepartments } from "../departments/useDepartments";
-import { roleLabel } from "../../shared/format";
 import { TenantIcon } from "../../shared/TenantIcon";
 
 export function OwnTenants() {
@@ -41,7 +40,7 @@ function OwnTenant({ tenant, offices }: TenantOverview) {
         <Typography component="h3" sx={{ fontWeight: 600 }}>
           {tenant.name}
         </Typography>
-        <Typography>Rolle: {roleLabel[tenant.role]}</Typography>
+        {tenant.admin && <Typography>Admin: verwaltet Konten, Ressorts und Rechte</Typography>}
         <Typography>Ressorts: {tenant.departments.map(departments.nameOf).join(", ") || "keine"}</Typography>
         <Typography>Ämter: {offices.map(officeLabel).join(", ") || "keine"}</Typography>
       </Box>

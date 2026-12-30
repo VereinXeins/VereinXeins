@@ -19,7 +19,7 @@ function answer({ dryRun, rows }: ImportMembersRequest): MemberImportResult[] {
 function open(departments: Department[] = ["membership"]) {
   const me: Me = {
     user: { id: 1, version: 1, username: "vera@example.org", displayName: "Vera", operator: false, mustChangePassword: false },
-    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", departments, grants: departments.map((d) => granted(d, d === "membership" ? "members.manage" : "members.read")), modules: [] }],
+    tenants: [{ id: "t1", name: "TTV", kind: "club", role: "contributor", admin: false, departments, grants: departments.map((d) => granted(d, d === "membership" ? "members.manage" : "members.read")), modules: [] }],
   };
   vi.stubGlobal(
     "fetch",

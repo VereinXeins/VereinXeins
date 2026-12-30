@@ -14,7 +14,7 @@ const user: User = {
   version: 1,
   username: "berta@example.org",
   displayName: "Berta",
-  role: "contributor",
+  role: "contributor", admin: false,
   active: true,
   shared: false,
   mustChangePassword: false,
@@ -24,7 +24,7 @@ const user: User = {
 };
 const me: Me = {
   user: { id: 1, version: 1, username: "ada@example.org", displayName: "Ada", operator: false, mustChangePassword: false },
-  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", departments: ["board"], grants: [granted("board")], modules: [] }],
+  tenants: [{ id: "t1", name: "TTV", kind: "club", role: "admin", admin: true, departments: ["board"], grants: [granted("board")], modules: [] }],
 };
 
 const departments: DepartmentInfo[] = [
@@ -60,7 +60,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("UserDialog", () => {
   it("lets areas be chosen for admins too", async () => {
-    await openDialog({ ...user, role: "admin" });
+    await openDialog({ ...user, role: "admin", admin: true });
     expect(screen.queryByText("alle")).not.toBeInTheDocument();
     expect(screen.queryByText(/Admins sehen alle Bereiche/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Bereiche" })).toBeEnabled();
@@ -82,6 +82,21 @@ describe("UserDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(queryClient.getQueryState(officesKey)?.isInvalidated).toBe(true);
+  });
+
+  it("makes an account an admin with a switch and sends no role", async () => {
+    await openDialog(user);
+    const admin = screen.getByLabelText("Admin");
+    expect(admin).not.toBeChecked();
+    expect(screen.queryByLabelText("Rolle")).not.toBeInTheDocument();
+    fireEvent.click(admin);
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const put = vi.mocked(fetch).mock.calls.map(([input]) => input as Request).find((r) => r.method === "PUT");
+    const body = (await put?.clone().json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ admin: true });
+    expect(body).not.toHaveProperty("role");
   });
 
   it("shows departments and sends changed ones", async () => {

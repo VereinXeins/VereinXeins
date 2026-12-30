@@ -22,7 +22,7 @@ import type { User, UserWithTemporaryPassword } from "../../api/gen";
 import { listAssignableAreasOptions, listUsersOptions, listUsersQueryKey, resetUserPasswordMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { useDepartments } from "../departments/useDepartments";
-import { formatDateTime, roleLabel } from "../../shared/format";
+import { formatDateTime } from "../../shared/format";
 import { ListPage } from "../../shared/ListPage";
 import { PagedList } from "../../shared/PagedList";
 import { usePages } from "../../shared/usePages";
@@ -77,7 +77,7 @@ export function UsersPage() {
             <TableHead>
               <TableRow>
                 <TableCell>Person</TableCell>
-                <TableCell>Rolle</TableCell>
+                <TableCell>Admin</TableCell>
                 <TableCell>Ressorts</TableCell>
                 <TableCell>Bereiche</TableCell>
                 <TableCell>Letzte Anmeldung</TableCell>
@@ -105,12 +105,7 @@ export function UsersPage() {
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      color={user.role === "admin" ? "primary" : "default"}
-                      label={roleLabel[user.role]}
-                    />
+                    {user.admin ? <Chip size="small" variant="outlined" color="primary" label="Admin" /> : "–"}
                   </TableCell>
                   <TableCell>
                     {user.departments.length === 0 ? (

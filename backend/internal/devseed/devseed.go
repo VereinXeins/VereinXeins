@@ -44,8 +44,8 @@ const (
 
 var Accounts = []Account{
 	{Username: admin, DisplayName: "Ada Admin (Vorstand)", Password: "admin-passwort", Access: "Betreiber und Admin, Ressorts Verwaltung und Vorstand"},
-	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit (Jugend)", Password: "zuarbeit-passwort", Access: "Zuarbeit, Ressorts Jugend und Mitgliederverwaltung"},
-	{Username: bezirk, DisplayName: "Ben Zuarbeit (Sport)", Password: "bezirk-passwort", Access: "Zuarbeit, Ressorts Sport und Veranstaltungen"},
+	{Username: zuarbeit, DisplayName: "Zoe Zuarbeit (Jugend)", Password: "zuarbeit-passwort", Access: "Ressorts Jugend und Mitgliederverwaltung"},
+	{Username: bezirk, DisplayName: "Ben Zuarbeit (Sport)", Password: "bezirk-passwort", Access: "Ressorts Sport und Veranstaltungen"},
 }
 
 // WithPassword returns the demo accounts with one shared password. Test servers need it
