@@ -15,7 +15,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { dataWhileAllowed, hasErrorCode } from "../../api/errors";
 import type { TaskLabel } from "../../api/gen";
@@ -46,18 +46,36 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<Step>();
   const [newName, setNewName] = useState("");
   const [intoId, setIntoId] = useState("");
+  const questionId = useId();
+  const nameField = useRef<HTMLInputElement>(null);
+  const openers = useRef(new Map<string, HTMLElement>());
+  const returnTo = useRef<string>(undefined);
 
+  const opener = (kind: Step["kind"], id: string) => (button: HTMLButtonElement | null) => {
+    if (button) {
+      openers.current.set(`${kind}:${id}`, button);
+    }
+    return () => void openers.current.delete(`${kind}:${id}`);
+  };
+  const close = () => {
+    setStep((open) => {
+      returnTo.current = open && `${open.kind}:${open.label.id}`;
+      return undefined;
+    });
+  };
+
+  // The list is reloaded first, so that a row that is gone is not focused.
   const settings = {
     onSuccess: async () => {
-      setStep(undefined);
       await reload();
+      close();
     },
     // Whoever changed or removed the label first wins; the step starts over with what is saved now.
     onError: async (error: unknown) => {
-      if (hasErrorCode(error, "outdated") || hasErrorCode(error, "not_found")) {
-        setStep(undefined);
-      }
       await reload();
+      if (hasErrorCode(error, "outdated") || hasErrorCode(error, "not_found")) {
+        close();
+      }
     },
   };
   const create = useMutation({
@@ -76,6 +94,17 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
   const error = mutations.find((m) => m.error)?.error;
 
   const clearErrors = () => mutations.forEach((m) => m.reset());
+  const cancel = () => {
+    clearErrors();
+    close();
+  };
+  // The buttons of the rows are disabled while a change is pending and cannot take the focus then.
+  useEffect(() => {
+    if (!step && !pending && returnTo.current) {
+      (openers.current.get(returnTo.current) ?? nameField.current)?.focus();
+      returnTo.current = undefined;
+    }
+  }, [step, pending]);
   const start = (kind: Step["kind"], label: TaskLabel) => {
     clearErrors();
     setNewName(label.name);
@@ -96,15 +125,15 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
       return (
         <Stack direction="row" spacing={0.5} sx={{ width: 1, alignItems: "center" }}>
           <Typography sx={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>{label.name}</Typography>
-          <IconButton aria-label={`„${label.name}“ umbenennen`} disabled={pending} onClick={() => start("rename", label)}>
+          <IconButton ref={opener("rename", label.id)} aria-label={`„${label.name}“ umbenennen`} disabled={pending} onClick={() => start("rename", label)}>
             <EditOutlinedIcon />
           </IconButton>
           {(labels?.length ?? 0) > 1 && (
-            <IconButton aria-label={`„${label.name}“ zusammenführen`} disabled={pending} onClick={() => start("merge", label)}>
+            <IconButton ref={opener("merge", label.id)} aria-label={`„${label.name}“ zusammenführen`} disabled={pending} onClick={() => start("merge", label)}>
               <CallMergeIcon />
             </IconButton>
           )}
-          <IconButton aria-label={`„${label.name}“ löschen`} disabled={pending} onClick={() => start("delete", label)}>
+          <IconButton ref={opener("delete", label.id)} aria-label={`„${label.name}“ löschen`} disabled={pending} onClick={() => start("delete", label)}>
             <DeleteOutlineIcon />
           </IconButton>
         </Stack>
@@ -139,7 +168,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
-            setStep(undefined);
+            cancel();
           }
         }}
       >
@@ -158,16 +187,18 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
           </TextField>
         )}
         {(step.kind === "delete" || into) && (
-          <Typography sx={{ overflowWrap: "anywhere" }}>
+          <Typography id={questionId} sx={{ overflowWrap: "anywhere" }}>
             {into ? `„${step.label.name}“ in „${into.name}“ überführen?` : `„${step.label.name}“ löschen?`} {affected(step.label.tasks)}
           </Typography>
         )}
         <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-          <Button onClick={() => setStep(undefined)}>Abbrechen</Button>
+          <Button autoFocus={step.kind === "delete"} onClick={cancel}>
+            Abbrechen
+          </Button>
           <Button
             type="submit"
             variant="contained"
-            autoFocus={step.kind === "delete"}
+            aria-describedby={step.kind === "rename" ? undefined : questionId}
             loading={rename.isPending || merge.isPending || remove.isPending}
             disabled={(step.kind === "rename" && !newName.trim()) || (step.kind === "merge" && !into)}
           >
@@ -188,6 +219,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
             <TextField
               size="small"
               label="Neues Label"
+              inputRef={nameField}
               value={name}
               onChange={(e) => setName(e.target.value)}
               slotProps={{ htmlInput: { maxLength: 40 } }}

@@ -34,7 +34,8 @@ export function AllTasksPage() {
   const navigate = useNavigate();
   const query = useQuery(listTasksOptions({ path: { tenantId }, query: { includeClosed: needsClosed(filters) } }));
   const tasks = dataWhileAllowed(query);
-  const labels = dataWhileAllowed(useQuery(listTaskLabelsOptions({ path: { tenantId } }))) ?? [];
+  const labelQuery = useQuery(listTaskLabelsOptions({ path: { tenantId } }));
+  const labels = dataWhileAllowed(labelQuery) ?? [];
   const shown = knownLabels(filters, labels);
   const setFilter = (changed: Record<string, unknown>) =>
     navigate({ to: "/vereine/$tenantId/aufgaben/alle", params: { tenantId }, search: parseTaskFilters({ ...filters, ...changed }), replace: true });
@@ -42,7 +43,7 @@ export function AllTasksPage() {
   const filtered = Object.values(shown).some((value) => value !== undefined);
 
   return (
-    <TasksFrame tab="all" error={query.error} loading={query.isPending}>
+    <TasksFrame tab="all" error={query.error ?? labelQuery.error} loading={query.isPending}>
       <Filters tasks={tasks ?? []} labels={labels} filters={shown} onChange={setFilter} />
       {tasks && (
         <PagedTasks

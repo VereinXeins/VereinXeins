@@ -441,6 +441,7 @@ describe("labels", () => {
     const router = open("/vereine/t1/aufgaben/alle?label=l2", { tasks: [both, one], failing: { "GET /task-labels": { status: 500, code: "internal" } } });
     expect(await (await main()).findByRole("link", { name: /Nur Turnier/ })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ label: ["l2"] });
+    expect(screen.getByText("Das ging nicht.")).toBeInTheDocument();
   });
 
   it("names three labels in a row and counts the rest", async () => {
@@ -471,6 +472,35 @@ describe("labels", () => {
     fireEvent.click(save);
     await waitFor(() => expect(requests("PUT")).toHaveLength(1));
     expect(await sent("PUT")).not.toHaveProperty("labelIds");
+  });
+
+  it.each([
+    ["the labels of the reloaded task for an untouched field", false, ["l1"]],
+    ["the choice without the merged label for a changed field", true, ["l3"]],
+  ])("sends %s after a conflict", async (_, touch, labelIds) => {
+    const merged = { id: "l4", version: 1, name: "Turniere" };
+    const stored = [...labels, merged];
+    const single = { ...detail, task: { ...task, labels: [merged] } };
+    const failing: Options["failing"] = { "PUT /tasks/a1": { status: 409, code: "outdated" } };
+    open("/vereine/t1/aufgaben/a1", { single, labels: stored, failing });
+    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    const field = await screen.findByRole("combobox", { name: "Labels" });
+    if (touch) {
+      fireEvent.mouseDown(field);
+      fireEvent.click(screen.getByRole("option", { name: "Presse" }));
+      fireEvent.keyDown(field, { key: "Escape" });
+    }
+    stored.pop();
+    single.task = { ...task, version: 4, labels: [turnier] };
+    const save = screen.getByRole("button", { name: "Speichern" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    const again = await screen.findByRole("button", { name: "Trotzdem speichern" });
+    delete failing["PUT /tasks/a1"];
+    await waitFor(() => expect(again).toBeEnabled());
+    fireEvent.click(again);
+    await waitFor(() => expect(requests("PUT")).toHaveLength(2));
+    expect(await sent("PUT")).toMatchObject({ version: 4, labelIds });
   });
 
   it.each([

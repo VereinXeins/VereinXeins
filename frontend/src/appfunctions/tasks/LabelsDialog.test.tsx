@@ -17,12 +17,17 @@ const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, depa
 const me: Me = { user: { id: 1, displayName: "Ada", version: 1, username: "ada@example.org", operator: false, mustChangePassword: false }, tenants: [tenant] };
 
 async function open(failure?: { status: number; code: string }) {
+  let stored = labels;
   vi.stubGlobal(
     "fetch",
     vi.fn((input: Request) => {
       const path = new URL(input.url).pathname;
       const failed = input.method !== "GET" && failure;
-      const body = failed ? { code: failed.code, message: "Das ging nicht." } : path === "/api/auth/me" ? me : path.includes("/task-labels") ? labels : [];
+      const gone = input.method === "DELETE" || path.endsWith("/merge") ? path.split("/task-labels/")[1]?.split("/")[0] : undefined;
+      if (!failed) {
+        stored = stored.filter((l) => l.id !== gone);
+      }
+      const body = failed ? { code: failed.code, message: "Das ging nicht." } : path === "/api/auth/me" ? me : path.includes("/task-labels") ? stored : [];
       return Promise.resolve(new Response(JSON.stringify(body), { status: failed ? failed.status : 200, headers: { "Content-Type": "application/json" } }));
     }),
   );
@@ -38,6 +43,7 @@ async function open(failure?: { status: number; code: string }) {
 
 const requests = (method: string) => vi.mocked(fetch).mock.calls.map(([input]) => input as Request).filter((r) => r.method === method);
 const listLoads = () => requests("GET").filter((r) => r.url.endsWith("/task-labels")).length;
+const taskLoads = () => requests("GET").filter((r) => new URL(r.url).pathname.endsWith("/tasks")).length;
 const change = async (method: string) => {
   await waitFor(() => expect(requests(method)).toHaveLength(1));
   const request = requests(method)[0]!;
@@ -65,8 +71,11 @@ describe("LabelsDialog", () => {
     await open();
     click("„Turnier“ umbenennen");
     fireEvent.change(screen.getByLabelText("Neuer Name"), { target: { value: "Cup" } });
+    const before = taskLoads();
     click("Speichern");
     expect(await change("PUT")).toEqual({ path: "/task-labels/l1", body: { version: 2, name: "Cup" } });
+    await waitFor(() => expect(taskLoads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByRole("button", { name: "„Turnier“ umbenennen" })).toHaveFocus());
   });
 
   it("asks with the number of tasks before merging", async () => {
@@ -76,8 +85,12 @@ describe("LabelsDialog", () => {
     fireEvent.click(screen.getByRole("option", { name: "Turnier" }));
     expect(screen.getByText("„Turniere“ in „Turnier“ überführen? Das betrifft 7 Aufgaben im ganzen Verein.")).toBeInTheDocument();
     expect(requests("POST")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Überführen" })).toHaveAccessibleDescription(/^„Turniere“ in „Turnier“ überführen\?/);
+    const before = taskLoads();
     click("Überführen");
     expect(await change("POST")).toEqual({ path: "/task-labels/l2/merge", body: { version: 3, intoId: "l1" } });
+    await waitFor(() => expect(taskLoads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByLabelText("Neues Label")).toHaveFocus());
   });
 
   it.each([
@@ -89,8 +102,28 @@ describe("LabelsDialog", () => {
     click(`„${name}“ löschen`);
     expect(screen.getByText(`„${name}“ löschen? ${count}`)).toBeInTheDocument();
     expect(requests("DELETE")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Löschen" })).toHaveAccessibleDescription(`„${name}“ löschen? ${count}`);
+    const before = taskLoads();
     click("Löschen");
     expect((await change("DELETE")).path).toBe(`/task-labels/${id}`);
+    await waitFor(() => expect(taskLoads()).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.getByLabelText("Neues Label")).toHaveFocus());
+  });
+
+  it.each(["cancel", "Escape"])("returns to the opener and drops the error on %s", async (way) => {
+    await open({ status: 409, code: "conflict" });
+    click("„Turnier“ umbenennen");
+    click("Speichern");
+    expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Speichern" })).toBeEnabled());
+    if (way === "cancel") {
+      click("Abbrechen");
+    } else {
+      fireEvent.keyDown(screen.getByLabelText("Neuer Name"), { key: "Escape" });
+    }
+    expect(screen.queryByText("Das ging nicht.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "„Turnier“ umbenennen" })).toHaveFocus();
   });
 
   it("shows a conflict and reloads the labels", async () => {

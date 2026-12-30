@@ -18,6 +18,7 @@ import {
   getTaskOptions,
   listAreasOptions,
   listTaskLabelsOptions,
+  listTaskLabelsQueryKey,
   updateTaskMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { useMe, useTenant } from "../../features/auth/session";
@@ -61,7 +62,8 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? "normal");
 
-  const [labelIds, setLabelIds] = useState(task?.labels.map((l) => l.id) ?? []);
+  // Left undefined until someone changes the field, so that it follows what is saved after a conflict.
+  const [pickedLabels, setPickedLabels] = useState<string[]>();
 
   const areas = useQuery(listAreasOptions({ path: { tenantId } }));
   const areaOptions = areas.data?.filter((a) => a.active || a.id === task?.area.id) ?? [];
@@ -94,8 +96,10 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   const { version, latest, onError } = useEditBase(detail && versioned(detail), async () =>
     task ? versioned(await queryClient.fetchQuery(getTaskOptions({ path: { tenantId, taskId: task.id } }))) : undefined,
   );
+  const reloadLabels = () => queryClient.invalidateQueries({ queryKey: listTaskLabelsQueryKey({ path: { tenantId } }) });
   const create = useMutation({
     ...createTaskMutation(),
+    onError: reloadLabels,
     onSuccess: async (created) => {
       await updates.onSuccess(created);
       onClose();
@@ -104,7 +108,11 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   });
   const update = useMutation({
     ...updateTaskMutation(),
-    onError,
+    // Before the saved task, so that a label merged or deleted meanwhile is gone from the choice by then.
+    onError: async (error) => {
+      await reloadLabels();
+      await onError(error);
+    },
     onSuccess: async (updated) => {
       await updates.onSuccess(updated);
       onClose();
@@ -112,8 +120,10 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
   });
   const mutation = task ? update : create;
   const labels = useQuery(listTaskLabelsOptions({ path: { tenantId } }));
+  const newest = latest?.task ?? task;
+  const labelIds = pickedLabels ?? newest?.labels.map((l) => l.id) ?? [];
   // The task's own labels stay, even if the loaded list is older than the task.
-  const labelOptions = [...new Map([...(labels.data ?? []), ...((latest?.task ?? task)?.labels ?? [])].map((l) => [l.id, l.name]))].map(([id, name]) => ({ id, name }));
+  const labelOptions = [...new Map([...(labels.data ?? []), ...(newest?.labels ?? [])].map((l) => [l.id, l.name]))].map(([id, name]) => ({ id, name }));
   const chosenLabels = labelOptions.filter((l) => labelIds.includes(l.id));
   const ready = !!title.trim() && areaId !== undefined && offices.isSuccess && assignees.isSuccess && !samePerson;
 
@@ -227,7 +237,7 @@ export function TaskDialog({ detail: current, onClose }: { detail?: TaskDetail; 
                 getOptionDisabled={(l) => labelIds.length >= 20 && !labelIds.includes(l.id)}
                 noOptionsText="Noch keine Labels. Anlegen über „Labels“ in der Aufgabenliste."
                 value={chosenLabels}
-                onChange={(_, chosen) => setLabelIds(chosen.map((l) => l.id))}
+                onChange={(_, chosen) => setPickedLabels(chosen.map((l) => l.id))}
                 renderInput={(params) => <TextField {...params} label="Labels" />}
               />
             )}
