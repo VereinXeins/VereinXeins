@@ -21,7 +21,7 @@ import { MonthCalendar } from "../shared/MonthCalendar";
 import { Panel } from "../shared/Panel";
 import { byDueDate } from "../shared/todo";
 import { useToday } from "../shared/useToday";
-import { TodoPanel } from "./TodoPanel";
+import { NextUpPanel } from "./NextUpPanel";
 
 export function HomePage() {
   const { user, tenants } = useMe();
@@ -29,17 +29,18 @@ export function HomePage() {
   const onlyTenant = tenants.length === 1 ? tenants[0] : undefined;
   const showClub = !onlyTenant;
 
-  const seesTasks = tenants.some(canSeeTasks);
   const seesSteps = tenants.some(canSeeProcesses);
   const surveyTenants = tenants.filter(canSeeSurveys);
-  const tasks = useQuery({ ...listMyTasksOptions(), enabled: seesTasks });
+  // Asked for without any such club too, because of the private tasks.
+  const tasks = useQuery(listMyTasksOptions({ query: { includePrivate: true } }));
   const steps = useQuery({ ...listMyProcessStepsOptions(), enabled: seesSteps });
   const surveys = useQueries({ queries: surveyTenants.map((t) => listSurveysOptions({ path: { tenantId: t.id } })) });
 
   // Cached entries survive a failed refetch, but not the loss of access to their club.
-  const myTasks = dataWhileAllowed(tasks)?.filter((task) => tenants.some((t) => t.id === task.tenant.id && canSeeTasks(t))) ?? [];
+  const myTasks = dataWhileAllowed(tasks)?.filter((task) => task.private || tenants.some((t) => t.id === task.tenant.id && canSeeTasks(t))) ?? [];
   const mySteps = dataWhileAllowed(steps)?.filter((step) => tenants.some((t) => t.id === step.tenant.id && canSeeProcesses(t))) ?? [];
-  const todoSources = [...(seesTasks ? [tasks] : []), ...(seesSteps ? [steps] : [])];
+  const todoSources = [tasks, ...(seesSteps ? [steps] : [])];
+  const { now, waiting } = taskTodos(myTasks, showClub, today);
   const entries = [...taskEntries(myTasks, showClub), ...stepEntries(mySteps, showClub), ...surveys.flatMap((q, i) => surveyEntries(surveyTenants[i]!, dataWhileAllowed(q) ?? [], showClub))];
   const sources = [...todoSources, ...surveys];
   const failed = sources.some((q) => q.isError);
@@ -55,24 +56,22 @@ export function HomePage() {
         )}
       </HeroBanner>
 
-      {todoSources.length > 0 && (
-        <TodoPanel
-          todos={[...taskTodos(myTasks, showClub), ...stepTodos(mySteps, showClub)].sort(byDueDate)}
-          pending={todoSources.some((q) => q.isPending)}
-          error={todoSources.find((q) => q.error)?.error}
-        />
-      )}
+      <NextUpPanel
+        now={[...now, ...stepTodos(mySteps, showClub)].sort(byDueDate)}
+        waiting={waiting}
+        tasks={myTasks}
+        pending={todoSources.some((q) => q.isPending)}
+        error={todoSources.find((q) => q.error)?.error}
+      />
 
-      {sources.length > 0 && (
-        <Panel title="Kalender">
-          {failed && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              Im Kalender fehlt gerade etwas. Bitte lade die Seite neu.
-            </Alert>
-          )}
-          <MonthCalendar entries={entries} emptyText={pending ? "Wird geladen …" : failed ? "Hier konnte nichts geladen werden." : "In nächster Zeit steht nichts an."} />
-        </Panel>
-      )}
+      <Panel title="Kalender">
+        {failed && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            Im Kalender fehlt gerade etwas. Bitte lade die Seite neu.
+          </Alert>
+        )}
+        <MonthCalendar entries={entries} emptyText={pending ? "Wird geladen …" : failed ? "Hier konnte nichts geladen werden." : "In nächster Zeit steht nichts an."} />
+      </Panel>
 
       <OwnClubsPanel />
     </Stack>

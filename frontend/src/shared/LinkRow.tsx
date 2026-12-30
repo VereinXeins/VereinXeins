@@ -6,11 +6,12 @@ import Typography from "@mui/material/Typography";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-type Props = { to: string; icon?: ReactNode; title: string; children?: ReactNode };
+type Props = { to: string; icon?: ReactNode; title: string; children?: ReactNode; below?: ReactNode };
 
-export function LinkRow({ to, icon, title, children }: Props) {
+// `below` is for controls of the row, which must not be part of the link.
+export function LinkRow({ to, icon, title, children, below }: Props) {
   return (
-    <ListItem disablePadding divider sx={{ "&:last-child": { borderBottom: 0 } }}>
+    <ListItem disablePadding divider sx={{ flexDirection: "column", alignItems: "stretch", "&:last-child": { borderBottom: 0 } }}>
       <ListItemButton component={Link} to={to} sx={{ gap: 2, px: 1.5, py: 2, minHeight: 64 }}>
         {icon}
         <Box sx={{ minWidth: 0, flexGrow: 1, overflowWrap: "anywhere" }}>
@@ -19,6 +20,7 @@ export function LinkRow({ to, icon, title, children }: Props) {
         </Box>
         <ChevronRightIcon sx={{ color: "text.secondary" }} />
       </ListItemButton>
+      {below}
     </ListItem>
   );
 }

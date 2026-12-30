@@ -538,8 +538,9 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 
 ### Startseite
 
-- `app/HomePage.tsx` setzt die Seite aus Kern und App-Funktionen zusammen. Hat kein eigener Verein die App-Funktion „Aufgaben“ oder „Prozesse“, entfällt „Deine Aufgaben“; ohne Aufgaben, Prozesse und Umfragen entfällt auch der Kalender.
-- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und Schritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` und `/api/my-process-steps` und je Verein mit der App-Funktion „Umfragen“ einmal `…/surveys` ab.
+- `app/HomePage.tsx` setzt die Seite aus Kern und App-Funktionen zusammen. „Jetzt dran“ und Kalender stehen immer da, auch wenn kein eigener Verein die App-Funktion „Aufgaben“ eingeschaltet hat, weil beide auch private Aufgaben zeigen.
+- „Jetzt dran“ (`app/NextUpPanel.tsx`) führt eigene Aufgaben, Teilschritte und Prozessschritte zusammen, sortiert nach nächster Frist, dann Priorität (Prozessschritte zählen als normal), ohne Frist zuletzt. Ideen fehlen. Aufgaben in „Wartet auf“ stehen darunter unter „Wartet auf andere“ und rücken ab der Frist mit „nachhaken bei …“ nach oben. Vertretung und Schrittzuständige haken ihre Schritte direkt ab. Private Einträge tragen ein Schloss.
+- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben, Teilschritte und Prozessschritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` (mit `includePrivate`) und `/api/my-process-steps` und je Verein mit der App-Funktion „Umfragen“ einmal `…/surveys` ab.
 - `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jede Quelle übersetzt ihre Daten selbst (`appfunctions/<funktion>/calendar.ts`, `processes/todos.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
 
 ## Datenmodell

@@ -1,12 +1,22 @@
 import type { MyTask } from "../../api/gen";
 import type { CalendarEntry } from "../../shared/MonthCalendar";
-import { taskPath } from "./access";
+import { myTaskPath } from "./access";
 import { isOverdue } from "./labels";
 
 export function taskEntries(tasks: MyTask[], showClub: boolean): CalendarEntry[] {
-  return tasks.flatMap((t) =>
-    t.dueDate
-      ? [{ key: t.id, day: t.dueDate, title: t.title, text: `Aufgabe${isOverdue(t) ? ", überfällig" : ""}${showClub ? ` · ${t.tenant.name}` : ""}`, to: taskPath(t) }]
-      : [],
-  );
+  return tasks.flatMap((t) => {
+    const entry = (key: string, day: string, title: string, text: string): CalendarEntry => ({
+      key,
+      day,
+      title,
+      text: `${text}${isOverdue({ status: t.status, dueDate: day }) ? ", überfällig" : ""}${showClub && !t.private ? ` · ${t.tenant.name}` : ""}`,
+      to: myTaskPath(t),
+      isPrivate: t.private,
+    });
+    return [
+      // With only a step, the due date of the task is somebody else's.
+      ...(t.role !== "step" && t.dueDate ? [entry(t.id, t.dueDate, t.title, "Aufgabe")] : []),
+      ...t.ownSteps.flatMap((s) => (s.dueDate ? [entry(s.id, s.dueDate, s.title, `Teilschritt von „${t.title}“`)] : [])),
+    ];
+  });
 }
