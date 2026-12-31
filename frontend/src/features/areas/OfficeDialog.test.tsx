@@ -18,6 +18,49 @@ afterAll(() => client.setConfig({ baseUrl: undefined }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("OfficeDialog", () => {
+  const ada = { id: 1, displayName: "Ada" };
+  const ben = { id: 2, displayName: "Ben" };
+  const openOffice = async (office: Partial<Office>, tenant: Partial<Me["tenants"][number]>) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: Request) => {
+        const path = new URL(input.url).pathname;
+        const bodies: Record<string, unknown> = {
+          "/api/auth/me": { ...me, tenants: [{ ...me.tenants[0]!, ...tenant }] },
+          "/api/tenants/t1/areas": [{ id: 1, version: 1, name: "Jugend", active: true }],
+          "/api/tenants/t1/areas/1/offices": [{ id: 5, version: 1, areaId: 1, name: "Jugendleitung", ...office }],
+          "/api/tenants/t1/office-holders": [ada, ben],
+          "/api/tenants/t1/task-assignees": [ada],
+        };
+        return Promise.resolve(new Response(JSON.stringify(bodies[path] ?? []), { status: 200, headers: { "Content-Type": "application/json" } }));
+      }),
+    );
+    const queryClient = new QueryClient();
+    render(
+      <Providers queryClient={queryClient}>
+        <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/vereine/t1/bereiche"] }))} />
+      </Providers>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Jugendleitung bearbeiten" }));
+    fireEvent.mouseDown(await screen.findByRole("combobox", { name: "Inhaber" }));
+    return screen.findByRole("option", { name: "Ben" });
+  };
+  const withTasks = { grants: [granted("board", "areas.manage", "tasks.manage")], appFunctions: ["tasks" as const] };
+
+  it("says before saving that the tasks of the office will not reach somebody", async () => {
+    fireEvent.click(await openOffice({ holder: ada }, withTasks));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ohne Zugang zu den Aufgaben des Bereichs: Ben.");
+    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Inhaber" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ada" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks nothing about tasks where the club has none", async () => {
+    fireEvent.click(await openOffice({}, { ...withTasks, appFunctions: [] }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => (input as Request).url.includes("task-assignees"))).toBe(false);
+  });
+
   it("keeps the input and asks before replacing a change of someone else", async () => {
     let saved: Office = { id: 5, version: 1, areaId: 1, name: "Kasse" };
     vi.stubGlobal(

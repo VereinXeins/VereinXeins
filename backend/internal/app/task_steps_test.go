@@ -180,6 +180,22 @@ func TestOneEntryPerTask(t *testing.T) {
 	}
 }
 
+func TestStepWithoutDateIsDueWithTheTask(t *testing.T) {
+	e := newTaskEnv(t)
+	in := taskInput(e.youth.Id, "Turnier")
+	in.DueDate = day("2027-01-12")
+	task := createTask(e.zoe, in)
+	task = addAssignedStep(e.zoe, task, "Kisten", api.TaskStepAssignment{ResponsibleId: &e.maxID})
+	if entry := expectSteps(t, e.max, api.Step, "Kisten"); entry.NextDue == nil || !entry.NextDue.Equal(day("2027-01-12").Time) {
+		t.Errorf("next due: %v, want that of the task", entry.NextDue)
+	}
+
+	addAssignedStep(e.zoe, task, "Halle", api.TaskStepAssignment{ResponsibleId: &e.maxID, DueDate: day("2027-02-01")})
+	if entry := expectSteps(t, e.max, api.Step, "Kisten", "Halle"); entry.NextDue == nil || !entry.NextDue.Equal(day("2027-01-12").Time) {
+		t.Errorf("next due with a later step: %v, want that of the task", entry.NextDue)
+	}
+}
+
 func TestStepDatesCountWithoutPerson(t *testing.T) {
 	e := newTaskEnv(t)
 	task := taskOfZoe(e)

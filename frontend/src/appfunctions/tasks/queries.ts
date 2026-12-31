@@ -47,7 +47,7 @@ function placed(tasks: Task[], task: Task, place?: TaskPlace): Task[] {
 function withAnswer(mine: MyTask, { task, steps }: TaskDetail): MyTask {
   const { title, area, status, priority, dueDate, waitingFor, nextStep, stepsDone, stepsTotal } = task;
   const ownSteps = steps.filter((s) => !s.done && mine.ownSteps.some((own) => own.id === s.id));
-  const [nextDue] = [mine.role === "step" ? undefined : dueDate, ...ownSteps.map((s) => s.dueDate)].filter(Boolean).sort();
+  const [nextDue] = [mine.role === "step" ? undefined : dueDate, ...ownSteps.map((s) => s.dueDate ?? dueDate)].filter(Boolean).sort();
   return { ...mine, title, area, status, priority, dueDate, waitingFor, nextStep, stepsDone, stepsTotal, task, ownSteps, nextDue };
 }
 

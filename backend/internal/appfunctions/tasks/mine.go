@@ -57,8 +57,12 @@ func ownTask(userID int64, t Task, c inCharge) (OwnTask, bool) {
 		out.NextDue = t.DueDate
 	}
 	for _, s := range out.OwnSteps {
-		if compareDays(s.DueDate, out.NextDue) < 0 {
-			out.NextDue = s.DueDate
+		due := s.DueDate
+		if due == nil {
+			due = t.DueDate
+		}
+		if compareDays(due, out.NextDue) < 0 {
+			out.NextDue = due
 		}
 	}
 	return out, true

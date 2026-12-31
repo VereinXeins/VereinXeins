@@ -1,4 +1,5 @@
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -15,18 +16,21 @@ import {
   listOfficesOptions,
   listOfficesQueryKey,
   listOfficeHoldersOptions,
+  listTaskAssigneesOptions,
   updateOfficeMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
+import { can } from "../../shared/permissions";
 import { useEditBase } from "../../shared/useEditBase";
 import { useTenant } from "../auth/session";
 
 const NONE = "";
 
 export function OfficeDialog({ areaId, office, onClose }: { areaId: number; office?: Office; onClose: () => void }) {
-  const { id: tenantId } = useTenant();
+  const tenant = useTenant();
+  const tenantId = tenant.id;
   const queryClient = useQueryClient();
   const users = useQuery(listOfficeHoldersOptions({ path: { tenantId } }));
   const [name, setName] = useState(office?.name ?? "");
@@ -60,6 +64,10 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
   };
 
   const holders = users.data ?? [];
+  // An office gives no access. Its tasks would leave the previous holder and reach nobody, without anyone noticing.
+  const seesTasks = tenant.appFunctions.includes("tasks") && can(tenant, "tasks.read", "tasks.create", "tasks.manage");
+  const readers = useQuery({ ...listTaskAssigneesOptions({ path: { tenantId }, query: { areaId } }), enabled: seesTasks }).data;
+  const withoutAccess = readers ? holders.filter((u) => [holderId, deputyId].includes(u.id.toString()) && !readers.some((r) => r.id === u.id)) : [];
   const personSelect = (label: string, value: string, onChange: (v: string) => void) => (
     <TextField select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <MenuItem value={NONE}>
@@ -84,6 +92,11 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
             <TextField label="Bezeichnung" placeholder="z. B. Kassenwart" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
             {personSelect("Inhaber", holderId, setHolderId)}
             {personSelect("Vertretung", deputyId, setDeputyId)}
+            {withoutAccess.length > 0 && (
+              <Alert severity="warning">
+                Ohne Zugang zu den Aufgaben des Bereichs: {withoutAccess.map((u) => u.displayName).join(", ")}. Aufgaben des Amts kommen dort nicht an. Admins können den Zugang unter „Konten“ geben.
+              </Alert>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>

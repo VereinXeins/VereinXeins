@@ -101,9 +101,9 @@ function WorkBoard({ tasks, steps, showClub, filters: { label, frist, spalte }, 
       const pending = isPending(t.id);
       const onMove = !onlySteps && t.task.canEdit ? (next: MyTask["status"]) => move(t.task, t.tenant.id, next) : undefined;
       const own = t.role === "responsible" ? [] : t.ownSteps;
-      // Who only has steps sees their dates at the boxes.
+      // Who only has steps sees their dates at the boxes. A step without one is due with the task.
       const fromStep = onlySteps ? undefined : stepDue(t);
-      const task = onlySteps ? { ...t.task, dueDate: undefined, waitingFor: undefined } : t.task;
+      const task = onlySteps ? { ...t.task, dueDate: t.ownSteps.some((s) => !s.dueDate) ? t.dueDate : undefined, waitingFor: undefined } : t.task;
       return [
         {
           key: t.id,

@@ -51,7 +51,7 @@ export function TaskCard({ task: t, tenantId, pending = false, solo = false, onM
   const link = useRef<HTMLAnchorElement>(null);
   const closed = isClosed(t.status);
   // The avatars name the people, so only the office or what is missing has to be written out.
-  const inCharge = !solo && (isUnassigned(t) ? inChargeLabel(t) : t.office?.name);
+  const inCharge = !solo && (isUnassigned(t) ? inChargeLabel(t) : t.officeInCharge && t.office?.name);
 
   return (
     <Box aria-busy={pending} sx={{ px: 1.5, py: 1, opacity: pending ? 0.5 : 1 }}>
@@ -104,7 +104,7 @@ export function TaskCard({ task: t, tenantId, pending = false, solo = false, onM
             <Hidden> {t.comments === 1 ? "Kommentar" : "Kommentare"}</Hidden>
           </Badge>
         )}
-        {inCharge && <Badge icon={t.office ? <BadgeOutlinedIcon /> : <PersonOffOutlinedIcon />}>{inCharge}</Badge>}
+        {inCharge && <Badge icon={t.officeInCharge ? <BadgeOutlinedIcon /> : <PersonOffOutlinedIcon />}>{inCharge}</Badge>}
         {/* Above the link for the tooltips, so a click has to be passed on. */}
         <Stack direction="row" spacing={0.5} onClick={() => link.current?.click()} sx={{ position: "relative", zIndex: 1, ml: "auto", cursor: "pointer" }}>
           {!solo && t.responsible && <Person person={t.responsible} />}

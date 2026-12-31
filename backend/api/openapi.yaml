@@ -3412,7 +3412,7 @@ components:
           type: array
           description: Open steps the caller is in charge of, and for who is responsible or deputises also those with a due date that nobody else has.
           items: { $ref: "#/components/schemas/TaskStep" }
-        nextDue: { type: string, format: date, description: Earliest due date of ownSteps and, unless role is step, of the task. }
+        nextDue: { type: string, format: date, description: Earliest due date of ownSteps and, unless role is step, of the task. A step without one is due with the task. }
     TaskTenant:
       type: object
       required: [id, name]

@@ -175,7 +175,7 @@ describe("columns", () => {
     const labels = ["Halle", "Presse", "Turnier", "Zelt"].map((name) => ({ id: name, name }));
     open("", {
       tasks: [
-        task("Voll", { dueDate: dayFromToday(1), priority: "important", labels, stepsDone: 2, stepsTotal: 5, status: "waiting", waitingFor: "Gemeinde", comments: 2, office: { id: 7, name: "Kasse" }, deputy: { ...zoe, hasAccess: false } }),
+        task("Voll", { dueDate: dayFromToday(1), priority: "important", labels, stepsDone: 2, stepsTotal: 5, status: "waiting", waitingFor: "Gemeinde", comments: 2, office: { id: 7, name: "Kasse" }, officeInCharge: true, deputy: { ...zoe, hasAccess: false } }),
         task("Leer", { responsible: undefined }),
       ],
     });
@@ -993,6 +993,12 @@ describe("filters", () => {
   const finished = { ...byOffice, id: "f", title: "Fertig", status: "done" as const, responsible: undefined };
   const finishedByOthers = { ...finished, id: "g", title: "Fremdes Amt", office: { id: 8, name: "Kasse" } };
   const stepOnly = { ...others, id: "s", title: "Nur ein Schritt" };
+
+  it("names the office on a card only while it is in charge", async () => {
+    open("", { tasks: [byOffice, { ...byOffice, id: "p", title: "Übernommen", officeInCharge: false }] });
+    expect(await card("Über mein Amt")).toHaveTextContent("Jugendwart");
+    expect(await card("Übernommen")).not.toHaveTextContent("Jugendwart");
+  });
 
   it("shows only own tasks, also those with an own step or of an own office", async () => {
     const { router } = open("", { tasks: [byOffice, others, stepOnly, finished, finishedByOthers], own: [byOffice, stepOnly, finished] });

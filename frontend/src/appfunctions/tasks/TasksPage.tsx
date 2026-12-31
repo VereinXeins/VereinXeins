@@ -153,7 +153,7 @@ function BoardView({ tasks, areas, filters, own, onChange, quickAdd }: ViewProps
     if (column === "done") {
       return (
         <FinishedNote>
-          <TextLink to="." search={{ ...filters, ansicht: "liste", status: "done" }} color="inherit">
+          <TextLink to="." search={{ ...filters, ansicht: "liste", status: "done" }} color="inherit" sx={{ display: "inline-block", py: 0.75, my: -0.75 }}>
             Ältere in der Liste
           </TextLink>
         </FinishedNote>

@@ -222,6 +222,18 @@ describe("own work across all clubs", () => {
     expect(await requests("PUT")[1]!.json()).toMatchObject({ version: 4 });
   });
 
+  it("shows the date of the task to who has a step without one", async () => {
+    const [soon, late] = [dayFromToday(3), dayFromToday(12)];
+    open("/meine-aufgaben", {
+      tasks: [
+        own("Turnier", { role: "step", ownSteps: [ownStep("s1", "Kisten holen")], nextDue: soon }, { dueDate: soon }),
+        own("Fest", { role: "step", ownSteps: [ownStep("s2", "Zelt holen", late)], nextDue: late }, { dueDate: soon }),
+      ],
+    });
+    expect(await card("Turnier")).toHaveTextContent("in 3 Tagen");
+    expect(await card("Fest")).not.toHaveTextContent("in 3 Tagen");
+  });
+
   it("shows the conflict of a move and of a tick", async () => {
     open("/meine-aufgaben", { tasks: [own("Fest", { role: "deputy", ownSteps: [ownStep("s2", "Zelt holen")] })], conflict: true });
     await card("Fest");
@@ -346,7 +358,7 @@ describe("own tasks on the overview of a club", () => {
         own("Fest", { role: "deputy" }),
       ],
     });
-    expect(await screen.findByRole("link", { name: /Turnier.*morgen fällig.*Frist aus einem Teilschritt/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Turnier.*morgen fällig.*Teilschritt „Netz holen“/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Fest.*Vertretung$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Halle/ })).not.toHaveAccessibleName(/Teilschritt|Vertretung/);
   });

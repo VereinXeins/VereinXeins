@@ -83,6 +83,16 @@ describe("routing", () => {
     expect(await screen.findByRole("heading", { name: "Anmelden" })).toBeInTheDocument();
   });
 
+  it("leads to the linked page with its filters and open card after signing in", async () => {
+    const me = { user: { id: 1, username: "ada", displayName: "Ada", operator: false, mustChangePassword: false }, tenants: [{ ...club, grants: [granted("board", "tasks.read")], appFunctions: ["tasks"] }] };
+    mockApi({ "/api/auth/me": unauthenticated, "/api/auth/login": { status: 200, body: me }, "/api/setup": { status: 200, body: { required: false } } });
+    const { router } = renderAt("/vereine/t1/aufgaben?ansicht=liste&karte=t1.a1");
+    fireEvent.change(await screen.findByLabelText(/E-Mail-Adresse/), { target: { value: "ada" } });
+    fireEvent.change(screen.getByLabelText(/Passwort/), { target: { value: "adas-passwort" } });
+    fireEvent.click(screen.getByRole("button", { name: "Anmelden" }));
+    await waitFor(() => expect(router.state.location.href).toBe("/vereine/t1/aufgaben?ansicht=liste&karte=t1.a1"));
+  });
+
   it("shows the admin navigation to admins", async () => {
     mockApi({
       "/api/auth/me": {

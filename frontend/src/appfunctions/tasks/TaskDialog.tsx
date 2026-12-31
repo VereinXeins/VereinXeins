@@ -78,7 +78,7 @@ export function TaskDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onClose={() => void leave()} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
-        <DialogHeader icon={<TaskAltOutlinedIcon />} title="Aufgabe anlegen" subtitle={isPrivate ? "Was ist zu tun und bis wann?" : "Was ist zu tun, wer kümmert sich und bis wann?"} />
+        <DialogHeader icon={<TaskAltOutlinedIcon />} title={isPrivate ? "Private Aufgabe anlegen" : "Aufgabe anlegen"} subtitle={isPrivate ? "Was ist zu tun und bis wann?" : "Was ist zu tun, wer kümmert sich und bis wann?"} />
         <DialogContent inert={create.isPending}>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={create.error ?? areas.error ?? offices.error ?? assignees.error ?? labels.error} />

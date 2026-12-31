@@ -121,10 +121,10 @@ describe("HomePage", () => {
       ],
     });
     const next = await panel("Jetzt dran");
-    const halle = await next.findByRole("link", { name: /Halle.*seit 2 Tagen überfällig/ });
+    const halle = await next.findByRole("link", { name: /Halle.*seit 2 Tagen überfällig.*Teilschritt „Schlüssel“/ });
     expect(next.getAllByRole("link")[0]).toBe(halle);
     expect(next.queryByRole("checkbox", { name: "Schlüssel" })).not.toBeInTheDocument();
-    expect(next.getByRole("link", { name: /Feier.*Vertretung/ })).toBeInTheDocument();
+    expect(next.getByRole("link", { name: /Feier.*Vertretung/ })).not.toHaveTextContent("Teilschritt");
     expect(next.getByRole("checkbox", { name: "Kuchen" })).toBeInTheDocument();
     expect(next.getByRole("checkbox", { name: "Netz spannen" })).toBeInTheDocument();
     const box = next.getByRole("checkbox", { name: "Bälle holen" });

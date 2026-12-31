@@ -19,15 +19,16 @@ export const isOverdue = ({ status, dueDate }: Pick<Task, "status" | "dueDate">)
 
 // Finished tasks of an office name nobody, so that the past is not credited to whoever holds it today.
 export function inChargeLabel({ office, officeInCharge, responsible, deputy, status }: Pick<Task, "office" | "officeInCharge" | "responsible" | "deputy" | "status">): string {
-  if (office && officeInCharge && isClosed(status)) {
-    return office.name;
+  const inCharge = officeInCharge ? office : undefined;
+  if (inCharge && isClosed(status)) {
+    return inCharge.name;
   }
   const noAccess = (responsible ?? deputy)?.hasAccess === false;
   const person = responsible
     ? `${responsible.displayName}${noAccess ? " (kein Zugang)" : ""}`
     : deputy && `${deputy.displayName} (Vertretung${noAccess ? ", kein Zugang" : ""})`;
-  if (office) {
-    return `${office.name} · ${person ?? "Amt unbesetzt"}`;
+  if (inCharge) {
+    return `${inCharge.name} · ${person ?? "Amt unbesetzt"}`;
   }
   return person ?? "Niemand zuständig";
 }
