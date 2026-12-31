@@ -20,22 +20,24 @@ afterEach(() => vi.unstubAllGlobals());
 describe("OfficeDialog", () => {
   const ada = { id: 1, displayName: "Ada" };
   const ben = { id: 2, displayName: "Ben" };
-  const openOffice = async (office: Partial<Office>, tenant: Partial<Me["tenants"][number]>) => {
+  const openOffice = async (office: Partial<Office>, tenant: Partial<Me["tenants"][number]>, { active = true, refused = false } = {}) => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: Request) => {
         const path = new URL(input.url).pathname;
         const bodies: Record<string, unknown> = {
           "/api/auth/me": { ...me, tenants: [{ ...me.tenants[0]!, ...tenant }] },
-          "/api/tenants/t1/areas": [{ id: 1, version: 1, name: "Jugend", active: true }],
+          "/api/tenants/t1/areas": [{ id: 1, version: 1, name: "Jugend", active }],
           "/api/tenants/t1/areas/1/offices": [{ id: 5, version: 1, areaId: 1, name: "Jugendleitung", ...office }],
           "/api/tenants/t1/office-holders": [ada, ben],
           "/api/tenants/t1/task-assignees": [ada],
         };
-        return Promise.resolve(new Response(JSON.stringify(bodies[path] ?? []), { status: 200, headers: { "Content-Type": "application/json" } }));
+        const denied = refused && path.endsWith("/task-assignees");
+        const body = denied ? { code: "forbidden", message: "Kein Zugriff." } : (bodies[path] ?? []);
+        return Promise.resolve(new Response(JSON.stringify(body), { status: denied ? 403 : 200, headers: { "Content-Type": "application/json" } }));
       }),
     );
-    const queryClient = new QueryClient();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <Providers queryClient={queryClient}>
         <RouterProvider router={createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/vereine/t1/bereiche"] }))} />
@@ -53,6 +55,22 @@ describe("OfficeDialog", () => {
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Inhaber" }));
     fireEvent.click(await screen.findByRole("option", { name: "Ada" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the server refuses to say", withTasks, { refused: true }],
+    ["the person may not see any tasks", { ...withTasks, grants: [granted("board", "areas.manage")] }, {}],
+  ])("says that it cannot check the access when %s", async (_, tenant, server) => {
+    const ben = await openOffice({}, tenant, server);
+    expect(screen.queryByText(/lässt sich hier nicht prüfen/)).not.toBeInTheDocument();
+    fireEvent.click(ben);
+    expect(await screen.findByText(/lässt sich hier nicht prüfen/)).toBeInTheDocument();
+  });
+
+  it("says nothing about access in a deactivated area, whose tasks rest", async () => {
+    fireEvent.click(await openOffice({}, withTasks, { active: false }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => (input as Request).url.includes("task-assignees"))).toBe(false);
   });
 
   it("asks nothing about tasks where the club has none", async () => {

@@ -335,7 +335,7 @@ describe("own tasks on the overview of a club", () => {
       tasks: [
         own("Halle", {}, { dueDate: "2027-03-01" }),
         own("Netze"),
-        own("Turnier", { role: "step", ownSteps: [ownStep("s1", "Bälle holen", "2027-01-15")], nextDue: "2027-01-15" }),
+        own("Turnier", { role: "step", ownSteps: [ownStep("s0", "Pokale", "2027-04-01"), ownStep("s1", "Bälle holen", "2027-01-15")], nextDue: "2027-01-15" }),
         own("Kreistag", inDistrict),
       ],
       steps: [step("Bus buchen", { dueDate: "2027-02-01", claimed: true }), step("Anderswo", { tenant: { id: "t2", name: "Bezirk Nord" } })],
@@ -344,7 +344,7 @@ describe("own tasks on the overview of a club", () => {
     const list = within(await screen.findByRole("main"));
     const hrefs = list.getAllByRole("link").map((l) => l.getAttribute("href")).filter((href) => /karte=|prozesse\//.test(href!));
     expect(hrefs).toEqual(["/vereine/t1/uebersicht?karte=t1.Turnier", "/vereine/t1/prozesse/r1", "/vereine/t1/uebersicht?karte=t1.Halle", "/vereine/t1/uebersicht?karte=t1.Netze"]);
-    expect(list.getByRole("link", { name: /Turnier.*Dein Teilschritt: Bälle holen/ })).toBeInTheDocument();
+    expect(list.getByRole("link", { name: /Turnier.*Deine Teilschritte: Bälle holen, Pokale/ })).toBeInTheDocument();
     expect(list.getByRole("link", { name: /Bus buchen.*Sommerausflug.*von dir übernommen/ })).toBeInTheDocument();
     expect(list.getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", "/meine-aufgaben?verein=t1");
   });

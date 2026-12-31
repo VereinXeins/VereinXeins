@@ -79,9 +79,9 @@ const loginRoute = createRoute({
   component: LoginPage,
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
     isOwnPath(search.redirect) ? { redirect: search.redirect } : {},
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
     if (await context.queryClient.ensureQueryData(meQueryOptions)) {
-      throw redirect({ to: "/" });
+      throw redirect({ to: search.redirect ?? "/" });
     }
   },
 });

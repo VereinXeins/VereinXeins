@@ -28,7 +28,7 @@ export function useOwnWork() {
     ...ownTasks.map((t) => {
       const notes = [
         ...(t.role === "deputy" ? ["Vertretung"] : []),
-        ...(t.role === "step" ? [`${t.ownSteps.length === 1 ? "Dein Teilschritt" : "Deine Teilschritte"}: ${t.ownSteps.map((s) => s.title).join(", ")}`] : stepDueNote(t)),
+        ...(t.role === "step" ? [`${t.ownSteps.length === 1 ? "Dein Teilschritt" : "Deine Teilschritte"}: ${t.ownSteps.toSorted(byDueDate).map((s) => s.title).join(", ")}`] : stepDueNote(t)),
       ];
       return { dueDate: t.nextDue, row: <TaskRow key={t.id} task={{ ...t.task, dueDate: t.nextDue }} note={notes.join(" · ") || undefined} /> };
     }),

@@ -93,6 +93,12 @@ describe("routing", () => {
     await waitFor(() => expect(router.state.location.href).toBe("/vereine/t1/aufgaben?ansicht=liste&karte=t1.a1"));
   });
 
+  it("leads on from the login page to the linked page when somebody is signed in already", async () => {
+    mockApi({ "/api/auth/me": { status: 200, body: { user: { id: 1, username: "ada", displayName: "Ada", operator: false, mustChangePassword: false }, tenants: [club] } } });
+    const { router } = renderAt("/anmelden?redirect=%2Fprofil%3Fkarte%3Dt1.a1");
+    await waitFor(() => expect(router.state.location.href).toBe("/profil?karte=t1.a1"));
+  });
+
   it("shows the admin navigation to admins", async () => {
     mockApi({
       "/api/auth/me": {

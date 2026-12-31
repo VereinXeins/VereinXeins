@@ -96,7 +96,7 @@ export function OfficesTable({ area, editable }: { area: Area; editable: boolean
         </Box>
       )}
       {!editable && <Box sx={{ pb: 1 }} />}
-      {editing && <OfficeDialog areaId={area.id} office={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && <OfficeDialog area={area} office={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </>
   );
 }

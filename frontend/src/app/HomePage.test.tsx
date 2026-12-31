@@ -213,11 +213,12 @@ describe("HomePage", () => {
 
   it("puts own step deadlines and private tasks into the calendar", async () => {
     open([club], {
-      "/api/my-tasks": [{ ...task("Turnier", "2027-01-20"), role: "step", nextDue: "2026-12-29", ownSteps: [own("s1", "Bälle holen", "2026-12-29")] }, private_("Vorlesen", "2026-12-30")],
+      "/api/my-tasks": [{ ...task("Turnier", "2027-01-20"), role: "step", nextDue: "2026-12-29", ownSteps: [own("s1", "Bälle holen", "2026-12-29")] }, { ...task("Fest", "2026-12-31"), role: "step", ownSteps: [own("s2", "Kisten holen")] }, private_("Vorlesen", "2026-12-30")],
     });
     const calendar = await panel("Kalender");
     expect(await calendar.findByRole("link", { name: /Bälle holen.*Morgen.*Teilschritt von „Turnier“/ })).toHaveAttribute("href", "/?karte=t1.Turnier");
     expect(calendar.getByRole("link", { name: /Privat.*Vorlesen.*Aufgabe/ })).toHaveAttribute("href", "/?karte=p1.Vorlesen");
+    expect(calendar.getByRole("link", { name: /Kisten holen.*31\. Dezember.*Teilschritt von „Fest“/ })).toBeInTheDocument();
     expect(calendar.queryByRole("link", { name: /20\. Januar/ })).not.toBeInTheDocument();
   });
 
