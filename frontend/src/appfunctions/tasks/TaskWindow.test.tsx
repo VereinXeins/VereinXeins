@@ -2,8 +2,8 @@ import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { createBrowserHistory, createMemoryHistory, RouterProvider, type RouterHistory } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { AddTaskStepRequest, Me, MyTask, Office, OrderTaskStepsRequest, Task, TaskColumn, TaskDetail, TaskLabel, TaskStep, Tenant, UpdateTaskRequest, UpdateTaskStatusRequest, UpdateTaskStepRequest, UserRef } from "../../api/gen";
-import { getTaskQueryKey, listMyTasksQueryKey, listOfficesQueryKey, listTaskColumnsQueryKey } from "../../api/gen/@tanstack/react-query.gen";
+import type { AddTaskStepRequest, Me, MyTask, OrderTaskStepsRequest, Task, TaskArea, TaskColumn, TaskDetail, TaskLabel, TaskOfficeOption, TaskStep, Tenant, UpdateTaskRequest, UpdateTaskStatusRequest, UpdateTaskStepRequest, UserRef } from "../../api/gen";
+import { getTaskQueryKey, listMyTasksQueryKey, listTaskColumnsQueryKey, listTaskOfficesQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { client } from "../../api/gen/client.gen";
 import { Providers } from "../../app/Providers";
 import { createAppRouter } from "../../app/router";
@@ -14,8 +14,8 @@ const zoe = { id: 2, displayName: "Zoe" };
 const max = { id: 3, displayName: "Max" };
 const jugend = { id: 1, name: "Jugend", active: true };
 const senioren = { id: 2, name: "Senioren", active: true };
-const jugendwart: Office = { id: 7, version: 1, areaId: 1, name: "Jugendwart", holder: zoe, deputy: max };
-const kasse: Office = { id: 8, version: 1, areaId: 1, name: "Kasse", holder: zoe };
+const jugendwart: TaskOfficeOption = { id: 7, name: "Jugendwart", holder: zoe, deputy: max };
+const kasse: TaskOfficeOption = { id: 8, name: "Kasse", holder: zoe };
 const labels: TaskLabel[] = [
   { id: "l1", version: 1, name: "Turnier" },
   { id: "l2", version: 1, name: "Presse" },
@@ -33,10 +33,10 @@ const withSteps = (...steps: TaskStep[]) => detailOf({ stepsDone: steps.filter((
 const stored = { title: "Halle buchen", description: "Für das Turnier.", areaId: 1, responsibleId: 1, priority: "normal" };
 
 type Failure = { status: number; code: string };
-type Options = { detail?: TaskDetail; access?: Partial<Tenant>; assignees?: Record<number, UserRef[]>; failing?: Record<string, Failure>; columns?: TaskColumn[]; /** Ada may only edit while she is in charge. */ onlyInCharge?: boolean; /** Failed requests are repeated, as in the app. */ retry?: number; history?: RouterHistory };
+type Options = { detail?: TaskDetail; access?: Partial<Tenant>; areas?: TaskArea[]; assignees?: Record<number, UserRef[]>; failing?: Record<string, Failure>; columns?: TaskColumn[]; /** Ada may only edit while she is in charge. */ onlyInCharge?: boolean; /** Failed requests are repeated, as in the app. */ retry?: number; history?: RouterHistory };
 
 // Keeps one task the way the server does: every change needs the current version and raises it.
-function open(address: string, { detail = detailOf(), access = {}, assignees = { 1: [ada, zoe], 2: [ada] }, failing = {}, columns = [], onlyInCharge = false, retry = 0, history }: Options = {}) {
+function open(address: string, { detail = detailOf(), access = {}, areas = [jugend, senioren], assignees = { 1: [ada, zoe], 2: [ada] }, failing = {}, columns = [], onlyInCharge = false, retry = 0, history }: Options = {}) {
   const server = { detail, failing, offices: [jugendwart, kasse], running: 0, atOnce: 0, delay: 0, offline: false };
   const tenant: Tenant = { id: "t1", name: "TTV", kind: "club", admin: false, departments: ["youth"], grants: [granted("youth", "tasks.read", "tasks.create")], appFunctions: ["tasks"], ...access };
   const district: Tenant = { ...tenant, id: "t2", name: "Bezirk Nord", kind: "district" };
@@ -86,7 +86,7 @@ function open(address: string, { detail = detailOf(), access = {}, assignees = {
     }
     const mine: MyTask = { ...task, id: task.id, tenant: { id: "t1", name: "TTV" }, private: false, deputy: false, role: "deputy", ownSteps: steps.filter((s) => !s.done), task };
     const fixed: Record<string, unknown> = {
-      "/api/auth/me": me, "/api/my-tasks": [mine], "/areas": [{ ...jugend, version: 1 }, { ...senioren, version: 1 }], "/areas/1/offices": server.offices,
+      "/api/auth/me": me, "/api/my-tasks": [mine], "/areas": areas.map((a) => ({ ...a, version: 1 })), "/task-offices": url.searchParams.get("areaId") === "1" ? server.offices : [],
       "/task-assignees": assignees[Number(url.searchParams.get("areaId"))], "/task-labels": labels, "/task-columns": columns, "/tasks": [task],
     };
     return fixed[path] ?? (path === `/tasks/${task.id}` ? server.detail : []);
@@ -830,7 +830,7 @@ describe("steps while others work on them", () => {
     await window_();
     fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
     meanwhile(opened, {}, rename(opened.server.detail, "s1", { responsible: { ...zoe, hasAccess: true } }));
-    type(screen.getAllByLabelText("Fällig am")[0]!, "2027-01-15");
+    type(within(screen.getByLabelText("Teilschritt 1").closest("form")!).getByLabelText("Frist"), "2027-01-15");
     press("Speichern");
     await saved();
     expect(opened.server.detail.steps[0]).toMatchObject({ responsible: { id: 2 }, dueDate: "2027-01-15" });
@@ -868,7 +868,7 @@ describe("steps while others work on them", () => {
     const opened = open(card, { detail: withSteps(step("s1", "Anrufen", { done: true })) });
     await window_();
     meanwhile(opened, { stepsTotal: 2 }, { steps: [...opened.server.detail.steps, step("s2", "Neu")] });
-    press("Aufgabe erledigt");
+    fireEvent.click(screen.getAllByRole("button", { name: "Aufgabe erledigt" })[0]!);
     expect(await screen.findByText("Ein Teilschritt ist noch offen.")).toBeInTheDocument();
     expect(opened.server.detail.task.status).toBe("open");
   });
@@ -880,7 +880,7 @@ describe("steps while others work on them", () => {
     server.failing = { "GET /api/my-tasks": { status: 500, code: "internal" } };
     fireEvent.click(await screen.findByRole("button", { name: "Teilschritte ändern" }));
     type(screen.getByLabelText("Teilschritt 1"), "Vermieter anrufen");
-    type(screen.getAllByLabelText("Fällig am")[0]!, "2027-01-15");
+    type(within(screen.getByLabelText("Teilschritt 1").closest("form")!).getByLabelText("Frist"), "2027-01-15");
     press("Speichern");
     await saved();
     const [mine] = queryClient.getQueriesData<MyTask[]>({ queryKey: listMyTasksQueryKey() }).flatMap(([, tasks]) => tasks ?? []);
@@ -1256,8 +1256,8 @@ describe("small things", () => {
     await saved();
   });
 
-  it.each<[string, Office["deputy"], Office["deputy"]]>([["has just got", undefined, max], ["has just lost", max, undefined]])("does not store the deputy an office %s", async (_, before, after) => {
-    const detail = (deputy: Office["deputy"]) => detailOf({ office: { id: 8, name: "Kasse" }, officeInCharge: true, responsible: { ...zoe, hasAccess: true }, deputy: deputy && { ...deputy, hasAccess: true } });
+  it.each<[string, TaskOfficeOption["deputy"], TaskOfficeOption["deputy"]]>([["has just got", undefined, max], ["has just lost", max, undefined]])("does not store the deputy an office %s", async (_, before, after) => {
+    const detail = (deputy: TaskOfficeOption["deputy"]) => detailOf({ office: { id: 8, name: "Kasse" }, officeInCharge: true, responsible: { ...zoe, hasAccess: true }, deputy: deputy && { ...deputy, hasAccess: true } });
     const { server, queryClient } = open(card, { detail: detail(before) });
     server.offices = [jugendwart, { ...kasse, deputy: before }];
     await window_();
@@ -1265,7 +1265,7 @@ describe("small things", () => {
     server.offices = [jugendwart, { ...kasse, deputy: after }];
     server.detail = detail(after);
     // Only one of the two has been loaded again.
-    await act(() => queryClient.invalidateQueries({ queryKey: after ? getTaskQueryKey({ path: { tenantId: "t1", taskId: "a1" } }) : listOfficesQueryKey({ path: { tenantId: "t1", areaId: 1 } }) }));
+    await act(() => queryClient.invalidateQueries({ queryKey: after ? getTaskQueryKey({ path: { tenantId: "t1", taskId: "a1" } }) : listTaskOfficesQueryKey({ path: { tenantId: "t1" }, query: { areaId: 1 } }) }));
     await choose("Priorität", "Wichtig");
     await saved();
     expect((await sent())[0]).toMatchObject({ officeId: 8 });
@@ -1317,6 +1317,31 @@ describe("without the right to edit", () => {
   });
 });
 
+describe("someone who manages all tasks without having the area", () => {
+  // Offices of the core are only for people with the area.
+  const manager = { areas: [], access: { grants: [granted("youth", "tasks.manage")] }, failing: { "GET /areas/1/offices": { status: 403, code: "forbidden" } } };
+
+  it("hands a task of nobody to a person and to an office", async () => {
+    open(card, { ...manager, detail: detailOf({ responsible: undefined }) });
+    await window_();
+    await choose("Zuständig", "Zoe");
+    await saved();
+    await choose("Zuständig", "Jugendwart");
+    await waitFor(() => expect(requests("PUT")).toHaveLength(2));
+    expect((await sent()).map(({ responsibleId, officeId }) => ({ responsibleId, officeId }))).toEqual([{ responsibleId: 2 }, { officeId: 7 }]);
+    expect(await combobox("Bereich")).toHaveTextContent("Jugend");
+    expect(screen.queryByRole("alert")).not.toHaveTextContent("Das ging nicht.");
+  });
+
+  it("changes a task of an office with a deputy", async () => {
+    open(card, { ...manager, detail: detailOf({ office: { id: 7, name: "Jugendwart" }, officeInCharge: true, responsible: { ...zoe, hasAccess: true }, deputy: { ...max, hasAccess: true } }) });
+    await window_();
+    await choose("Priorität", "Wichtig");
+    await saved();
+    expect(await sent()).toEqual([expect.objectContaining({ officeId: 7, priority: "important" })]);
+  });
+});
+
 describe("a private task", () => {
   it("has neither area nor people and sends none", async () => {
     open("/privat?karte=p1.a1");
@@ -1329,6 +1354,6 @@ describe("a private task", () => {
     await choose("Priorität", "Wichtig");
     await saved();
     expect(await sent()).toEqual([{ title: "Halle buchen", description: "Für das Turnier.", priority: "important", version: 3 }]);
-    expect(requests("GET").some((r) => /p1\/(areas|task-assignees)/.test(r.url))).toBe(false);
+    expect(requests("GET").some((r) => /p1\/(areas|task-assignees|task-offices)/.test(r.url))).toBe(false);
   });
 });

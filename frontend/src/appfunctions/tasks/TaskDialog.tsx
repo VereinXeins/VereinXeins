@@ -7,7 +7,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import type { TaskPriority } from "../../api/gen";
 import { listAreasOptions, listTaskLabelsOptions, listTaskLabelsQueryKey } from "../../api/gen/@tanstack/react-query.gen";
@@ -15,10 +15,12 @@ import { useMe } from "../../features/auth/session";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { cardLink } from "./cardLink";
+import { DueInput } from "./DueInput";
 import { isSamePerson, offered, type People } from "./people";
 import { useAssigneeOptions, useCreateTask } from "./queries";
 import { useTaskSpace } from "./space";
 import { AreaSelect, LabelsSelect, PeopleFields, PrioritySelect } from "./TaskFields";
+import { mayLeave } from "./unsaved";
 
 /** Creates a task. It is changed in its window. */
 export function TaskDialog({ onClose }: { onClose: () => void }) {
@@ -32,6 +34,8 @@ export function TaskDialog({ onClose }: { onClose: () => void }) {
   const [chosenArea, setChosenArea] = useState<number>();
   const [wanted, setWanted] = useState<People>({ responsibleId: me.user.id });
   const [dueDate, setDueDate] = useState("");
+  const [incomplete, setIncomplete] = useState(false);
+  const due = useRef<HTMLInputElement>(null);
   const [priority, setPriority] = useState<TaskPriority>("normal");
   const [labelIds, setLabelIds] = useState<string[]>([]);
 
@@ -57,25 +61,45 @@ export function TaskDialog({ onClose }: { onClose: () => void }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (ready) {
+    if (!due.current?.validity.valid) {
+      setIncomplete(true);
+      due.current?.focus();
+    } else if (ready) {
       create.mutate({ title, description, ...(!isPrivate && { areaId, ...people }), dueDate: dueDate || undefined, priority, labelIds: chosenLabels });
     }
   };
 
+  const leave = async () => {
+    if (!create.isPending && (await mayLeave())) {
+      onClose();
+    }
+  };
+
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open onClose={() => void leave()} fullWidth maxWidth="sm">
       <form onSubmit={submit} noValidate>
         <DialogHeader icon={<TaskAltOutlinedIcon />} title="Aufgabe anlegen" subtitle={isPrivate ? "Was ist zu tun und bis wann?" : "Was ist zu tun, wer kümmert sich und bis wann?"} />
         <DialogContent inert={create.isPending}>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             <ErrorAlert error={create.error ?? areas.error ?? offices.error ?? assignees.error ?? labels.error} />
-            <TextField label="Was ist zu tun?" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 300 } }} />
+            <TextField data-unsaved={title.trim() ? "Titel" : undefined} label="Was ist zu tun?" autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 300 } }} />
             {!isPrivate && <AreaSelect areas={areaOptions} areaId={areas.data ? areaId : undefined} onChange={(area) => setChosenArea(area.id)} />}
-            <TextField label="Fällig am" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <DueInput
+              data-unsaved={dueDate || incomplete ? "Frist" : undefined}
+              inputRef={due}
+              value={dueDate}
+              incomplete={incomplete}
+              onChange={(e) => {
+                setDueDate(e.target.value);
+                setIncomplete(false);
+              }}
+              onBlur={(e) => setIncomplete(!(e.target as HTMLInputElement).validity.valid)}
+            />
             {!isPrivate && <PeopleFields people={people} offices={offices.data ?? []} persons={assignees.data ?? []} onChange={setWanted} />}
             <PrioritySelect priority={priority} onChange={setPriority} />
             {labels.data && <LabelsSelect labels={labels.data} labelIds={labelIds} canManage={canManageLabels} onChange={setLabelIds} />}
             <TextField
+              data-unsaved={description.trim() ? "Beschreibung" : undefined}
               label="Beschreibung"
               placeholder="Details, Hintergrund, Links …"
               multiline
@@ -87,7 +111,9 @@ export function TaskDialog({ onClose }: { onClose: () => void }) {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose}>Abbrechen</Button>
+          <Button disabled={create.isPending} onClick={onClose}>
+            Abbrechen
+          </Button>
           <Button type="submit" variant="contained" loading={create.isPending} disabled={!ready}>
             Anlegen
           </Button>

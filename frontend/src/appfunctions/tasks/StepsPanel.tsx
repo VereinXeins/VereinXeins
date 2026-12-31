@@ -185,7 +185,7 @@ export function StepsPanel({ detail: { task, steps } }: { detail: TaskDetail }) 
                 finish.choose("done");
               }}
             >
-              Aufgabe abschließen
+              Aufgabe erledigt
             </Button>
           </Stack>
         )}

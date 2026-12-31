@@ -158,7 +158,7 @@ func TestPrivateSpaceAppearsNowhere(t *testing.T) {
 		out := map[string]string{}
 		for name, c := range map[string]*client{"operator": operator, "zoe": zoe} {
 			paths := []string{"/api/overview", "/api/my-tasks", "/api/my-process-steps", "/t/tasks?includeClosed=true", "/t/task-labels", "/t/audit",
-				fmt.Sprintf("/t/task-assignees?areaId=%d", area.Id)}
+				fmt.Sprintf("/t/task-assignees?areaId=%d", area.Id), fmt.Sprintf("/t/task-offices?areaId=%d", area.Id)}
 			if c == operator {
 				paths = append(paths, "/t/users", "/api/platform/tenants", "/api/platform/audit")
 			}
@@ -318,6 +318,9 @@ func TestPrivateTasks(t *testing.T) {
 	e.zoe.mustDo(http.StatusOK, "GET", fmt.Sprintf("/t/task-assignees?areaId=%d", e.youth.Id), nil, &people)
 	if len(people) != 1 || people[0].Id != e.zoeID {
 		t.Errorf("people in the private space: %+v", people)
+	}
+	if got := taskOffices(e.zoe, e.youth.Id); len(got) != 0 {
+		t.Errorf("offices in the private space: %+v", got)
 	}
 
 	home, family := createLabel(e.zoe, "Zuhause"), createLabel(e.zoe, "Familie")

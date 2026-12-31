@@ -1,4 +1,4 @@
-import type { Office, Task, UserRef } from "../../api/gen";
+import type { Task, TaskOfficeOption, UserRef } from "../../api/gen";
 import type { Assignee } from "./AssigneeSelect";
 
 /** Who is in charge, as it is stored. With both an office and a person, the person counts. */
@@ -6,7 +6,7 @@ export type People = { officeId?: number; responsibleId?: number; deputyId?: num
 
 const find = <T extends { id: number }>(all: T[], id: number | undefined) => all.find((entry) => entry.id === id);
 
-export function storedPeople({ office, officeInCharge, responsible, deputy }: Task, offices: Office[] = []): People {
+export function storedPeople({ office, officeInCharge, responsible, deputy }: Task, offices: TaskOfficeOption[] = []): People {
   if (!officeInCharge) {
     return { officeId: office?.id, responsibleId: responsible?.id, deputyId: deputy?.id };
   }
@@ -18,7 +18,7 @@ export function storedPeople({ office, officeInCharge, responsible, deputy }: Ta
 export const inChargeOf = ({ officeId, responsibleId }: People): Assignee =>
   responsibleId !== undefined ? { kind: "person", id: responsibleId } : officeId !== undefined ? { kind: "office", id: officeId } : undefined;
 
-export function assign(people: People, chosen: Assignee, offices: Office[]): People {
+export function assign(people: People, chosen: Assignee, offices: TaskOfficeOption[]): People {
   if (chosen?.kind === "office") {
     const fillsGap = chosen.id === people.officeId && !find(offices, chosen.id)?.deputy;
     return { officeId: chosen.id, deputyId: fillsGap ? people.deputyId : undefined };
@@ -27,7 +27,7 @@ export function assign(people: People, chosen: Assignee, offices: Office[]): Peo
 }
 
 /** Leaves out whoever is not among those an area offers. */
-export const offered = ({ officeId, responsibleId, deputyId }: People, offices: Office[], persons: UserRef[]): People => ({
+export const offered = ({ officeId, responsibleId, deputyId }: People, offices: TaskOfficeOption[], persons: UserRef[]): People => ({
   officeId: find(offices, officeId)?.id,
   responsibleId: find(persons, responsibleId)?.id,
   deputyId: find(persons, deputyId)?.id,

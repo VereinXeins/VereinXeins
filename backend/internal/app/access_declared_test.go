@@ -135,6 +135,7 @@ func sampleRequests(admin *client, area api.Area, task api.TaskDetail, member ap
 		"updateTaskColumn":  fixed("task-columns/open", api.TaskColumnInput{Name: "Neu"}),
 		"createTask":        fixed("tasks", taskInput(area.Id, "Neu")),
 		"listTaskAssignees": fixed(fmt.Sprintf("task-assignees?areaId=%d", area.Id), nil),
+		"listTaskOffices":   fixed(fmt.Sprintf("task-offices?areaId=%d", area.Id), nil),
 		"createArea":        fixed("areas", api.AreaInput{Name: "Neuer Bereich"}),
 		"updateArea":        fixed("areas/999999", api.UpdateAreaRequest{Version: 1, Name: "Anders", Active: true}),
 		"createOffice":      fixed("areas/999999/offices", api.OfficeInput{Name: "Kassenwart"}),

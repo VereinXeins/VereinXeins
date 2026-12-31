@@ -29,6 +29,7 @@ import { TaskDialog } from "./TaskDialog";
 import { TaskList } from "./TaskList";
 import { useColumns } from "./useColumns";
 import { useMoveTask } from "./useMoveTask";
+import { useQuickAdd } from "./useQuickAdd";
 
 const TextLink = createLink(MuiLink);
 
@@ -50,7 +51,7 @@ export function TasksPage() {
 
 export function TasksView({ filters, onChange, page: { notice, ...header } = clubPage }: { filters: TaskFilters; onChange: Change; page?: PageProps }) {
   const me = useMe();
-  const { tenantId = "", isPrivate, canCreate, canManageLabels } = useTaskSpace();
+  const { tenantId = "", isPrivate, canCreate, canManage, canManageLabels } = useTaskSpace();
   const enabled = !!tenantId;
   // A space that did not exist when the page opened is empty. Waiting for it would discard the typed title.
   const [isNew] = useState(!enabled);
@@ -90,7 +91,7 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
     >
       {notice}
       <ErrorAlert error={query.error ?? columns.error ?? labelQuery.error ?? areas.error ?? (onlyMine && mine.error)} />
-      {areas.data?.length === 0 ? (
+      {areas.data?.length === 0 && !canManage ? (
         <EmptyState icon={<TaskAltOutlinedIcon />} title="Noch kein Bereich für dich" text="Aufgaben gehören zu einem Bereich. Ein Admin deines Vereins kann dir einen zuordnen." />
       ) : (
         <>
@@ -109,6 +110,7 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
 function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas: Area[] }) {
   const { tenantId = "", isPrivate, canCreate } = useTaskSpace();
   const { move, isPending, error, dialog } = useMoveTask();
+  const quickAdd = useQuickAdd();
   // Finishing a task ends the own steps in it, but the card should not vanish right after it was moved.
   const [movedOwn, setMovedOwn] = useState<string[]>([]);
   const matching = (all: Task[]) => filterTasks(all, { ...filters, status: "all" }, own && new Set([...own, ...movedOwn]));
@@ -156,13 +158,27 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
       );
     }
     return (
-      column !== "waiting" && canCreate && (isPrivate || areas.length > 0) && <QuickAdd key={column} status={column} areas={areas} areaId={filters.bereich} isShown={(t) => matching([t]).length > 0} />
+      column !== "waiting" &&
+      canCreate &&
+      (isPrivate || areas.length > 0) && (
+        <QuickAdd
+          key={column}
+          status={column}
+          areas={areas}
+          areaId={filters.bereich}
+          isShown={(t) => matching([t]).length > 0}
+          draft={quickAdd.drafts[column] ?? {}}
+          onEdit={(change) => quickAdd.edit(column, change)}
+          onAdd={(task) => quickAdd.add(column, task)}
+        />
+      )
     );
   };
 
   return (
     <>
       <ErrorAlert error={error} />
+      <ErrorAlert error={quickAdd.error} />
       <Board sortable items={items} column={filters.spalte ?? "open"} onColumn={(spalte) => onChange({ spalte })} quickAdd={below} />
       {dialog}
     </>

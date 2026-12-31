@@ -65,6 +65,8 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
 
   // The list is reloaded first, so that a row that is gone is not focused.
   const settings = {
+    // Waiting for a connection would keep the dialog, which cannot be closed meanwhile.
+    networkMode: "always" as const,
     onSuccess: async () => {
       await reload();
       close();
@@ -98,8 +100,10 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
 
   const clearErrors = () => mutations.forEach((m) => m.reset());
   const cancel = () => {
-    clearErrors();
-    close();
+    if (!pending) {
+      clearErrors();
+      close();
+    }
   };
   // The buttons of the rows are disabled while a change is pending and cannot take the focus then.
   useEffect(() => {
@@ -195,7 +199,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
           </Typography>
         )}
         <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-          <Button autoFocus={step.kind === "delete"} onClick={cancel}>
+          <Button autoFocus={step.kind === "delete"} disabled={pending} onClick={cancel}>
             Abbrechen
           </Button>
           <Button
@@ -213,7 +217,7 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog open onClose={pending ? undefined : onClose} fullWidth maxWidth="xs">
       <DialogHeader icon={<LabelOutlinedIcon />} title="Labels" subtitle={isPrivate ? "Nur du siehst sie." : "Sie gelten im ganzen Verein."} />
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
@@ -246,7 +250,9 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Schließen</Button>
+        <Button disabled={pending} onClick={onClose}>
+          Schließen
+        </Button>
       </DialogActions>
     </Dialog>
   );

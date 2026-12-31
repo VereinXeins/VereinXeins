@@ -17,7 +17,6 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 
 import { dataWhileAllowed, hasErrorCode } from "../../api/errors";
 import type { TaskDetail, Tenant } from "../../api/gen";
@@ -36,6 +35,7 @@ import { TaskSpaceProvider, useClubSpace, usePrivateSpace, useTaskSpace } from "
 import { StepsPanel } from "./StepsPanel";
 import { TaskFacts } from "./TaskFacts";
 import { LabelsSelect } from "./TaskFields";
+import { mayLeave, unsaved } from "./unsaved";
 import { useColumns } from "./useColumns";
 
 /** The window of the card named in the address, over whatever page is open. */
@@ -85,9 +85,6 @@ const PrivateCard = ({ taskId }: { taskId: string }) => (
   </TaskSpaceProvider>
 );
 
-// Fields and sections mark what is only on the screen so far.
-const unsaved = () => [...new Set([...document.querySelectorAll<HTMLElement>("[data-unsaved]")].map((field) => field.dataset.unsaved))];
-
 /** Closes the window, but not over changes that are not saved. */
 function useClosing(taskId: string) {
   const router = useRouter();
@@ -95,18 +92,7 @@ function useClosing(taskId: string) {
   const queryClient = useQueryClient();
   const closing = useRef(false);
 
-  const mayLeave = async () => {
-    const focused = document.activeElement as HTMLElement | null;
-    // Leaving a field saves it.
-    flushSync(() => focused?.blur());
-    await settled(queryClient, taskId, 2000);
-    const texts = unsaved();
-    if (texts.length === 0 || window.confirm(`Noch nicht gespeichert: ${texts.join(", ")}. Trotzdem schließen?`)) {
-      return true;
-    }
-    focused?.focus();
-    return false;
-  };
+  const mayClose = () => mayLeave(() => settled(queryClient, taskId, 2000));
 
   useBlocker({
     shouldBlockFn: async ({ current, next }) => {
@@ -114,7 +100,7 @@ function useClosing(taskId: string) {
       if (signedOut || (next.search as { karte?: string }).karte === (current.search as { karte?: string }).karte) {
         return false;
       }
-      return closing.current || !(await mayLeave());
+      return closing.current || !(await mayClose());
     },
     enableBeforeUnload: () => unsaved().length > 0 || queryClient.isMutating(changesOf(taskId)) > 0,
   });
@@ -124,7 +110,7 @@ function useClosing(taskId: string) {
       return;
     }
     closing.current = true;
-    if (!(await mayLeave())) {
+    if (!(await mayClose())) {
       closing.current = false;
     } else if (router.state.location.state.overPage) {
       router.history.back({ ignoreBlocker: true });
@@ -222,10 +208,10 @@ function Content({ detail, gone, problem }: { detail: TaskDetail; gone: boolean;
         {problem}
         <Title detail={detail} />
         <Labels detail={detail} />
-        {!task.area.active && <Alert severity="info">Der Bereich ist deaktiviert. Nur Admins sehen diese Aufgabe noch.</Alert>}
+        {!task.area.active && <Alert severity="info">Der Bereich ist deaktiviert. Nur wer alle Aufgaben verwalten darf, sieht diese Aufgabe noch.</Alert>}
         {!task.canEdit && !gone && (
           <Typography variant="body2" color="textSecondary">
-            Bearbeiten können diese Aufgabe die Zuständigen, die Person, die sie angelegt hat, und Admins. Du kannst unten einen Kommentar schreiben.
+            Bearbeiten können diese Aufgabe die Zuständigen, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf. Du kannst unten einen Kommentar schreiben.
           </Typography>
         )}
       </Stack>

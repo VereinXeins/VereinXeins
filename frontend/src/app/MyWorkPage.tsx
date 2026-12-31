@@ -47,6 +47,10 @@ export function MyWorkPage() {
   const taskClubs = tenants.filter(canSeeTasks);
   const stepClubs = tenants.filter(canSeeProcesses);
   const clubs = tenants.filter((t) => canSeeTasks(t) || canSeeProcesses(t));
+  const creating = taskClubs.filter(canCreateTasks);
+  const areas = useQueries({ queries: creating.map((t) => listAreasOptions({ path: { tenantId: t.id } })) });
+  // A task needs an active area of one's own, as on the board of the club.
+  const creatable = areas.some((q) => q.isPending) ? [] : creating.filter((_, i) => areas[i]?.data?.some((a) => a.active));
   const tasks = useQuery({ ...listMyTasksOptions({ query: { closedSince: dayFromToday(-finishedDays) } }), enabled: taskClubs.length > 0 });
   const steps = useQuery({ ...listMyProcessStepsOptions(), enabled: stepClubs.length > 0 });
   const sources = [...(taskClubs.length > 0 ? [tasks] : []), ...(stepClubs.length > 0 ? [steps] : [])];
@@ -65,8 +69,8 @@ export function MyWorkPage() {
   return (
     // On phones the title shares its row with the button.
     <Box sx={{ "@media (max-width: 599.95px)": { "& h1": { fontSize: "1.375rem" } } }}>
-      <ListPage wide icon={<AssignmentIndOutlinedIcon />} title="Meine Vereinsaufgaben" action={<NewTaskButton />}>
-        <ErrorAlert error={sources.find((q) => q.error)?.error} />
+      <ListPage wide icon={<AssignmentIndOutlinedIcon />} title="Meine Vereinsaufgaben" action={<NewTaskButton clubs={creatable} />}>
+        <ErrorAlert error={[...sources, ...areas].find((q) => q.error)?.error} />
         <Filters clubs={clubs} labels={[...labels].map(([id, name]) => ({ id, name }))} filters={shown} onChange={change} />
         {sources.some((q) => q.isPending) ? <CircularProgress /> : <WorkBoard tasks={inClub(myTasks)} steps={inClub(mySteps)} showClub={clubs.length > 1} filters={shown} onChange={change} />}
       </ListPage>
@@ -197,11 +201,8 @@ function Filters({ clubs, labels, filters, onChange }: FiltersProps) {
   );
 }
 
-function NewTaskButton() {
-  const allowed = useMe().tenants.filter((t) => canSeeTasks(t) && canCreateTasks(t));
-  // A task needs an active area of one's own, as on the board of the club.
-  const areas = useQueries({ queries: allowed.map((t) => listAreasOptions({ path: { tenantId: t.id } })) });
-  const clubs = areas.some((q) => q.isPending) ? [] : allowed.filter((_, i) => areas[i]?.data?.some((a) => a.active));
+/** Offers the clubs in which a task can be created. */
+function NewTaskButton({ clubs }: { clubs: Tenant[] }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [chosen, setChosen] = useState<string>();
   const tenant = clubs.find((c) => c.id === chosen);

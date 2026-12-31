@@ -113,7 +113,7 @@ it("says who can get at private tasks", async () => {
 it("creates the space with the first task, once, and keeps the title if the task fails", async () => {
   const { server } = open({ space: false, failing: { "POST /api/tenants/p1/tasks": { status: 500, code: "internal" } } });
   await quickAdd("Schläger kleben");
-  expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+  expect(await screen.findByText("„Schläger kleben“ wurde nicht angelegt. Das ging nicht.")).toBeInTheDocument();
   expect(screen.getByRole("textbox", { name: "Was ist zu tun?" })).toHaveValue("Schläger kleben");
   expect(posted()).toEqual(["/api/private-space", "/api/tenants/p1/tasks"]);
 
@@ -184,7 +184,7 @@ it("has a window without people and areas", async () => {
     expect(window.queryByText(text)).not.toBeInTheDocument();
   }
   fireEvent.click(window.getByRole("button", { name: "Teilschritte ändern" }));
-  expect(window.getByLabelText("Fällig am")).toBeInTheDocument();
+  expect(window.getAllByLabelText("Frist")).toHaveLength(2);
   absent("Zuständig");
   expect(calls().some((r) => /areas|offices|assignees/.test(r.url))).toBe(false);
 });

@@ -41,6 +41,8 @@ export function StatusDialog({ task: current, tenantId, status, place, onClose }
   const { version, latest, onError } = useEditBase<Task>(task, async () => (await queryClient.fetchQuery(getTaskOptions({ path }))).task);
   const update = useMutation({
     ...updateTaskStatusMutation(),
+    // Waiting for a connection would keep the dialog, which cannot be closed meanwhile.
+    networkMode: "always",
     onError: async (error, variables) => {
       await Promise.all([onError(error), updates.onError(error, variables)]);
     },
@@ -60,7 +62,7 @@ export function StatusDialog({ task: current, tenantId, status, place, onClose }
   };
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+    <Dialog open onClose={update.isPending ? undefined : onClose} fullWidth maxWidth="xs">
       <form onSubmit={submit} noValidate>
         <DialogHeader icon={status === "waiting" ? <HourglassEmptyOutlinedIcon /> : <TaskAltOutlinedIcon />} title={title} subtitle={subtitle} />
         <DialogContent inert={update.isPending}>
@@ -78,7 +80,9 @@ export function StatusDialog({ task: current, tenantId, status, place, onClose }
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose}>Abbrechen</Button>
+          <Button disabled={update.isPending} onClick={onClose}>
+            Abbrechen
+          </Button>
           <Button type="submit" variant="contained" loading={update.isPending} disabled={status === "waiting" && !waitingFor.trim()}>
             {latest ? "Trotzdem speichern" : action}
           </Button>

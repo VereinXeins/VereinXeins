@@ -80,6 +80,31 @@ func (h *Handler) ListTaskAssignees(ctx context.Context, req api.ListTaskAssigne
 	return out, nil
 }
 
+func (h *Handler) ListTaskOffices(ctx context.Context, req api.ListTaskOfficesRequestObject) (api.ListTaskOfficesResponseObject, error) {
+	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
+	if err != nil {
+		return nil, err
+	}
+	offices, err := h.svc.Offices(ctx, p, req.Params.AreaId)
+	if err != nil {
+		return nil, err
+	}
+	out := make(api.ListTaskOffices200JSONResponse, 0, len(offices))
+	for _, o := range offices {
+		option := api.TaskOfficeOption{Id: o.ID, Name: o.Name}
+		if o.Holder != nil {
+			holder := refToAPI(*o.Holder)
+			option.Holder = &holder
+		}
+		if o.Deputy != nil {
+			deputy := refToAPI(*o.Deputy)
+			option.Deputy = &deputy
+		}
+		out = append(out, option)
+	}
+	return out, nil
+}
+
 func (h *Handler) CreateTask(ctx context.Context, req api.CreateTaskRequestObject) (api.CreateTaskResponseObject, error) {
 	p, err := access.MustPrincipalWithPrivate(ctx, req.TenantId)
 	if err != nil {

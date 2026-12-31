@@ -3,6 +3,7 @@ package app_test
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -25,6 +26,49 @@ func expectOwnTask(t *testing.T, c *client, role api.MyTaskRole) {
 	if len(own) != 1 || own[0].Role != role || own[0].Deputy != (role == api.Deputy) || !own[0].Task.CanEdit || !own[0].Task.OfficeInCharge {
 		t.Fatalf("own tasks: %+v, want one as %s", own, role)
 	}
+}
+
+func taskOffices(c *client, areaID int64) (list []api.TaskOfficeOption) {
+	c.env.t.Helper()
+	c.mustDo(http.StatusOK, "GET", fmt.Sprintf("/t/task-offices?areaId=%d", areaID), nil, &list)
+	return list
+}
+
+func TestOfficesOfAnAreaForTasks(t *testing.T) {
+	e := newTaskEnv(t)
+	vacant := createOffice(e.admin, e.youth.Id, api.OfficeInput{Name: "Zeugwart"})
+	taken := createOffice(e.admin, e.youth.Id, api.OfficeInput{Name: "jugendleitung", HolderId: &e.zoeID, DeputyId: &e.maxID})
+	createOffice(e.admin, e.seniors.Id, api.OfficeInput{Name: "Seniorenwart"})
+	want := []api.TaskOfficeOption{
+		{Id: taken.Id, Name: taken.Name, Holder: taken.Holder, Deputy: taken.Deputy},
+		{Id: vacant.Id, Name: vacant.Name},
+	}
+	reader, user := memberWith(e.admin, "tasks.read")
+	giveAreas(e.admin, user.Id, e.youth.Id)
+	manager, _ := memberWith(e.admin, "tasks.manage")
+	for name, c := range map[string]*client{"reader of the area": reader, "manager without areas": manager} {
+		if got := taskOffices(c, e.youth.Id); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v, want %+v", name, got, want)
+		}
+	}
+
+	path := fmt.Sprintf("/t/task-offices?areaId=%d", e.youth.Id)
+	reader.expectError(http.StatusForbidden, "forbidden", "GET", fmt.Sprintf("/t/task-offices?areaId=%d", e.seniors.Id), nil)
+	bare, user := memberWith(e.admin)
+	giveAreas(e.admin, user.Id, e.youth.Id)
+	bare.expectMissing("Aufgaben lesen", "GET", path, nil)
+
+	deactivateArea(e.admin, e.youth)
+	reader.expectError(http.StatusForbidden, "forbidden", "GET", path, nil)
+	if got := taskOffices(manager, e.youth.Id); len(got) != 2 {
+		t.Errorf("offices of the inactive area: %+v", got)
+	}
+
+	second := addTenant(e.env, "Zweitverein", adminID(e.admin), isAdmin)
+	reader.expectError(http.StatusForbidden, "forbidden", "GET", tenantPath(second, fmt.Sprintf("task-offices?areaId=%d", e.youth.Id)), nil)
+	e.tenant = second
+	switchTasks(e.admin, true)
+	e.admin.expectError(http.StatusNotFound, "not_found", "GET", path, nil)
 }
 
 func TestTasksFollowTheOffice(t *testing.T) {

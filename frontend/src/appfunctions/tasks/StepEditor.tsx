@@ -13,6 +13,7 @@ import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate } from "../../shared/format";
 import { AssigneeSelect } from "./AssigneeSelect";
 import { same } from "./changes";
+import { DueInput } from "./DueInput";
 import { useAssigneeOptions, withFormer } from "./queries";
 import { useTaskSpace } from "./space";
 import { stepParts, type StepParts } from "./steps";
@@ -91,15 +92,12 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
             helperText={replaces("assignee", assigneeName)}
           />
         )}
-        <TextField
+        <DueInput
           size="small"
-          fullWidth
-          type="date"
-          label="Fällig am"
+          readOnly={readOnly}
           value={dueDate}
           onChange={(e) => edit({ dueDate: e.target.value })}
           helperText={replaces("dueDate", now.dueDate ? formatDate(now.dueDate) : "ohne Frist")}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { readOnly } }}
         />
       </Stack>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", justifyContent: "flex-end" }}>

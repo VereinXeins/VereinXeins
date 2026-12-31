@@ -2,15 +2,16 @@ import { mutationOptions, useQuery, useQueryClient } from "@tanstack/react-query
 
 import { hasErrorCode } from "../../api/errors";
 import { createTask, type MyTask, type Task, type TaskDetail, type TaskInput, type TaskPlace, type UserRef } from "../../api/gen";
-import { getTaskQueryKey, listMyTasksQueryKey, listOfficesOptions, listTaskAssigneesOptions, listTaskLabelsQueryKey, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
+import { getTaskQueryKey, listMyTasksQueryKey, listTaskAssigneesOptions, listTaskLabelsQueryKey, listTaskOfficesOptions, listTasksQueryKey } from "../../api/gen/@tanstack/react-query.gen";
 import { useTaskSpace } from "./space";
 
 // Who can be chosen for a task or step of the area.
 export function useAssigneeOptions(areaId: number | undefined) {
   const { tenantId = "" } = useTaskSpace();
   const enabled = areaId !== undefined && !!tenantId;
-  const offices = useQuery({ ...listOfficesOptions({ path: { tenantId, areaId: areaId ?? 0 } }), enabled });
-  const assignees = useQuery({ ...listTaskAssigneesOptions({ path: { tenantId }, query: { areaId: areaId ?? 0 } }), enabled });
+  const area = { path: { tenantId }, query: { areaId: areaId ?? 0 } };
+  const offices = useQuery({ ...listTaskOfficesOptions(area), enabled });
+  const assignees = useQuery({ ...listTaskAssigneesOptions(area), enabled });
   return { offices, assignees };
 }
 
@@ -87,10 +88,14 @@ export function useTaskUpdates() {
   };
 }
 
-export function useCreateTask({ onSuccess, onError }: { onSuccess?: (created: TaskDetail & { tenantId: string }) => unknown; onError?: () => unknown } = {}) {
+type Creating = { onSuccess: (created: TaskDetail & { tenantId: string }, body: TaskInput) => unknown; onError: (error: unknown, body: TaskInput) => unknown };
+
+export function useCreateTask({ onSuccess, onError }: Creating) {
   const { ensure } = useTaskSpace();
   const updates = useTaskUpdates();
   return mutationOptions({
+    // Without a connection it fails at once. Waiting for one would keep the dialog, which cannot be closed meanwhile.
+    networkMode: "always",
     mutationFn: async (body: TaskInput) => {
       const tenantId = await ensure();
       const { data } = await createTask({ path: { tenantId }, body, throwOnError: true });

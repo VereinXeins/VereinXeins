@@ -5,7 +5,7 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
-import type { Area, Office, Task, TaskLabel, TaskLabelRef, TaskPriority, UserRef } from "../../api/gen";
+import type { Task, TaskArea, TaskLabel, TaskLabelRef, TaskOfficeOption, TaskPriority, UserRef } from "../../api/gen";
 import { AssigneeSelect } from "./AssigneeSelect";
 import { isClosed, priorityLabel } from "./labels";
 import { assign, inChargeOf, isSamePerson, type People } from "./people";
@@ -15,7 +15,7 @@ const NONE = "";
 
 type Size = { size?: "small" };
 
-type AreaProps = Size & { areas: Area[]; areaId: number | undefined; onChange: (area: Area) => void };
+type AreaProps = Size & { areas: TaskArea[]; areaId: number | undefined; onChange: (area: TaskArea) => void };
 
 export function AreaSelect({ areas, areaId, onChange, size }: AreaProps) {
   return (
@@ -31,7 +31,7 @@ export function AreaSelect({ areas, areaId, onChange, size }: AreaProps) {
 
 type PeopleProps = Size & {
   people: People;
-  offices: Office[];
+  offices: TaskOfficeOption[];
   /** Who has access to the area. */
   persons: UserRef[];
   /** The task as it is saved, whose people stay selectable. */
@@ -143,7 +143,7 @@ export function LabelsSelect({ labels, own = [], labelIds, canManage, onChange, 
       getOptionKey={(l) => l.id}
       isOptionEqualToValue={(a, b) => a.id === b.id}
       getOptionDisabled={(l) => labelIds.length >= 20 && !labelIds.includes(l.id)}
-      noOptionsText="Noch keine Labels. Anlegen über „Labels“ in der Aufgabenliste."
+      noOptionsText={options.length > 0 ? "Kein passendes Label" : "Noch keine Labels. Anlegen über „Labels verwalten“ auf dem Board."}
       value={options.filter((l) => labelIds.includes(l.id))}
       onChange={(_, chosen) => onChange(chosen.map((l) => l.id))}
       renderInput={(params) => <TextField {...params} label="Labels" />}

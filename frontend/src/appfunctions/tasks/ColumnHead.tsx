@@ -33,7 +33,7 @@ type Props = {
   /** Left out where the column cannot be dragged. */
   onDragStart?: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
-  /** Why a name was not saved, if its field is gone by then. Nothing as soon as a name is saved again. */
+  /** Why a name was not saved, if its field is gone by then. Nothing as soon as a field is opened again. */
   onUnsaved: (error?: unknown) => void;
 };
 
@@ -50,6 +50,10 @@ export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragS
     }
   }, [editing]);
 
+  const edit = () => {
+    onUnsaved();
+    setEditing(true);
+  };
   const choose = (act?: () => void) => () => {
     setAnchor(null);
     act?.();
@@ -75,7 +79,7 @@ export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragS
             // A Tooltip would stay open while the column is dragged.
             title="Umbenennen"
             disableRipple
-            onClick={() => setEditing(true)}
+            onClick={edit}
             sx={{ font: "inherit", textAlign: "start", minWidth: 0, overflowWrap: "anywhere", borderRadius: "4px", px: 0.75, mx: -0.75, "&:hover, &.Mui-focusVisible": { bgcolor: "highlight" } }}
           >
             {name}
@@ -97,7 +101,7 @@ export function ColumnHead({ column, id, count, narrow, onLeft, onRight, onDragS
             <MoreHorizIcon fontSize="small" />
           </IconButton>
           <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-            <MenuItem onClick={choose(() => setEditing(true))}>Umbenennen</MenuItem>
+            <MenuItem onClick={choose(edit)}>Umbenennen</MenuItem>
             <MenuItem disabled={!onLeft} onClick={choose(onLeft)}>
               Nach links
             </MenuItem>
@@ -126,7 +130,6 @@ function NameField({ column, onClose, onUnsaved }: { column: Column; onClose: (f
   });
   const rename = useMutation({
     mutationFn: save,
-    onMutate: () => onUnsaved(),
     onSuccess: close,
     onError: async (error) => {
       await onError(error);

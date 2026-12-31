@@ -37,13 +37,15 @@ type Data = {
   steps?: MyProcessStep[];
   tenants?: Tenant[];
   areas?: Area[];
+  /** The areas of this club cannot be loaded. */
+  withoutAreas?: string;
   /** Every change is answered with a conflict. */
   conflict?: boolean;
   /** The list is answered once, a reload never arrives. */
   noReload?: boolean;
 };
 
-function open(page: string, { tasks = [], steps = [], tenants = [ttv, district], areas = [area], conflict, noReload }: Data) {
+function open(page: string, { tasks = [], steps = [], tenants = [ttv, district], areas = [area], withoutAreas, conflict, noReload }: Data) {
   let listed = 0;
   const me: Me = { user: { id: eva.id, displayName: eva.displayName, version: 1, username: "eva@example.org", operator: false, mustChangePassword: false }, tenants };
   const answer = async (request: Request, path: string): Promise<unknown> => {
@@ -70,7 +72,7 @@ function open(page: string, { tasks = [], steps = [], tenants = [ttv, district],
   vi.stubGlobal(
     "fetch",
     vi.fn(async (request: Request) => {
-      const failed = conflict && request.method === "PUT";
+      const failed = (conflict && request.method === "PUT") || (withoutAreas && request.url.endsWith(`/${withoutAreas}/areas`));
       const body = failed ? { code: "outdated", message: `Inzwischen geändert (${new URL(request.url).pathname.split("/").at(-1)}).` } : await answer(request, new URL(request.url).pathname);
       return new Response(JSON.stringify(body), { status: failed ? 409 : 200, headers: { "Content-Type": "application/json" } });
     }),
@@ -253,6 +255,13 @@ describe("own work across all clubs", () => {
     await waitFor(() => expect(requests("GET").map((r) => new URL(r.url).pathname)).toContain("/api/tenants/t2/areas"));
     await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Aufgabe" })).not.toBeInTheDocument();
+  });
+
+  it("says why a club is missing for new tasks", async () => {
+    open("/meine-aufgaben", { withoutAreas: "t2" });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Inzwischen geändert (areas).");
+    fireEvent.click(screen.getByRole("button", { name: "Aufgabe" }));
+    expect(await screen.findByRole("dialog", { name: /Aufgabe anlegen/ })).toBeInTheDocument();
   });
 
   it("names the club of every label in the filter", async () => {

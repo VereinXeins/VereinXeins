@@ -382,7 +382,7 @@ func (q *Queries) ListOfficesOfUser(ctx context.Context, arg ListOfficesOfUserPa
 }
 
 const listTenantOffices = `-- name: ListTenantOffices :many
-SELECT id, area_id, name, holder_id, deputy_id FROM offices WHERE tenant_id = $1
+SELECT id, area_id, name, holder_id, deputy_id FROM offices WHERE tenant_id = $1 ORDER BY lower(name), id
 `
 
 type ListTenantOfficesRow struct {

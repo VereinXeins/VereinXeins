@@ -129,12 +129,12 @@ const chooseForColumn = (name: string, item: string) => {
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
 };
 /** Changes get their answer only when the returned function is called with a part of their address. */
-const holdChanges = () => {
+const holdChanges = (heldMethod = "PUT") => {
   const answer = vi.mocked(fetch).getMockImplementation()!;
   const held = new Map<string, () => void>();
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const { method, url } = input as Request;
-    if (method === "PUT") {
+    if (method === heldMethod) {
       await new Promise<void>((resolve) => held.set(url, resolve));
     }
     return answer(input, init);
@@ -281,6 +281,18 @@ describe("moving", () => {
     await waitFor(() => expect(screen.queryByText("Halle buchen")).not.toBeInTheDocument());
     expect(await sent("PUT")).toEqual({ status: "discarded", version: 3 });
     expect(column("Offen")).toHaveFocus();
+  });
+
+  it("cannot cancel a change that is on its way", async () => {
+    open("", { tasks: [task("Halle buchen", { stepsTotal: 2, stepsDone: 1 })] });
+    await chooseIn("Halle buchen", "Verschieben nach Erledigt");
+    const finish = holdChanges();
+    fireEvent.click(await screen.findByRole("button", { name: "Trotzdem abschließen" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Abbrechen" })).toBeDisabled());
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await act(async () => finish("/status"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("asks before finishing with open steps", async () => {
@@ -734,11 +746,8 @@ describe("column names", () => {
     await act(async () => finish("/open"));
     expect(await screen.findByRole("alert")).toHaveTextContent(`Die Spalte „${code === "outdated" ? "Demnächst" : "Offen"}“ wurde nicht umbenannt. ${reason}`);
 
-    server.failing = {};
     chooseForColumn("Idee", "Umbenennen");
-    fireEvent.change(field(), { target: { value: "Einfall" } });
-    press("Enter");
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it.each(["Enter", " "])("opens the field with the key „%s“", async (key) => {
@@ -1059,6 +1068,7 @@ describe("narrow windows", () => {
     const { router } = open("", { tasks: [task("Halle buchen"), task("Sommerfest", { status: "idea" })] });
     await card("Halle buchen");
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["1Idee", "1Offen", "0In Arbeit", "0Wartet auf", "0Erledigt"]);
+    expect(screen.getByRole("tablist", { name: "Spalten" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Offen 1" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByText("Sommerfest")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Idee 1" }));
@@ -1158,8 +1168,79 @@ describe("quick add", () => {
     open("", { failing: { "POST /tasks": { status: 500, code: "internal" } } });
     const field = await start("Offen");
     add(field, "Turnier");
-    expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("„Turnier“ wurde nicht angelegt. Das ging nicht.");
     expect(field).toHaveValue("Turnier");
+    expect(field).toHaveFocus();
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not hide a failure behind the success in another column", async () => {
+    const { server } = open("", { tasks: [], failing: { "POST /tasks": { status: 500, code: "internal" } } });
+    const idea = await start("Idee");
+    add(idea, "Sommerfest");
+    await screen.findByRole("alert");
+    server.failing = {};
+    fireEvent.click(screen.getByRole("button", { name: "Aufgabe hinzufügen in „Offen“" }));
+    add(within(column("Offen").parentElement!).getByRole("textbox", { name: /Was ist zu tun/ }), "Turnier");
+    expect(await screen.findByText("„Turnier“ ist angelegt.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("„Sommerfest“ wurde nicht angelegt.");
+    expect(idea).toHaveValue("Sommerfest");
+  });
+
+  describe("behind the tabs of a narrow window", () => {
+    const tab = (name: RegExp) => {
+      act(() => screen.getByRole("tab", { name }).focus());
+      fireEvent.click(screen.getByRole("tab", { name }));
+    };
+    const typed = () => screen.findByRole("textbox", { name: /Was ist zu tun/ });
+    const away = () => waitFor(() => expect(screen.queryByRole("textbox", { name: /Was ist zu tun/ })).not.toBeInTheDocument());
+
+    it("keeps what was typed and does not pull the focus back to it", async () => {
+      beNarrow();
+      open("", { areas: [jugend, senioren] });
+      const field = await start("Offen");
+      fireEvent.change(field, { target: { value: "Turnier" } });
+      fireEvent.mouseDown(within(field.closest("form")!).getByRole("combobox", { name: /Bereich/ }));
+      fireEvent.click(screen.getByRole("option", { name: "Senioren" }));
+      tab(/^Idee/);
+      await away();
+      tab(/^Offen/);
+      expect(await typed()).toHaveValue("Turnier");
+      expect(screen.getByRole("combobox", { name: /Bereich/ })).toHaveTextContent("Senioren");
+      expect(screen.getByRole("tab", { name: /^Offen/ })).toHaveFocus();
+    });
+
+    it("says which task was not created, wherever the reader is by then", async () => {
+      beNarrow();
+      open("", { failing: { "POST /tasks": { status: 500, code: "internal" } } });
+      const field = await start("Offen");
+      const finish = holdChanges("POST");
+      add(field, "Turnier");
+      tab(/^Idee/);
+      await away();
+      await act(async () => finish("/tasks"));
+      expect(await screen.findByRole("alert")).toHaveTextContent("„Turnier“ wurde nicht angelegt. Das ging nicht.");
+      tab(/^Offen/);
+      expect(await typed()).toHaveValue("Turnier");
+    });
+
+    it("does not send a title twice that is on its way", async () => {
+      beNarrow();
+      open("");
+      const field = await start("Offen");
+      const finish = holdChanges("POST");
+      add(field, "Turnier");
+      tab(/^Idee/);
+      await away();
+      tab(/^Offen/);
+      fireEvent.keyDown(await typed(), { key: "Enter" });
+      await act(async () => finish("/tasks"));
+      await card("Turnier");
+      expect(await typed()).toHaveValue("");
+      expect(requests("POST")).toHaveLength(1);
+    });
   });
 
   it("is only offered where work starts, and only to who may create tasks", async () => {
@@ -1179,6 +1260,12 @@ it("explains what is missing to people without an area", async () => {
   open("", { tasks: [], areas: [] });
   expect(await screen.findByText("Noch kein Bereich für dich")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: /^Offen/ })).not.toBeInTheDocument();
+});
+
+it("shows the board to who manages all tasks, even without an area", async () => {
+  open("", { areas: [], access: { grants: [granted("youth", "tasks.manage")] } });
+  await card("Halle buchen");
+  expect(screen.queryByText("Noch kein Bereich für dich")).not.toBeInTheDocument();
 });
 
 it("hides loaded cards as soon as access is refused", async () => {

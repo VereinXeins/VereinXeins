@@ -126,6 +126,28 @@ describe("LabelsDialog", () => {
     expect(screen.getByRole("button", { name: "„Turnier“ umbenennen" })).toHaveFocus();
   });
 
+  it("cannot be left while a change is on its way", async () => {
+    await open();
+    click("„Turnier“ umbenennen");
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let finish = () => {};
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if ((input as Request).method === "PUT") {
+        await new Promise<void>((resolve) => (finish = resolve));
+      }
+      return answer(input, init);
+    });
+    fireEvent.change(screen.getByLabelText("Neuer Name"), { target: { value: "Cup" } });
+    click("Speichern");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Schließen" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByLabelText("Neuer Name"), { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.getByLabelText("Neuer Name")).toHaveValue("Cup");
+    finish();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Schließen" })).toBeEnabled());
+  });
+
   it("shows a conflict and reloads the labels", async () => {
     await open({ status: 409, code: "outdated" });
     const before = listLoads();

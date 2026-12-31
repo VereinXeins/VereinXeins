@@ -167,6 +167,7 @@ export function FilterFrame({ lead, active, onReset, after, basis, max, children
     <Box
       sx={{
         "& .MuiInputBase-root": { height: 40, fontSize: "0.875rem" },
+        "& > :only-child": { maxWidth: { md: 240 } },
         display: "grid",
         flexGrow: 1,
         columnGap: { xs: 1.5, md: 1 },

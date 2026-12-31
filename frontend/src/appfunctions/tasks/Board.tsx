@@ -350,7 +350,7 @@ export function Board({ items, column: shown, onColumn, quickAdd, sortable = fal
             variant="fullWidth"
             textColor="inherit"
             indicatorColor="secondary"
-            aria-label="Listen"
+            aria-label="Spalten"
             sx={{ flexShrink: 0, color: "text.primary" }}
           >
             {order.map((c) => (

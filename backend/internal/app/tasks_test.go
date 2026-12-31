@@ -177,6 +177,7 @@ func TestTasksNeedTheAppFunction(t *testing.T) {
 		{"GET", "/t/tasks", nil},
 		{"POST", "/t/tasks", taskInput(e.youth.Id, "Neu")},
 		{"GET", fmt.Sprintf("/t/task-assignees?areaId=%d", e.youth.Id), nil},
+		{"GET", fmt.Sprintf("/t/task-offices?areaId=%d", e.youth.Id), nil},
 		{"PUT", taskPath(task, "/status"), api.UpdateTaskStatusRequest{Version: version, Status: "waiting"}},
 		{"POST", taskPath(task, "/steps"), api.AddTaskStepRequest{Version: version, Title: "  "}},
 		{"POST", taskPath(task, "/comments"), api.AddTaskCommentRequest{Text: "  "}},

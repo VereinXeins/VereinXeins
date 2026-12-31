@@ -166,13 +166,8 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 		return nil, err
 	}
 	var out []Person
-	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) (err error) {
-		if p.Private {
-			if areaID, err = privateArea(ctx, q, p); err != nil {
-				return err
-			}
-		}
-		area, err := access.RequireArea(ctx, q, p, areaID, PermManage)
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		area, err := choiceArea(ctx, q, p, areaID)
 		if err != nil {
 			return err
 		}
@@ -188,6 +183,55 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 		return nil
 	})
 	return out, err
+}
+
+type OfficeOption struct {
+	Office
+	Holder, Deputy *Person
+}
+
+// Offices lists the offices of the area, which can be responsible for its tasks, with who holds them.
+func (s *Service) Offices(ctx context.Context, p access.Principal, areaID int64) ([]OfficeOption, error) {
+	if err := require(p, PermRead, PermCreate, PermManage); err != nil {
+		return nil, err
+	}
+	var out []OfficeOption
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		area, err := choiceArea(ctx, q, p, areaID)
+		if err != nil {
+			return err
+		}
+		offices, err := areas.Offices(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		people, err := users.Directory(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		dir := directory{people: make(map[int64]users.Colleague, len(people))}
+		for _, c := range people {
+			dir.people[c.ID] = c
+		}
+		for _, o := range offices {
+			if o.AreaID == area.ID {
+				out = append(out, OfficeOption{Office: Office{ID: o.ID, Name: o.Name}, Holder: dir.person(o.HolderID, area), Deputy: dir.person(o.DeputyID, area)})
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// choiceArea is the area whose people and offices p may choose from.
+func choiceArea(ctx context.Context, q *store.Queries, p access.Principal, areaID int64) (store.Area, error) {
+	if p.Private {
+		var err error
+		if areaID, err = privateArea(ctx, q, p); err != nil {
+			return store.Area{}, err
+		}
+	}
+	return access.RequireArea(ctx, q, p, areaID, PermManage)
 }
 
 type Input struct {

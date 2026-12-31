@@ -2,8 +2,8 @@ import { notifyManager, useMutation, useQueryClient, type FetchQueryOptions, typ
 import { useRef, useState, type SyntheticEvent } from "react";
 
 import { hasErrorCode } from "../../api/errors";
-import { updateTask, type Office, type Task, type TaskDetail, type TaskPriority, type TaskStatus, type UpdateTaskRequest } from "../../api/gen";
-import { getTaskOptions, getTaskQueryKey, listOfficesOptions, listTaskLabelsQueryKey, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { updateTask, type Task, type TaskDetail, type TaskOfficeOption, type TaskPriority, type TaskStatus, type UpdateTaskRequest } from "../../api/gen";
+import { getTaskOptions, getTaskQueryKey, listTaskLabelsQueryKey, listTaskOfficesOptions, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { asksFirst, type AskedStatus } from "./columns";
 import { storedPeople, type People } from "./people";
 import { useTaskUpdates } from "./queries";
@@ -190,13 +190,13 @@ export type Parts = {
   deputyId?: number;
 };
 
-function partsOf({ task, description }: TaskDetail, offices?: Office[]): Parts {
+function partsOf({ task, description }: TaskDetail, offices?: TaskOfficeOption[]): Parts {
   const { deputyId, ...inCharge } = storedPeople(task, offices);
   return { title: task.title, description, dueDate: task.dueDate, priority: task.priority, labelIds: task.labels.map((l) => l.id).sort(), areaId: task.area.id, inCharge, deputyId };
 }
 
 /** One field, or several that only make sense together. Shows the own input until it is saved. */
-export function useField<K extends keyof Parts>(detail: TaskDetail, keys: K[], offices?: Office[]) {
+export function useField<K extends keyof Parts>(detail: TaskDetail, keys: K[], offices?: TaskOfficeOption[]) {
   type Value = Pick<Parts, K>;
   const { tenantId = "", isPrivate } = useTaskSpace();
   const queryClient = useQueryClient();
@@ -218,11 +218,11 @@ export function useField<K extends keyof Parts>(detail: TaskDetail, keys: K[], o
     mutationFn: (value) =>
       sendOnNewest(queryClient, path, async (newest) => {
         let current = newest;
-        let known: Office[] | undefined;
+        let known: TaskOfficeOption[] | undefined;
         if (newest.task.officeInCharge && newest.task.deputy) {
           // Whether the deputy belongs to the office or to the task shows only in both together, and a change of the office leaves the version as it is.
           const { area } = newest.task;
-          [current, known] = await Promise.all([loadTask(queryClient, path), load(queryClient, listOfficesOptions({ path: { tenantId, areaId: area.id } }))]);
+          [current, known] = await Promise.all([loadTask(queryClient, path), load(queryClient, listTaskOfficesOptions({ path: { tenantId }, query: { areaId: area.id } }))]);
         }
         const { task } = current;
         const now = partsOf(current, known);

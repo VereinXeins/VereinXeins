@@ -2,18 +2,18 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { errorMessage } from "../../api/errors";
-import type { Area, TaskDetail, TaskPerson } from "../../api/gen";
-import { listAreasOptions, listOfficesOptions, listTaskAssigneesOptions } from "../../api/gen/@tanstack/react-query.gen";
+import type { TaskArea, TaskDetail, TaskPerson } from "../../api/gen";
+import { listAreasOptions, listTaskAssigneesOptions, listTaskOfficesOptions } from "../../api/gen/@tanstack/react-query.gen";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDate, formatDateTime } from "../../shared/format";
 import { same, useField } from "./changes";
 import { DueDate } from "./DueDate";
+import { DueInput } from "./DueInput";
 import { FieldProblem } from "./FieldProblem";
 import { inChargeLabel, isClosed, isOverdue, priorityLabel } from "./labels";
 import { isSamePerson, offered, type People } from "./people";
@@ -93,19 +93,21 @@ function Fields({ detail, gone }: Props) {
   const place = useField(detail, ["areaId", "inCharge", "deputyId"], offices.data);
   const priority = useField(detail, ["priority"]);
   const people: People = { ...place.value.inCharge, deputyId: place.value.deputyId };
+  // Who manages all tasks also changes those of areas that are not their own.
+  const areaOptions: TaskArea[] = [...(areas.data?.some((a) => a.id === task.area.id) ? [] : [task.area]), ...(areas.data?.filter((a) => a.active || a.id === task.area.id) ?? [])];
 
   // Another area can lack who takes care of the task. Then the person decides first.
-  const [move, setMove] = useState<{ area: Area; kept?: People; error?: unknown }>();
+  const [move, setMove] = useState<{ area: TaskArea; kept?: People; error?: unknown }>();
 
   const save = ({ deputyId, ...inCharge }: People, areaId = place.value.areaId) => {
     const change = { areaId, inCharge, deputyId };
     (isSamePerson({ ...inCharge, deputyId }) ? place.edit : place.save)(change);
   };
-  const saveMove = (area: Area, kept: People) => {
+  const saveMove = (area: TaskArea, kept: People) => {
     setMove(undefined);
     save(kept, area.id);
   };
-  const chooseArea = async (area: Area) => {
+  const chooseArea = async (area: TaskArea) => {
     if (area.id === task.area.id) {
       setMove(undefined);
       place.save({ areaId: area.id });
@@ -114,7 +116,7 @@ function Fields({ detail, gone }: Props) {
     setMove({ area });
     try {
       const [thereOffices, thereAssignees] = await Promise.all([
-        queryClient.fetchQuery(listOfficesOptions({ path: { tenantId, areaId: area.id } })),
+        queryClient.fetchQuery(listTaskOfficesOptions({ path: { tenantId }, query: { areaId: area.id } })),
         queryClient.fetchQuery(listTaskAssigneesOptions({ path: { tenantId }, query: { areaId: area.id } })),
       ]);
       const kept = offered(people, thereOffices, thereAssignees);
@@ -181,7 +183,7 @@ function Fields({ detail, gone }: Props) {
           <ErrorAlert error={canEdit && areas.error} />
           {(canEdit || moving) && areas.data ? (
             <Box inert={!canEdit} data-unsaved={moving ? "Bereich" : undefined}>
-              <AreaSelect size="small" areas={areas.data.filter((a) => a.active || a.id === task.area.id)} areaId={move?.area.id ?? place.value.areaId} onChange={(area) => void chooseArea(area)} />
+              <AreaSelect size="small" areas={areaOptions} areaId={move?.area.id ?? place.value.areaId} onChange={(area) => void chooseArea(area)} />
             </Box>
           ) : (
             <Fact label="Bereich">{task.area.name}</Fact>
@@ -218,34 +220,35 @@ function DueField({ detail }: { detail: TaskDetail }) {
 
   const finish = (input: HTMLInputElement) => {
     passing.current = true;
+    setIncomplete(!input.validity.valid);
     if (input.validity.valid) {
       field.leave();
-    } else {
-      setIncomplete(true);
     }
   };
 
+  // On phones half a row is too short to say since when it is overdue.
+  const row = isOverdue(task) ? { gridColumn: "1 / -1" } : undefined;
+
   if (!task.canEdit && !field.changed) {
     return (
-      <Fact label="Frist">
-        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <span>{task.dueDate ? formatDate(task.dueDate) : "ohne Frist"}</span>
-          {isOverdue(task) && <DueDate task={task} />}
-        </Stack>
-      </Fact>
+      <Box sx={row}>
+        <Fact label="Frist">
+          <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            <span>{task.dueDate ? formatDate(task.dueDate) : "ohne Frist"}</span>
+            {isOverdue(task) && <DueDate task={task} />}
+          </Stack>
+        </Fact>
+      </Box>
     );
   }
   return (
     <>
-      <Box data-unsaved={field.changed || incomplete ? "Frist" : undefined}>
-        <TextField
-          fullWidth
+      <Box data-unsaved={field.changed || incomplete ? "Frist" : undefined} sx={row}>
+        <DueInput
           size="small"
-          type="date"
-          label="Frist"
           value={field.value.dueDate ?? ""}
-          error={incomplete}
-          helperText={incomplete && "Bitte Tag, Monat und das Jahr mit vier Stellen angeben."}
+          incomplete={incomplete}
+          readOnly={!task.canEdit}
           onPointerDown={(e) => (passing.current = e.pointerType !== "mouse")}
           onKeyDown={(e) => {
             passing.current = true;
@@ -260,7 +263,6 @@ function DueField({ detail }: { detail: TaskDetail }) {
             (passing.current || !input.validity.valid ? field.edit : field.save)(change);
           }}
           onBlur={(e) => finish(e.target as HTMLInputElement)}
-          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: "2000-01-01", max: "9999-12-31", readOnly: !task.canEdit } }}
         />
         {isOverdue(task) && !field.changed && (
           <Box sx={{ mt: 0.75 }}>

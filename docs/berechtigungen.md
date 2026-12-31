@@ -98,7 +98,7 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 - Wer für einen Teilschritt zuständig ist (selbst oder über ein Amt), aber die Aufgabe nicht bearbeiten darf, darf nur diesen Schritt abhaken und den eigenen Haken wieder entfernen, solange die Aufgabe offen ist. Titel, Zuständige und Frist bleiben ihm verwehrt. Die Zuteilung verschafft keinen Zugang zum Bereich.
 - Kommentieren kann man jede Aufgabe, die man sieht.
 - `tasks.manage` schließt Lesen, Anlegen und Bearbeiten ein und gilt im ganzen Verein, unabhängig von den Bereichen.
-- Verantwortlich sein oder vertreten kann, wer die Aufgabe auch lesen darf: aktiv, dem Bereich zugeordnet mit `tasks.read`, oder mit `tasks.manage`. Ein Amt verschafft diesen Zugang nicht. Wer Aufgaben eines Bereichs lesen oder anlegen darf, sieht die Namen dieser Personen, sonst nichts über deren Konten.
+- Verantwortlich sein oder vertreten kann, wer die Aufgabe auch lesen darf: aktiv, dem Bereich zugeordnet mit `tasks.read`, oder mit `tasks.manage`. Ein Amt verschafft diesen Zugang nicht. Wer Aufgaben eines Bereichs lesen oder anlegen darf, sieht die Namen dieser Personen, sonst nichts über deren Konten. Ebenso sieht man zum Auswählen die Ämter des Bereichs und die Namen derer, die sie innehaben oder vertreten, mit `tasks.manage` also auch in Bereichen, die einem nicht zugeordnet sind.
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
 - Labels gehören dem Verein. Wer eine Aufgabe bearbeiten darf, setzt und entfernt sie; pflegen darf sie nur, wer `tasks.labels` hat. Das Recht öffnet keine Aufgaben: Man sieht die Labels mit der Anzahl ihrer Aufgaben. Zusammenführen und Löschen wirken auch in Bereichen, die man nicht sieht; genannt wird nur die Anzahl.
@@ -170,7 +170,7 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | `members.manage` | – | – |
 | Aufgaben lesen und kommentieren | `tasks.read` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben anlegen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
-| Namen der möglichen Verantwortlichen lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Namen der möglichen Verantwortlichen und die Ämter eines Bereichs dafür lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
 | Eigenen Teilschritt abhaken und den eigenen Haken entfernen | `tasks.read` (oder `tasks.manage`), solange die Aufgabe offen ist | – | – |
 | Labels lesen | `tasks.read`, `tasks.manage` oder `tasks.labels`; die Anzahl der Aufgaben je Label nur mit `tasks.labels` | – | – |

@@ -42,7 +42,7 @@ WHERE o.tenant_id = $1 AND o.area_id = $2
 ORDER BY lower(o.name), o.id;
 
 -- name: ListTenantOffices :many
-SELECT id, area_id, name, holder_id, deputy_id FROM offices WHERE tenant_id = $1;
+SELECT id, area_id, name, holder_id, deputy_id FROM offices WHERE tenant_id = $1 ORDER BY lower(name), id;
 
 -- name: ListOfficesOfUser :many
 SELECT o.id, o.name, a.name AS area_name, COALESCE(o.deputy_id = @user_id::bigint, false)::boolean AS deputy

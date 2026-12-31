@@ -1,6 +1,6 @@
-import { QueryClient } from "@tanstack/react-query";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Me, Task, TaskDetail, TaskLabel, TaskStep, Tenant } from "../../api/gen";
 import { client } from "../../api/gen/client.gen";
@@ -37,9 +37,9 @@ function open(at: string, { tasks = [task], single = detail, access = {}, labels
       const bodies: Record<string, unknown> = {
         "/api/auth/me": me,
         "/areas": [{ ...jugend, version: 1 }, { id: 2, version: 1, name: "Senioren", active: true }],
-        "/areas/1/offices": [
-          { id: 7, version: 1, areaId: 1, name: "Jugendwart", holder: zoe, deputy: { id: 3, displayName: "Max" } },
-          { id: 8, version: 1, areaId: 1, name: "Kasse" },
+        "/task-offices": [
+          { id: 7, name: "Jugendwart", holder: zoe, deputy: { id: 3, displayName: "Max" } },
+          { id: 8, name: "Kasse" },
         ],
         "/task-assignees": [ada, zoe],
         "/task-labels": labels,
@@ -70,7 +70,11 @@ const choose = (label: RegExp | string, option: string) => {
 
 beforeAll(() => client.setConfig({ baseUrl: "http://localhost" }));
 afterAll(() => client.setConfig({ baseUrl: undefined }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  onlineManager.setOnline(true);
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("task lists", () => {
   it("marks overdue tasks in words", async () => {
@@ -176,6 +180,106 @@ describe("TaskDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
     await waitFor(async () => expect(await sent("POST")).toMatchObject({ labelIds: ["l2"] }));
   });
+
+  it.each([
+    ["none fits", [{ id: "l1", version: 1, name: "Turnier" }], "Kein passendes Label"],
+    ["there are none", [], "Noch keine Labels. Anlegen über „Labels verwalten“ auf dem Board."],
+  ])("says so when %s", async (_, labels, text) => {
+    await openNew({ labels, access: { grants: [granted("youth", "tasks.manage", "tasks.labels")] } });
+    const field = screen.getByRole("combobox", { name: "Labels" });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "xyz" } });
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  const due = () => within(screen.getByRole("dialog")).getByLabelText<HTMLInputElement>("Frist");
+  const create = () => fireEvent.click(screen.getByRole("button", { name: "Anlegen" }));
+  // A half-typed date has no value. jsdom cannot type one.
+  const halfTyped = () => vi.spyOn(due(), "validity", "get").mockReturnValue({ valid: false } as ValidityState);
+
+  it("does not drop a date that is only half typed", async () => {
+    await openNew();
+    const validity = halfTyped();
+    create();
+    expect(await screen.findByText("Bitte Tag, Monat und das Jahr mit vier Stellen angeben.")).toBeInTheDocument();
+    expect(due()).toHaveFocus();
+    expect(requests("POST")).toHaveLength(0);
+
+    validity.mockRestore();
+    fireEvent.change(due(), { target: { value: "2027-03-15" } });
+    expect(screen.queryByText(/vier Stellen/)).not.toBeInTheDocument();
+    create();
+    await waitFor(async () => expect(await sent("POST")).toMatchObject({ dueDate: "2027-03-15" }));
+  });
+
+  it("takes no year of two digits", async () => {
+    await openNew();
+    fireEvent.change(due(), { target: { value: "0027-03-15" } });
+    fireEvent.blur(due());
+    expect(screen.getByText(/vier Stellen/)).toBeInTheDocument();
+    create();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests("POST")).toHaveLength(0);
+  });
+
+  const escape = () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  const gone = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  it("asks before Escape discards what was typed", async () => {
+    await openNew();
+    fireEvent.change(screen.getByLabelText("Beschreibung"), { target: { value: "Mit Kuchen" } });
+    halfTyped();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    act(() => due().focus());
+    escape();
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith("Noch nicht gespeichert: Titel, Frist, Beschreibung. Trotzdem schließen?"));
+    expect(screen.getByLabelText(/Was ist zu tun/)).toHaveValue("Turnier");
+    expect(due()).toHaveFocus();
+    confirm.mockReturnValue(true);
+    escape();
+    await gone();
+  });
+
+  it("asks nothing while nothing is typed", async () => {
+    const confirm = vi.spyOn(window, "confirm");
+    open("/vereine/t1/aufgaben", { tasks: [] });
+    fireEvent.click(await screen.findByRole("button", { name: "Aufgabe" }));
+    choose("Priorität", "Wichtig");
+    escape();
+    await gone();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("cannot be cancelled while the task is being created", async () => {
+    const router = await openNew();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    let finish = () => {};
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if ((input as Request).method === "POST") {
+        await new Promise<void>((resolve) => (finish = resolve));
+      }
+      return answer(input, init);
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    create();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Abbrechen" })).toBeDisabled());
+    escape();
+    await act(async () => {});
+    expect(screen.getByRole("dialog", { name: /Aufgabe anlegen/ })).toBeInTheDocument();
+    expect(confirm).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(router.state.location.search).toEqual({ karte: "t1.a1" }));
+  });
+
+  it("fails without a connection instead of waiting in a dialog that cannot be closed", async () => {
+    await openNew();
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    onlineManager.setOnline(false);
+    create();
+    expect(await screen.findByText(/Der Server ist gerade nicht erreichbar/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await gone();
+  });
 });
 
 describe("steps, status and comments in the window", () => {
@@ -265,8 +369,16 @@ describe("steps, status and comments in the window", () => {
     expect(row.queryByRole("button", { name: "Speichern" })).not.toBeInTheDocument();
     fireEvent.mouseDown(row.getByRole("combobox", { name: "Zuständig" }));
     fireEvent.click(screen.getByRole("option", { name: "Jugendwart" }));
-    fireEvent.change(row.getByLabelText("Fällig am"), { target: { value: "2027-01-15" } });
+    fireEvent.change(row.getByLabelText("Frist"), { target: { value: "2027-01-15" } });
     expect(await saveStep(row)).toEqual({ version: 3, title: "Anrufen", done: false, assignment: { officeId: 7, dueDate: "2027-01-15" } });
+  });
+
+  it("does not save a year of two digits", async () => {
+    const row = await arrange();
+    fireEvent.change(row.getByLabelText("Frist"), { target: { value: "0027-01-15" } });
+    fireEvent.click(row.getByRole("button", { name: "Speichern" }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests("PUT")).toHaveLength(0);
   });
 
   it("leaves the stored assignment to the server with a new title", async () => {
@@ -279,14 +391,14 @@ describe("steps, status and comments in the window", () => {
     const row = await arrange(withStep({ responsible: { ...zoe, hasAccess: true }, dueDate: "2027-01-15" }));
     fireEvent.mouseDown(row.getByRole("combobox", { name: "Zuständig" }));
     fireEvent.click(screen.getByRole("option", { name: "wie die Aufgabe" }));
-    fireEvent.change(row.getByLabelText("Fällig am"), { target: { value: "" } });
+    fireEvent.change(row.getByLabelText("Frist"), { target: { value: "" } });
     expect(await saveStep(row)).toEqual({ version: 3, title: "Anrufen", done: false, assignment: {} });
   });
 
   it("keeps a stored person without access selectable", async () => {
     const row = await arrange(withStep({ responsible: { id: 3, displayName: "Max", hasAccess: false } }));
     expect(row.getByRole("combobox", { name: "Zuständig" })).toHaveTextContent("Max (kein Zugang mehr)");
-    fireEvent.change(row.getByLabelText("Fällig am"), { target: { value: "2027-01-15" } });
+    fireEvent.change(row.getByLabelText("Frist"), { target: { value: "2027-01-15" } });
     expect(await saveStep(row)).toMatchObject({ assignment: { responsibleId: 3, dueDate: "2027-01-15" } });
   });
 
@@ -320,7 +432,8 @@ describe("steps, status and comments in the window", () => {
   it("offers finishing the task once all steps are done", async () => {
     open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, stepsTotal: 1 }, steps: [detail.steps[0]!] } });
     expect(await screen.findByText("Alle Teilschritte sind erledigt.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Aufgabe abschließen" }));
+    const [, atTheSteps] = screen.getAllByRole("button", { name: "Aufgabe erledigt" });
+    fireEvent.click(atTheSteps!);
     await waitFor(async () => expect(await sent("PUT")).toEqual({ version: 3, status: "done" }));
     expect(requests("PUT")[0]!.url).toContain("/tasks/a1/status");
   });
@@ -332,7 +445,7 @@ describe("steps, status and comments in the window", () => {
   ])("does not offer finishing while %s", async (_, change, count) => {
     open("/vereine/t1/aufgaben/a1", { single: { ...detail, task: { ...task, ...change }, steps: detail.steps.slice(0, count) } });
     await screen.findByRole("checkbox", { name: /Termin klären/ });
-    expect(screen.queryByRole("button", { name: "Aufgabe abschließen" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Alle Teilschritte sind erledigt.")).not.toBeInTheDocument();
   });
 });
 

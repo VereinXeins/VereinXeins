@@ -2,14 +2,14 @@ import ListSubheader from "@mui/material/ListSubheader";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 
-import type { Office, UserRef } from "../../api/gen";
+import type { TaskOfficeOption, UserRef } from "../../api/gen";
 
 export type Assignee = { kind: "office" | "person"; id: number } | undefined;
 
 type Props = {
   label: string;
   value: Assignee;
-  offices: Office[];
+  offices: TaskOfficeOption[];
   people: UserRef[];
   none: string;
   onChange: (value: Assignee) => void;

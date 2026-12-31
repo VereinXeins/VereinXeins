@@ -1267,6 +1267,13 @@ export type TaskOffice = {
     name: string;
 };
 
+export type TaskOfficeOption = {
+    id: number;
+    name: string;
+    holder?: UserRef;
+    deputy?: UserRef;
+};
+
 export type Task = {
     id: string;
     version: Version;
@@ -3160,6 +3167,35 @@ export type ListTaskAssigneesResponses = {
 };
 
 export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
+
+export type ListTaskOfficesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query: {
+        areaId: number;
+    };
+    url: '/api/tenants/{tenantId}/task-offices';
+};
+
+export type ListTaskOfficesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskOfficesError = ListTaskOfficesErrors[keyof ListTaskOfficesErrors];
+
+export type ListTaskOfficesResponses = {
+    /**
+     * Offices by name.
+     */
+    200: Array<TaskOfficeOption>;
+};
+
+export type ListTaskOfficesResponse = ListTaskOfficesResponses[keyof ListTaskOfficesResponses];
 
 export type ListTaskLabelsData = {
     body?: never;
