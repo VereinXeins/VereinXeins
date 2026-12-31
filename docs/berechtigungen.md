@@ -23,6 +23,7 @@ Der Katalog steht im Code, jedes Fachpaket meldet seine Rechte an ([architektur.
 | `tasks.read` Aufgaben lesen | Aufgaben der eigenen Bereiche lesen und kommentieren; verantwortete, vertretene und selbst angelegte bearbeiten | alle zehn |
 | `tasks.create` Aufgaben anlegen | Aufgaben in den eigenen Bereichen anlegen | alle zehn |
 | `tasks.manage` Alle Aufgaben verwalten | alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen | Vorstandschaft |
+| `tasks.labels` Labels pflegen | Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, Spalten des Boards umbenennen und verschieben, im ganzen Verein | Vorstandschaft |
 | `surveys.create` Umfragen anlegen | Umfragen für dieses Ressort anlegen und starten | alle zehn |
 
 Ohne Recht können alle Mitglieder eines Vereins: das eigene Profil, die Übersicht, Kanäle und Ressorts lesen, zugeordnete aktive Bereiche und deren Ämter lesen.
@@ -65,7 +66,7 @@ Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nic
 
 ### Bereiche
 
-Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Admins sehen unter „Konten“ die Namen aller Bereiche, um sie zuordnen zu können. Auf „Bereiche & Ämter“ sehen auch sie nur zugeordnete Bereiche, alle erst mit `areas.manage`.
+Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Wer `tasks.manage` hat, sieht beim Verteilen von Aufgaben auch die Ämter der übrigen Bereiche. Admins sehen unter „Konten“ die Namen aller Bereiche, um sie zuordnen zu können. Auf „Bereiche & Ämter“ sehen auch sie nur zugeordnete Bereiche, alle erst mit `areas.manage`.
 
 ### Umfragen
 
@@ -93,12 +94,15 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 
 - Mit `tasks.read` sieht man alle Aufgaben in den zugeordneten aktiven Bereichen. Alle anderen gibt es nicht (404). Ohne `tasks.read` und `tasks.manage` gibt es keine Aufgaben, auch nicht die eigenen.
 - Mit `tasks.create` legt man Aufgaben in den zugeordneten aktiven Bereichen an.
-- Bearbeiten, auch Status und Teilschritte, kann man nur Aufgaben, die man verantwortet, vertritt oder angelegt hat.
+- Bearbeiten, auch Status und Teilschritte, kann man nur Aufgaben, die man verantwortet, vertritt (selbst oder über ein Amt) oder angelegt hat.
+- Wer für einen Teilschritt zuständig ist (selbst oder über ein Amt), aber die Aufgabe nicht bearbeiten darf, darf nur diesen Schritt abhaken und den eigenen Haken wieder entfernen, solange die Aufgabe offen ist. Titel, Zuständige und Frist bleiben ihm verwehrt. Die Zuteilung verschafft keinen Zugang zum Bereich.
 - Kommentieren kann man jede Aufgabe, die man sieht.
 - `tasks.manage` schließt Lesen, Anlegen und Bearbeiten ein und gilt im ganzen Verein, unabhängig von den Bereichen.
-- Verantwortlich sein oder vertreten kann, wer aktiv ist und Zugang zum Bereich hat, also zugeordnet ist oder `tasks.manage` hat. Wer Aufgaben eines Bereichs anlegen darf, sieht dafür die Namen dieser Personen, sonst nichts über deren Konten.
+- Verantwortlich sein oder vertreten kann, wer die Aufgabe auch lesen darf: aktiv, dem Bereich zugeordnet mit `tasks.read`, oder mit `tasks.manage`. Ein Amt verschafft diesen Zugang nicht. Wer Aufgaben eines Bereichs lesen oder anlegen darf, sieht die Namen dieser Personen, sonst nichts über deren Konten. Ebenso sieht man zum Auswählen die Ämter des Bereichs und die Namen derer, die sie innehaben oder vertreten, mit `tasks.manage` also auch in Bereichen, die einem nicht zugeordnet sind.
 - Wer den Zugang zum Bereich oder Verein verliert, sieht dessen Aufgaben sofort nicht mehr, auch nicht die eigenen. Die Person bleibt eingetragen, bis jemand sie ersetzt.
 - Aufgaben eines deaktivierten Bereichs sieht und bearbeitet nur, wer `tasks.manage` hat; neue lassen sich dort nicht anlegen.
+- Labels gehören dem Verein. Wer eine Aufgabe bearbeiten darf, setzt und entfernt sie; pflegen darf sie nur, wer `tasks.labels` hat. Das Recht öffnet keine Aufgaben: Man sieht die Labels mit der Anzahl ihrer Aufgaben. Zusammenführen und Löschen wirken auch in Bereichen, die man nicht sieht; genannt wird nur die Anzahl.
+- Karten verschieben darf, wer die Aufgabe bearbeiten darf; die Reihenfolge gilt für alle. Spalten benennt um und ordnet, wer `tasks.labels` hat, im privaten Raum der Eigentümer.
 
 ### Prozesse
 
@@ -112,6 +116,18 @@ Nur wenn die App-Funktion im Verein eingeschaltet ist, sonst antworten alle Endp
 - Wer einen Schritt erledigt hat, kann ihn nicht selbst prüfen oder freigeben.
 - Wer das Ressort verliert, sieht den Durchgang sofort nicht mehr. Übernommene Schritte können andere im Ressort übernehmen.
 - Fällt die verantwortliche Person aus, kann jede Person aus dem verantwortlichen Ressort die Verantwortung übernehmen, solange der Durchgang läuft. Die App prüft nicht, ob jemand wirklich ausgefallen ist; die Übernahme steht im Protokoll.
+
+### Privater Raum
+
+Jedes Konto, das sich anmelden kann, kann einen privaten Raum für eigene Aufgaben haben ([ADR-0020](adr/0020-privater-raum.md)). Er entsteht erst auf Anforderung (`POST /api/private-space`), höchstens einer je Konto.
+
+- Nur das Konto, dem er gehört, kommt hinein. Alle anderen, auch Admins und Betreiber, bekommen dieselbe Antwort wie bei einem unbekannten Verein (403).
+- Dort gehen nur Aufgaben mit allem, was dazugehört. Alles andere (Mitglieder, Konten, Protokoll und so weiter) antwortet auch dem Eigentümer mit 403.
+- Die eigene Person ist immer zuständig. Bereich, Amt, Verantwortliche und Vertretung aus einer Anfrage gelten nicht, auch nicht bei Teilschritten; Fristen schon.
+- Er zählt nirgends mit: nicht bei den eigenen Vereinen, nicht in der Übersicht, nicht bei den Betreibern und nicht bei der Frage, ob ein Konto noch zu einem anderen Verein gehört. Auch Lücken in den Nummern von Protokoll oder Bereichen verraten nicht, was dort geschieht.
+- `/api/my-tasks` nennt private Aufgaben nur mit `includePrivate=true` und kennzeichnet sie mit `private`.
+- Er berechtigt nicht zur Anmeldung. Wer in keinem Verein mehr ist, kommt auch an Privates nicht mehr heran; es bleibt gespeichert und ist wieder da, sobald ein Verein die Person aufnimmt. Betreiber brauchen keinen Verein.
+- Wer das Passwort eines Kontos zurücksetzen darf, könnte sich damit anmelden und Privates lesen. Das ist bewusst hingenommen.
 
 ### Betreiber
 
@@ -153,9 +169,19 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 | Mitglieder lesen | `members.read` oder `members.manage` | – | – |
 | Mitglieder anlegen, aus einer Datei importieren, ändern, (de)aktivieren | `members.manage` | – | – |
 | Aufgaben lesen und kommentieren | `tasks.read` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
-| Aufgaben anlegen, dafür die Namen der möglichen Verantwortlichen lesen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Aufgaben anlegen | `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
+| Namen der möglichen Verantwortlichen und die Ämter eines Bereichs dafür lesen | `tasks.read` oder `tasks.create` in zugeordneten aktiven Bereichen; `tasks.manage` überall | – | – |
 | Aufgaben bearbeiten, Status und Teilschritte ändern | `tasks.read` für verantwortete, vertretene oder selbst angelegte; `tasks.manage` für alle | – | – |
-| Eigene offene Aufgaben über alle Vereine (`/api/my-tasks`) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
+| Eigenen Teilschritt abhaken und den eigenen Haken entfernen | `tasks.read` (oder `tasks.manage`), solange die Aufgabe offen ist | – | – |
+| Labels lesen | `tasks.read`, `tasks.manage` oder `tasks.labels`; die Anzahl der Aufgaben je Label nur mit `tasks.labels` | – | – |
+| Labels anlegen, umbenennen, zusammenführen, löschen | `tasks.labels` | – | – |
+| Labels einer Aufgabe setzen | wie Aufgaben bearbeiten | – | – |
+| Karten verschieben und umsortieren | wie Aufgaben bearbeiten | – | – |
+| Namen und Reihenfolge der Spalten lesen | `tasks.read` oder `tasks.manage` | – | – |
+| Spalten umbenennen und verschieben | `tasks.labels` | – | – |
+| Eigene Aufgaben über alle Vereine (`/api/my-tasks`; offene, mit `closedSince` auch abgeschlossene) | je Verein `tasks.read` oder `tasks.manage`, sonst fehlen dessen Aufgaben | leer | – |
+| Privaten Raum anlegen (`/api/private-space`), eigene private Aufgaben (`/api/my-tasks` mit `includePrivate`) | Mitglied | nur Betreiber | – |
+| Aufgaben und Labels im privaten Raum | gehört zu keinem Verein: nur der Eigentümer | – | – |
 | Umfragen lesen | Mitglied: eigene und freigegebene | – | – |
 | Umfrage beantworten | – | – | mit dem Link der Umfrage |
 | Umfragen anlegen | ein eigenes Ressort mit `surveys.create`, nur für dieses | – | – |
@@ -175,9 +201,9 @@ Ein Konto mit vorläufigem Passwort darf nur `GET /api/auth/me`, `PUT /api/auth/
 - Das Profilbild sieht nur die Person selbst, auch Admins und Betreiber nicht. Alle anderen sehen die Initialen.
 - Änderungen am eigenen Profil stehen im Betriebsprotokoll, ohne Namen und ohne Bild.
 - Legt ein Admin ein Konto mit einer schon bekannten Adresse an, wird das vorhandene Konto aufgenommen. Name und Passwort bleiben, wie sie sind.
-- Gehört ein Konto auch zu einem anderen Verein oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
+- Gehört ein Konto auch zu einem anderen Verein (ein privater Raum ist keiner) oder einem Betreiber, kann ein Vereins-Admin Namen und Passwort nicht ändern. Das Passwort setzt ein Betreiber zurück; den Namen kann ein Betreiber ändern, der auch Admin des Vereins ist. Sonst könnte ein Vereins-Admin über das Passwort Zugang zu einem fremden Verein bekommen.
 - Inhaber und Vertretung eines Amts müssen aktive Mitglieder desselben Vereins und verschiedene Personen sein.
-- „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat.
+- „Zugang deaktivieren“ betrifft nur den einen Verein: Die Person verliert dort alle Ämter, die beim Reaktivieren nicht zurückkommen. Ihre Anmeldungen enden, wenn sie danach zu keinem Verein mehr Zugang hat; ein privater Raum zählt dabei nicht.
 - Ein deaktivierter Bereich verschwindet sofort für alle, die ihn nur zugeordnet haben. Wer `areas.manage` hat, sieht ihn weiter und kann ihn reaktivieren; Admins sehen ihn unter „Konten“, um Zuordnungen zu pflegen.
 
 ## Offen für die nächsten Fachbereiche

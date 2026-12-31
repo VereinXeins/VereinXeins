@@ -21,7 +21,7 @@ func switchTasks(operator *client, enabled bool) {
 }
 
 func taskInput(areaID int64, title string) api.TaskInput {
-	return api.TaskInput{Title: title, AreaId: areaID, Priority: "normal"}
+	return api.TaskInput{Title: title, AreaId: &areaID, Priority: "normal"}
 }
 
 func createTask(c *client, in api.TaskInput) api.TaskDetail {
@@ -61,7 +61,7 @@ func comment(c *client, d api.TaskDetail, text string) api.TaskDetail {
 
 func updateOfTask(d api.TaskDetail) api.UpdateTaskRequest {
 	out := api.UpdateTaskRequest{
-		Version: d.Task.Version, Title: d.Task.Title, Description: d.Description, AreaId: d.Task.Area.Id, DueDate: d.Task.DueDate, Priority: d.Task.Priority,
+		Version: d.Task.Version, Title: d.Task.Title, Description: d.Description, AreaId: &d.Task.Area.Id, DueDate: d.Task.DueDate, Priority: d.Task.Priority,
 	}
 	if d.Task.Office != nil {
 		out.OfficeId = &d.Task.Office.Id
@@ -177,6 +177,7 @@ func TestTasksNeedTheAppFunction(t *testing.T) {
 		{"GET", "/t/tasks", nil},
 		{"POST", "/t/tasks", taskInput(e.youth.Id, "Neu")},
 		{"GET", fmt.Sprintf("/t/task-assignees?areaId=%d", e.youth.Id), nil},
+		{"GET", fmt.Sprintf("/t/task-offices?areaId=%d", e.youth.Id), nil},
 		{"PUT", taskPath(task, "/status"), api.UpdateTaskStatusRequest{Version: version, Status: "waiting"}},
 		{"POST", taskPath(task, "/steps"), api.AddTaskStepRequest{Version: version, Title: "  "}},
 		{"POST", taskPath(task, "/comments"), api.AddTaskCommentRequest{Text: "  "}},
@@ -240,7 +241,7 @@ func TestTasksOfForeignAreasAreHidden(t *testing.T) {
 	e.max.expectError(http.StatusForbidden, "forbidden", "POST", "/t/tasks", taskInput(e.seniors.Id, "Neu"))
 	e.max.expectError(http.StatusForbidden, "forbidden", "GET", fmt.Sprintf("/t/task-assignees?areaId=%d", e.seniors.Id), nil)
 	moved := updateOfTask(own)
-	moved.AreaId = e.seniors.Id
+	moved.AreaId = &e.seniors.Id
 	e.max.expectError(http.StatusForbidden, "forbidden", "PUT", taskPath(own, ""), moved)
 
 	var people []api.UserRef
@@ -430,7 +431,7 @@ func TestTaskReferences(t *testing.T) {
 	change.Title = "Turnier planen"
 	task = changeTask(e.zoe, "PUT", task, "", change)
 	change = updateOfTask(task)
-	change.AreaId, change.OfficeId = e.seniors.Id, nil
+	change.AreaId, change.OfficeId = &e.seniors.Id, nil
 	e.zoe.expectError(http.StatusBadRequest, "invalid", "PUT", taskPath(task, ""), change)
 
 	change = updateOfTask(task)

@@ -65,12 +65,12 @@ func Listed(ctx context.Context, q *store.Queries, p access.Principal) (list []s
 	return list, nil
 }
 
-// OfficeNames lists the offices of all areas. It takes part in the transaction of the caller, who has to
+// Offices lists the offices of all areas. It takes part in the transaction of the caller, who has to
 // check whether they may be shown.
-func OfficeNames(ctx context.Context, q *store.Queries, p access.Principal) ([]store.ListOfficeNamesRow, error) {
-	list, err := q.ListOfficeNames(ctx, p.TenantID)
+func Offices(ctx context.Context, q *store.Queries, p access.Principal) ([]store.ListTenantOfficesRow, error) {
+	list, err := q.ListTenantOffices(ctx, p.TenantID)
 	if err != nil {
-		return nil, fmt.Errorf("list office names: %w", err)
+		return nil, fmt.Errorf("list offices: %w", err)
 	}
 	return list, nil
 }

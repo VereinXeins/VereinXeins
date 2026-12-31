@@ -24,6 +24,7 @@ import { useState } from "react";
 
 import { hasErrorCode } from "../api/errors";
 import { logoutMutation } from "../api/gen/@tanstack/react-query.gen";
+import { TaskWindow } from "../appfunctions/tasks/TaskWindow";
 import { AccountChangedDialog } from "../features/auth/AccountChangedDialog";
 import { useMe } from "../features/auth/session";
 import { useOwnPicture } from "../features/profile/useOwnPicture";
@@ -124,10 +125,11 @@ export function AppShell() {
 
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
         <Toolbar sx={{ display: { md: hideNav ? "flex" : "none" } }} />
-        <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 }, px: { xs: 2, md: 5 }, "--app-bar-height": { xs: "56px", sm: "64px", md: "0px" }, "--page-inset": { xs: "104px", sm: "112px", md: "96px" } }}>
+        <Container maxWidth="lg" sx={{ "&:has([data-wide])": { maxWidth: "none", p: 2, "--page-inset": { xs: "88px", sm: "96px", md: "32px" } }, py: { xs: 3, md: 6 }, px: { xs: 2, md: 5 }, "--nav-width": { xs: "0px", md: `${drawerWidth}px` }, "--app-bar-height": { xs: "56px", sm: "64px", md: "0px" }, "--page-inset": { xs: "104px", sm: "112px", md: "96px" } }}>
           <Outlet />
         </Container>
       </Box>
+      {!hideNav && <TaskWindow />}
       <AccountChangedDialog />
     </Box>
   );

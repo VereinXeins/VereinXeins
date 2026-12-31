@@ -16,12 +16,12 @@ import (
 // directory resolves what tasks refer to in the core. Its areas are the ones the caller may read.
 type directory struct {
 	areas   map[int64]store.Area
-	offices map[int64]string
+	offices map[int64]store.ListTenantOfficesRow
 	people  map[int64]users.Colleague
 }
 
 func loadDirectory(ctx context.Context, q *store.Queries, p access.Principal) (directory, error) {
-	dir := directory{areas: map[int64]store.Area{}, offices: map[int64]string{}, people: map[int64]users.Colleague{}}
+	dir := directory{areas: map[int64]store.Area{}, offices: map[int64]store.ListTenantOfficesRow{}, people: map[int64]users.Colleague{}}
 	readable, err := readableAreas(ctx, q, p)
 	if err != nil {
 		return directory{}, err
@@ -29,12 +29,12 @@ func loadDirectory(ctx context.Context, q *store.Queries, p access.Principal) (d
 	for _, a := range readable {
 		dir.areas[a.ID] = a
 	}
-	offices, err := areas.OfficeNames(ctx, q, p)
+	offices, err := areas.Offices(ctx, q, p)
 	if err != nil {
 		return directory{}, err
 	}
 	for _, o := range offices {
-		dir.offices[o.ID] = o.Name
+		dir.offices[o.ID] = o
 	}
 	people, err := users.Directory(ctx, q, p)
 	if err != nil {
@@ -82,20 +82,45 @@ func (d directory) person(id *int64, area store.Area) *Person {
 		return nil
 	}
 	c := d.people[*id]
-	return &Person{ID: *id, Name: c.DisplayName, HasAccess: c.CanAccess(area, PermManage)}
+	return &Person{ID: *id, Name: c.DisplayName, HasAccess: canTakeTasks(c, area)}
 }
 
 // task expects a row of an area the caller may read.
 func (d directory) task(p access.Principal, row store.TasksTask) Task {
 	area := d.areas[row.AreaID]
+	c := d.inCharge(row.OfficeID, row.ResponsibleID, row.DeputyID)
 	t := Task{
-		TasksTask: row, Area: area, Responsible: d.person(row.ResponsibleID, area), Deputy: d.person(row.DeputyID, area),
-		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || equal(row.ResponsibleID, &p.ID) || equal(row.DeputyID, &p.ID),
+		TasksTask: row, Area: area, OfficeInCharge: c.viaOffice,
+		CanEdit: p.Has(PermManage) || row.CreatedBy == p.ID || c.includes(p.ID),
 	}
-	if row.OfficeID != nil {
-		t.Office = &Office{ID: *row.OfficeID, Name: d.offices[*row.OfficeID]}
+	// Naming today's holder on a closed task would credit the successor with it.
+	if !c.viaOffice || !Status(row.Status).closed() {
+		t.Responsible, t.Deputy = d.person(c.responsible, area), d.person(c.deputy, area)
 	}
+	t.Office = d.office(row.OfficeID)
 	return t
+}
+
+func (d directory) office(id *int64) *Office {
+	if id == nil {
+		return nil
+	}
+	return &Office{ID: *id, Name: d.offices[*id].Name}
+}
+
+func (d directory) step(p access.Principal, t Task, row store.TasksStep) Step {
+	c := d.inCharge(row.OfficeID, row.ResponsibleID, nil)
+	s := Step{TasksStep: row, Office: d.office(row.OfficeID)}
+	closed := Status(t.Status).closed()
+	if !c.viaOffice || !closed {
+		s.Responsible, s.Deputy = d.person(c.responsible, t.Area), d.person(c.deputy, t.Area)
+	}
+	// Without anybody who can see it, a step falls to the people of the task.
+	if s.Responsible != nil && s.Responsible.HasAccess || s.Deputy != nil && s.Deputy.HasAccess {
+		s.people = c
+	}
+	s.CanCheck = t.CanEdit || !closed && s.people.includes(p.ID) && (row.DoneAt == nil || equal(row.DoneBy, &p.ID))
+	return s
 }
 
 // visible hides tasks in areas without access, as if they did not exist.
@@ -136,10 +161,23 @@ func withSteps(ctx context.Context, q *store.Queries, p access.Principal, dir di
 		commentsOf[c.TaskID] = c.Comments
 	}
 
+	labels, err := q.ListLabelsOfTasks(ctx, store.ListLabelsOfTasksParams{TenantID: p.TenantID, TaskIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("list labels: %w", err)
+	}
+	labelsOf := map[uuid.UUID][]store.ListLabelsOfTasksRow{}
+	for _, l := range labels {
+		labelsOf[l.TaskID] = append(labelsOf[l.TaskID], l)
+	}
+
 	out := make([]Task, 0, len(rows))
 	for _, r := range rows {
 		t := dir.task(p, r)
-		t.Steps, t.CommentCount = stepsOf[r.ID], commentsOf[r.ID]
+		t.CommentCount = commentsOf[r.ID]
+		t.Labels = labelsOf[r.ID]
+		for _, s := range stepsOf[r.ID] {
+			t.Steps = append(t.Steps, dir.step(p, t, s))
+		}
 		out = append(out, t)
 	}
 	return out, nil

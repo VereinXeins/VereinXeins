@@ -20,6 +20,7 @@ import (
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/members"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/httpapi"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/platform/jobs"
+	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/privatespace"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/processes"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/system"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/tenantfunctions"
@@ -58,6 +59,7 @@ type (
 	channelHandler     = channels.Handler
 	deptHandler        = departments.Handler
 	mailHandler        = mail.Handler
+	privateHandler     = privatespace.Handler
 )
 
 // server combines the feature handlers into the generated api.StrictServerInterface.
@@ -77,6 +79,7 @@ type server struct {
 	*channelHandler
 	*deptHandler
 	*mailHandler
+	*privateHandler
 }
 
 // NewHTTPHandler also tells the queue who does which work, so it has to run before the queue starts.
@@ -125,6 +128,7 @@ func NewHTTPHandler(pool *pgxpool.Pool, logger *slog.Logger, queue *jobs.Queue, 
 			channels.NewHandler(channels.NewService(pool)),
 			departments.NewHandler(departments.NewService(pool, catalog)),
 			mail.NewHandler(mailSvc),
+			privatespace.NewHandler(privatespace.NewService(pool, catalog, tasks.Manifest.Key)),
 		},
 		Session:        auth.Middleware(authSvc),
 		Authenticate:   auth.RequireSession,

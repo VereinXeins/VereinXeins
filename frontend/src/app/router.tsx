@@ -32,9 +32,10 @@ import { EditSurveyPage, NewSurveyPage } from "../appfunctions/surveys/SurveyEdi
 import { SurveyPage } from "../appfunctions/surveys/SurveyPage";
 import { SurveysPage } from "../appfunctions/surveys/SurveysPage";
 import { canSeeTasks } from "../appfunctions/tasks/access";
+import { cardKey } from "../appfunctions/tasks/cardLink";
 import { parseTaskFilters } from "../appfunctions/tasks/filters";
-import { TaskPage } from "../appfunctions/tasks/TaskPage";
-import { AllTasksPage } from "../appfunctions/tasks/TasksPage";
+import { PrivatePage } from "../appfunctions/tasks/PrivatePage";
+import { TasksPage } from "../appfunctions/tasks/TasksPage";
 import { canSeeProcesses, parseRunFilters } from "../processes/access";
 import { can } from "../shared/permissions";
 import { ProcessRunPage } from "../processes/ProcessRunPage";
@@ -43,12 +44,17 @@ import { AppShell } from "./AppShell";
 import { ClubSetupPage } from "./ClubSetupPage";
 import { DashboardPage } from "./DashboardPage";
 import { HomePage } from "./HomePage";
-import { MyTasksPage } from "./MyTasksPage";
+import { parseMyWorkFilters, seesOwnWork } from "./myWork";
+import { MyWorkPage } from "./MyWorkPage";
 import { TenantOutlet } from "./TenantOutlet";
 
 type RouterContext = { queryClient: QueryClient };
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Outlet });
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+  // The card whose window is open, on whatever page.
+  validateSearch: ({ karte }: Record<string, unknown>): { karte?: string } => ({ karte: typeof karte === "string" ? karte : undefined }),
+});
 
 const setupRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -73,9 +79,9 @@ const loginRoute = createRoute({
   component: LoginPage,
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
     isOwnPath(search.redirect) ? { redirect: search.redirect } : {},
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
     if (await context.queryClient.ensureQueryData(meQueryOptions)) {
-      throw redirect({ to: "/" });
+      throw redirect({ to: search.redirect ?? "/" });
     }
   },
 });
@@ -146,7 +152,26 @@ const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: "/umfrage/$tenantId", component: PublicSurveyPage }),
   authedRoute.addChildren([
     createRoute({ getParentRoute: () => authedRoute, path: "/", component: HomePage }),
+    createRoute({
+      getParentRoute: () => authedRoute,
+      path: "/meine-aufgaben",
+      component: MyWorkPage,
+      validateSearch: parseMyWorkFilters,
+      beforeLoad: ({ context }) => {
+        if (!seesOwnWork(context.me.tenants)) {
+          throw redirect({ to: "/" });
+        }
+      },
+    }),
     createRoute({ getParentRoute: () => authedRoute, path: "/passwort", component: ChangePasswordPage }),
+    createRoute({ getParentRoute: () => authedRoute, path: "/privat", component: PrivatePage, validateSearch: parseTaskFilters }),
+    createRoute({
+      getParentRoute: () => authedRoute,
+      path: "/privat/$taskId",
+      beforeLoad: ({ context: { me }, params }) => {
+        throw redirect({ to: "/privat", search: { karte: me.privateTenantId && cardKey(me.privateTenantId, params.taskId) } });
+      },
+    }),
     createRoute({ getParentRoute: () => authedRoute, path: "/profil", component: ProfilePage }),
     createRoute({ getParentRoute: () => authedRoute, path: "/postfach/microsoft", component: MicrosoftReturnPage }),
     tenantRoute.addChildren([
@@ -167,9 +192,22 @@ const routeTree = rootRoute.addChildren([
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/neu", component: NewSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId/bearbeiten", component: EditSurveyPage, beforeLoad: onlyIf((t) => canSeeSurveys(t) && canCreateSurveys(t)) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/umfragen/$surveyId", component: SurveyPage, beforeLoad: onlyIf(canSeeSurveys), validateSearch: parseAnswerSearch }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: MyTasksPage, beforeLoad: onlyIf(canSeeTasks) }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/alle", component: AllTasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
-      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben/$taskId", component: TaskPage, beforeLoad: onlyIf(canSeeTasks) }),
+      createRoute({ getParentRoute: () => tenantRoute, path: "/aufgaben", component: TasksPage, beforeLoad: onlyIf(canSeeTasks), validateSearch: parseTaskFilters }),
+      createRoute({
+        getParentRoute: () => tenantRoute,
+        path: "/aufgaben/alle",
+        validateSearch: parseTaskFilters,
+        beforeLoad: ({ params, search }) => {
+          throw redirect({ to: "/vereine/$tenantId/aufgaben", params, search: parseTaskFilters({ ...search, ansicht: "liste" }) });
+        },
+      }),
+      createRoute({
+        getParentRoute: () => tenantRoute,
+        path: "/aufgaben/$taskId",
+        beforeLoad: ({ params: { tenantId, taskId } }) => {
+          throw redirect({ to: "/vereine/$tenantId/aufgaben", params: { tenantId }, search: { karte: cardKey(tenantId, taskId) } });
+        },
+      }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse", component: ProcessRunsPage, beforeLoad: onlyIf(canSeeProcesses), validateSearch: parseRunFilters }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/prozesse/$runId", component: ProcessRunPage, beforeLoad: onlyIf(canSeeProcesses) }),
       createRoute({ getParentRoute: () => tenantRoute, path: "/konten", component: UsersPage, beforeLoad: adminOnly }),
@@ -195,14 +233,21 @@ const routeTree = rootRoute.addChildren([
 ]);
 
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
-  return createRouter({
+  let closesCard = false;
+  const router = createRouter({
     routeTree,
     history,
     context: { queryClient },
     defaultPreload: "intent",
-    scrollRestoration: true,
+    // The page behind the window of a card has not moved. Restoring would put it to the top if it was scrolled before the router began to watch.
+    scrollRestoration: () => !closesCard,
     defaultErrorComponent: RouteError,
   });
+  router.subscribe("onBeforeLoad", ({ fromLocation: from, toLocation: to }) => {
+    const karte = (search: { karte?: string }) => search.karte;
+    closesCard = from?.pathname === to.pathname && !!karte(from.search) && !karte(to.search);
+  });
+  return router;
 }
 
 declare module "@tanstack/react-router" {

@@ -6,13 +6,16 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { Link } from "@tanstack/react-router";
+import { createLink } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { IconBadge } from "../../shared/IconBadge";
 import { Panel } from "../../shared/Panel";
 
-export type AttentionItem = { key: string; icon: ReactNode; title: string; text: string; to: string };
+// component={Link} on a ListItemButton loses the search of the link.
+const ItemLink = createLink(ListItemButton);
+
+export type AttentionItem = { key: string; icon: ReactNode; title: string; text: string; to: string; search?: Record<string, string> };
 
 const emptyText = {
   pending: "Wird geladen …",
@@ -27,11 +30,11 @@ export function AttentionPanel({ items, state }: { items: AttentionItem[]; state
         <List disablePadding sx={{ mx: -1.5 }}>
           {items.map((item) => (
             <ListItem key={item.key} disablePadding>
-              <ListItemButton component={Link} to={item.to} sx={{ gap: 2, px: 1.5, borderRadius: "12px" }}>
+              <ItemLink to={item.to} search={item.search} sx={{ gap: 2, px: 1.5, borderRadius: "12px" }}>
                 <IconBadge>{item.icon}</IconBadge>
                 <ListItemText primary={item.title} secondary={item.text} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
                 <ChevronRightIcon sx={{ color: "text.secondary" }} />
-              </ListItemButton>
+              </ItemLink>
             </ListItem>
           ))}
         </List>

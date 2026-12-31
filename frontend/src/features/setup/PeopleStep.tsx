@@ -112,7 +112,7 @@ function AreaOffices({ area }: { area: Area }) {
       <Button variant="outlined" size="large" startIcon={<AddIcon />} aria-label={`Amt in ${area.name} hinzufügen`} onClick={() => setEditing("new")} sx={{ alignSelf: "flex-start" }}>
         Amt hinzufügen
       </Button>
-      {editing && <OfficeDialog areaId={area.id} office={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing && <OfficeDialog area={area} office={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
     </Stack>
   );
 }

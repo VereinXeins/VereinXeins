@@ -4,14 +4,18 @@ import { alpha, createTheme, darken, lighten } from "@mui/material/styles";
 declare module "@mui/material/styles" {
   type ChartSlot = { fill: string; text: string };
   interface Palette {
+    board: string;
     chart: ChartSlot[];
     highlight: string;
     meter: string;
+    raised: string;
   }
   interface PaletteOptions {
+    board?: string;
     chart?: ChartSlot[];
     highlight?: string;
     meter?: string;
+    raised?: string;
   }
 }
 
@@ -53,7 +57,9 @@ function brandPalette(ink: string, canvas: string, gold: string, meter: string, 
     error: inkColor,
     warning: goldColor,
     highlight: alpha(gold, 0.18),
+    board: navy,
     meter,
+    raised,
     background: { default: page, paper },
     divider: alpha(ink, 0.16),
     text: { primary: ink, secondary: alpha(ink, 0.78), disabled: alpha(ink, 0.64) },
@@ -83,6 +89,7 @@ function brandPalette(ink: string, canvas: string, gold: string, meter: string, 
 
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "data-color-scheme" },
+  motion: { reducedMotion: "system" },
   colorSchemes: {
     light: {
       palette: {
@@ -234,6 +241,11 @@ export const theme = createTheme({
     MuiMenu: {
       styleOverrides: {
         paper: ({ theme: t }) => ({ backgroundColor: t.vars.palette.Tooltip.bg, border: `1px solid ${t.vars.palette.divider}` }),
+      },
+    },
+    MuiSnackbarContent: {
+      styleOverrides: {
+        root: ({ theme: t }) => ({ color: t.vars.palette.text.primary, backgroundColor: t.vars.palette.raised, border: `1px solid ${t.vars.palette.divider}`, overflowWrap: "anywhere" }),
       },
     },
     MuiDrawer: {

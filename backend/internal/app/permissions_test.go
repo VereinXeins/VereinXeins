@@ -54,11 +54,12 @@ func departmentsOf(e *env, tenant uuid.UUID, userID int64) []string {
 	return e.strings(`SELECT department_key FROM membership_departments WHERE tenant_id = $1 AND user_id = $2 ORDER BY 1`, tenant, userID)
 }
 
-func expectStandard(t *testing.T, e *env, tenant uuid.UUID) {
+// expectStandard leaves out permissions that later migrations add.
+func expectStandard(t *testing.T, e *env, tenant uuid.UUID, except ...string) {
 	t.Helper()
 	c := catalog(t)
 	for _, d := range access.StandardDepartments() {
-		if got, want := permissionsOf(e, tenant, string(d)), c.StandardOf(d); !slices.Equal(got, want) {
+		if got, want := permissionsOf(e, tenant, string(d)), slices.DeleteFunc(c.StandardOf(d), func(p string) bool { return slices.Contains(except, p) }); !slices.Equal(got, want) {
 			t.Errorf("%s has %v, want %v", d, got, want)
 		}
 	}
@@ -84,12 +85,12 @@ func expectAdministration(t *testing.T, e *env, tenant uuid.UUID, name string, a
 
 func TestCatalogMatchesTheDecision(t *testing.T) {
 	c := catalog(t)
-	all := []string{"areas.manage", "audit.read", "channels.manage", "mailbox.manage", "members.manage", "members.read", "surveys.create", "tasks.create", "tasks.manage", "tasks.read"}
+	all := []string{"areas.manage", "audit.read", "channels.manage", "mailbox.manage", "members.manage", "members.read", "surveys.create", "tasks.create", "tasks.labels", "tasks.manage", "tasks.read"}
 	if got := c.Keys(); !slices.Equal(got, all) {
 		t.Fatalf("catalogue = %v", got)
 	}
 	want := map[access.Department][]string{
-		access.DepartmentBoard:           {"areas.manage", "audit.read", "channels.manage", "members.manage", "members.read", "surveys.create", "tasks.create", "tasks.manage", "tasks.read"},
+		access.DepartmentBoard:           {"areas.manage", "audit.read", "channels.manage", "members.manage", "members.read", "surveys.create", "tasks.create", "tasks.labels", "tasks.manage", "tasks.read"},
 		access.DepartmentMembership:      {"members.manage", "members.read", "surveys.create", "tasks.create", "tasks.read"},
 		access.DepartmentPublicRelations: {"channels.manage", "members.read", "surveys.create", "tasks.create", "tasks.read"},
 	}
@@ -178,7 +179,7 @@ func TestMigrationGivesEveryTenantTheStandard(t *testing.T) {
 	}
 
 	for _, tenant := range []uuid.UUID{e.tenant, onlyAdmins, taken} {
-		expectStandard(t, e, tenant)
+		expectStandard(t, e, tenant, "tasks.labels")
 	}
 	expectAdministration(t, e, e.tenant, "Verwaltung", adminID)
 	expectAdministration(t, e, onlyAdmins, "Verwaltung", adminID)

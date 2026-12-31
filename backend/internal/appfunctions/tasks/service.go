@@ -2,6 +2,7 @@
 package tasks
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -32,6 +33,7 @@ var Manifest = tenantfunctions.Manifest{
 type Status string
 
 const (
+	Idea       Status = "idea"
 	Open       Status = "open"
 	InProgress Status = "in_progress"
 	Waiting    Status = "waiting"
@@ -63,12 +65,23 @@ type Office struct {
 	Name string
 }
 
+type Step struct {
+	store.TasksStep
+	Office              *Office
+	Responsible, Deputy *Person
+	CanCheck            bool
+	// people is empty if the step has nobody of its own.
+	people inCharge
+}
+
 type Task struct {
 	store.TasksTask
 	Area                store.Area
 	Office              *Office
 	Responsible, Deputy *Person
-	Steps               []store.TasksStep
+	OfficeInCharge      bool
+	Steps               []Step
+	Labels              []store.ListLabelsOfTasksRow
 	CommentCount        int64
 	CanEdit             bool
 }
@@ -105,7 +118,8 @@ func require(p access.Principal, permissions ...string) error {
 	return access.Require(p, permissions...)
 }
 
-func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool) ([]Task, error) {
+// List returns the tasks by due date or, with byPosition, in the order of the cards.
+func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bool, closedSince *time.Time, byPosition bool) ([]Task, error) {
 	if err := require(p, PermRead, PermManage); err != nil {
 		return nil, err
 	}
@@ -115,7 +129,9 @@ func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bo
 		if err != nil {
 			return err
 		}
-		rows, err := q.ListTasks(ctx, store.ListTasksParams{TenantID: p.TenantID, AreaIds: dir.areaIDs(), IncludeClosed: includeClosed})
+		rows, err := q.ListTasks(ctx, store.ListTasksParams{
+			TenantID: p.TenantID, AreaIds: dir.areaIDs(), IncludeClosed: includeClosed, ClosedSince: closedSince, ByPosition: byPosition,
+		})
 		if err != nil {
 			return fmt.Errorf("list tasks: %w", err)
 		}
@@ -123,51 +139,6 @@ func (s *Service) List(ctx context.Context, p access.Principal, includeClosed bo
 		return err
 	})
 	return out, err
-}
-
-type OwnTask struct {
-	Task
-	Tenant access.Membership
-}
-
-// Mine reads one tenant after the other, because a transaction can only see one.
-func (s *Service) Mine(ctx context.Context, a access.Account, dueFrom, dueTo *time.Time) ([]OwnTask, error) {
-	if dueFrom != nil && dueTo != nil && dueTo.Before(*dueFrom) {
-		return nil, apperr.Invalid("Das Ende des Zeitraums liegt vor dem Anfang.")
-	}
-	var out []OwnTask
-	for _, m := range a.Memberships {
-		p, err := a.In(m.TenantID)
-		if err != nil {
-			return nil, err
-		}
-		if require(p, PermRead, PermManage) != nil {
-			continue
-		}
-		err = database.InTenantSnapshot(ctx, s.pool, m.TenantID, func(q *store.Queries) error {
-			dir, err := loadDirectory(ctx, q, p)
-			if err != nil {
-				return err
-			}
-			dir.dropInactiveAreas()
-			rows, err := q.ListOpenTasksOfPerson(ctx, store.ListOpenTasksOfPersonParams{
-				TenantID: p.TenantID, AreaIds: dir.areaIDs(), UserID: p.ID, DueFrom: dueFrom, DueTo: dueTo,
-			})
-			if err != nil {
-				return fmt.Errorf("list open tasks of person: %w", err)
-			}
-			list, err := withSteps(ctx, q, p, dir, rows)
-			for _, t := range list {
-				out = append(out, OwnTask{Task: t, Tenant: m})
-			}
-			return err
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	slices.SortStableFunc(out, func(a, b OwnTask) int { return compareUrgency(a.TasksTask, b.TasksTask) })
-	return out, nil
 }
 
 func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (Detail, error) {
@@ -191,12 +162,12 @@ func (s *Service) Get(ctx context.Context, p access.Principal, id uuid.UUID) (De
 
 // Assignees lists who can be responsible for tasks of the area.
 func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int64) ([]Person, error) {
-	if err := require(p, PermCreate, PermManage); err != nil {
+	if err := require(p, PermRead, PermCreate, PermManage); err != nil {
 		return nil, err
 	}
 	var out []Person
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
-		area, err := access.RequireArea(ctx, q, p, areaID, PermManage)
+		area, err := choiceArea(ctx, q, p, areaID)
 		if err != nil {
 			return err
 		}
@@ -205,7 +176,7 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 			return err
 		}
 		for _, c := range people {
-			if c.CanAccess(area, PermManage) {
+			if canTakeTasks(c, area) {
 				out = append(out, Person{ID: c.ID, Name: c.DisplayName, HasAccess: true})
 			}
 		}
@@ -214,39 +185,104 @@ func (s *Service) Assignees(ctx context.Context, p access.Principal, areaID int6
 	return out, err
 }
 
+type OfficeOption struct {
+	Office
+	Holder, Deputy *Person
+}
+
+// Offices lists the offices of the area, which can be responsible for its tasks, with who holds them.
+func (s *Service) Offices(ctx context.Context, p access.Principal, areaID int64) ([]OfficeOption, error) {
+	if err := require(p, PermRead, PermCreate, PermManage); err != nil {
+		return nil, err
+	}
+	var out []OfficeOption
+	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		area, err := choiceArea(ctx, q, p, areaID)
+		if err != nil {
+			return err
+		}
+		offices, err := areas.Offices(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		people, err := users.Directory(ctx, q, p)
+		if err != nil {
+			return err
+		}
+		dir := directory{people: make(map[int64]users.Colleague, len(people))}
+		for _, c := range people {
+			dir.people[c.ID] = c
+		}
+		for _, o := range offices {
+			if o.AreaID == area.ID {
+				out = append(out, OfficeOption{Office: Office{ID: o.ID, Name: o.Name}, Holder: dir.person(o.HolderID, area), Deputy: dir.person(o.DeputyID, area)})
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// choiceArea is the area whose people and offices p may choose from.
+func choiceArea(ctx context.Context, q *store.Queries, p access.Principal, areaID int64) (store.Area, error) {
+	if p.Private {
+		var err error
+		if areaID, err = privateArea(ctx, q, p); err != nil {
+			return store.Area{}, err
+		}
+	}
+	return access.RequireArea(ctx, q, p, areaID, PermManage)
+}
+
 type Input struct {
 	Title, Description string
-	AreaID             int64
-	OfficeID           *int64
-	ResponsibleID      *int64
-	DeputyID           *int64
-	DueDate            *time.Time
-	Priority           Priority
+	// AreaID is 0 if the request leaves it out, which only a private space accepts.
+	AreaID        int64
+	OfficeID      *int64
+	ResponsibleID *int64
+	DeputyID      *int64
+	DueDate       *time.Time
+	Priority      Priority
+	// Status is for creating only and open if left out.
+	Status Status
+	// LabelIDs nil leaves the labels as they are.
+	LabelIDs []uuid.UUID
 }
 
 func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Detail, error) {
 	if err := require(p, PermCreate, PermManage); err != nil {
 		return Detail{}, err
 	}
-	in, err := normalize(in)
-	if err != nil {
-		return Detail{}, err
-	}
+	in.LabelIDs = uniqueIDs(in.LabelIDs)
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Detail{}, fmt.Errorf("generate id: %w", err)
 	}
 	var out Detail
 	err = database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		in, err := normalize(ctx, q, p, in)
+		if err != nil {
+			return err
+		}
 		if err := checkReferences(ctx, q, p, nil, in); err != nil {
 			return err
 		}
+		labels, err := shareLabels(ctx, q, p, in.LabelIDs)
+		if err != nil {
+			return err
+		}
+		if len(labels) != len(in.LabelIDs) {
+			return errLabelGone
+		}
 		row, err := q.CreateTask(ctx, store.CreateTaskParams{
 			ID: id, TenantID: p.TenantID, AreaID: in.AreaID, OfficeID: in.OfficeID, Title: in.Title, Description: in.Description,
-			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority), CreatedBy: p.ID,
+			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority), CreatedBy: p.ID, Status: string(cmp.Or(in.Status, Open)),
 		})
 		if err != nil {
 			return saveFailed(err)
+		}
+		if err := setLabels(ctx, q, p, row.ID, in.LabelIDs); err != nil {
+			return err
 		}
 		if err := record(ctx, q, p, row, "task.created", "Aufgabe angelegt", nil); err != nil {
 			return err
@@ -258,12 +294,26 @@ func (s *Service) Create(ctx context.Context, p access.Principal, in Input) (Det
 }
 
 func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, version int64, in Input) (Detail, error) {
+	in.LabelIDs = uniqueIDs(in.LabelIDs)
+	var labels []uuid.UUID
+	lockRequested := func(q *store.Queries) (err error) {
+		labels, err = shareLabels(ctx, q, p, in.LabelIDs)
+		return err
+	}
 	return s.change(ctx, p, id, func(q *store.Queries, before Task) error {
-		in, err := normalize(in)
+		in, err := normalize(ctx, q, p, in)
 		if err != nil {
 			return err
 		}
+		// A closed task of an office names nobody, so whoever saves it cannot send its deputy back.
+		if before.OfficeInCharge && Status(before.Status).closed() && equal(before.OfficeID, in.OfficeID) && in.ResponsibleID == nil && in.DeputyID == nil {
+			in.DeputyID = before.DeputyID
+		}
 		changed := changedFields(before.TasksTask, in)
+		relabel := in.LabelIDs != nil && !sameLabels(before.Labels, in.LabelIDs)
+		if relabel {
+			changed = append(changed, "labelIds")
+		}
 		if len(changed) == 0 {
 			return nil
 		}
@@ -273,22 +323,40 @@ func (s *Service) Update(ctx context.Context, p access.Principal, id uuid.UUID, 
 		if err := checkReferences(ctx, q, p, &before.TasksTask, in); err != nil {
 			return err
 		}
+		if before.AreaID != in.AreaID {
+			if err := checkStepOffices(ctx, q, p, before.Steps, in.AreaID); err != nil {
+				return err
+			}
+		}
 		if err := q.UpdateTask(ctx, store.UpdateTaskParams{
 			TenantID: p.TenantID, ID: id, AreaID: in.AreaID, OfficeID: in.OfficeID, Title: in.Title, Description: in.Description,
 			ResponsibleID: in.ResponsibleID, DeputyID: in.DeputyID, DueDate: in.DueDate, Priority: string(in.Priority),
 		}); err != nil {
 			return saveFailed(err)
 		}
+		if relabel {
+			if len(labels) != len(in.LabelIDs) {
+				return errLabelGone
+			}
+			if err := setLabels(ctx, q, p, id, in.LabelIDs); err != nil {
+				return err
+			}
+		}
 		after := before.TasksTask
 		after.AreaID = in.AreaID
 		return record(ctx, q, p, after, "task.updated", "Aufgabe geändert", map[string]any{"changedFields": changed})
-	})
+	}, lockRequested)
 }
 
 type StatusInput struct {
 	Status                  Status
 	WaitingFor, WaitingWhat string
+	// Place nil puts a card with a new status on top and leaves the others where they are.
+	Place *Place
 }
+
+// Place is a spot in the column of a status: on top, or below the card After.
+type Place struct{ After *uuid.UUID }
 
 func (s *Service) SetStatus(ctx context.Context, p access.Principal, id uuid.UUID, version int64, in StatusInput) (Detail, error) {
 	return s.change(ctx, p, id, func(q *store.Queries, before Task) error {
@@ -300,12 +368,20 @@ func (s *Service) SetStatus(ctx context.Context, p access.Principal, id uuid.UUI
 			}
 		}
 		if before.Status == string(in.Status) && equal(before.WaitingFor, waitingFor) && equal(before.WaitingWhat, waitingWhat) {
-			return nil
+			// Reordering leaves the version alone, so it never gets in the way of edits.
+			if in.Place == nil {
+				return nil
+			}
+			moved, err := placeCard(ctx, q, p, before.ID, in.Status, *in.Place, false)
+			if err != nil || !moved {
+				return err
+			}
+			return record(ctx, q, p, before.TasksTask, "task.reordered", "Aufgabe umsortiert", nil)
 		}
 		if err := apperr.CheckVersion(before.Version, version); err != nil {
 			return err
 		}
-		return setStatus(ctx, q, p, before, in.Status, waitingFor, waitingWhat)
+		return setStatus(ctx, q, p, before, in.Status, waitingFor, waitingWhat, in.Place)
 	})
 }
 
@@ -328,22 +404,30 @@ func (s *Service) AddComment(ctx context.Context, p access.Principal, id uuid.UU
 }
 
 // change is for those who may edit the task.
-func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
+func (s *Service) change(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error, first ...func(*store.Queries) error) (Detail, error) {
 	return s.locked(ctx, p, id, func(q *store.Queries, before Task) error {
 		if !before.CanEdit {
-			return apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf, bearbeiten. Du kannst sie kommentieren.")
+			return errNotEditor
 		}
 		return apply(q, before)
-	})
+	}, first...)
 }
 
+var errNotEditor = apperr.Forbidden("Diese Aufgabe können nur Verantwortliche, Vertretung, die Person, die sie angelegt hat, und wer alle Aufgaben verwalten darf, bearbeiten. Du kannst sie kommentieren.")
+
 // locked keeps the task in its area until apply is done, so nobody writes to a task that just moved out of reach.
-func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error) (Detail, error) {
+// first runs before the task is locked.
+func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, apply func(q *store.Queries, before Task) error, first ...func(*store.Queries) error) (Detail, error) {
 	if err := require(p, PermRead, PermManage); err != nil {
 		return Detail{}, err
 	}
 	var out Detail
 	err := database.InTenant(ctx, s.pool, p.TenantID, func(q *store.Queries) error {
+		for _, f := range first {
+			if err := f(q); err != nil {
+				return err
+			}
+		}
 		row, err := q.LockTask(ctx, store.LockTaskParams{TenantID: p.TenantID, ID: id})
 		if err != nil {
 			return notFound(err)
@@ -364,7 +448,7 @@ func (s *Service) locked(ctx context.Context, p access.Principal, id uuid.UUID, 
 	return out, err
 }
 
-func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before Task, to Status, waitingFor, waitingWhat *string) error {
+func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before Task, to Status, waitingFor, waitingWhat *string, at *Place) error {
 	var closedAt *time.Time
 	if to.closed() {
 		now := time.Now()
@@ -375,7 +459,41 @@ func setStatus(ctx context.Context, q *store.Queries, p access.Principal, before
 	}); err != nil {
 		return fmt.Errorf("set status: %w", err)
 	}
+	entered := before.Status != string(to)
+	if at == nil && entered {
+		at = &Place{}
+	}
+	if at != nil {
+		if _, err := placeCard(ctx, q, p, before.ID, to, *at, entered); err != nil {
+			return err
+		}
+	}
 	return record(ctx, q, p, before.TasksTask, "task.status_changed", "Status einer Aufgabe geändert", map[string]any{"before": before.Status, "after": to})
+}
+
+// placeCard reports whether the card moved. entered says that the card is new in the column.
+func placeCard(ctx context.Context, q *store.Queries, p access.Principal, id uuid.UUID, status Status, at Place, entered bool) (bool, error) {
+	if !entered && equal(at.After, &id) {
+		return false, nil
+	}
+	readable, err := readableAreas(ctx, q, p)
+	if err != nil {
+		return false, err
+	}
+	areaIDs := make([]int64, 0, len(readable))
+	for _, a := range readable {
+		areaIDs = append(areaIDs, a.ID)
+	}
+	if err := q.LockTaskOrder(ctx, p.TenantID.String()); err != nil {
+		return false, fmt.Errorf("lock order: %w", err)
+	}
+	n, err := q.PlaceTask(ctx, store.PlaceTaskParams{
+		TenantID: p.TenantID, ID: id, Status: string(status), AfterID: at.After, AreaIds: areaIDs, Moved: entered,
+	})
+	if err != nil {
+		return false, fmt.Errorf("place task: %w", err)
+	}
+	return n > 0, nil
 }
 
 // checkReferences leaves alone what an edit does not touch, so a task stays editable after someone has lost access.
@@ -389,33 +507,66 @@ func checkReferences(ctx context.Context, q *store.Queries, p access.Principal, 
 		return apperr.Invalid("Der Bereich ist deaktiviert und kann keine Aufgaben bekommen.")
 	}
 	if in.OfficeID != nil {
-		offices, err := areas.OfficeNames(ctx, q, p)
-		if err != nil {
+		if err := checkOffice(ctx, q, p, *in.OfficeID, in.AreaID); err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(offices, func(o store.ListOfficeNamesRow) bool { return o.ID == *in.OfficeID && o.AreaID == in.AreaID }) {
-			return apperr.Invalid("Das Amt gibt es in diesem Bereich nicht.")
-		}
 	}
-	people, err := users.Directory(ctx, q, p)
+	var added []*int64
+	if moved || !equal(before.ResponsibleID, in.ResponsibleID) {
+		added = append(added, in.ResponsibleID)
+	}
+	if moved || !equal(before.DeputyID, in.DeputyID) {
+		added = append(added, in.DeputyID)
+	}
+	ok, err := canAllTakeOver(ctx, q, p, area, added...)
 	if err != nil {
 		return err
 	}
-	canTakeOver := func(id *int64) bool {
-		return id == nil || slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && c.CanAccess(area, PermManage) })
-	}
-	keepsResponsible := !moved && equal(before.ResponsibleID, in.ResponsibleID)
-	keepsDeputy := !moved && equal(before.DeputyID, in.DeputyID)
-	if (!keepsResponsible && !canTakeOver(in.ResponsibleID)) || (!keepsDeputy && !canTakeOver(in.DeputyID)) {
-		return apperr.Invalid("Verantwortliche und Vertretung brauchen Zugang zu diesem Bereich.")
+	if !ok {
+		return apperr.Invalid("Verantwortliche und Vertretung brauchen Zugang zu diesem Bereich und das Recht, Aufgaben zu lesen.")
 	}
 	return nil
 }
 
-func normalize(in Input) (Input, error) {
+func officeInArea(offices []store.ListTenantOfficesRow, officeID, areaID int64) bool {
+	return slices.ContainsFunc(offices, func(o store.ListTenantOfficesRow) bool { return o.ID == officeID && o.AreaID == areaID })
+}
+
+func checkOffice(ctx context.Context, q *store.Queries, p access.Principal, officeID, areaID int64) error {
+	offices, err := areas.Offices(ctx, q, p)
+	if err != nil {
+		return err
+	}
+	if !officeInArea(offices, officeID, areaID) {
+		return apperr.Invalid("Das Amt gibt es in diesem Bereich nicht.")
+	}
+	return nil
+}
+
+func canAllTakeOver(ctx context.Context, q *store.Queries, p access.Principal, area store.Area, ids ...*int64) (bool, error) {
+	people, err := users.Directory(ctx, q, p)
+	if err != nil {
+		return false, err
+	}
+	for _, id := range ids {
+		if id != nil && !slices.ContainsFunc(people, func(c users.Colleague) bool { return c.ID == *id && canTakeTasks(c, area) }) {
+			return false, nil
+		}
+	}
+	return true, nil
+}
+
+func normalize(ctx context.Context, q *store.Queries, p access.Principal, in Input) (Input, error) {
+	in, err := in.keepPrivate(ctx, q, p)
+	if err != nil {
+		return Input{}, err
+	}
 	in.Title, in.Description = strings.TrimSpace(in.Title), strings.TrimSpace(in.Description)
 	if in.Title == "" {
 		return Input{}, apperr.Invalid("Bitte einen Titel angeben.")
+	}
+	if in.AreaID == 0 {
+		return Input{}, apperr.Invalid("Bitte einen Bereich wählen.")
 	}
 	if in.ResponsibleID != nil && equal(in.ResponsibleID, in.DeputyID) {
 		return Input{}, apperr.Invalid("Verantwortliche Person und Vertretung müssen verschieden sein.")
@@ -443,13 +594,6 @@ func changedFields(before store.TasksTask, in Input) []string {
 		}
 	}
 	return out
-}
-
-func compareUrgency(a, b store.TasksTask) int {
-	if c := compareDays(a.DueDate, b.DueDate); c != 0 {
-		return c
-	}
-	return slices.Index(priorities, Priority(a.Priority)) - slices.Index(priorities, Priority(b.Priority))
 }
 
 // compareDays puts a missing day last.

@@ -1,5 +1,7 @@
+import AssignmentIndOutlinedIcon from "@mui/icons-material/AssignmentIndOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import SpaceDashboardOutlinedIcon from "@mui/icons-material/SpaceDashboardOutlined";
 import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
@@ -13,6 +15,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 
 import type { Tenant } from "../api/gen";
+import { seesOwnWork } from "./myWork";
 import { dashboardPage, tenantAdminPages, tenantCategories } from "./tenantPages";
 import { TenantSwitcher } from "./TenantSwitcher";
 
@@ -60,6 +63,10 @@ export function Navigation({ tenant, tenants, onNavigate }: Props) {
     <Box component="nav" aria-label="Hauptnavigation">
       <List dense>
         <TopItem to="/" label="Start" icon={<HomeOutlinedIcon />} selected={pathname === "/"} onNavigate={onNavigate} />
+        {seesOwnWork(tenants) && (
+          <TopItem to="/meine-aufgaben" label="Meine Vereinsaufgaben" icon={<AssignmentIndOutlinedIcon />} selected={pathname === "/meine-aufgaben"} onNavigate={onNavigate} />
+        )}
+        <TopItem to="/privat" label="Privat" icon={<LockOutlinedIcon />} selected={`${pathname}/`.startsWith("/privat/")} onNavigate={onNavigate} />
       </List>
       {tenant && tenants.length > 1 && <TenantSwitcher current={tenant} tenants={tenants} onNavigate={onNavigate} />}
       {tenant && tenants.length === 1 && (
@@ -79,16 +86,21 @@ export function Navigation({ tenant, tenants, onNavigate }: Props) {
             />
           </List>
           <Section title="Verein">
-            {categories.map((category) => (
-              <CategoryItem
-                key={category.label}
-                category={category}
-                current={category.label === currentCategory ? current : undefined}
-                open={category.label === open}
-                onToggle={() => setChoice({ open: category.label === open ? undefined : category.label })}
-                onNavigate={onNavigate}
-              />
-            ))}
+            {categories.map((category) => {
+              const only = category.pages.length === 1 ? category.pages[0] : undefined;
+              return only?.label === category.label ? (
+                <TopItem key={category.label} to={only.to} label={category.label} icon={category.icon} selected={only.to === current} onNavigate={onNavigate} />
+              ) : (
+                <CategoryItem
+                  key={category.label}
+                  category={category}
+                  current={category.label === currentCategory ? current : undefined}
+                  open={category.label === open}
+                  onToggle={() => setChoice({ open: category.label === open ? undefined : category.label })}
+                  onNavigate={onNavigate}
+                />
+              );
+            })}
           </Section>
         </>
       )}

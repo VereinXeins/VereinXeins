@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/access"
 	"github.com/albrecfa05/ehrenamt-app-0/backend/internal/api"
 )
@@ -153,6 +155,10 @@ func (h *Handler) me(ctx context.Context, a access.Account) (api.Me, error) {
 	for _, m := range a.Memberships {
 		tenants = append(tenants, access.MembershipToAPI(m))
 	}
+	var privateTenantID *uuid.UUID
+	if a.Private != nil {
+		privateTenantID = &a.Private.TenantID
+	}
 	return api.Me{
 		User: api.CurrentUser{
 			Id:                 a.ID,
@@ -163,6 +169,7 @@ func (h *Handler) me(ctx context.Context, a access.Account) (api.Me, error) {
 			MustChangePassword: a.MustChangePassword,
 			PictureUpdatedAt:   pictureUpdatedAt,
 		},
-		Tenants: tenants,
+		Tenants:         tenants,
+		PrivateTenantId: privateTenantID,
 	}, nil
 }

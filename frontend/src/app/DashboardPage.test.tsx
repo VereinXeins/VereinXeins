@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, render, screen, waitFor } from "@testing-library/react";
 
-import type { Me, Survey, Tenant } from "../api/gen";
+import type { Me, Survey, Task, Tenant } from "../api/gen";
 import { meQueryKey } from "../features/auth/session";
 import { client } from "../api/gen/client.gen";
 import { dayFromToday } from "../appfunctions/surveys/deadline";
@@ -60,6 +60,24 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("link", { name: /^1\s*Mitglieder/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ersteinrichtung" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ersteinrichtung noch einmal öffnen" })).toBeInTheDocument();
+  });
+
+  const orphan = (id: string, change: Partial<Task> = {}): Task => ({
+    id, version: 1, title: id, area: { id: 1, name: "Jugend", active: true }, status: "open", priority: "normal", stepsDone: 0, stepsTotal: 0, comments: 0, canEdit: true, officeInCharge: false, labels: [], ...change,
+  });
+  const withTasks: Partial<Tenant> = { appFunctions: ["tasks"], grants: [granted("sports", "tasks.read")] };
+
+  it("counts unfinished tasks nobody is in charge of, ideas aside, and leads to them", async () => {
+    open(withTasks, {
+      "/api/tenants/t1/tasks": [orphan("a"), orphan("b", { status: "waiting" }), orphan("c", { status: "idea" }), orphan("d", { responsible: { ...ada, hasAccess: true } })],
+    });
+    expect(await screen.findByRole("link", { name: /2 Aufgaben ohne Zuständige/ })).toHaveAttribute("href", "/vereine/t1/aufgaben?person=niemand");
+  });
+
+  it("says nothing when every task has somebody", async () => {
+    open(withTasks, { "/api/tenants/t1/tasks": [orphan("c", { status: "idea" })] });
+    expect(await screen.findByText("Gerade ist nichts offen.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ohne Zuständige/ })).not.toBeInTheDocument();
   });
 
   it("guides admins through an empty club", async () => {

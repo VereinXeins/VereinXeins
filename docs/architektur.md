@@ -142,7 +142,7 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Mein Profil | `/api/auth/me`, `/api/auth/display-name`, `/api/auth/picture`, `/api/auth/password`, `/api/overview` | `auth`, `areas` | `users`, `user_pictures`, `memberships`, `sessions`, `login_failures`, `areas`, `user_areas`, `offices` |
 | Start | `/api/overview`; mit eingeschalteter App-Funktion `/api/my-tasks` und je Verein `…/surveys` | `areas`, `appfunctions/tasks`, `appfunctions/surveys` | `areas`, `user_areas`, `offices`, `tasks.*`, `surveys.*`, über alle eigenen Mandanten |
 | Ersteinrichtung eines Vereins | `…/setup`, dazu die Endpunkte von Bereiche & Ämter, Konten, Mitglieder, Kanäle und Ressorts & Rechte | `tenantsetup`, `areas`, `users`, `members`, `channels`, `departments` | `tenants` und die Tabellen dieser Seiten |
-| Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; zum Besetzen zusätzlich `…/office-holders` | `areas` | `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Bereiche & Ämter | `…/areas`, `…/areas/{id}/offices`, `…/offices/{id}`; zum Besetzen zusätzlich `…/office-holders` und, bei eingeschalteten Aufgaben, `…/task-assignees` für den Hinweis auf fehlenden Zugang | `areas` | `areas`, `offices`, `user_areas`, `memberships`, `users` |
 | Konten | `…/users`, `…/assignable-areas`, `…/departments` | `users`, `areas`, `departments` | `users`, `memberships`, `membership_departments`, `departments`, `user_areas`, `areas`, `sessions` |
 | Ressorts und Rechte | `…/departments`, `…/departments/{department}`, `…/departments/{department}/permissions`, `…/department-permissions`, `…/permissions` | `departments` | `departments`, `department_permissions`, `membership_departments` |
 | Mitglieder | `…/members`, `…/members/{id}`, `…/members/import` | `members` | `members` |
@@ -150,7 +150,8 @@ Nach einer Änderung verwirft die Seite die betroffenen Einträge im Cache, die 
 | Postfach des Vereins | `…/mailbox`, `…/mailbox/test`, `…/mailbox/microsoft/login`, `…/mailbox/microsoft` | `mail` | `tenant_mailboxes` |
 | Umfragen | `…/surveys`, `…/surveys/{id}`, `…/surveys/{id}/invitation`, `…/surveys/{id}/start`, `…/surveys/{id}/mails/repeat`, `…/surveys/{id}/viewers`, `…/surveys/{id}/viewer-candidates`, `…/surveys/{id}/distribution`, `…/surveys/{id}/reminders`, `…/surveys/{id}/automatic-reminders`, `…/surveys/{id}/results`, `…/surveys/{id}/answers/{answerId}/member` | `appfunctions/surveys`, `users`, `members`, `mail` | `surveys.*`, `mail_messages`, `memberships`, `users`, `members` |
 | Prozesse | `/api/my-process-steps`, `…/processes`, `…/process-runs`, `…/process-runs/{id}`, `…/process-runs/{id}/responsible`, `…/process-runs/{id}/state`, `…/process-runs/{id}/steps/{stepId}/actions` | `processes`, `users` | `processes.*`, `memberships`, `users` |
-| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/areas`, `…/areas/{id}/offices` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Aufgaben | `…/tasks`, `…/tasks/{id}`, `…/tasks/{id}/status`, `…/tasks/{id}/steps`, `…/tasks/{id}/steps/{stepId}`, `…/tasks/{id}/step-order`, `…/tasks/{id}/comments`, `…/task-assignees`, `…/task-offices`, `…/task-labels`, `…/task-labels/{id}`, `…/task-labels/{id}/merge`, `…/task-columns`, `…/task-columns/{status}`, `…/areas` | `appfunctions/tasks`, `areas`, `users` | `tasks.*`, `areas`, `offices`, `user_areas`, `memberships`, `users` |
+| Privater Raum, Seite „Privat“ | `/api/private-space`, dazu die Endpunkte von Aufgaben | `privatespace`, `appfunctions/tasks` | `tenants`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `areas`, `tenant_app_functions`, `tasks.*` |
 | Umfrage beantworten (ohne Anmeldung) | `/api/public/tenants/{tenantId}/survey`, `…/survey/response` | `appfunctions/surveys`, `tenantfunctions` | `surveys.*`, `tenant_app_functions`, `tenants` |
 | Protokoll | `…/audit` | `audit` | `audit_log`, `users`, `members` |
 | Betrieb: Vereine | `/api/platform/tenants`, `/api/platform/password-reset` | `tenants`, `users` | `tenants`, `memberships`, `users`, `sessions` |
@@ -211,6 +212,10 @@ Jeder Verein und jeder Bezirk ist ein Mandant ([ADR-0013](adr/0013-mandantenfaeh
 - **Neue Tabelle mit Mandantendaten:** `tenant_id uuid NOT NULL`, `UNIQUE (tenant_id, id)`, falls andere darauf verweisen, Row-Level Security mit `USING (tenant_id = current_tenant())`. Fehlt sie, schlägt `TestEveryTenantTableHasRowLevelSecurity` fehl. Eine Migration, die Daten ändert, läuft als Eigentümer und sieht alle Mandanten.
 - **Gesperrter Mandant** (`tenants.active = false`): Niemand kann ihn öffnen, auch seine Admins nicht. Die Daten bleiben erhalten.
 - Eine Transaktion sieht nur einen Mandanten. Was mehrere umfasst (`/api/overview`, `/api/my-tasks`), fragt je Mitgliedschaft einzeln ab.
+- **Privater Raum** ([ADR-0020](adr/0020-privater-raum.md)): ein Mandant der Art `private` mit dem Konto in `owner_id` als einzigem Mitglied. Er steht in `access.Account.Private`, nie in `Memberships`: Wer ihn vergisst, zeigt Privates nicht an, statt es preiszugeben. `access.MustPrincipal` lehnt ihn auch für den Eigentümer ab; hinein kommt nur, wer `access.MustPrincipalWithPrivate` aufruft, zurzeit allein `appfunctions/tasks`. `access.Principal.Private` sagt dem Service, wo er ist.
+- `privatespace.Ensure` legt ihn in einer Transaktion an: Mandant, Ressort `private` mit allen Rechten der App-Funktionen, die `app.go` nennt, Mitgliedschaft ohne Admin, ein Bereich, eingeschaltete App-Funktionen und ein Eintrag im Protokoll dieses Mandanten. Gleichzeitige Aufrufe ergeben denselben Raum. Das Betriebsprotokoll erfährt nichts davon.
+- **Keine Spur in fremden Nummern:** Lücken zwischen fortlaufenden Nummern verrieten sonst, wie viel in privaten Räumen geschieht. Protokolleinträge privater Räume zählen deshalb in einer eigenen Folge abwärts ab -1, und ihr Bereich trägt die Kontonummer des Eigentümers mit Minus. Was dort sonst entsteht, hat eine UUID. `TestPrivateActivityLeavesNoGapsInIDs` vergleicht alle Folgen der Datenbank vor und nach privater Nutzung; was im privaten Raum neu möglich wird, dort ergänzen. Das Protokoll eines privaten Raums ist über die API nicht lesbar; wer das ändert, muss anders sortieren, denn die neuesten Einträge haben dort die kleinste Nummer.
+- **Neue Abfrage auf `tenants` oder `memberships`:** entscheiden, ob private Räume dazugehören; fast immer nicht (`kind <> 'private'`). `ListTenants`, `GetTenant` und `LockTenant` kennen sie nicht, Hintergrundaufträge und Betreiber sehen sie dadurch nie. `private_space_test.go` prüft jede Operation der API mit der Kennung eines privaten Raums.
 - **Plattformdaten** ohne Mandant: `tenants`, `users`, `user_pictures`, `memberships`, `departments`, `membership_departments`, `department_permissions`, `tenant_app_functions`, `sessions`, `login_failures`. `departments`, `membership_departments` und `department_permissions` nennen zwar einen Mandanten, haben aber wie `memberships` keine Row-Level Security: Die Anmeldung liest Ressorts und Rechte aller Vereine eines Kontos, bevor ein Mandant gesetzt ist. Jede Abfrage filtert trotzdem nach `tenant_id`, und ein zusammengesetzter Fremdschlüssel verhindert Rechte für Ressorts eines anderen Mandanten. Gelesen und geschrieben werden `memberships.admin` und `membership_departments`. Gespeicherte Ressorts und Rechte fasst der Start nicht an. Protokolleinträge ohne `tenant_id` sind Plattformereignisse, etwa ein angelegter Mandant, eine für einen Mandanten eingeschaltete App-Funktion oder eine Änderung am eigenen Profil (Name, Bild, Passwort). Nur Betreiber sehen sie.
 
 ## Backend (`backend/`)
@@ -236,6 +241,7 @@ backend/
     auth/                   Passwörter, Sessions, Login, Ersteinrichtung, Middleware
     users/                  Kontoverwaltung (Admins)
     tenants/                Mandanten anlegen und sperren (Betreiber)
+    privatespace/           privater Raum eines Kontos
     areas/                  Bereiche und Ämter
     members/                Mitglieder und ihre Zielgruppen
     channels/               Kanäle, über die ein Verein Menschen erreicht
@@ -265,6 +271,7 @@ flowchart TB
 
     subgraph domain["Fachpakete: Handler + Service"]
         tenants["tenants<br/>Mandanten"]
+        privatespace["privatespace<br/>Privater Raum"]
         users["users<br/>Konten"]
         auth["auth<br/>Anmeldung · Sessions"]
         areas["areas<br/>Bereiche · Ämter"]
@@ -307,8 +314,8 @@ flowchart TB
     processes --> users & tenantfunctions
     surveys --> members & users & tenantfunctions & mail
     tasks --> areas & users & tenantfunctions
-    tenants & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> core
-    tenants & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> database
+    tenants & privatespace & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> core
+    tenants & privatespace & users & auth & areas & members & channels & tenantfunctions & tenantsetup & surveys & tasks & processes --> database
     core --> store
     store --> pg
     system -->|"Ping"| pg
@@ -317,7 +324,7 @@ flowchart TB
     classDef gold fill:#cbab6c,stroke:#14203a,color:#14203a
     classDef light fill:#ffffff,stroke:#14203a,color:#14203a
     class cmd,app,http light
-    class tenants,users,auth,areas,members,channels,tenantfunctions,tenantsetup,surveys,tasks,processes,system navy
+    class tenants,privatespace,users,auth,areas,members,channels,tenantfunctions,tenantsetup,surveys,tasks,processes,system navy
     class audit,access gold
     class database,store,pg navy
 ```
@@ -332,7 +339,7 @@ flowchart TB
 
 **Gleichzeitige Änderungen:** Wer ein Objekt ändert oder löscht, sperrt zuerst dessen Zeile (`LockArea`, `LockOffice`, …) und liest danach den bisherigen Stand. Nur so stimmt `before` im Protokoll, und nur so entsteht bei zwei gleichzeitigen Löschungen ein einziger Eintrag. Konten werden immer vor Ämtern gesperrt, sonst drohen Deadlocks. Eine Eingabe, die nichts ändert, wird nicht protokolliert.
 
-**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen, Aufgaben und Durchgänge von Prozessen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`).
+**Überholte Eingaben:** Mandanten, Mitgliedschaften, Bereiche, Ämter, Mitglieder, Umfragen, Aufgaben, Labels, Spalten des Aufgaben-Boards und Durchgänge von Prozessen tragen eine `version`, die jede Änderung erhöht, auch eine indirekte wie das Freiwerden eines Amts. Wer ändert, schickt die Version mit, die er gelesen hat; `apperr.CheckVersion` lehnt eine überholte mit `outdated` ab. Eine Eingabe, die dem gespeicherten Stand schon entspricht, ist kein Konflikt. Löschen prüft die Version nicht. Auch `users` trägt eine `version`; sie zählt nur Änderungen am Namen und schützt das Ändern des eigenen Namens. Dabei erhöht sich auch die Version aller Mitgliedschaften, weil Admins den Namen dort bearbeiten. Das Profilbild hat keine Version: Nur die Person selbst ändert es, und es wird immer als Ganzes ersetzt. Im Frontend behält der Dialog die Eingaben, zeigt den jetzt gespeicherten Stand und bietet „Trotzdem speichern“ an (`useEditBase`, `LatestState`). Im [Fenster einer Aufgabe](#aufgaben) speichert jedes Feld für sich und fragt nur, wenn jemand anderes dasselbe Feld geändert hat.
 
 **Ersteinrichtung eines Vereins:** Ob ein Schritt erledigt ist, ergibt sich aus den Daten: ein aktiver Bereich, ein besetztes Amt, ein aktives Mitglied, ein genutzter Kanal, ein Standardressort, dessen Rechte vom Standard abweichen. Wem der Standard passt, bestätigt ihn im letzten Schritt mit „Standard übernehmen“; das steht als `permissions` bei den übersprungenen Schritten und zählt dort als erledigt. Gespeichert wird nur, was sich daraus nicht ablesen lässt: übersprungene Schritte und der Abschluss. Beides liegt in `tenants` und kommt mit `/api/auth/me` (`Tenant.setup`, nur für Admins), weil Navigation und Routen es vor der ersten Seite brauchen. Die eigene `setup_version` verhindert, dass die Einrichtung offene Eingaben der Betreiber überholt. Ein leerer Verein öffnet beim ersten Aufruf der Übersicht die Ersteinrichtung, je Konto und Browser nur einmal (`localStorage`). Leer heißt: keine Bereiche, keine Mitglieder und nur ein Konto. Vereine, die bei Einführung schon Bereiche, Mitglieder, Umfragen oder mehrere Konten hatten, gelten als eingerichtet.
 
@@ -429,7 +436,7 @@ Diese Regeln prüft `make check`:
 Was jemand darf, hängt an den Ressorts ([ADR-0019](adr/0019-rechte-je-ressort.md), [berechtigungen.md](berechtigungen.md)).
 
 - **Katalog im Code:** Jedes Fachpaket nennt in `permissions.go` seine Rechte als `access.Permission` (Schlüssel, Name, Beschreibung, Gruppe, App-Funktion, Standardressorts, ob „Verwaltung“ und neue eigene Ressorts es bekommen). `app.Catalog()` fügt sie zusammen; doppelte Schlüssel lehnt der Start ab.
-- **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts; `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
+- **Gespeichert je Verein:** `department_permissions` hält, welches Ressort welches Recht hat. Ein neuer Verein bekommt eine Kopie des Standards (`departments.CreateStandard`), danach gilt nur noch die Tabelle. Ein neues Recht vergibt eine von Hand geschriebene Migration an die Standardressorts und, wenn es zu „Aufgaben“ gehört, an das Ressort `private` der vorhandenen privaten Räume (`TestMigrationsKeepPrivateSpacesComplete`); `TestMigrationGivesEveryTenantTheStandard` prüft, dass ein frisch migrierter Verein genau den Standard aus dem Katalog hat.
 - **Eingestellt von Admins:** `departments.Service.SetPermissions` ersetzt die Rechte eines Ressorts, prüft und erhöht dessen `version` und protokolliert Vorher und Nachher. `…/permissions` liefert den Katalog, damit die Oberfläche Namen, Erklärungen, Standard und Vorschläge nicht selbst kennen muss. Rechte ausgeschalteter App-Funktionen lässt `access.Catalog.For` weg; gespeicherte bleiben unberührt.
 - **Geladen mit der Mitgliedschaft:** `access.Principal.Grants` trägt je aktivem Ressort die Rechte. `/api/auth/me` liefert sie als `Tenant.grants`, das Frontend fragt sie mit `can` und `canIn` aus `shared/permissions.ts` ab.
 - **Geprüft im Service:** `access.Require(p, rechte...)` verlangt eines der genannten Rechte, `access.RequireIn(p, ressort, recht)` das Recht in genau diesem Ressort, `access.RequireArea(ctx, q, p, bereich, recht)` den zugeordneten aktiven Bereich oder das Recht, das alle Bereiche öffnet. `access.RequireAdmin` bleibt für Konten, Ressorts und die Ersteinrichtung des Vereins. Die Fehlermeldung nennt das fehlende Recht beim Namen.
@@ -494,11 +501,25 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 ### Aufgaben
 
 - Teilschritte gehören zur Aufgabe und teilen deren `version`: Abhaken, Umbenennen und Umsortieren erhöhen sie. Kommentare lassen sich nur ergänzen und erhöhen sie nicht, damit sie niemandem beim Bearbeiten dazwischenkommen.
-- Der erste erledigte Teilschritt setzt eine offene Aufgabe auf „In Arbeit“. „Wartet auf Zulieferung“ verlangt, auf wen gewartet wird; beim Verlassen des Status entfällt die Angabe.
+- Eine Aufgabe entsteht als „Offen“, „In Arbeit“ oder „Idee“ (noch nicht eingeplant).
+- Der erste erledigte Teilschritt setzt eine offene Aufgabe auf „In Arbeit“. „Wartet auf“ verlangt, auf wen gewartet wird; beim Verlassen des Status entfällt die Angabe.
 - Aufgaben werden nicht gelöscht, sondern erledigt oder verworfen, und lassen sich wieder öffnen.
-- Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich: zugeordnet oder mit `tasks.manage`. Verliert jemand ihn später, bleibt die Person eingetragen und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
-- Ein Amt, auf das eine Aufgabe verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
-- `/api/my-tasks` liefert die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist oder die es vertritt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `dueFrom` und `dueTo` grenzen auf Fristen ein, dann entfallen Aufgaben ohne Frist.
+- Wer zuständig ist, ermittelt allein `inCharge` (`appfunctions/tasks/incharge.go`) beim Lesen. Eine eingetragene Person zählt vor dem Amt, weil ältere Aufgaben beides tragen. Sonst sind es Inhaber und Vertretung des Amts (eine an der Aufgabe eingetragene Vertretung zählt nur, wenn das Amt keine hat), und die Aufgabe wandert bei einem Amtswechsel mit, ohne dass sich ihre `version` ändert. Die API kennzeichnet das mit `officeInCharge`; erledigte und verworfene Aufgaben nennen dann nur das Amt, damit Vergangenes nicht dem Nachfolger zugeschrieben wird. Eine an ihnen eingetragene Vertretung bleibt beim Speichern erhalten. Dialog und Fenster wählen entweder ein Amt oder eine Person und schicken die so ermittelten Zuständigen nicht als eingetragene zurück; trägt eine ältere Aufgabe beides, bleibt das beim Speichern erhalten, bis jemand die Auswahl ändert.
+- Verantwortliche und Vertretung brauchen beim Eintragen Zugang zum Bereich und das Recht zu lesen: zugeordnet mit `tasks.read`, oder `tasks.manage`. Verliert jemand das später oder fehlt es Inhaber oder Vertretung eines Amts, bleibt die Person genannt und ist als „kein Zugang mehr“ gekennzeichnet; die Aufgabe bleibt bearbeitbar.
+- Ein Teilschritt kann ein Amt oder eine Person und eine Frist haben (`assignment`; fehlt es in einer Anfrage, bleibt alles, wie es ist). Für die Zuständigen gilt `inCharge` wie bei der Aufgabe. Hat weder Inhaber noch Vertretung Zugang oder ist niemand eingetragen, fällt der Schritt an die Zuständigen der Aufgabe; die API nennt trotzdem, was eingetragen ist. Erledigte und verworfene Aufgaben nennen auch beim Schritt nur das Amt. `canCheck` sagt, ob das Konto den Haken setzen oder entfernen darf.
+- Beim Wechsel des Bereichs darf kein offener Teilschritt an einem Amt eines anderen Bereichs hängen, sonst wird der Wechsel abgelehnt. Bei Personen ohne Zugang zum neuen Bereich fällt der Schritt an die Zuständigen der Aufgabe.
+- Ein Amt, auf das eine Aufgabe oder ein Teilschritt verweist, lässt sich nicht löschen (409). Das Stilllegen aus [ADR-0016](adr/0016-lebenszyklus-und-loeschung.md) ist noch nicht umgesetzt.
+- Labels gehören dem Verein, Namen sind ohne Rücksicht auf Groß- und Kleinschreibung eindeutig. `labelIds` beim Anlegen und Ändern einer Aufgabe ersetzt alle Labels; fehlt es, bleiben sie. Zusammenführen und Löschen erhöhen die `version` jeder betroffenen Aufgabe und protokollieren nur deren Anzahl. Damit sich das nicht mit dem Speichern einer Aufgabe verklemmt, sperren alle zuerst die Labels und dann die Aufgaben. In der Oberfläche steht der Labelfilter als `label` in der Adresse (eine Kennung oder eine Liste, alle müssen zutreffen); unbekannte Kennungen werden übergangen.
+- Die Reihenfolge der Karten steht in `tasks.tasks.position` und gilt für alle. `…/tasks?order=position` sortiert danach, sonst (`due`) nach Frist; die Zahl selbst verlässt den Server nicht. Neue Aufgaben kommen ans Ende (Vorgabewert der Spalte: die Uhrzeit, darum auch mit der vorherigen Version). `place` an `…/status` legt die Karte oben ab oder direkt unter `after`; ist `after` keine lesbare Karte der Zielspalte, ans Ende. Ohne `place` kommt eine Karte mit neuem Status nach oben. Zwischen zwei Karten liegt das exakte Mittel (`numeric`), neu nummeriert wird nie; eine Sperre je Verein verhindert, dass zwei Karten in dieselbe Lücke geraten. Bleiben Status und „Wartet auf“ gleich, wird nur umsortiert: ohne Prüfen und Erhöhen der `version`, mit dem Protokolleintrag `task.reordered`.
+- Spalten lassen sich je Verein umbenennen und in ihrer Reihenfolge verschieben (`tasks.columns`, eine Zeile erst ab der ersten Änderung; ohne Name oder Stelle gilt der Standard). Die Reihenfolge ändert nichts an der Bedeutung des Status. `…/task-columns` liefert immer alle fünf; `version` 0 steht für nie geändert. Neu geordnet wird mit allen fünf und ihren `version`, unter derselben Sperre wie das Umbenennen.
+- `/api/my-tasks` liefert je Aufgabe einen Eintrag für die offenen Aufgaben, für die das angemeldete Konto verantwortlich ist, die es vertritt oder in denen es offene Teilschritte hat, selbst oder über ein Amt, aus allen eigenen Vereinen mit eingeschalteter App-Funktion, in denen es Aufgaben lesen darf, ohne deaktivierte Bereiche. `role` ist die stärkste zutreffende Rolle (`responsible`, `deputy`, `step`). `ownSteps` enthält die offenen Schritte, für die das Konto selbst zuständig ist, und für Verantwortliche und Vertretung auch Schritte mit Frist, für die sonst niemand zuständig ist. `nextDue` ist die früheste Frist aus `ownSteps` und, außer bei `step`, der Aufgabe; für einen Schritt ohne eigene Frist zählt dabei die der Aufgabe; danach und nach Priorität ist sortiert. `dueFrom` und `dueTo` grenzen auf `nextDue` ein, dann entfallen Einträge ohne. `closedSince` nimmt, auch bei `…/tasks`, die seit diesem Tag (deutsche Zeit) erledigten und verworfenen dazu, ohne Schritte. Die Einzelfelder neben `task` bleiben für Browserfenster, die beim Deployment noch offen sind.
+- Board, Karte und Dialoge der Aufgaben kennen den Verein nicht aus der Adresse, sondern aus `TaskSpace` (`appfunctions/tasks/space.ts`), den `app/TenantOutlet.tsx` für alle Seiten eines Vereins bereitstellt, unter `/privat` dagegen `PrivatePage.tsx`. Das Fenster einer Aufgabe bringt den `TaskSpace` seiner Karte selbst mit, unabhängig von der Seite dahinter. Der private Raum entsteht dort erst, wenn `ensure()` vor der ersten Aufgabe, dem ersten Label oder der ersten geänderten Spalte aufgerufen wird. Namen und Reihenfolge der Spalten kommen in der Oberfläche nur aus `useColumns()` (`appfunctions/tasks/useColumns.ts`); ohne `TaskSpace`, also auf „Meine Vereinsaufgaben“ und der Startseite, sind es die Standardwerte, im Fenster einer Aufgabe immer die ihres Vereins. `useMoveTask` bekommt den Verein je Aufgabe übergeben und kann deshalb Aufgaben verschiedener Vereine verschieben.
+- Eine Aufgabe öffnet sich als Fenster (`TaskWindow.tsx`) über der aktuellen Seite. Welche, steht als `karte={tenantId}.{taskId}` in der Adresse jeder angemeldeten Seite; das Fenster hängt nur in `app/AppShell.tsx`. Links darauf baut `cardLink`, sie ergänzen die Adresse der aktuellen Seite. Ein Wert mit falschem Aufbau oder aus einem fremden Verein wird übergangen.
+- Im Fenster speichert jedes Feld für sich (`changes.ts`). Alle Änderungen einer Aufgabe laufen nacheinander (`scope` der Mutation). Jede geht vom neuesten bekannten Stand aus und ersetzt darin nur ihr Feld. Antwortet der Server mit `outdated`, lädt das Fenster den neuen Stand: Ist das Feld dort noch wie zu Beginn der Eingabe, sendet es noch einmal, sonst zeigt es beide Stände und fragt. Bereich, Zuständige und Vertretung sind eine gemeinsame Eingabe, weil sie voneinander abhängen. Was nicht gespeichert ist, tragen die Felder als `data-unsaved`; daran erkennt das Schließen, wonach es fragen muss. Status und Teilschritte tragen es, solange eine Änderung unterwegs oder gescheitert ist.
+- Teilschritte speichern nach derselben Regel (`steps.ts`): Eine Anfrage entsteht erst, wenn sie an der Reihe ist, aus dem neuesten Stand und den berührten Angaben. Verglichen werden nur Titel, Zuständige oder Frist dieses einen Teilschritts. Ein Häkchen und ein neuer Titel von zwei Personen bleiben so beide erhalten. Hinzufügen vergleicht nichts, Sortieren die Teilschritte und ihre Reihenfolge, Entfernen den Teilschritt. Zum Entfernen kennt die API keine `version`, deshalb lädt das Fenster den Stand direkt davor.
+- „Nur meine“ auf Board und Liste zeigt die Aufgaben, die auch `/api/my-tasks` nennt, abgeglichen über die Kennung. Wer zuständig ist, entscheidet damit auch hier nur das Backend; Aufgaben in deaktivierten Bereichen fehlen.
+- Mit `includePrivate` nimmt `/api/my-tasks` die Aufgaben aus dem [privaten Raum](#mandanten) dazu und kennzeichnet sie mit `private`. Ohne die Angabe fehlen sie, auch für Browserfenster, die beim Deployment noch offen sind.
+- Im privaten Raum setzt der Service den einzigen Bereich und die eigene Person als verantwortlich ein und übergeht, was die Anfrage dazu und zu Amt, Vertretung und Zuständigen von Teilschritten sagt. `areaId` darf deshalb fehlen; im Verein ist das ein Fehler (400).
 - Ob eine Aufgabe überfällig ist, berechnet das Frontend mit dem Kalendertag in `Europe/Berlin` (`shared/calendarDay.ts`).
 - Das Protokoll nennt weder Titel noch Texte, weil darin Namen stehen können.
 
@@ -516,16 +537,23 @@ Fragen und Abschnitte einer Umfrage sind eine geordnete Liste, gespeichert als e
 - Prüft ein Schritt einen anderen, muss ihn eine andere Person erledigen als den geprüften. Deshalb kann er nicht entfallen, und nicht beide Schritte dürfen der verantwortlichen Person gehören; `Definition.Validate` prüft das.
 - Fristen offener Schritte ergeben sich aus dem Stichtag und `due_days`. Sie werden neu berechnet, wenn sich der Stichtag ändert oder ein Schritt wieder geöffnet wird. Abgeschlossene Schritte behalten ihre Frist.
 - `/api/my-process-steps` liefert die Schritte, die das angemeldete Konto jetzt erledigen kann, aus allen eigenen Vereinen mit eingeschalteter App-Funktion. Es fehlen Schritte, die auf andere warten, die jemand anderes übernommen hat oder die eigene Arbeit prüfen würden. Ein nicht übernommener Schritt steht bei allen im Ressort.
-- Startseite, Übersicht und „Meine Aufgaben“ zeigen diese Schritte zusammen mit den Aufgaben, nach Frist sortiert. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`), weil die App-Funktion „Aufgaben“ keine Prozesse kennen darf. Ohne die App-Funktion „Aufgaben“ gibt es die Seite „Meine Aufgaben“ nicht; die Schritte stehen dann auf Startseite und Übersicht.
+- Startseite, Übersicht und „Meine Vereinsaufgaben“ zeigen diese Schritte zusammen mit den Aufgaben. Zusammengeführt wird in `app/` (`HomePage.tsx`, `useOwnWork.tsx`, `MyWorkPage.tsx`), weil die App-Funktion „Aufgaben“ keine Prozesse kennen darf. Das Board eines Vereins zeigt nur Aufgaben.
 - Übernimmt jemand die Verantwortung für einen Durchgang, werden übernommene Schritte der verantwortlichen Person wieder frei.
 - Abschluss (alle Schritte abgeschlossen) und Abbruch (offene Schritte entfallen) sind endgültig.
 - Schritte teilen die `version` des Durchgangs. Jede Änderung läuft durch `Service.locked`: Zeile sperren, prüfen, ändern, Version erhöhen, ein Protokolleintrag.
 - Das Protokoll nennt nur den Schlüssel des Schritts, nicht den Titel des Durchgangs, weil darin Namen stehen können. Aus demselben Grund stehen dort weder Angaben noch Ergebnisse; bei geänderten Angaben heißt es nur `inputs`.
 
+### Meine Vereinsaufgaben und Übersicht
+
+- `app/MyWorkPage.tsx` zeigt dasselbe Board über alle eigenen Vereine aus `/api/my-tasks` (ohne `includePrivate`, mit `closedSince` für die letzten 30 Tage) und `/api/my-process-steps`. Wer nur Teilschritte einer Aufgabe hat (`role` `step`), sieht sie in „Offen“, unabhängig vom Status der Aufgabe. Diese Karten und Prozessschritte lassen sich nicht ziehen. Sortiert und gefiltert wird hier und auf der Übersicht nach `nextDue`; stammt das Datum aus einem Teilschritt, sagen Karte und Zeile das. Vertretungen sind als „Vertretung“ gekennzeichnet. Bei nur einem Verein fehlt sein Name auf den Karten. Vertretung und Schrittzuständige haken ihre Schritte auf der Karte ab (`app/useStepTicks.tsx`).
+- Der Labelfilter bietet die Labels der angezeigten Aufgaben an und nennt den Verein dazu; mit ihm fehlen Prozessschritte. Unbekannte Vereine und Labels in der Adresse werden übergangen. „Aufgabe“ fragt nach dem Verein, wenn man in mehreren anlegen darf und dort einen aktiven Bereich hat.
+- Die Übersicht eines Vereins listet die eigenen Aufgaben, Teilschritte und Prozessschritte dieses Vereins und führt zu `/meine-aufgaben?verein={id}`. Unter „Braucht deine Aufmerksamkeit“ nennt sie die Anzahl der Aufgaben in Offen, In Arbeit und Wartet auf, für die niemand mit Zugang zuständig ist, und führt zu `…/aufgaben?person=niemand`.
+
 ### Startseite
 
-- `app/HomePage.tsx` setzt die Seite aus Kern und App-Funktionen zusammen. Hat kein eigener Verein die App-Funktion „Aufgaben“ oder „Prozesse“, entfällt „Deine Aufgaben“; ohne Aufgaben, Prozesse und Umfragen entfällt auch der Kalender.
-- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben und Schritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` und `/api/my-process-steps` und je Verein mit der App-Funktion „Umfragen“ einmal `…/surveys` ab.
+- `app/HomePage.tsx` setzt die Seite aus Kern und App-Funktionen zusammen. „Jetzt dran“ und Kalender stehen immer da, auch wenn kein eigener Verein die App-Funktion „Aufgaben“ eingeschaltet hat, weil beide auch private Aufgaben zeigen.
+- „Jetzt dran“ (`app/NextUpPanel.tsx`) führt eigene Aufgaben, Teilschritte und Prozessschritte zusammen, sortiert nach nächster Frist, dann Priorität (Prozessschritte zählen als normal), ohne Frist zuletzt. Ideen fehlen. Aufgaben in „Wartet auf“ stehen darunter unter „Wartet auf andere“ und rücken ab der Frist mit „nachhaken bei …“ nach oben. Vertretung und Schrittzuständige haken ihre Schritte direkt ab. Private Einträge tragen ein Schloss.
+- Der Kalender hat keine eigenen Daten. Er zeigt die Fristen der offenen eigenen Aufgaben, Teilschritte und Prozessschritte und die Fristen der Umfragen, die die Person ohnehin sehen darf. Dafür fragt die Seite je einmal `/api/my-tasks` (mit `includePrivate`) und `/api/my-process-steps` und je Verein mit der App-Funktion „Umfragen“ einmal `…/surveys` ab.
 - `shared/MonthCalendar.tsx` bekommt fertige Einträge (`CalendarEntry`). Jede Quelle übersetzt ihre Daten selbst (`appfunctions/<funktion>/calendar.ts`, `processes/todos.ts`); weitere Quellen kommen in `app/HomePage.tsx` dazu.
 
 ## Datenmodell
@@ -560,6 +588,8 @@ erDiagram
     memberships |o--o{ tasks : "verantwortet, vertritt, legt an"
     tasks ||--o{ steps : "hat"
     tasks ||--o{ comments : "hat"
+    tasks ||--o{ task_labels : "trägt"
+    labels ||--o{ task_labels : "steht an"
     memberships ||--o{ runs : "verantwortet"
     runs ||--o{ run_steps : "hat"
     memberships |o--o{ run_steps : "übernimmt, schließt ab"
@@ -604,8 +634,9 @@ erDiagram
     }
     tenants {
         uuid id PK
-        text name UK "ohne Groß/Klein"
-        text kind "club | district"
+        text name UK "ohne Groß/Klein, private ausgenommen"
+        text kind "club | district | private"
+        bigint owner_id UK, FK "nur bei private"
         boolean active
         bigint version
         text[] setup_skipped_steps "areas | people | members"
@@ -767,6 +798,7 @@ erDiagram
         text waiting_what "nur bei waiting, optional"
         bigint created_by FK
         timestamptz closed_at "nur bei done und discarded"
+        numeric position "Reihenfolge der Karte in ihrer Spalte"
         bigint version
         timestamptz created_at
     }
@@ -776,8 +808,30 @@ erDiagram
         uuid task_id FK
         integer position "eindeutig je Aufgabe"
         text title
+        bigint office_id FK "leer: ohne Amt; nie zusammen mit responsible_id"
+        bigint responsible_id FK "leer: ohne eigene Person"
+        date due_date "leer: ohne eigene Frist"
         timestamptz done_at "leer: offen"
         bigint done_by FK "leer: offen"
+    }
+    labels {
+        uuid id PK
+        uuid tenant_id FK
+        text name "eindeutig je Verein, ohne Groß und Klein"
+        bigint version
+        timestamptz created_at
+    }
+    columns {
+        uuid tenant_id PK, FK
+        text status PK "idea | open | in_progress | waiting | done"
+        text name "leer: Standardname"
+        integer position "leer: Standardreihenfolge"
+        bigint version
+    }
+    task_labels {
+        uuid tenant_id FK
+        uuid task_id PK, FK
+        uuid label_id PK, FK
     }
     comments {
         uuid id PK
@@ -867,7 +921,7 @@ erDiagram
 
 | Tabelle | Bedeutung |
 | --- | --- |
-| `tenants` | Verein oder Bezirk |
+| `tenants` | Verein, Bezirk oder privater Raum eines Kontos (`kind = 'private'`, genau dann mit `owner_id`) |
 | `users` | Konto einer Person, unabhängig vom Verein. Wird nie gelöscht. `operator` erlaubt das Verwalten von Mandanten, gibt aber keinen Zugriff auf deren Daten |
 | `memberships` | Zugang eines Kontos zu einem Mandanten, mit dem Schalter `admin`. Wird deaktiviert statt gelöscht |
 | `departments` | Ressorts eines Mandanten: die zehn Standardressorts, die Prozesse nennen, und eigene. Eigene werden deaktiviert statt gelöscht; ein inaktives Ressort bleibt zugeordnet, zählt aber nicht |
@@ -888,12 +942,15 @@ erDiagram
 | `surveys.options`, `surveys.answer_options`, `surveys.response_options` | Unbenutzt wie `surveys.surveys.multiple_choice`, entfallen mit einer späteren Migration |
 | `surveys.reminders` | Verschickte Erinnerungen, höchstens zwei je Umfrage. Bei automatischen steht in `sent_by` die verantwortliche Person, die sie beim Start bestätigt hat |
 | `tasks.tasks` | Aufgabe in einem Bereich. Wird erledigt oder verworfen statt gelöscht |
-| `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge. Werden gelöscht |
+| `tasks.steps` | Teilschritte einer Aufgabe in ihrer Reihenfolge, auf Wunsch mit eigenem Amt oder eigener Person und Frist. Werden gelöscht |
 | `tasks.comments` | Kommentare zu einer Aufgabe, nur anhängend |
+| `tasks.labels` | Labels eines Vereins für Aufgaben. Werden gelöscht |
+| `tasks.task_labels` | Welche Aufgabe welche Labels trägt |
+| `tasks.columns` | Eigene Namen und Reihenfolge eines Vereins für die Spalten des Boards |
 | `processes.runs` | Durchgang eines Prozesses. Wird abgeschlossen oder abgebrochen statt gelöscht |
 | `processes.steps` | Schritte eines Durchgangs, beim Start aus dem Code kopiert (im Diagramm `run_steps`) |
 | `user_areas` | Welche Bereiche einem Konto zugeordnet sind. Dort gelten `tasks.read` und `tasks.create`, und dort sind Ämter ohne `areas.manage` sichtbar |
-| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
+| `offices` | Amt in einem Bereich mit optionaler Inhaberin oder Inhaber und Vertretung. Wird gelöscht, solange keine Aufgabe und kein Teilschritt darauf verweist; beim Deaktivieren einer Mitgliedschaft wird die Besetzung frei |
 | `audit_log` | Protokoll, per Trigger nur anhängend ([ADR-0012](adr/0012-protokoll.md)). `entity_ref` ist kein Fremdschlüssel, damit Einträge das Löschen überdauern |
 | `login_failures` | Fehlversuche für die Anmeldesperre, auch zu unbekannten Namen |
 | `schema_migrations` | Stand der Migrationen, verwaltet von golang-migrate |
@@ -908,7 +965,7 @@ frontend/src/
   app/
     router.tsx              Routen, Auth-Gating in beforeLoad
     queryClient.ts          Query-Client, zentrale Behandlung von 401, Passwort- und Kontowechsel
-    AppShell.tsx            Kopfleiste, Seitenleiste, Benutzermenü; unter /betrieb mit der eigenen Navigation des Admin-Bereichs
+    AppShell.tsx            Kopfleiste, Seitenleiste, Benutzermenü, Fenster der geöffneten Aufgabe; unter /betrieb mit der eigenen Navigation des Admin-Bereichs
     Navigation.tsx          Navigation im Verein: Abschnitte „Verein“ und „Verwaltung“; die Seiten stehen in tenantPages.tsx
     AdminNavigation.tsx     Navigation im Admin-Bereich (/betrieb)
     DashboardPage.tsx       Übersicht eines Vereins; liegt hier, weil sie Kern und App-Funktionen zusammensetzt
@@ -927,15 +984,19 @@ frontend/src/
 | `/einrichtung` | Ersteinrichtung der App | nur solange kein Konto existiert, ggf. mit Einrichtungscode |
 | `/anmelden` | Anmeldung | ohne Anmeldung |
 | `/` | Start: eigene Ämter und Vereine mit Bereichen | angemeldet |
+| `/meine-aufgaben` | Meine Vereinsaufgaben: eigene Arbeit aller Vereine als Board; Filter `verein`, `label`, `frist`, `spalte` in der Adresse | angemeldet, wenn ein Verein Aufgaben oder Prozesse zeigt (Anlegen: `tasks.create` oder `tasks.manage`) |
 | `/vereine/{id}/uebersicht` | Übersicht: Kennzahlen, eigene Aufgaben, offene Punkte, laufende Umfragen, letzte Änderungen; zeigt nur, was die Person auch auf den einzelnen Seiten sehen darf | Mitglied |
 | `/vereine/{id}/einrichtung` | Ersteinrichtung des Vereins in sechs Schritten; `?schritt=` wählt den Schritt. In der Navigation, bis sie abgeschlossen ist, danach über die Übersicht erreichbar | Admin des Vereins |
 | `/vereine/{id}/bereiche` | Bereiche & Ämter | Mitglied (Bearbeiten: `areas.manage`) |
 | `/profil` | Mein Profil: Bild, Name, E-Mail-Adresse (nur lesen), eigene Vereine mit Ressorts und Ämtern, bei Admins mit Hinweis, Passwort | angemeldet |
 | `/passwort` | Passwort ändern, Pflicht bei vorläufigem Passwort; sonst unter „Mein Profil“ | angemeldet |
 | `/vereine/{id}/mitglieder` | Mitglieder | `members.read` oder `members.manage` (Bearbeiten: `members.manage`) |
-| `/vereine/{id}/aufgaben` | Meine Aufgaben: offene, für die man verantwortlich ist oder die man vertritt | `tasks.read` oder `tasks.manage`, wenn die App-Funktion eingeschaltet ist (Anlegen: `tasks.create` oder `tasks.manage`) |
-| `/vereine/{id}/aufgaben/alle` | Alle Aufgaben der eigenen Bereiche mit Filtern, die in der Adresse stehen | wie oben |
-| `/vereine/{id}/aufgaben/{taskId}` | Aufgabe mit Status, Teilschritten und Kommentaren | wie oben (Bearbeiten: `tasks.manage`, Verantwortliche, Vertretung, wer sie angelegt hat) |
+| `/privat` | Eigene private Aufgaben, dasselbe Board mit Liste und Labels, ohne Bereich, Amt und Personen | angemeldet |
+| `/privat/{taskId}` | leitet zu `/privat` mit dem Fenster der Aufgabe weiter | angemeldet |
+| `/vereine/{id}/aufgaben` | Aufgaben der eigenen Bereiche als Board mit einer Spalte je Status, Erledigtes der letzten 30 Tage; `?ansicht=liste` zeigt sie als Liste, auch ältere. Die Filter stehen in der Adresse und gelten für beide Ansichten, `status` nur für die Liste; `spalte` ist die Spalte, die auf dem Handy zu sehen ist | `tasks.read` oder `tasks.manage`, wenn die App-Funktion eingeschaltet ist (Anlegen: `tasks.create` oder `tasks.manage`) |
+| `/vereine/{id}/aufgaben/alle` | leitet mit den Filtern zur Liste unter `/aufgaben` weiter | wie oben |
+| `/vereine/{id}/aufgaben/{taskId}` | leitet zu `/aufgaben` mit dem Fenster der Aufgabe weiter | wie oben |
+| `?karte={tenantId}.{taskId}` an jeder angemeldeten Seite | Fenster der Aufgabe mit allen Feldern, Teilschritten und Kommentaren | wer die Aufgabe lesen darf (Bearbeiten: `tasks.manage`, Verantwortliche, Vertretung, wer sie angelegt hat) |
 | `/vereine/{id}/prozesse` | Alle Durchgänge: Durchgänge, an denen eigene Ressorts beteiligt sind; `?beendet=true` zeigt auch beendete | Mitglied, wenn die App-Funktion eingeschaltet ist (Starten: vorgesehene Ressorts) |
 | `/vereine/{id}/prozesse/{runId}` | Durchgang mit seinen Schritten | verantwortliche Person und beteiligte Ressorts |
 | `/vereine/{id}/umfragen` | Umfragen; `?status=` filtert nach Entwurf, läuft oder beendet | Mitglied, wenn die App-Funktion eingeschaltet ist; sichtbar sind nur eigene und freigegebene (Anlegen: mit einem Ressort, das `surveys.create` hat) |

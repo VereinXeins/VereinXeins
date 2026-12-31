@@ -368,6 +368,17 @@ export type CurrentUser = {
 export type Me = {
     user: CurrentUser;
     tenants: Array<Tenant>;
+    /**
+     * The private space of the account. It is not among the tenants. Absent until it is created.
+     */
+    privateTenantId?: string;
+};
+
+export type PrivateSpace = {
+    /**
+     * Stands for a tenant in the operations tagged tasks.
+     */
+    tenantId: string;
 };
 
 export type UserRef = {
@@ -1164,9 +1175,75 @@ export type ProcessStepActionRequest = {
 export type TaskTitle = string;
 
 /**
- * waiting means that somebody else owes something first.
+ * idea is not planned yet. waiting means that somebody else owes something first.
  */
-export type TaskStatus = 'open' | 'in_progress' | 'waiting' | 'done' | 'discarded';
+export type TaskStatus = 'idea' | 'open' | 'in_progress' | 'waiting' | 'done' | 'discarded';
+
+export type TaskOrder = 'due' | 'position';
+
+export type TaskColumnStatus = 'idea' | 'open' | 'in_progress' | 'waiting' | 'done';
+
+export type TaskColumn = {
+    status: TaskColumnStatus;
+    /**
+     * Missing for the standard name.
+     */
+    name?: string;
+    /**
+     * 0 for a column that was never changed.
+     */
+    version: number;
+};
+
+export type TaskColumnInput = {
+    name: string;
+    version: TaskColumnVersion;
+};
+
+/**
+ * 0 for a column that was never changed.
+ */
+export type TaskColumnVersion = number;
+
+export type TaskColumnOrderInput = {
+    /**
+     * The columns in their new order.
+     */
+    columns: [
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        },
+        {
+            status: TaskColumnStatus;
+            version: TaskColumnVersion;
+        }
+    ];
+};
+
+/**
+ * Where the card goes in the column of the status. Without after on top.
+ */
+export type TaskPlace = {
+    /**
+     * The card goes right below this one. If it is not a card of that column the caller can read
+     */
+    after?: string;
+};
+
+export type NewTaskStatus = 'idea' | 'open' | 'in_progress';
 
 export type TaskPriority = 'normal' | 'important' | 'very_important';
 
@@ -1190,6 +1267,13 @@ export type TaskOffice = {
     name: string;
 };
 
+export type TaskOfficeOption = {
+    id: number;
+    name: string;
+    holder?: UserRef;
+    deputy?: UserRef;
+};
+
 export type Task = {
     id: string;
     version: Version;
@@ -1198,6 +1282,10 @@ export type Task = {
     office?: TaskOffice;
     responsible?: TaskPerson;
     deputy?: TaskPerson;
+    /**
+     * True if the office decides who is responsible. Done and discarded tasks then name neither responsible nor deputy.
+     */
+    officeInCharge: boolean;
     dueDate?: string;
     priority: TaskPriority;
     status: TaskStatus;
@@ -1220,7 +1308,50 @@ export type Task = {
      * Whether the caller may change the task and its steps.
      */
     canEdit: boolean;
+    /**
+     * By name.
+     */
+    labels: Array<TaskLabelRef>;
 };
+
+export type TaskLabelRef = {
+    id: string;
+    name: string;
+};
+
+export type TaskLabel = {
+    id: string;
+    version: Version;
+    name: string;
+    /**
+     * Open and closed tasks of the tenant with this label. Only for who may manage labels.
+     */
+    tasks?: number;
+};
+
+export type TaskLabelName = string;
+
+export type TaskLabelInput = {
+    name: TaskLabelName;
+};
+
+export type UpdateTaskLabelRequest = {
+    version: Version;
+    name: TaskLabelName;
+};
+
+export type MergeTaskLabelRequest = {
+    /**
+     * Version of the label that goes away.
+     */
+    version: Version;
+    intoId: string;
+};
+
+/**
+ * Labels of the task. Left out, they stay as they are.
+ */
+export type TaskLabelIds = Array<string>;
 
 export type TaskDetail = {
     task: Task;
@@ -1244,6 +1375,14 @@ export type TaskStep = {
     done: boolean;
     doneAt?: string;
     doneBy?: UserRef;
+    office?: TaskOffice;
+    responsible?: TaskPerson;
+    deputy?: TaskPerson;
+    dueDate?: string;
+    /**
+     * True if the caller may tick the step off or remove the tick.
+     */
+    canCheck: boolean;
 };
 
 export type TaskComment = {
@@ -1256,42 +1395,54 @@ export type TaskComment = {
 export type TaskInput = {
     title: TaskTitle;
     description: string;
-    areaId: number;
+    /**
+     * Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId.
+     */
+    areaId?: number;
     /**
      * Has to belong to the area.
      */
     officeId?: number;
     /**
-     * Needs access to the area.
+     * Needs access to the area and the right to read tasks.
      */
     responsibleId?: number;
     /**
-     * Needs access to the area.
+     * Needs access to the area and the right to read tasks.
      */
     deputyId?: number;
     dueDate?: string;
     priority: TaskPriority;
+    /**
+     * Left out, the task is open.
+     */
+    status?: NewTaskStatus;
+    labelIds?: TaskLabelIds;
 };
 
 export type UpdateTaskRequest = {
     version: Version;
     title: TaskTitle;
     description: string;
-    areaId: number;
+    /**
+     * Leave out only in the private space, which ignores it like officeId, responsibleId and deputyId.
+     */
+    areaId?: number;
     /**
      * Has to belong to the area.
      */
     officeId?: number;
     /**
-     * A new person needs access to the area.
+     * A new person needs access to the area and the right to read tasks.
      */
     responsibleId?: number;
     /**
-     * A new person needs access to the area.
+     * A new person needs access to the area and the right to read tasks. Left out for a closed task that stays with its office, the stored deputy remains.
      */
     deputyId?: number;
     dueDate?: string;
     priority: TaskPriority;
+    labelIds?: TaskLabelIds;
 };
 
 export type UpdateTaskStatusRequest = {
@@ -1305,17 +1456,35 @@ export type UpdateTaskStatusRequest = {
      * Ignored unless waiting.
      */
     waitingWhat?: string;
+    /**
+     * Left out, a new status puts the card on top of its column and the same status leaves it where it is.
+     */
+    place?: TaskPlace;
+};
+
+/**
+ * Who takes care of the step and until when. Replaces all three; if a request leaves it out, they stay as they are. The private space only takes the due date.
+ */
+export type TaskStepAssignment = {
+    /**
+     * Office of the area of the task. Not together with responsibleId.
+     */
+    officeId?: number;
+    responsibleId?: number;
+    dueDate?: string;
 };
 
 export type AddTaskStepRequest = {
     version: Version;
     title: TaskTitle;
+    assignment?: TaskStepAssignment;
 };
 
 export type UpdateTaskStepRequest = {
     version: Version;
     title: TaskTitle;
     done: boolean;
+    assignment?: TaskStepAssignment;
 };
 
 export type OrderTaskStepsRequest = {
@@ -1333,6 +1502,10 @@ export type AddTaskCommentRequest = {
 export type MyTask = {
     id: string;
     tenant: TaskTenant;
+    /**
+     * True for tasks of the private space. Only with includePrivate.
+     */
+    private: boolean;
     area: TaskArea;
     title: string;
     status: TaskStatus;
@@ -1352,6 +1525,19 @@ export type MyTask = {
     nextStep?: string;
     stepsDone: number;
     stepsTotal: number;
+    task: Task;
+    /**
+     * The strongest one that applies. step if the caller only has steps of the task.
+     */
+    role: 'responsible' | 'deputy' | 'step';
+    /**
+     * Open steps the caller is in charge of, and for who is responsible or deputises also those with a due date that nobody else has.
+     */
+    ownSteps: Array<TaskStep>;
+    /**
+     * Earliest due date of ownSteps and
+     */
+    nextDue?: string;
 };
 
 export type TaskTenant = {
@@ -1442,6 +1628,8 @@ export type AppFunctionKey2 = AppFunctionKey;
 export type SurveyId = string;
 
 export type TaskId = string;
+
+export type TaskLabelId = string;
 
 export type TaskStepId = string;
 
@@ -2797,13 +2985,21 @@ export type ListMyTasksData = {
     path?: never;
     query?: {
         /**
-         * First due date to include. With either limit, tasks without a due date are left out.
+         * First next due date to include. With either limit, entries without a next due date are left out.
          */
         dueFrom?: string;
         /**
-         * Last due date to include.
+         * Last next due date to include.
          */
         dueTo?: string;
+        /**
+         * Also return tasks that were done or discarded on this day or later.
+         */
+        closedSince?: string;
+        /**
+         * Also return tasks of the private space of the account. They are marked as private.
+         */
+        includePrivate?: boolean;
     };
     url: '/api/my-tasks';
 };
@@ -2819,12 +3015,37 @@ export type ListMyTasksError = ListMyTasksErrors[keyof ListMyTasksErrors];
 
 export type ListMyTasksResponses = {
     /**
-     * Tasks by due date, those without one last.
+     * Tasks by next due date, then priority, those without a date last.
      */
     200: Array<MyTask>;
 };
 
 export type ListMyTasksResponse = ListMyTasksResponses[keyof ListMyTasksResponses];
+
+export type CreatePrivateSpaceData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/private-space';
+};
+
+export type CreatePrivateSpaceErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreatePrivateSpaceError = CreatePrivateSpaceErrors[keyof CreatePrivateSpaceErrors];
+
+export type CreatePrivateSpaceResponses = {
+    /**
+     * The private space, new or not.
+     */
+    200: PrivateSpace;
+};
+
+export type CreatePrivateSpaceResponse = CreatePrivateSpaceResponses[keyof CreatePrivateSpaceResponses];
 
 export type ListMyProcessStepsData = {
     body?: never;
@@ -2861,6 +3082,14 @@ export type ListTasksData = {
          * Also return tasks that are done or discarded.
          */
         includeClosed?: boolean;
+        /**
+         * Also return tasks that were done or discarded on this day or later.
+         */
+        closedSince?: string;
+        /**
+         * due sorts by due date, those without one last. position is the order of the cards on the board, the first one on top of its status.
+         */
+        order?: TaskOrder;
     };
     url: '/api/tenants/{tenantId}/tasks';
 };
@@ -2876,7 +3105,7 @@ export type ListTasksError = ListTasksErrors[keyof ListTasksErrors];
 
 export type ListTasksResponses = {
     /**
-     * Tasks by due date, those without one last.
+     * Tasks in the requested order.
      */
     200: Array<Task>;
 };
@@ -2938,6 +3167,255 @@ export type ListTaskAssigneesResponses = {
 };
 
 export type ListTaskAssigneesResponse = ListTaskAssigneesResponses[keyof ListTaskAssigneesResponses];
+
+export type ListTaskOfficesData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query: {
+        areaId: number;
+    };
+    url: '/api/tenants/{tenantId}/task-offices';
+};
+
+export type ListTaskOfficesErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskOfficesError = ListTaskOfficesErrors[keyof ListTaskOfficesErrors];
+
+export type ListTaskOfficesResponses = {
+    /**
+     * Offices by name.
+     */
+    200: Array<TaskOfficeOption>;
+};
+
+export type ListTaskOfficesResponse = ListTaskOfficesResponses[keyof ListTaskOfficesResponses];
+
+export type ListTaskLabelsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels';
+};
+
+export type ListTaskLabelsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskLabelsError = ListTaskLabelsErrors[keyof ListTaskLabelsErrors];
+
+export type ListTaskLabelsResponses = {
+    /**
+     * Labels by name.
+     */
+    200: Array<TaskLabel>;
+};
+
+export type ListTaskLabelsResponse = ListTaskLabelsResponses[keyof ListTaskLabelsResponses];
+
+export type CreateTaskLabelData = {
+    body: TaskLabelInput;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels';
+};
+
+export type CreateTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type CreateTaskLabelError = CreateTaskLabelErrors[keyof CreateTaskLabelErrors];
+
+export type CreateTaskLabelResponses = {
+    /**
+     * Created label.
+     */
+    201: TaskLabel;
+};
+
+export type CreateTaskLabelResponse = CreateTaskLabelResponses[keyof CreateTaskLabelResponses];
+
+export type DeleteTaskLabelData = {
+    body?: never;
+    path: {
+        tenantId: string;
+        labelId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}';
+};
+
+export type DeleteTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type DeleteTaskLabelError = DeleteTaskLabelErrors[keyof DeleteTaskLabelErrors];
+
+export type DeleteTaskLabelResponses = {
+    /**
+     * Deleted.
+     */
+    204: void;
+};
+
+export type DeleteTaskLabelResponse = DeleteTaskLabelResponses[keyof DeleteTaskLabelResponses];
+
+export type UpdateTaskLabelData = {
+    body: UpdateTaskLabelRequest;
+    path: {
+        tenantId: string;
+        labelId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}';
+};
+
+export type UpdateTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskLabelError = UpdateTaskLabelErrors[keyof UpdateTaskLabelErrors];
+
+export type UpdateTaskLabelResponses = {
+    /**
+     * Renamed label.
+     */
+    200: TaskLabel;
+};
+
+export type UpdateTaskLabelResponse = UpdateTaskLabelResponses[keyof UpdateTaskLabelResponses];
+
+export type MergeTaskLabelData = {
+    body: MergeTaskLabelRequest;
+    path: {
+        tenantId: string;
+        labelId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}/merge';
+};
+
+export type MergeTaskLabelErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type MergeTaskLabelError = MergeTaskLabelErrors[keyof MergeTaskLabelErrors];
+
+export type MergeTaskLabelResponses = {
+    /**
+     * The label that stays.
+     */
+    200: TaskLabel;
+};
+
+export type MergeTaskLabelResponse = MergeTaskLabelResponses[keyof MergeTaskLabelResponses];
+
+export type ListTaskColumnsData = {
+    body?: never;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-columns';
+};
+
+export type ListTaskColumnsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type ListTaskColumnsError = ListTaskColumnsErrors[keyof ListTaskColumnsErrors];
+
+export type ListTaskColumnsResponses = {
+    /**
+     * All columns in the order of the board.
+     */
+    200: Array<TaskColumn>;
+};
+
+export type ListTaskColumnsResponse = ListTaskColumnsResponses[keyof ListTaskColumnsResponses];
+
+export type OrderTaskColumnsData = {
+    body: TaskColumnOrderInput;
+    path: {
+        tenantId: string;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-columns';
+};
+
+export type OrderTaskColumnsErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type OrderTaskColumnsError = OrderTaskColumnsErrors[keyof OrderTaskColumnsErrors];
+
+export type OrderTaskColumnsResponses = {
+    /**
+     * All columns in the new order.
+     */
+    200: Array<TaskColumn>;
+};
+
+export type OrderTaskColumnsResponse = OrderTaskColumnsResponses[keyof OrderTaskColumnsResponses];
+
+export type UpdateTaskColumnData = {
+    body: TaskColumnInput;
+    path: {
+        tenantId: string;
+        status: TaskColumnStatus;
+    };
+    query?: never;
+    url: '/api/tenants/{tenantId}/task-columns/{status}';
+};
+
+export type UpdateTaskColumnErrors = {
+    /**
+     * Error.
+     */
+    default: Error;
+};
+
+export type UpdateTaskColumnError = UpdateTaskColumnErrors[keyof UpdateTaskColumnErrors];
+
+export type UpdateTaskColumnResponses = {
+    /**
+     * Renamed column.
+     */
+    200: TaskColumn;
+};
+
+export type UpdateTaskColumnResponse = UpdateTaskColumnResponses[keyof UpdateTaskColumnResponses];
 
 export type GetTaskData = {
     body?: never;

@@ -23,6 +23,11 @@ SELECT count(*) FROM areas WHERE tenant_id = $1 AND id = ANY(@ids::bigint[]);
 -- name: CreateArea :one
 INSERT INTO areas (tenant_id, name) VALUES ($1, $2) RETURNING *;
 
+-- name: CreatePrivateArea :exec
+-- The owner sees the id of the only area and clubs see the ids of theirs. Taken from the account,
+-- it tells neither of them how many private spaces there are.
+INSERT INTO areas (id, tenant_id, name) OVERRIDING SYSTEM VALUE VALUES (-sqlc.arg(owner_id)::bigint, @tenant_id, @name);
+
 -- name: UpdateArea :one
 UPDATE areas SET name = $3, active = $4, version = version + 1 WHERE tenant_id = $1 AND id = $2 RETURNING *;
 
@@ -36,8 +41,8 @@ LEFT JOIN users d ON d.id = o.deputy_id
 WHERE o.tenant_id = $1 AND o.area_id = $2
 ORDER BY lower(o.name), o.id;
 
--- name: ListOfficeNames :many
-SELECT id, area_id, name FROM offices WHERE tenant_id = $1;
+-- name: ListTenantOffices :many
+SELECT id, area_id, name, holder_id, deputy_id FROM offices WHERE tenant_id = $1 ORDER BY lower(name), id;
 
 -- name: ListOfficesOfUser :many
 SELECT o.id, o.name, a.name AS area_name, COALESCE(o.deputy_id = @user_id::bigint, false)::boolean AS deputy

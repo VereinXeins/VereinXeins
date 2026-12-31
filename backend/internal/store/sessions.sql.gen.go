@@ -121,7 +121,8 @@ const deleteSessionsWithoutAccess = `-- name: DeleteSessionsWithoutAccess :exec
 DELETE FROM sessions s
 WHERE s.user_id = $1
   AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.operator)
-  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = s.user_id AND m.active)
+  AND NOT EXISTS (SELECT 1 FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+                  WHERE m.user_id = s.user_id AND m.active AND t.kind <> 'private')
 `
 
 func (q *Queries) DeleteSessionsWithoutAccess(ctx context.Context, userID int64) error {

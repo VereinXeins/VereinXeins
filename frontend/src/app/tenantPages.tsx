@@ -36,14 +36,7 @@ export function tenantCategories(tenant: Tenant): TenantCategory[] {
     categories.unshift({ label: "Prozesse", icon: <AccountTreeOutlinedIcon />, pages: [{ path: "prozesse", label: "Alle Durchgänge" }] });
   }
   if (canSeeTasks(tenant)) {
-    categories.unshift({
-      label: "Aufgaben",
-      icon: <TaskAltOutlinedIcon />,
-      pages: [
-        { path: "aufgaben", label: "Meine Aufgaben" },
-        { path: "aufgaben/alle", label: "Alle Aufgaben" },
-      ],
-    });
+    categories.unshift({ label: "Aufgaben", icon: <TaskAltOutlinedIcon />, pages: [{ path: "aufgaben", label: "Aufgaben" }] });
   }
   if (canSeeSurveys(tenant)) {
     categories.push({

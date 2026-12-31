@@ -3,8 +3,8 @@
 import { type DefaultError, type InfiniteData, infiniteQueryOptions, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { actOnProcessStep, addTaskComment, addTaskStep, answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, closeProcessRun, completeSetup, connectMicrosoftMailbox, createArea, createDepartment, createMember, createOffice, createSurvey, createTask, createTenant, createUser, deleteMailbox, deleteOffice, deleteOwnPicture, deleteTaskStep, getDepartment, getHealth, getMailbox, getMe, getOverview, getOwnPicture, getProcessRun, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, getTask, importMembers, listAreas, listAssignableAreas, listAuditEntries, listDepartmentPermissions, listDepartments, listMembers, listMyProcessSteps, listMyTasks, listOfficeHolders, listOffices, listPermissions, listPlatformAuditEntries, listProcesses, listProcessRuns, listSurveys, listSurveyViewerCandidates, listTaskAssignees, listTasks, listTenantAppFunctions, listTenantChannels, listTenants, listUsers, login, logout, openPublicSurvey, type Options, orderTaskSteps, previewSurveyInvitation, recordSurveyReminder, repeatSurveyMails, resetAccountPassword, resetUserPassword, saveOwnPicture, setAutomaticReminders, setDepartmentPermissions, startMicrosoftLogin, startProcessRun, startSurvey, takeOverProcessRun, testMailbox, updateArea, updateDepartment, updateMailbox, updateMember, updateOffice, updateProcessRun, updateSurvey, updateSurveyViewers, updateTask, updateTaskStatus, updateTaskStep, updateTenant, updateTenantAppFunction, updateTenantChannel, updateTenantSetup, updateUser } from '../sdk.gen';
-import type { ActOnProcessStepData, ActOnProcessStepError, ActOnProcessStepResponse, AddTaskCommentData, AddTaskCommentError, AddTaskCommentResponse, AddTaskStepData, AddTaskStepError, AddTaskStepResponse, AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CloseProcessRunData, CloseProcessRunError, CloseProcessRunResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, ConnectMicrosoftMailboxData, ConnectMicrosoftMailboxError, ConnectMicrosoftMailboxResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateDepartmentData, CreateDepartmentError, CreateDepartmentResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTaskData, CreateTaskError, CreateTaskResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteMailboxData, DeleteMailboxError, DeleteMailboxResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, DeleteTaskStepData, DeleteTaskStepError, DeleteTaskStepResponse, GetDepartmentData, GetDepartmentError, GetDepartmentResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMailboxData, GetMailboxError, GetMailboxResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetProcessRunData, GetProcessRunError, GetProcessRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, GetTaskData, GetTaskError, GetTaskResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAssignableAreasData, ListAssignableAreasError, ListAssignableAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListDepartmentPermissionsData, ListDepartmentPermissionsError, ListDepartmentPermissionsResponse, ListDepartmentsData, ListDepartmentsError, ListDepartmentsResponse, ListMembersData, ListMembersError, ListMembersResponse, ListMyProcessStepsData, ListMyProcessStepsError, ListMyProcessStepsResponse, ListMyTasksData, ListMyTasksError, ListMyTasksResponse, ListOfficeHoldersData, ListOfficeHoldersError, ListOfficeHoldersResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPermissionsData, ListPermissionsError, ListPermissionsResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListProcessesData, ListProcessesError, ListProcessesResponse, ListProcessRunsData, ListProcessRunsError, ListProcessRunsResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTaskAssigneesData, ListTaskAssigneesError, ListTaskAssigneesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListTenantAppFunctionsData, ListTenantAppFunctionsError, ListTenantAppFunctionsResponse, ListTenantChannelsData, ListTenantChannelsError, ListTenantChannelsResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, OrderTaskStepsData, OrderTaskStepsError, OrderTaskStepsResponse, PreviewSurveyInvitationData, PreviewSurveyInvitationError, PreviewSurveyInvitationResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, RepeatSurveyMailsData, RepeatSurveyMailsError, RepeatSurveyMailsResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, SetAutomaticRemindersData, SetAutomaticRemindersError, SetAutomaticRemindersResponse, SetDepartmentPermissionsData, SetDepartmentPermissionsError, SetDepartmentPermissionsResponse, StartMicrosoftLoginData, StartMicrosoftLoginError, StartMicrosoftLoginResponse, StartProcessRunData, StartProcessRunError, StartProcessRunResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, TakeOverProcessRunData, TakeOverProcessRunError, TakeOverProcessRunResponse, TestMailboxData, TestMailboxError, TestMailboxResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateDepartmentData, UpdateDepartmentError, UpdateDepartmentResponse, UpdateMailboxData, UpdateMailboxError, UpdateMailboxResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateProcessRunData, UpdateProcessRunError, UpdateProcessRunResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTaskData, UpdateTaskError, UpdateTaskResponse, UpdateTaskStatusData, UpdateTaskStatusError, UpdateTaskStatusResponse, UpdateTaskStepData, UpdateTaskStepError, UpdateTaskStepResponse, UpdateTenantAppFunctionData, UpdateTenantAppFunctionError, UpdateTenantAppFunctionResponse, UpdateTenantChannelData, UpdateTenantChannelError, UpdateTenantChannelResponse, UpdateTenantData, UpdateTenantError, UpdateTenantResponse, UpdateTenantSetupData, UpdateTenantSetupError, UpdateTenantSetupResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
+import { actOnProcessStep, addTaskComment, addTaskStep, answerPublicSurvey, assignSurveyAnswer, changeDisplayName, changePassword, closeProcessRun, completeSetup, connectMicrosoftMailbox, createArea, createDepartment, createMember, createOffice, createPrivateSpace, createSurvey, createTask, createTaskLabel, createTenant, createUser, deleteMailbox, deleteOffice, deleteOwnPicture, deleteTaskLabel, deleteTaskStep, getDepartment, getHealth, getMailbox, getMe, getOverview, getOwnPicture, getProcessRun, getSetupStatus, getSurvey, getSurveyDistribution, getSurveyResults, getTask, importMembers, listAreas, listAssignableAreas, listAuditEntries, listDepartmentPermissions, listDepartments, listMembers, listMyProcessSteps, listMyTasks, listOfficeHolders, listOffices, listPermissions, listPlatformAuditEntries, listProcesses, listProcessRuns, listSurveys, listSurveyViewerCandidates, listTaskAssignees, listTaskColumns, listTaskLabels, listTaskOffices, listTasks, listTenantAppFunctions, listTenantChannels, listTenants, listUsers, login, logout, mergeTaskLabel, openPublicSurvey, type Options, orderTaskColumns, orderTaskSteps, previewSurveyInvitation, recordSurveyReminder, repeatSurveyMails, resetAccountPassword, resetUserPassword, saveOwnPicture, setAutomaticReminders, setDepartmentPermissions, startMicrosoftLogin, startProcessRun, startSurvey, takeOverProcessRun, testMailbox, updateArea, updateDepartment, updateMailbox, updateMember, updateOffice, updateProcessRun, updateSurvey, updateSurveyViewers, updateTask, updateTaskColumn, updateTaskLabel, updateTaskStatus, updateTaskStep, updateTenant, updateTenantAppFunction, updateTenantChannel, updateTenantSetup, updateUser } from '../sdk.gen';
+import type { ActOnProcessStepData, ActOnProcessStepError, ActOnProcessStepResponse, AddTaskCommentData, AddTaskCommentError, AddTaskCommentResponse, AddTaskStepData, AddTaskStepError, AddTaskStepResponse, AnswerPublicSurveyData, AnswerPublicSurveyError, AnswerPublicSurveyResponse, AssignSurveyAnswerData, AssignSurveyAnswerError, AssignSurveyAnswerResponse, ChangeDisplayNameData, ChangeDisplayNameError, ChangeDisplayNameResponse, ChangePasswordData, ChangePasswordError, ChangePasswordResponse, CloseProcessRunData, CloseProcessRunError, CloseProcessRunResponse, CompleteSetupData, CompleteSetupError, CompleteSetupResponse, ConnectMicrosoftMailboxData, ConnectMicrosoftMailboxError, ConnectMicrosoftMailboxResponse, CreateAreaData, CreateAreaError, CreateAreaResponse, CreateDepartmentData, CreateDepartmentError, CreateDepartmentResponse, CreateMemberData, CreateMemberError, CreateMemberResponse, CreateOfficeData, CreateOfficeError, CreateOfficeResponse, CreatePrivateSpaceData, CreatePrivateSpaceError, CreatePrivateSpaceResponse, CreateSurveyData, CreateSurveyError, CreateSurveyResponse, CreateTaskData, CreateTaskError, CreateTaskLabelData, CreateTaskLabelError, CreateTaskLabelResponse, CreateTaskResponse, CreateTenantData, CreateTenantError, CreateTenantResponse, CreateUserData, CreateUserError, CreateUserResponse, DeleteMailboxData, DeleteMailboxError, DeleteMailboxResponse, DeleteOfficeData, DeleteOfficeError, DeleteOfficeResponse, DeleteOwnPictureData, DeleteOwnPictureError, DeleteOwnPictureResponse, DeleteTaskLabelData, DeleteTaskLabelError, DeleteTaskLabelResponse, DeleteTaskStepData, DeleteTaskStepError, DeleteTaskStepResponse, GetDepartmentData, GetDepartmentError, GetDepartmentResponse, GetHealthData, GetHealthError, GetHealthResponse, GetMailboxData, GetMailboxError, GetMailboxResponse, GetMeData, GetMeError, GetMeResponse, GetOverviewData, GetOverviewError, GetOverviewResponse, GetOwnPictureData, GetOwnPictureError, GetOwnPictureResponse, GetProcessRunData, GetProcessRunError, GetProcessRunResponse, GetSetupStatusData, GetSetupStatusResponse, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionError, GetSurveyDistributionResponse, GetSurveyError, GetSurveyResponse, GetSurveyResultsData, GetSurveyResultsError, GetSurveyResultsResponse, GetTaskData, GetTaskError, GetTaskResponse, ImportMembersData, ImportMembersError, ImportMembersResponse, ListAreasData, ListAreasError, ListAreasResponse, ListAssignableAreasData, ListAssignableAreasError, ListAssignableAreasResponse, ListAuditEntriesData, ListAuditEntriesError, ListAuditEntriesResponse, ListDepartmentPermissionsData, ListDepartmentPermissionsError, ListDepartmentPermissionsResponse, ListDepartmentsData, ListDepartmentsError, ListDepartmentsResponse, ListMembersData, ListMembersError, ListMembersResponse, ListMyProcessStepsData, ListMyProcessStepsError, ListMyProcessStepsResponse, ListMyTasksData, ListMyTasksError, ListMyTasksResponse, ListOfficeHoldersData, ListOfficeHoldersError, ListOfficeHoldersResponse, ListOfficesData, ListOfficesError, ListOfficesResponse, ListPermissionsData, ListPermissionsError, ListPermissionsResponse, ListPlatformAuditEntriesData, ListPlatformAuditEntriesError, ListPlatformAuditEntriesResponse, ListProcessesData, ListProcessesError, ListProcessesResponse, ListProcessRunsData, ListProcessRunsError, ListProcessRunsResponse, ListSurveysData, ListSurveysError, ListSurveysResponse, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesError, ListSurveyViewerCandidatesResponse, ListTaskAssigneesData, ListTaskAssigneesError, ListTaskAssigneesResponse, ListTaskColumnsData, ListTaskColumnsError, ListTaskColumnsResponse, ListTaskLabelsData, ListTaskLabelsError, ListTaskLabelsResponse, ListTaskOfficesData, ListTaskOfficesError, ListTaskOfficesResponse, ListTasksData, ListTasksError, ListTasksResponse, ListTenantAppFunctionsData, ListTenantAppFunctionsError, ListTenantAppFunctionsResponse, ListTenantChannelsData, ListTenantChannelsError, ListTenantChannelsResponse, ListTenantsData, ListTenantsError, ListTenantsResponse, ListUsersData, ListUsersError, ListUsersResponse, LoginData, LoginError, LoginResponse, LogoutData, LogoutError, LogoutResponse, MergeTaskLabelData, MergeTaskLabelError, MergeTaskLabelResponse, OpenPublicSurveyData, OpenPublicSurveyError, OpenPublicSurveyResponse, OrderTaskColumnsData, OrderTaskColumnsError, OrderTaskColumnsResponse, OrderTaskStepsData, OrderTaskStepsError, OrderTaskStepsResponse, PreviewSurveyInvitationData, PreviewSurveyInvitationError, PreviewSurveyInvitationResponse, RecordSurveyReminderData, RecordSurveyReminderError, RecordSurveyReminderResponse, RepeatSurveyMailsData, RepeatSurveyMailsError, RepeatSurveyMailsResponse, ResetAccountPasswordData, ResetAccountPasswordError, ResetAccountPasswordResponse, ResetUserPasswordData, ResetUserPasswordError, ResetUserPasswordResponse, SaveOwnPictureData, SaveOwnPictureError, SaveOwnPictureResponse, SetAutomaticRemindersData, SetAutomaticRemindersError, SetAutomaticRemindersResponse, SetDepartmentPermissionsData, SetDepartmentPermissionsError, SetDepartmentPermissionsResponse, StartMicrosoftLoginData, StartMicrosoftLoginError, StartMicrosoftLoginResponse, StartProcessRunData, StartProcessRunError, StartProcessRunResponse, StartSurveyData, StartSurveyError, StartSurveyResponse, TakeOverProcessRunData, TakeOverProcessRunError, TakeOverProcessRunResponse, TestMailboxData, TestMailboxError, TestMailboxResponse, UpdateAreaData, UpdateAreaError, UpdateAreaResponse, UpdateDepartmentData, UpdateDepartmentError, UpdateDepartmentResponse, UpdateMailboxData, UpdateMailboxError, UpdateMailboxResponse, UpdateMemberData, UpdateMemberError, UpdateMemberResponse, UpdateOfficeData, UpdateOfficeError, UpdateOfficeResponse, UpdateProcessRunData, UpdateProcessRunError, UpdateProcessRunResponse, UpdateSurveyData, UpdateSurveyError, UpdateSurveyResponse, UpdateSurveyViewersData, UpdateSurveyViewersError, UpdateSurveyViewersResponse, UpdateTaskColumnData, UpdateTaskColumnError, UpdateTaskColumnResponse, UpdateTaskData, UpdateTaskError, UpdateTaskLabelData, UpdateTaskLabelError, UpdateTaskLabelResponse, UpdateTaskResponse, UpdateTaskStatusData, UpdateTaskStatusError, UpdateTaskStatusResponse, UpdateTaskStepData, UpdateTaskStepError, UpdateTaskStepResponse, UpdateTenantAppFunctionData, UpdateTenantAppFunctionError, UpdateTenantAppFunctionResponse, UpdateTenantChannelData, UpdateTenantChannelError, UpdateTenantChannelResponse, UpdateTenantData, UpdateTenantError, UpdateTenantResponse, UpdateTenantSetupData, UpdateTenantSetupError, UpdateTenantSetupResponse, UpdateUserData, UpdateUserError, UpdateUserResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -887,7 +887,7 @@ export const getSurveyResultsOptions = (options: Options<GetSurveyResultsData>) 
 export const listMyTasksQueryKey = (options?: Options<ListMyTasksData>) => createQueryKey('listMyTasks', options);
 
 /**
- * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+ * Open tasks the signed-in account is responsible for or deputises, or has a step of, itself or through an office, one entry per task, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
  */
 export const listMyTasksOptions = (options?: Options<ListMyTasksData>) => queryOptions<ListMyTasksResponse, ListMyTasksError, ListMyTasksResponse, ReturnType<typeof listMyTasksQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -901,6 +901,23 @@ export const listMyTasksOptions = (options?: Options<ListMyTasksData>) => queryO
     },
     queryKey: listMyTasksQueryKey(options)
 });
+
+/**
+ * Creates the private space of the signed-in account, unless it already has one. Only the operations tagged tasks accept its id, and only from its owner. Everything else treats it like a foreign tenant.
+ */
+export const createPrivateSpaceMutation = (options?: Partial<Options<CreatePrivateSpaceData>>): UseMutationOptions<CreatePrivateSpaceResponse, CreatePrivateSpaceError, Options<CreatePrivateSpaceData>> => {
+    const mutationOptions: UseMutationOptions<CreatePrivateSpaceResponse, CreatePrivateSpaceError, Options<CreatePrivateSpaceData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createPrivateSpace({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const listMyProcessStepsQueryKey = (options?: Options<ListMyProcessStepsData>) => createQueryKey('listMyProcessSteps', options);
 
@@ -958,7 +975,7 @@ export const createTaskMutation = (options?: Partial<Options<CreateTaskData>>): 
 export const listTaskAssigneesQueryKey = (options: Options<ListTaskAssigneesData>) => createQueryKey('listTaskAssignees', options);
 
 /**
- * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ * Active accounts that may read tasks of the area, by name only. They can be responsible for its tasks.
  */
 export const listTaskAssigneesOptions = (options: Options<ListTaskAssigneesData>) => queryOptions<ListTaskAssigneesResponse, ListTaskAssigneesError, ListTaskAssigneesResponse, ReturnType<typeof listTaskAssigneesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -972,6 +989,162 @@ export const listTaskAssigneesOptions = (options: Options<ListTaskAssigneesData>
     },
     queryKey: listTaskAssigneesQueryKey(options)
 });
+
+export const listTaskOfficesQueryKey = (options: Options<ListTaskOfficesData>) => createQueryKey('listTaskOffices', options);
+
+/**
+ * Offices of the area with the names of who holds them. They can be responsible for its tasks.
+ */
+export const listTaskOfficesOptions = (options: Options<ListTaskOfficesData>) => queryOptions<ListTaskOfficesResponse, ListTaskOfficesError, ListTaskOfficesResponse, ReturnType<typeof listTaskOfficesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTaskOffices({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTaskOfficesQueryKey(options)
+});
+
+export const listTaskLabelsQueryKey = (options: Options<ListTaskLabelsData>) => createQueryKey('listTaskLabels', options);
+
+/**
+ * Labels of the tenant. How many tasks carry each is only told to who may manage labels.
+ */
+export const listTaskLabelsOptions = (options: Options<ListTaskLabelsData>) => queryOptions<ListTaskLabelsResponse, ListTaskLabelsError, ListTaskLabelsResponse, ReturnType<typeof listTaskLabelsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTaskLabels({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTaskLabelsQueryKey(options)
+});
+
+/**
+ * Names are unique in the tenant without regard to case.
+ */
+export const createTaskLabelMutation = (options?: Partial<Options<CreateTaskLabelData>>): UseMutationOptions<CreateTaskLabelResponse, CreateTaskLabelError, Options<CreateTaskLabelData>> => {
+    const mutationOptions: UseMutationOptions<CreateTaskLabelResponse, CreateTaskLabelError, Options<CreateTaskLabelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await createTaskLabel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Takes the label off all tasks, also in areas the caller cannot see.
+ */
+export const deleteTaskLabelMutation = (options?: Partial<Options<DeleteTaskLabelData>>): UseMutationOptions<DeleteTaskLabelResponse, DeleteTaskLabelError, Options<DeleteTaskLabelData>> => {
+    const mutationOptions: UseMutationOptions<DeleteTaskLabelResponse, DeleteTaskLabelError, Options<DeleteTaskLabelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteTaskLabel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Renames the label.
+ */
+export const updateTaskLabelMutation = (options?: Partial<Options<UpdateTaskLabelData>>): UseMutationOptions<UpdateTaskLabelResponse, UpdateTaskLabelError, Options<UpdateTaskLabelData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTaskLabelResponse, UpdateTaskLabelError, Options<UpdateTaskLabelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTaskLabel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Gives the tasks of the label the other one instead and deletes the label, also in areas the caller cannot see.
+ */
+export const mergeTaskLabelMutation = (options?: Partial<Options<MergeTaskLabelData>>): UseMutationOptions<MergeTaskLabelResponse, MergeTaskLabelError, Options<MergeTaskLabelData>> => {
+    const mutationOptions: UseMutationOptions<MergeTaskLabelResponse, MergeTaskLabelError, Options<MergeTaskLabelData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await mergeTaskLabel({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const listTaskColumnsQueryKey = (options: Options<ListTaskColumnsData>) => createQueryKey('listTaskColumns', options);
+
+/**
+ * The five columns of the board, as the tenant has named and ordered them.
+ */
+export const listTaskColumnsOptions = (options: Options<ListTaskColumnsData>) => queryOptions<ListTaskColumnsResponse, ListTaskColumnsError, ListTaskColumnsResponse, ReturnType<typeof listTaskColumnsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listTaskColumns({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listTaskColumnsQueryKey(options)
+});
+
+/**
+ * Orders the columns for the whole tenant. Takes all five, each once, with the versions the order is based on. An unchanged order does nothing, otherwise the version of every column rises.
+ */
+export const orderTaskColumnsMutation = (options?: Partial<Options<OrderTaskColumnsData>>): UseMutationOptions<OrderTaskColumnsResponse, OrderTaskColumnsError, Options<OrderTaskColumnsData>> => {
+    const mutationOptions: UseMutationOptions<OrderTaskColumnsResponse, OrderTaskColumnsError, Options<OrderTaskColumnsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await orderTaskColumns({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Renames a column for the whole tenant. What the status means stays.
+ */
+export const updateTaskColumnMutation = (options?: Partial<Options<UpdateTaskColumnData>>): UseMutationOptions<UpdateTaskColumnResponse, UpdateTaskColumnError, Options<UpdateTaskColumnData>> => {
+    const mutationOptions: UseMutationOptions<UpdateTaskColumnResponse, UpdateTaskColumnError, Options<UpdateTaskColumnData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await updateTaskColumn({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
 
 export const getTaskQueryKey = (options: Options<GetTaskData>) => createQueryKey('getTask', options);
 
@@ -1009,7 +1182,7 @@ export const updateTaskMutation = (options?: Partial<Options<UpdateTaskData>>): 
 };
 
 /**
- * For admins and for whoever is responsible, deputises or created the task.
+ * For admins and for whoever is responsible, deputises or created the task. Also places the card on the board. A request that changes neither the status nor what the task waits for only reorders; it neither checks nor raises the version.
  */
 export const updateTaskStatusMutation = (options?: Partial<Options<UpdateTaskStatusData>>): UseMutationOptions<UpdateTaskStatusResponse, UpdateTaskStatusError, Options<UpdateTaskStatusData>> => {
     const mutationOptions: UseMutationOptions<UpdateTaskStatusResponse, UpdateTaskStatusError, Options<UpdateTaskStatusData>> = {
@@ -1077,7 +1250,7 @@ export const deleteTaskStepMutation = (options?: Partial<Options<DeleteTaskStepD
 };
 
 /**
- * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ * For admins and for whoever is responsible, deputises or created the task. Whoever is in charge of the step may only tick it off, and remove their own tick while the task is not closed, with title and assignment unchanged. The first finished step moves an open task to in_progress.
  */
 export const updateTaskStepMutation = (options?: Partial<Options<UpdateTaskStepData>>): UseMutationOptions<UpdateTaskStepResponse, UpdateTaskStepError, Options<UpdateTaskStepData>> => {
     const mutationOptions: UseMutationOptions<UpdateTaskStepResponse, UpdateTaskStepError, Options<UpdateTaskStepData>> = {

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ActOnProcessStepData, ActOnProcessStepErrors, ActOnProcessStepResponses, AddTaskCommentData, AddTaskCommentErrors, AddTaskCommentResponses, AddTaskStepData, AddTaskStepErrors, AddTaskStepResponses, AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloseProcessRunData, CloseProcessRunErrors, CloseProcessRunResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectMicrosoftMailboxData, ConnectMicrosoftMailboxErrors, ConnectMicrosoftMailboxResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateDepartmentData, CreateDepartmentErrors, CreateDepartmentResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTaskData, CreateTaskErrors, CreateTaskResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteMailboxData, DeleteMailboxErrors, DeleteMailboxResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, DeleteTaskStepData, DeleteTaskStepErrors, DeleteTaskStepResponses, GetDepartmentData, GetDepartmentErrors, GetDepartmentResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMailboxData, GetMailboxErrors, GetMailboxResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetProcessRunData, GetProcessRunErrors, GetProcessRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, GetTaskData, GetTaskErrors, GetTaskResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAssignableAreasData, ListAssignableAreasErrors, ListAssignableAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListDepartmentPermissionsData, ListDepartmentPermissionsErrors, ListDepartmentPermissionsResponses, ListDepartmentsData, ListDepartmentsErrors, ListDepartmentsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyProcessStepsData, ListMyProcessStepsErrors, ListMyProcessStepsResponses, ListMyTasksData, ListMyTasksErrors, ListMyTasksResponses, ListOfficeHoldersData, ListOfficeHoldersErrors, ListOfficeHoldersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPermissionsData, ListPermissionsErrors, ListPermissionsResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListProcessesData, ListProcessesErrors, ListProcessesResponses, ListProcessRunsData, ListProcessRunsErrors, ListProcessRunsResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListTenantAppFunctionsData, ListTenantAppFunctionsErrors, ListTenantAppFunctionsResponses, ListTenantChannelsData, ListTenantChannelsErrors, ListTenantChannelsResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, OrderTaskStepsData, OrderTaskStepsErrors, OrderTaskStepsResponses, PreviewSurveyInvitationData, PreviewSurveyInvitationErrors, PreviewSurveyInvitationResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, RepeatSurveyMailsData, RepeatSurveyMailsErrors, RepeatSurveyMailsResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, SetAutomaticRemindersData, SetAutomaticRemindersErrors, SetAutomaticRemindersResponses, SetDepartmentPermissionsData, SetDepartmentPermissionsErrors, SetDepartmentPermissionsResponses, StartMicrosoftLoginData, StartMicrosoftLoginErrors, StartMicrosoftLoginResponses, StartProcessRunData, StartProcessRunErrors, StartProcessRunResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, TakeOverProcessRunData, TakeOverProcessRunErrors, TakeOverProcessRunResponses, TestMailboxData, TestMailboxErrors, TestMailboxResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateDepartmentData, UpdateDepartmentErrors, UpdateDepartmentResponses, UpdateMailboxData, UpdateMailboxErrors, UpdateMailboxResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateProcessRunData, UpdateProcessRunErrors, UpdateProcessRunResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UpdateTaskStatusData, UpdateTaskStatusErrors, UpdateTaskStatusResponses, UpdateTaskStepData, UpdateTaskStepErrors, UpdateTaskStepResponses, UpdateTenantAppFunctionData, UpdateTenantAppFunctionErrors, UpdateTenantAppFunctionResponses, UpdateTenantChannelData, UpdateTenantChannelErrors, UpdateTenantChannelResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantResponses, UpdateTenantSetupData, UpdateTenantSetupErrors, UpdateTenantSetupResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
+import type { ActOnProcessStepData, ActOnProcessStepErrors, ActOnProcessStepResponses, AddTaskCommentData, AddTaskCommentErrors, AddTaskCommentResponses, AddTaskStepData, AddTaskStepErrors, AddTaskStepResponses, AnswerPublicSurveyData, AnswerPublicSurveyErrors, AnswerPublicSurveyResponses, AssignSurveyAnswerData, AssignSurveyAnswerErrors, AssignSurveyAnswerResponses, ChangeDisplayNameData, ChangeDisplayNameErrors, ChangeDisplayNameResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CloseProcessRunData, CloseProcessRunErrors, CloseProcessRunResponses, CompleteSetupData, CompleteSetupErrors, CompleteSetupResponses, ConnectMicrosoftMailboxData, ConnectMicrosoftMailboxErrors, ConnectMicrosoftMailboxResponses, CreateAreaData, CreateAreaErrors, CreateAreaResponses, CreateDepartmentData, CreateDepartmentErrors, CreateDepartmentResponses, CreateMemberData, CreateMemberErrors, CreateMemberResponses, CreateOfficeData, CreateOfficeErrors, CreateOfficeResponses, CreatePrivateSpaceData, CreatePrivateSpaceErrors, CreatePrivateSpaceResponses, CreateSurveyData, CreateSurveyErrors, CreateSurveyResponses, CreateTaskData, CreateTaskErrors, CreateTaskLabelData, CreateTaskLabelErrors, CreateTaskLabelResponses, CreateTaskResponses, CreateTenantData, CreateTenantErrors, CreateTenantResponses, CreateUserData, CreateUserErrors, CreateUserResponses, DeleteMailboxData, DeleteMailboxErrors, DeleteMailboxResponses, DeleteOfficeData, DeleteOfficeErrors, DeleteOfficeResponses, DeleteOwnPictureData, DeleteOwnPictureErrors, DeleteOwnPictureResponses, DeleteTaskLabelData, DeleteTaskLabelErrors, DeleteTaskLabelResponses, DeleteTaskStepData, DeleteTaskStepErrors, DeleteTaskStepResponses, GetDepartmentData, GetDepartmentErrors, GetDepartmentResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetMailboxData, GetMailboxErrors, GetMailboxResponses, GetMeData, GetMeErrors, GetMeResponses, GetOverviewData, GetOverviewErrors, GetOverviewResponses, GetOwnPictureData, GetOwnPictureErrors, GetOwnPictureResponses, GetProcessRunData, GetProcessRunErrors, GetProcessRunResponses, GetSetupStatusData, GetSetupStatusResponses, GetSurveyData, GetSurveyDistributionData, GetSurveyDistributionErrors, GetSurveyDistributionResponses, GetSurveyErrors, GetSurveyResponses, GetSurveyResultsData, GetSurveyResultsErrors, GetSurveyResultsResponses, GetTaskData, GetTaskErrors, GetTaskResponses, ImportMembersData, ImportMembersErrors, ImportMembersResponses, ListAreasData, ListAreasErrors, ListAreasResponses, ListAssignableAreasData, ListAssignableAreasErrors, ListAssignableAreasResponses, ListAuditEntriesData, ListAuditEntriesErrors, ListAuditEntriesResponses, ListDepartmentPermissionsData, ListDepartmentPermissionsErrors, ListDepartmentPermissionsResponses, ListDepartmentsData, ListDepartmentsErrors, ListDepartmentsResponses, ListMembersData, ListMembersErrors, ListMembersResponses, ListMyProcessStepsData, ListMyProcessStepsErrors, ListMyProcessStepsResponses, ListMyTasksData, ListMyTasksErrors, ListMyTasksResponses, ListOfficeHoldersData, ListOfficeHoldersErrors, ListOfficeHoldersResponses, ListOfficesData, ListOfficesErrors, ListOfficesResponses, ListPermissionsData, ListPermissionsErrors, ListPermissionsResponses, ListPlatformAuditEntriesData, ListPlatformAuditEntriesErrors, ListPlatformAuditEntriesResponses, ListProcessesData, ListProcessesErrors, ListProcessesResponses, ListProcessRunsData, ListProcessRunsErrors, ListProcessRunsResponses, ListSurveysData, ListSurveysErrors, ListSurveysResponses, ListSurveyViewerCandidatesData, ListSurveyViewerCandidatesErrors, ListSurveyViewerCandidatesResponses, ListTaskAssigneesData, ListTaskAssigneesErrors, ListTaskAssigneesResponses, ListTaskColumnsData, ListTaskColumnsErrors, ListTaskColumnsResponses, ListTaskLabelsData, ListTaskLabelsErrors, ListTaskLabelsResponses, ListTaskOfficesData, ListTaskOfficesErrors, ListTaskOfficesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, ListTenantAppFunctionsData, ListTenantAppFunctionsErrors, ListTenantAppFunctionsResponses, ListTenantChannelsData, ListTenantChannelsErrors, ListTenantChannelsResponses, ListTenantsData, ListTenantsErrors, ListTenantsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MergeTaskLabelData, MergeTaskLabelErrors, MergeTaskLabelResponses, OpenPublicSurveyData, OpenPublicSurveyErrors, OpenPublicSurveyResponses, OrderTaskColumnsData, OrderTaskColumnsErrors, OrderTaskColumnsResponses, OrderTaskStepsData, OrderTaskStepsErrors, OrderTaskStepsResponses, PreviewSurveyInvitationData, PreviewSurveyInvitationErrors, PreviewSurveyInvitationResponses, RecordSurveyReminderData, RecordSurveyReminderErrors, RecordSurveyReminderResponses, RepeatSurveyMailsData, RepeatSurveyMailsErrors, RepeatSurveyMailsResponses, ResetAccountPasswordData, ResetAccountPasswordErrors, ResetAccountPasswordResponses, ResetUserPasswordData, ResetUserPasswordErrors, ResetUserPasswordResponses, SaveOwnPictureData, SaveOwnPictureErrors, SaveOwnPictureResponses, SetAutomaticRemindersData, SetAutomaticRemindersErrors, SetAutomaticRemindersResponses, SetDepartmentPermissionsData, SetDepartmentPermissionsErrors, SetDepartmentPermissionsResponses, StartMicrosoftLoginData, StartMicrosoftLoginErrors, StartMicrosoftLoginResponses, StartProcessRunData, StartProcessRunErrors, StartProcessRunResponses, StartSurveyData, StartSurveyErrors, StartSurveyResponses, TakeOverProcessRunData, TakeOverProcessRunErrors, TakeOverProcessRunResponses, TestMailboxData, TestMailboxErrors, TestMailboxResponses, UpdateAreaData, UpdateAreaErrors, UpdateAreaResponses, UpdateDepartmentData, UpdateDepartmentErrors, UpdateDepartmentResponses, UpdateMailboxData, UpdateMailboxErrors, UpdateMailboxResponses, UpdateMemberData, UpdateMemberErrors, UpdateMemberResponses, UpdateOfficeData, UpdateOfficeErrors, UpdateOfficeResponses, UpdateProcessRunData, UpdateProcessRunErrors, UpdateProcessRunResponses, UpdateSurveyData, UpdateSurveyErrors, UpdateSurveyResponses, UpdateSurveyViewersData, UpdateSurveyViewersErrors, UpdateSurveyViewersResponses, UpdateTaskColumnData, UpdateTaskColumnErrors, UpdateTaskColumnResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskLabelData, UpdateTaskLabelErrors, UpdateTaskLabelResponses, UpdateTaskResponses, UpdateTaskStatusData, UpdateTaskStatusErrors, UpdateTaskStatusResponses, UpdateTaskStepData, UpdateTaskStepErrors, UpdateTaskStepResponses, UpdateTenantAppFunctionData, UpdateTenantAppFunctionErrors, UpdateTenantAppFunctionResponses, UpdateTenantChannelData, UpdateTenantChannelErrors, UpdateTenantChannelResponses, UpdateTenantData, UpdateTenantErrors, UpdateTenantResponses, UpdateTenantSetupData, UpdateTenantSetupErrors, UpdateTenantSetupResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -720,7 +720,7 @@ export const getSurveyResults = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Open tasks the signed-in account is responsible for or deputises, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
+ * Open tasks the signed-in account is responsible for or deputises, or has a step of, itself or through an office, one entry per task, across all its tenants with the app function switched on. Tasks in deactivated areas are left out.
  */
 export const listMyTasks = <ThrowOnError extends boolean = false>(options?: Options<ListMyTasksData, ThrowOnError>): RequestResult<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListMyTasksResponses, ListMyTasksErrors, ThrowOnError>({
     security: [{
@@ -729,6 +729,19 @@ export const listMyTasks = <ThrowOnError extends boolean = false>(options?: Opti
             type: 'apiKey'
         }],
     url: '/api/my-tasks',
+    ...options
+});
+
+/**
+ * Creates the private space of the signed-in account, unless it already has one. Only the operations tagged tasks accept its id, and only from its owner. Everything else treats it like a foreign tenant.
+ */
+export const createPrivateSpace = <ThrowOnError extends boolean = false>(options?: Options<CreatePrivateSpaceData, ThrowOnError>): RequestResult<CreatePrivateSpaceResponses, CreatePrivateSpaceErrors, ThrowOnError> => (options?.client ?? client).post<CreatePrivateSpaceResponses, CreatePrivateSpaceErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/private-space',
     ...options
 });
 
@@ -776,7 +789,7 @@ export const createTask = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * Active accounts with access to the area, by name only. They can be responsible for its tasks.
+ * Active accounts that may read tasks of the area, by name only. They can be responsible for its tasks.
  */
 export const listTaskAssignees = <ThrowOnError extends boolean = false>(options: Options<ListTaskAssigneesData, ThrowOnError>): RequestResult<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError> => (options.client ?? client).get<ListTaskAssigneesResponses, ListTaskAssigneesErrors, ThrowOnError>({
     security: [{
@@ -786,6 +799,143 @@ export const listTaskAssignees = <ThrowOnError extends boolean = false>(options:
         }],
     url: '/api/tenants/{tenantId}/task-assignees',
     ...options
+});
+
+/**
+ * Offices of the area with the names of who holds them. They can be responsible for its tasks.
+ */
+export const listTaskOffices = <ThrowOnError extends boolean = false>(options: Options<ListTaskOfficesData, ThrowOnError>): RequestResult<ListTaskOfficesResponses, ListTaskOfficesErrors, ThrowOnError> => (options.client ?? client).get<ListTaskOfficesResponses, ListTaskOfficesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-offices',
+    ...options
+});
+
+/**
+ * Labels of the tenant. How many tasks carry each is only told to who may manage labels.
+ */
+export const listTaskLabels = <ThrowOnError extends boolean = false>(options: Options<ListTaskLabelsData, ThrowOnError>): RequestResult<ListTaskLabelsResponses, ListTaskLabelsErrors, ThrowOnError> => (options.client ?? client).get<ListTaskLabelsResponses, ListTaskLabelsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-labels',
+    ...options
+});
+
+/**
+ * Names are unique in the tenant without regard to case.
+ */
+export const createTaskLabel = <ThrowOnError extends boolean = false>(options: Options<CreateTaskLabelData, ThrowOnError>): RequestResult<CreateTaskLabelResponses, CreateTaskLabelErrors, ThrowOnError> => (options.client ?? client).post<CreateTaskLabelResponses, CreateTaskLabelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-labels',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Takes the label off all tasks, also in areas the caller cannot see.
+ */
+export const deleteTaskLabel = <ThrowOnError extends boolean = false>(options: Options<DeleteTaskLabelData, ThrowOnError>): RequestResult<DeleteTaskLabelResponses, DeleteTaskLabelErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTaskLabelResponses, DeleteTaskLabelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}',
+    ...options
+});
+
+/**
+ * Renames the label.
+ */
+export const updateTaskLabel = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskLabelData, ThrowOnError>): RequestResult<UpdateTaskLabelResponses, UpdateTaskLabelErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskLabelResponses, UpdateTaskLabelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Gives the tasks of the label the other one instead and deletes the label, also in areas the caller cannot see.
+ */
+export const mergeTaskLabel = <ThrowOnError extends boolean = false>(options: Options<MergeTaskLabelData, ThrowOnError>): RequestResult<MergeTaskLabelResponses, MergeTaskLabelErrors, ThrowOnError> => (options.client ?? client).post<MergeTaskLabelResponses, MergeTaskLabelErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-labels/{labelId}/merge',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * The five columns of the board, as the tenant has named and ordered them.
+ */
+export const listTaskColumns = <ThrowOnError extends boolean = false>(options: Options<ListTaskColumnsData, ThrowOnError>): RequestResult<ListTaskColumnsResponses, ListTaskColumnsErrors, ThrowOnError> => (options.client ?? client).get<ListTaskColumnsResponses, ListTaskColumnsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-columns',
+    ...options
+});
+
+/**
+ * Orders the columns for the whole tenant. Takes all five, each once, with the versions the order is based on. An unchanged order does nothing, otherwise the version of every column rises.
+ */
+export const orderTaskColumns = <ThrowOnError extends boolean = false>(options: Options<OrderTaskColumnsData, ThrowOnError>): RequestResult<OrderTaskColumnsResponses, OrderTaskColumnsErrors, ThrowOnError> => (options.client ?? client).put<OrderTaskColumnsResponses, OrderTaskColumnsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-columns',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Renames a column for the whole tenant. What the status means stays.
+ */
+export const updateTaskColumn = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskColumnData, ThrowOnError>): RequestResult<UpdateTaskColumnResponses, UpdateTaskColumnErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskColumnResponses, UpdateTaskColumnErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'ehrenamt_session',
+            type: 'apiKey'
+        }],
+    url: '/api/tenants/{tenantId}/task-columns/{status}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
@@ -819,7 +969,7 @@ export const updateTask = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
- * For admins and for whoever is responsible, deputises or created the task.
+ * For admins and for whoever is responsible, deputises or created the task. Also places the card on the board. A request that changes neither the status nor what the task waits for only reorders; it neither checks nor raises the version.
  */
 export const updateTaskStatus = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStatusData, ThrowOnError>): RequestResult<UpdateTaskStatusResponses, UpdateTaskStatusErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStatusResponses, UpdateTaskStatusErrors, ThrowOnError>({
     security: [{
@@ -883,7 +1033,7 @@ export const deleteTaskStep = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * For admins and for whoever is responsible, deputises or created the task. The first finished step moves an open task to in_progress.
+ * For admins and for whoever is responsible, deputises or created the task. Whoever is in charge of the step may only tick it off, and remove their own tick while the task is not closed, with title and assignment unchanged. The first finished step moves an open task to in_progress.
  */
 export const updateTaskStep = <ThrowOnError extends boolean = false>(options: Options<UpdateTaskStepData, ThrowOnError>): RequestResult<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError> => (options.client ?? client).put<UpdateTaskStepResponses, UpdateTaskStepErrors, ThrowOnError>({
     security: [{

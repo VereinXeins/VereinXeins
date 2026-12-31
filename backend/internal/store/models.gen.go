@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Area struct {
@@ -167,14 +168,25 @@ type TasksComment struct {
 	CreatedAt time.Time
 }
 
+type TasksLabel struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Version   int64
+	CreatedAt time.Time
+}
+
 type TasksStep struct {
-	ID       uuid.UUID
-	TenantID uuid.UUID
-	TaskID   uuid.UUID
-	Position int32
-	Title    string
-	DoneAt   *time.Time
-	DoneBy   *int64
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	TaskID        uuid.UUID
+	Position      int32
+	Title         string
+	DoneAt        *time.Time
+	DoneBy        *int64
+	OfficeID      *int64
+	ResponsibleID *int64
+	DueDate       *time.Time
 }
 
 type TasksTask struct {
@@ -195,6 +207,7 @@ type TasksTask struct {
 	ClosedAt      *time.Time
 	Version       int64
 	CreatedAt     time.Time
+	Position      pgtype.Numeric
 }
 
 type Tenant struct {
@@ -208,6 +221,7 @@ type Tenant struct {
 	SetupFinished     bool
 	SetupVersion      int64
 	PermissionsSeeded bool
+	OwnerID           *int64
 }
 
 type TenantChannel struct {

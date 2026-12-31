@@ -49,6 +49,13 @@ export function formatDate(day: string): string {
   return date.format(new Date(day));
 }
 
+const shortDay = new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" });
+
+// "Do 14.01."
+export function formatShortDay(day: string, withYear: boolean): string {
+  return `${shortDay.format(new Date(day)).replace(/\.?,/, "")}${withYear ? day.slice(0, 4) : ""}`;
+}
+
 const longDate = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const longDateWithYear = new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeZone: "UTC" });
 

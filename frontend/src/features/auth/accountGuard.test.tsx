@@ -14,8 +14,7 @@ const me = (id: number, displayName: string) => ({
 });
 
 // Behaves like the server: one session for all tabs, and requests meant for another account are refused.
-function openProfile() {
-  let signedIn: ReturnType<typeof me> | null = me(2, "Berta");
+function openProfile(signedIn: ReturnType<typeof me> | null = me(2, "Berta"), at = "/profil") {
   const saved: string[] = [];
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   vi.stubGlobal(
@@ -40,7 +39,7 @@ function openProfile() {
     }),
   );
   const queryClient = createAppQueryClient((to) => void router.navigate({ to }));
-  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: ["/profil"] }));
+  const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [at] }));
   const interceptor = client.interceptors.request.use(nameExpectedAccount(queryClient));
   cleanUp = () => client.interceptors.request.eject(interceptor);
   render(
@@ -48,7 +47,7 @@ function openProfile() {
       <RouterProvider router={router} />
     </Providers>,
   );
-  return { saved, signInElsewhere: () => (signedIn = me(3, "Carla")), signOutElsewhere: () => (signedIn = null) };
+  return { router, saved, signInElsewhere: () => (signedIn = me(3, "Carla")), signOutElsewhere: () => (signedIn = null) };
 }
 
 let cleanUp = () => {};
@@ -110,4 +109,10 @@ describe("a different account in another tab", () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+});
+
+it("remembers the page that a link opened while nobody was signed in", async () => {
+  const { router } = openProfile(null, "/profil?karte=t1.a1");
+  expect(await screen.findByRole("button", { name: "Anmelden" })).toBeInTheDocument();
+  await waitFor(() => expect(router.state.location.search).toEqual({ redirect: "/profil?karte=t1.a1" }));
 });

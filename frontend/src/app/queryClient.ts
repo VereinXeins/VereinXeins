@@ -20,8 +20,9 @@ export function createAppQueryClient(navigate: (to: "/anmelden" | "/passwort") =
     queryCache: new QueryCache({
       onError,
       // Loading the own account does not fail after signing out in another tab, it just finds nobody.
+      // While no page shows the account yet, the routes lead to the login and remember where the link went.
       onSuccess: (data, query) => {
-        if (data === null && query.queryHash === hashKey(meQueryKey)) {
+        if (data === null && query.isActive() && query.queryHash === hashKey(meQueryKey)) {
           navigate("/anmelden");
         }
       },

@@ -1,3 +1,4 @@
+import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
@@ -8,21 +9,21 @@ import { useState, type FormEvent } from "react";
 
 import type { TaskDetail } from "../../api/gen";
 import { addTaskCommentMutation } from "../../api/gen/@tanstack/react-query.gen";
-import { useTenant } from "../../features/auth/session";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { formatDateTime } from "../../shared/format";
-import { Panel } from "../../shared/Panel";
 import { PagedList } from "../../shared/PagedList";
 import { UserAvatar } from "../../shared/UserAvatar";
 import { usePages } from "../../shared/usePages";
-import { useTaskUpdates } from "./queries";
+import { useInTurn } from "./changes";
+import { Section } from "./Section";
+import { useTaskSpace } from "./space";
 
 export function CommentsPanel({ detail: { task, comments } }: { detail: TaskDetail }) {
-  const { id: tenantId } = useTenant();
+  const { tenantId = "" } = useTaskSpace();
   const [text, setText] = useState("");
   // The latest comment comes first, right below the field for the next one.
   const pages = usePages(comments.toReversed(), 10);
-  const add = useMutation({ ...addTaskCommentMutation(), ...useTaskUpdates() });
+  const add = useMutation({ ...addTaskCommentMutation(), ...useInTurn(task.id) });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -30,24 +31,25 @@ export function CommentsPanel({ detail: { task, comments } }: { detail: TaskDeta
   };
 
   return (
-    <Panel title="Kommentare">
+    <Section icon={<ChatBubbleOutlinedIcon />} title="Kommentare">
       <Stack spacing={2.5}>
         <ErrorAlert error={add.error} />
-        <Stack component="form" spacing={1.5} onSubmit={submit} sx={{ alignItems: "flex-start" }}>
+        <Stack component="form" spacing={1.5} onSubmit={submit} data-unsaved={text.trim() ? "Kommentar" : undefined} sx={{ alignItems: "flex-start" }}>
           <TextField
             fullWidth
             multiline
-            minRows={2}
+            size="small"
             label="Dein Kommentar"
             value={text}
             onChange={(e) => setText(e.target.value)}
             slotProps={{ htmlInput: { maxLength: 10000, readOnly: add.isPending } }}
           />
-          <Button type="submit" variant="outlined" loading={add.isPending} disabled={!text.trim()}>
-            Kommentar senden
-          </Button>
+          {text.trim() && (
+            <Button type="submit" variant="contained" loading={add.isPending}>
+              Kommentar senden
+            </Button>
+          )}
         </Stack>
-        {comments.length === 0 && <Typography color="textSecondary">Noch keine Kommentare.</Typography>}
         {comments.length > 0 && (
           <PagedList label="Bisherige Kommentare" pager={pages.pager} variant="embedded">
             <Stack spacing={2.5}>
@@ -70,6 +72,6 @@ export function CommentsPanel({ detail: { task, comments } }: { detail: TaskDeta
           </PagedList>
         )}
       </Stack>
-    </Panel>
+    </Section>
   );
 }

@@ -6,6 +6,7 @@ const (
 	PermRead   = "tasks.read"
 	PermCreate = "tasks.create"
 	PermManage = "tasks.manage"
+	PermLabels = "tasks.labels"
 )
 
 var Permissions = []access.Permission{
@@ -26,5 +27,10 @@ var Permissions = []access.Permission{
 		Description:    "Alle Aufgaben des Vereins sehen, anlegen und bearbeiten, auch in inaktiven Bereichen.",
 		Standard:       []access.Department{access.DepartmentBoard},
 		Administration: true,
+	},
+	{
+		Key: PermLabels, Name: "Labels pflegen", Group: "Aufgaben", AppFunction: Manifest.Key,
+		Description: "Labels für Aufgaben anlegen, umbenennen, zusammenführen und löschen, Spalten des Boards umbenennen und verschieben, im ganzen Verein.",
+		Standard:    []access.Department{access.DepartmentBoard},
 	},
 }

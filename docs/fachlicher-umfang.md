@@ -15,7 +15,7 @@ Der Umfang orientiert sich am Pilot [`albrecfa05/ehrenamt-app`](https://github.c
 | Bereich | Inhalt im Pilot |
 | --- | --- |
 | Konten, Ressorts, Bereiche | Konten mit Ressorts und dem Schalter Admin; Bereiche (Vereine, Bezirk) mit Ämtern, Inhaber und Vertretung |
-| Aufgaben | Frist, Verantwortliche, Status (inkl. „wartet auf Zulieferung“), Teilschritte, Kommentare, Zeiterfassung, Ideenspeicher. Als zuschaltbare App-Funktion umgesetzt, noch ohne Zeiterfassung, Ideenspeicher, Dateien, Verlauf, Sammelbearbeitung und Benachrichtigungen |
+| Aufgaben | Frist, Verantwortliche, Status (inkl. „wartet auf Zulieferung“), Teilschritte mit eigenem Amt oder eigener Person und Frist, Kommentare, Zeiterfassung, Ideenspeicher. Als zuschaltbare App-Funktion umgesetzt, noch ohne Zeiterfassung, Dateien, Verlauf, Sammelbearbeitung und Benachrichtigungen. Jedes Konto hat dazu „Privat“: eigene Aufgaben, die andere nicht sehen |
 | Vorgangsvorlagen | Wiederkehrende Prozesse mit Schritten, Anleitung und maximaler Automatisierungsstufe |
 | Jahreskalender | Wiederkehrende Aufgaben je Amt mit Vorlauf; Monatskalender; ICS-Abo. Umgesetzt ist der Monatskalender auf der Startseite, nur mit Fristen von Aufgaben und Umfragen |
 | Textvorlagen & Entwürfe | Vorlagen mit Variablen, versioniert; daraus erzeugte Entwürfe |

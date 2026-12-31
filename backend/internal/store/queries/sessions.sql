@@ -21,7 +21,8 @@ DELETE FROM sessions WHERE user_id = $1;
 DELETE FROM sessions s
 WHERE s.user_id = $1
   AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.operator)
-  AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = s.user_id AND m.active);
+  AND NOT EXISTS (SELECT 1 FROM memberships m JOIN tenants t ON t.id = m.tenant_id
+                  WHERE m.user_id = s.user_id AND m.active AND t.kind <> 'private');
 
 -- name: DeleteOtherUserSessions :exec
 DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2;

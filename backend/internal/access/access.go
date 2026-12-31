@@ -23,6 +23,9 @@ type Account struct {
 	Operator           bool
 	MustChangePassword bool
 	Memberships        []Membership
+	// Private is the private space of the account, if it has one. It is never among Memberships, so whoever forgets
+	// about it misses private things instead of showing them.
+	Private *Membership
 }
 
 // Membership is the access of an account to one active tenant.
@@ -56,6 +59,8 @@ type Principal struct {
 	Departments  []Department
 	Grants       []Grant
 	AppFunctions []string
+	// Private is true in the private space of the account.
+	Private bool
 }
 
 func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, error) {
@@ -77,7 +82,7 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 		return Account{}, fmt.Errorf("list permissions: %w", err)
 	}
 	for _, r := range rows {
-		a.Memberships = append(a.Memberships, Membership{
+		m := Membership{
 			TenantID:     r.ID,
 			Name:         r.Name,
 			Kind:         r.Kind,
@@ -86,7 +91,12 @@ func LoadAccount(ctx context.Context, q *store.Queries, u store.User) (Account, 
 			Grants:       grantsOf(r.ID, DepartmentsFromStrings(r.Departments), granted),
 			AppFunctions: r.AppFunctions,
 			Setup:        Setup{Version: r.SetupVersion, SkippedSteps: r.SetupSkippedSteps, Finished: r.SetupFinished},
-		})
+		}
+		if r.OwnerID != nil {
+			a.Private = &m
+			continue
+		}
+		a.Memberships = append(a.Memberships, m)
 	}
 	return a, nil
 }
@@ -113,10 +123,24 @@ func (a Account) CanSignIn() bool { return a.Operator || len(a.Memberships) > 0 
 func (a Account) In(tenantID uuid.UUID) (Principal, error) {
 	for _, m := range a.Memberships {
 		if m.TenantID == tenantID {
-			return Principal{Account: a, TenantID: tenantID, Admin: m.Admin, Departments: m.Departments, Grants: m.Grants, AppFunctions: m.AppFunctions}, nil
+			return a.principal(m), nil
 		}
 	}
 	return Principal{}, apperr.Forbidden("Kein Zugriff auf diesen Verein.")
+}
+
+// InWithPrivate is In for what also works in the private space of the account.
+func (a Account) InWithPrivate(tenantID uuid.UUID) (Principal, error) {
+	if a.Private == nil || a.Private.TenantID != tenantID {
+		return a.In(tenantID)
+	}
+	p := a.principal(*a.Private)
+	p.Private = true
+	return p, nil
+}
+
+func (a Account) principal(m Membership) Principal {
+	return Principal{Account: a, TenantID: m.TenantID, Admin: m.Admin, Departments: m.Departments, Grants: m.Grants, AppFunctions: m.AppFunctions}
 }
 
 func (p Principal) IsAdmin() bool { return p.Admin }
@@ -148,6 +172,15 @@ func MustPrincipal(ctx context.Context, tenantID uuid.UUID) (Principal, error) {
 		return Principal{}, err
 	}
 	return a.In(tenantID)
+}
+
+// MustPrincipalWithPrivate is MustPrincipal for operations that also work in the private space of the account.
+func MustPrincipalWithPrivate(ctx context.Context, tenantID uuid.UUID) (Principal, error) {
+	a, err := MustAccount(ctx)
+	if err != nil {
+		return Principal{}, err
+	}
+	return a.InWithPrivate(tenantID)
 }
 
 // RequireAppFunction fails like an unknown address if the tenant has not switched the app function on.

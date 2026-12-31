@@ -83,6 +83,22 @@ describe("routing", () => {
     expect(await screen.findByRole("heading", { name: "Anmelden" })).toBeInTheDocument();
   });
 
+  it("leads to the linked page with its filters and open card after signing in", async () => {
+    const me = { user: { id: 1, username: "ada", displayName: "Ada", operator: false, mustChangePassword: false }, tenants: [{ ...club, grants: [granted("board", "tasks.read")], appFunctions: ["tasks"] }] };
+    mockApi({ "/api/auth/me": unauthenticated, "/api/auth/login": { status: 200, body: me }, "/api/setup": { status: 200, body: { required: false } } });
+    const { router } = renderAt("/vereine/t1/aufgaben?ansicht=liste&karte=t1.a1");
+    fireEvent.change(await screen.findByLabelText(/E-Mail-Adresse/), { target: { value: "ada" } });
+    fireEvent.change(screen.getByLabelText(/Passwort/), { target: { value: "adas-passwort" } });
+    fireEvent.click(screen.getByRole("button", { name: "Anmelden" }));
+    await waitFor(() => expect(router.state.location.href).toBe("/vereine/t1/aufgaben?ansicht=liste&karte=t1.a1"));
+  });
+
+  it("leads on from the login page to the linked page when somebody is signed in already", async () => {
+    mockApi({ "/api/auth/me": { status: 200, body: { user: { id: 1, username: "ada", displayName: "Ada", operator: false, mustChangePassword: false }, tenants: [club] } } });
+    const { router } = renderAt("/anmelden?redirect=%2Fprofil%3Fkarte%3Dt1.a1");
+    await waitFor(() => expect(router.state.location.href).toBe("/profil?karte=t1.a1"));
+  });
+
   it("shows the admin navigation to admins", async () => {
     mockApi({
       "/api/auth/me": {
@@ -182,6 +198,28 @@ describe("routing", () => {
 
     await router.navigate({ to: "/vereine/t1/umfragen/neu" });
     await waitFor(() => expect(screen.getAllByRole("link", { current: "page" }).map((l) => l.textContent)).toEqual(["Umfrage anlegen"]));
+  });
+
+  it("links to the tasks directly, without a category to open", async () => {
+    mockApi({
+      "/api/auth/me": {
+        status: 200,
+        body: {
+          user: { id: 2, username: "berta", displayName: "Berta", operator: false, mustChangePassword: false },
+          tenants: [{ ...club, admin: false, appFunctions: ["tasks"] }],
+        },
+      },
+      "/api/tenants/t1/tasks": { status: 200, body: [] },
+      "/api/tenants/t1/areas": { status: 200, body: [] },
+      "/api/tenants/t1/task-labels": { status: 200, body: [] },
+    });
+    renderAt("/vereine/t1/aufgaben");
+    const link = await screen.findByRole("link", { name: "Aufgaben" });
+    expect(link).toHaveAttribute("href", "/vereine/t1/aufgaben");
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Aufgaben" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Meine Aufgaben")).not.toBeInTheDocument();
+    expect(screen.queryByText("Alle Aufgaben")).not.toBeInTheDocument();
   });
 
   it("gives operators an area of their own, separate from the club", async () => {

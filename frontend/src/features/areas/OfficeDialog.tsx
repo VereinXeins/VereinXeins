@@ -1,4 +1,5 @@
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -9,24 +10,28 @@ import TextField from "@mui/material/TextField";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
-import type { Office } from "../../api/gen";
+import type { Area, Office } from "../../api/gen";
 import {
   createOfficeMutation,
   listOfficesOptions,
   listOfficesQueryKey,
   listOfficeHoldersOptions,
+  listTaskAssigneesOptions,
   updateOfficeMutation,
 } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
+import { can } from "../../shared/permissions";
 import { useEditBase } from "../../shared/useEditBase";
 import { useTenant } from "../auth/session";
 
 const NONE = "";
 
-export function OfficeDialog({ areaId, office, onClose }: { areaId: number; office?: Office; onClose: () => void }) {
-  const { id: tenantId } = useTenant();
+export function OfficeDialog({ area, office, onClose }: { area: Area; office?: Office; onClose: () => void }) {
+  const areaId = area.id;
+  const tenant = useTenant();
+  const tenantId = tenant.id;
   const queryClient = useQueryClient();
   const users = useQuery(listOfficeHoldersOptions({ path: { tenantId } }));
   const [name, setName] = useState(office?.name ?? "");
@@ -60,6 +65,14 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
   };
 
   const holders = users.data ?? [];
+  // An office gives no access. Its tasks would leave the previous holder and reach nobody, without anyone noticing.
+  const hasTasks = tenant.appFunctions.includes("tasks") && area.active;
+  const readers = useQuery({
+    ...listTaskAssigneesOptions({ path: { tenantId }, query: { areaId } }),
+    enabled: hasTasks && can(tenant, "tasks.read", "tasks.create", "tasks.manage"),
+  });
+  const chosen = hasTasks ? holders.filter((u) => [holderId, deputyId].includes(u.id.toString())) : [];
+  const withoutAccess = chosen.filter((u) => readers.data?.some((r) => r.id === u.id) === false);
   const personSelect = (label: string, value: string, onChange: (v: string) => void) => (
     <TextField select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <MenuItem value={NONE}>
@@ -84,6 +97,14 @@ export function OfficeDialog({ areaId, office, onClose }: { areaId: number; offi
             <TextField label="Bezeichnung" placeholder="z. B. Kassenwart" autoFocus required value={name} onChange={(e) => setName(e.target.value)} />
             {personSelect("Inhaber", holderId, setHolderId)}
             {personSelect("Vertretung", deputyId, setDeputyId)}
+            {chosen.length > 0 && !readers.data && !readers.isLoading && (
+              <Alert severity="info">Ob der Zugang zu den Aufgaben des Bereichs reicht, lässt sich hier nicht prüfen. Ohne ihn kommen Aufgaben des Amts nicht an.</Alert>
+            )}
+            {withoutAccess.length > 0 && (
+              <Alert severity="warning">
+                Ohne Zugang zu den Aufgaben des Bereichs: {withoutAccess.map((u) => u.displayName).join(", ")}. Aufgaben des Amts kommen dort nicht an. Admins können den Zugang unter „Konten“ geben.
+              </Alert>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>
