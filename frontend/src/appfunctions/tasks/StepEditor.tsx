@@ -40,9 +40,12 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
   // Only touched fields are kept, next to what they started from, so that changes by others are not overwritten unnoticed.
   const [draft, setDraft] = useState<{ parts: Partial<StepParts>; from: StepParts }>();
   const edit = (parts: Partial<StepParts>) => setDraft((d) => ({ parts: { ...d?.parts, ...parts }, from: d?.from ?? now }));
+  // A half-typed date has no value and would get lost unnoticed.
+  const [incomplete, setIncomplete] = useState(false);
+  const [discarded, setDiscarded] = useState(0);
   const { title, assignee, dueDate } = { ...now, ...draft?.parts };
   const touched = { title: title.trim() !== now.title, assignee: !same(assignee, now.assignee), dueDate: dueDate !== now.dueDate };
-  const changed = Object.values(touched).some(Boolean);
+  const changed = incomplete || Object.values(touched).some(Boolean);
   const editing = arranging && canEdit;
   // An input that is not saved stays, even after the button "Fertig" or without the right to edit.
   const open = editing || changed;
@@ -53,7 +56,7 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (title.trim() && changed && !readOnly) {
+    if (title.trim() && changed && !incomplete && !readOnly) {
       const change = { ...(touched.title && { title: title.trim() }), ...(touched.assignee && { assignee }), ...(touched.dueDate && { dueDate }) };
       // Behind the message about the new state, or the old one would flash up in between. The panel shows why it failed.
       onSave(change).then(
@@ -61,6 +64,12 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
         () => {},
       );
     }
+  };
+
+  const discard = () => {
+    setDraft(undefined);
+    setIncomplete(false);
+    setDiscarded(discarded + 1);
   };
 
   if (!open) {
@@ -93,10 +102,17 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
           />
         )}
         <DueInput
+          // Only a new input is rid of a half-typed date.
+          key={discarded}
           size="small"
+          incomplete={incomplete}
           readOnly={readOnly}
           value={dueDate}
-          onChange={(e) => edit({ dueDate: e.target.value })}
+          onChange={(e) => {
+            setIncomplete(false);
+            edit({ dueDate: e.target.value });
+          }}
+          onBlur={(e) => setIncomplete(!(e.target as HTMLInputElement).validity.valid)}
           helperText={replaces("dueDate", now.dueDate ? formatDate(now.dueDate) : "ohne Frist")}
         />
       </Stack>
@@ -108,7 +124,7 @@ export function StepEditor({ step, areaId, number, arranging, canEdit, disabled,
                 Speichern
               </Button>
             )}
-            <Button color="inherit" disabled={disabled} onClick={() => setDraft(undefined)}>
+            <Button color="inherit" disabled={disabled} onClick={discard}>
               Verwerfen
             </Button>
           </>

@@ -316,6 +316,17 @@ describe("steps, status and comments in the window", () => {
     expect(screen.getByRole("button", { name: "Trotzdem speichern" })).toBeInTheDocument();
   });
 
+  it("can be closed after a conflict when the connection is lost meanwhile", async () => {
+    open("/vereine/t1/aufgaben/a1", { failing: { "PUT /tasks/a1/status": { status: 409, code: "outdated" } } });
+    fireEvent.click(await screen.findByRole("button", { name: "Aufgabe erledigt" }));
+    const save = await screen.findByRole("button", { name: "Trotzdem abschließen" });
+    onlineManager.setOnline(false);
+    fireEvent.click(save);
+    expect(await screen.findByText("Das ging nicht.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /abschließen/ })).not.toBeInTheDocument());
+  });
+
   it("asks before finishing with open steps", async () => {
     open("/vereine/t1/aufgaben/a1");
     fireEvent.click(await screen.findByRole("button", { name: "Aufgabe erledigt" }));
@@ -378,6 +389,18 @@ describe("steps, status and comments in the window", () => {
     fireEvent.change(row.getByLabelText("Frist"), { target: { value: "0027-01-15" } });
     fireEvent.click(row.getByRole("button", { name: "Speichern" }));
     await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests("PUT")).toHaveLength(0);
+  });
+
+  it("does not drop the date of a step that is only half typed", async () => {
+    const row = await arrange();
+    const due = row.getByLabelText<HTMLInputElement>("Frist");
+    vi.spyOn(due, "validity", "get").mockReturnValue({ valid: false } as ValidityState);
+    fireEvent.blur(due);
+    fireEvent.click(screen.getByRole("button", { name: "Fertig" }));
+    expect(row.getByText(/vier Stellen/)).toBeInTheDocument();
+    fireEvent.click(row.getByRole("button", { name: "Verwerfen" }));
+    expect(screen.queryByLabelText("Teilschritt 2")).not.toBeInTheDocument();
     expect(requests("PUT")).toHaveLength(0);
   });
 

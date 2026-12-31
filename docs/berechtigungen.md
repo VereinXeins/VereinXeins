@@ -66,7 +66,7 @@ Ein Admin, der unter „Konten“ neu angelegt oder dazu gemacht wird, kommt nic
 
 ### Bereiche
 
-Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Admins sehen unter „Konten“ die Namen aller Bereiche, um sie zuordnen zu können. Auf „Bereiche & Ämter“ sehen auch sie nur zugeordnete Bereiche, alle erst mit `areas.manage`.
+Bereiche werden Konten unter „Konten“ zugeordnet, auch Admins. Sie bestimmen, wo `tasks.read` und `tasks.create` gelten und welche Ämter jemand ohne `areas.manage` sieht. Wer `tasks.manage` hat, sieht beim Verteilen von Aufgaben auch die Ämter der übrigen Bereiche. Admins sehen unter „Konten“ die Namen aller Bereiche, um sie zuordnen zu können. Auf „Bereiche & Ämter“ sehen auch sie nur zugeordnete Bereiche, alle erst mit `areas.manage`.
 
 ### Umfragen
 

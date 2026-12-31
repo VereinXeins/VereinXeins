@@ -17,7 +17,7 @@ import Typography from "@mui/material/Typography";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { dataWhileAllowed, hasErrorCode } from "../../api/errors";
+import { dataWhileAllowed, hasErrorCode, isApiError } from "../../api/errors";
 import { createTaskLabel, type TaskLabel } from "../../api/gen";
 import {
   deleteTaskLabelMutation,
@@ -73,7 +73,10 @@ export function LabelsDialog({ onClose }: { onClose: () => void }) {
     },
     // Whoever changed or removed the label first wins; the step starts over with what is saved now.
     onError: async (error: unknown) => {
-      await reload();
+      // Without an answer of the server the reload would keep the dialog with all its attempts.
+      if (isApiError(error)) {
+        await reload();
+      }
       if (hasErrorCode(error, "outdated") || hasErrorCode(error, "not_found")) {
         close();
       }

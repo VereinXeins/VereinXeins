@@ -204,38 +204,38 @@ function Filters({ clubs, labels, filters, onChange }: FiltersProps) {
 /** Offers the clubs in which a task can be created. */
 function NewTaskButton({ clubs }: { clubs: Tenant[] }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [chosen, setChosen] = useState<string>();
-  const tenant = clubs.find((c) => c.id === chosen);
+  const [chosen, setChosen] = useState<Tenant>();
   const several = clubs.length > 1;
 
   return (
-    clubs.length > 0 && (
-      <>
+    <>
+      {clubs.length > 0 && (
         <Button
           variant="contained"
           startIcon={<AddIcon />}
           aria-haspopup={several ? "menu" : "dialog"}
-          onClick={(e) => (several ? setAnchor(e.currentTarget) : setChosen(clubs[0]!.id))}
+          onClick={(e) => (several ? setAnchor(e.currentTarget) : setChosen(clubs[0]))}
           sx={{ flexShrink: 0 }}
         >
           Aufgabe
         </Button>
-        <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
-          {clubs.map((c) => (
-            <MenuItem
-              key={c.id}
-              onClick={() => {
-                setAnchor(null);
-                setChosen(c.id);
-              }}
-            >
-              {c.name}
-            </MenuItem>
-          ))}
-        </Menu>
-        {tenant && <NewTask tenant={tenant} onClose={() => setChosen(undefined)} />}
-      </>
-    )
+      )}
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+        {clubs.map((c) => (
+          <MenuItem
+            key={c.id}
+            onClick={() => {
+              setAnchor(null);
+              setChosen(c);
+            }}
+          >
+            {c.name}
+          </MenuItem>
+        ))}
+      </Menu>
+      {/* Stays open with what is typed in, even if the club is no longer offered after a reload. */}
+      {chosen && <NewTask tenant={chosen} onClose={() => setChosen(undefined)} />}
+    </>
   );
 }
 

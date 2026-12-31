@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import type { Area, Me, MyProcessStep, MyTask, Task, TaskStep, Tenant, UpdateTaskStatusRequest } from "../api/gen";
 import { client } from "../api/gen/client.gen";
@@ -84,7 +84,7 @@ function open(page: string, { tasks = [], steps = [], tenants = [ttv, district],
       <RouterProvider router={router} />
     </Providers>,
   );
-  return router;
+  return Object.assign(router, { queryClient });
 }
 
 const requests = (method: string) => vi.mocked(fetch).mock.calls.map(([input]) => input as Request).filter((r) => r.method === method);
@@ -262,6 +262,17 @@ describe("own work across all clubs", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Inzwischen geändert (areas).");
     fireEvent.click(screen.getByRole("button", { name: "Aufgabe" }));
     expect(await screen.findByRole("dialog", { name: /Aufgabe anlegen/ })).toBeInTheDocument();
+  });
+
+  it("keeps a new task when its club loses the last active area meanwhile", async () => {
+    const areas = [area];
+    const { queryClient } = open("/meine-aufgaben", { tenants: [ttv], areas });
+    fireEvent.click(await screen.findByRole("button", { name: "Aufgabe" }));
+    fireEvent.change(await screen.findByLabelText(/Was ist zu tun/), { target: { value: "Turnier" } });
+    areas.pop();
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Aufgabe", hidden: true })).not.toBeInTheDocument());
+    expect(screen.getByLabelText(/Was ist zu tun/)).toHaveValue("Turnier");
   });
 
   it("names the club of every label in the filter", async () => {

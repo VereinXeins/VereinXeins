@@ -11,11 +11,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import type { Task, TaskDetail, TaskPlace } from "../../api/gen";
-import { getTaskOptions, updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
+import { updateTaskStatusMutation } from "../../api/gen/@tanstack/react-query.gen";
 import { DialogHeader } from "../../shared/DialogHeader";
 import { ErrorAlert } from "../../shared/ErrorAlert";
 import { LatestState } from "../../shared/LatestState";
 import { useEditBase } from "../../shared/useEditBase";
+import { loadTask } from "./changes";
 import type { AskedStatus } from "./columns";
 import { useTaskUpdates } from "./queries";
 import { useColumns } from "./useColumns";
@@ -38,13 +39,15 @@ export function StatusDialog({ task: current, tenantId, status, place, onClose }
   const updates = useTaskUpdates();
   const { names } = useColumns();
   const path = { tenantId, taskId: task.id };
-  const { version, latest, onError } = useEditBase<Task>(task, async () => (await queryClient.fetchQuery(getTaskOptions({ path }))).task);
+  const { version, latest, onError } = useEditBase<Task>(task, async () => (await loadTask(queryClient, path)).task);
   const update = useMutation({
     ...updateTaskStatusMutation(),
     // Waiting for a connection would keep the dialog, which cannot be closed meanwhile.
     networkMode: "always",
     onError: async (error, variables) => {
-      await Promise.all([onError(error), updates.onError(error, variables)]);
+      // One after the other, or the first would wait for a reload of the second that is paused without a connection.
+      await onError(error);
+      await updates.onError(error, variables);
     },
     // Closed first, so that the focus is back on the board before the card moves.
     onSuccess: async (detail: TaskDetail, variables) => {

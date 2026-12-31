@@ -74,6 +74,8 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
   const shown = knownArea(knownLabels(isPrivate ? { ...filters, bereich: undefined, person: undefined } : filters, labels), areas.data);
   const [creating, setCreating] = useState(false);
   const [managingLabels, setManagingLabels] = useState(false);
+  // Belongs to the page, so that a title and the reason why it was not created survive a look at the list.
+  const quickAdd = useQuickAdd();
 
   return (
     <ListPage
@@ -97,7 +99,8 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
         <>
           <FilterBar tasks={tasks ?? []} areas={areas.data ?? []} labels={labels} filters={shown} solo={isPrivate} onChange={onChange} onLabels={canManageLabels ? () => setManagingLabels(true) : undefined} />
           {((!tasks && (query.isPending || columns.isLoading)) || (isList && mine.isLoading)) && <CircularProgress />}
-          {tasks && !isList && <BoardView tasks={tasks} areas={activeAreas} filters={shown} own={own} onChange={onChange} />}
+          <ErrorAlert error={quickAdd.error} />
+          {tasks && !isList && <BoardView quickAdd={quickAdd} tasks={tasks} areas={activeAreas} filters={shown} own={own} onChange={onChange} />}
           {tasks && isList && !mine.isLoading && <ListView tasks={tasks} filters={shown} own={own} onChange={onChange} />}
         </>
       )}
@@ -107,10 +110,9 @@ export function TasksView({ filters, onChange, page: { notice, ...header } = clu
   );
 }
 
-function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas: Area[] }) {
+function BoardView({ tasks, areas, filters, own, onChange, quickAdd }: ViewProps & { areas: Area[]; quickAdd: ReturnType<typeof useQuickAdd> }) {
   const { tenantId = "", isPrivate, canCreate } = useTaskSpace();
   const { move, isPending, error, dialog } = useMoveTask();
-  const quickAdd = useQuickAdd();
   // Finishing a task ends the own steps in it, but the card should not vanish right after it was moved.
   const [movedOwn, setMovedOwn] = useState<string[]>([]);
   const matching = (all: Task[]) => filterTasks(all, { ...filters, status: "all" }, own && new Set([...own, ...movedOwn]));
@@ -178,7 +180,6 @@ function BoardView({ tasks, areas, filters, own, onChange }: ViewProps & { areas
   return (
     <>
       <ErrorAlert error={error} />
-      <ErrorAlert error={quickAdd.error} />
       <Board sortable items={items} column={filters.spalte ?? "open"} onColumn={(spalte) => onChange({ spalte })} quickAdd={below} />
       {dialog}
     </>

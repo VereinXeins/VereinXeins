@@ -158,4 +158,15 @@ describe("LabelsDialog", () => {
     await waitFor(() => expect(listLoads()).toBeGreaterThan(before));
     expect(screen.queryByLabelText("Neuer Name")).not.toBeInTheDocument();
   });
+
+  it("can be closed at once when the server cannot be reached", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Neues Label"), { target: { value: "Presse" } });
+    // The reload tries again several times and would keep the dialog all that time.
+    vi.mocked(fetch).mockImplementation((input) => ((input as Request).method === "GET" ? new Promise(() => {}) : Promise.reject(new TypeError("Failed to fetch"))));
+    click("Anlegen");
+    expect(await screen.findByText(/Der Server ist gerade nicht erreichbar/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Schließen" })).toBeEnabled());
+    expect(screen.getByLabelText("Neues Label")).toHaveValue("Presse");
+  });
 });

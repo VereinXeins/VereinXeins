@@ -1189,6 +1189,19 @@ describe("quick add", () => {
     expect(idea).toHaveValue("Sommerfest");
   });
 
+  it("keeps the title and says that it was not created when the reader changed to the list", async () => {
+    open("", { failing: { "POST /tasks": { status: 500, code: "internal" } } });
+    const field = await start("Offen");
+    const finish = holdChanges("POST");
+    add(field, "Turnier");
+    fireEvent.click(screen.getByRole("button", { name: "Liste" }));
+    await waitFor(() => expect(field).not.toBeInTheDocument());
+    await act(async () => finish("/tasks"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("„Turnier“ wurde nicht angelegt. Das ging nicht.");
+    fireEvent.click(screen.getByRole("button", { name: "Board" }));
+    expect(await screen.findByRole("textbox", { name: /Was ist zu tun/ })).toHaveValue("Turnier");
+  });
+
   describe("behind the tabs of a narrow window", () => {
     const tab = (name: RegExp) => {
       act(() => screen.getByRole("tab", { name }).focus());
