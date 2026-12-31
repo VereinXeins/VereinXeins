@@ -208,6 +208,6 @@ Ein Branch, ein Pull Request, in Schritten, die einzeln geprüft werden:
 
 ## Offen
 
-- Zustimmung im Team zu ADR-0020 vor dem Merge.
+- Zustimmung im Team zu ADR-0020. Der Auftraggeber hat am 31.12.2026 entschieden, das Board schon vorher live zu stellen.
 - Abgrenzung Teilschritt und Prozess mit den Verantwortlichen der Prozess-Schablone abstimmen.
 - Vor dem Echtbetrieb: Datenschutzhinweise um private Aufgaben ergänzen.

@@ -23,7 +23,7 @@ Ein ADR hält eine Architekturentscheidung mit Kontext und Konsequenzen fest. Fo
 | [0017](0017-prozessschicht.md) | Gemeinsame Schicht für Prozesse über Kern und App-Funktionen | angenommen, teilweise umgesetzt |
 | [0018](0018-hintergrundauftraege-und-mails.md) | Hintergrundaufträge mit River und E-Mail-Versand | angenommen |
 | [0019](0019-rechte-je-ressort.md) | Rechte je Ressort statt fester Rollen | angenommen, umgesetzt |
-| [0020](0020-privater-raum.md) | Privater Raum als Mandant mit einem Mitglied | vorgeschlagen |
+| [0020](0020-privater-raum.md) | Privater Raum als Mandant mit einem Mitglied | umgesetzt, Zustimmung des Teams steht noch aus |
 
 ## Ablauf
 

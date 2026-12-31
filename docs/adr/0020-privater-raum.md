@@ -1,6 +1,6 @@
 # 0020: Privater Raum als Mandant mit einem Mitglied
 
-- **Status:** vorgeschlagen
+- **Status:** umgesetzt, Zustimmung des Teams steht noch aus
 - **Datum:** 2026-12-30
 
 ## Kontext

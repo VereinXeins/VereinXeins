@@ -32,7 +32,7 @@ Der Entwurf beantwortet diese Punkte nicht. Es sind Festlegungen dieses Plans; b
 
 ## Global Constraints
 
-- Branch `feat/task-board`, ein Pull Request. Kein Merge ohne Freigabe des Auftraggebers; ADR-0020 bleibt `vorgeschlagen`, bis das Team zustimmt.
+- Branch `feat/task-board`, ein Pull Request. Kein Merge ohne Freigabe des Auftraggebers; ADR-0020 gilt erst als angenommen, wenn das Team zustimmt; live geht es nach Entscheidung des Auftraggebers vom 31.12.2026 schon vorher.
 - Das Repository ist öffentlich: nur erfundene Namen in Code, Tests, Commits und PR.
 - Bezeichner, Commits und PR englisch; Oberfläche, Fehlermeldungen und Doku deutsch.
 - API zuerst in `backend/api/openapi.yaml`, dann `make gen`. Generierten Code nie von Hand ändern.
